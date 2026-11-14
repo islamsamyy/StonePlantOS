@@ -205,11 +205,10 @@ export default async function InventoryPage() {
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
                 >
                   <option value="diamond_wire">diamond_wire</option>
-                  <option value="guide_roller">guide_roller</option>
+                  <option value="guide_rollers">guide_rollers</option>
                   <option value="diamond_beads">diamond_beads</option>
                   <option value="coolant">coolant</option>
-                  <option value="mechanical_spare">mechanical_spare</option>
-                  <option value="other">other</option>
+                  <option value="spares">spares</option>
                 </select>
                 <select
                   name="locationId"

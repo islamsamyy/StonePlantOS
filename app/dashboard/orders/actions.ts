@@ -182,7 +182,7 @@ export async function createQualityRecordAction(formData: FormData) {
     target_thickness_mm: 20,
     reject_cause: parsed.data.defectReason ?? null,
     inspector: actor.email,
-    status: parsed.data.rejectedSlabs > 0 ? "hold" : "passed",
+    status: parsed.data.rejectedSlabs > 0 ? "reject" : "pass",
   });
 
   if (error) throw new Error(error.message);

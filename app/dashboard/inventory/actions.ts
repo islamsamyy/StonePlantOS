@@ -10,11 +10,10 @@ const createItemSchema = z.object({
   name: z.string().trim().min(2).max(160),
   category: z.enum([
     "diamond_wire",
-    "guide_roller",
     "diamond_beads",
+    "guide_rollers",
     "coolant",
-    "mechanical_spare",
-    "other",
+    "spares",
   ]),
   unit: z.string().trim().min(1).max(20),
   qtyOnHand: z.coerce.number().min(0),

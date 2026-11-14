@@ -16,7 +16,7 @@ const createAlertWorkOrderSchema = z.object({
   machineCode: z.string().trim().min(1).max(60),
   title: z.string().trim().min(2).max(160),
   description: z.string().trim().optional(),
-  priority: z.enum(["low", "medium", "high", "critical"]),
+  priority: z.enum(["low", "normal", "high", "critical"]),
   operationId: z.preprocess(
     (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
     z.number().int().positive().nullable()

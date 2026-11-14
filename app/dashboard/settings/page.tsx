@@ -213,8 +213,8 @@ export default async function SettingsPage() {
                           className="bg-surface-container border border-outline-variant rounded px-2 py-0.5 text-[11px] text-on-surface"
                         >
                           <option value="active">active</option>
-                          <option value="maintenance">maintenance</option>
-                          <option value="retired">retired</option>
+                          <option value="worn">worn</option>
+                          <option value="re-grooving">re-grooving</option>
                         </select>
                         <input
                           type="number"

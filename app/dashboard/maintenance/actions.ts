@@ -8,7 +8,7 @@ import { createUserServerClient } from "@/lib/supabase/server";
 const createTaskSchema = z.object({
   machineName: z.string().trim().min(1).max(60),
   title: z.string().trim().min(2).max(160),
-  triggerType: z.enum(["hours", "area_m2", "calendar_days", "telemetry_alert"]),
+  triggerType: z.enum(["hours", "area_m2", "calendar_days"]),
   triggerInterval: z.coerce.number().positive(),
 });
 
@@ -16,7 +16,7 @@ const createWorkOrderSchema = z.object({
   machineName: z.string().trim().min(1).max(60),
   title: z.string().trim().min(2).max(160),
   description: z.string().trim().max(300).optional(),
-  priority: z.enum(["low", "medium", "high", "critical"]),
+  priority: z.enum(["low", "normal", "high", "critical"]),
   assignedTo: z.string().trim().max(80).optional(),
 });
 

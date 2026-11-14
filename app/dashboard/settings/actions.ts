@@ -6,14 +6,14 @@ import { requireRole } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 
 const updateSettingsSchema = z.object({
-  slabFactor: z.coerce.number().int().min(10).max(200),
+  slabFactor: z.coerce.number().min(0.1).max(200),
   reversalOverheadMin: z.coerce.number().min(0).max(10),
-  telemetrySamplingSec: z.coerce.number().int().min(10).max(600),
+  telemetrySamplingSec: z.coerce.number().int().min(5).max(600),
 });
 
 const updateGrooveSchema = z.object({
-  grooveSet: z.coerce.number().int().min(1).max(12),
-  status: z.enum(["active", "maintenance", "retired"]),
+  grooveSet: z.coerce.number().int().min(1).max(6),
+  status: z.enum(["active", "worn", "re-grooving"]),
   maxUses: z.coerce.number().int().min(1).max(500),
   notes: z.string().trim().max(200).optional(),
 });

@@ -189,7 +189,7 @@ export default async function MaintenancePage() {
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
               >
                 <option value="low">low</option>
-                <option value="medium">medium</option>
+                <option value="normal">normal</option>
                 <option value="high">high</option>
                 <option value="critical">critical</option>
               </select>
@@ -252,7 +252,6 @@ export default async function MaintenancePage() {
                 <option value="hours">hours</option>
                 <option value="area_m2">area_m2</option>
                 <option value="calendar_days">calendar_days</option>
-                <option value="telemetry_alert">telemetry_alert</option>
               </select>
               <input
                 type="number"

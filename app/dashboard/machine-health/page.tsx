@@ -411,7 +411,7 @@ export default async function MachineHealthPage() {
                     className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
                   >
                     <option value="low">Low</option>
-                    <option value="medium">Medium</option>
+                    <option value="normal">Normal</option>
                     <option value="high">High</option>
                     <option value="critical">Critical</option>
                   </select>

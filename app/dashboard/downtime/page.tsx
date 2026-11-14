@@ -13,14 +13,13 @@ export const metadata = {
 };
 
 const DOWNTIME_CATEGORIES = [
-  "Normal Changeover",
-  "Block Positioning / Crane",
-  "Diamond Wire Stringing",
-  "Blade / Wire Reversal",
-  "Mechanical / Bearing Maintenance",
-  "Hydraulic / Tensioner Check",
-  "Power / Utility Interruption",
-  "Timestamp Overlap (Log Error)",
+  "Block Loading",
+  "Wire Dressing / Splice",
+  "Roller Groove Change",
+  "Preventive Maintenance",
+  "Power Outage",
+  "Shift Handover",
+  "Unclassified",
 ];
 
 export default async function DowntimePage() {
@@ -238,10 +237,7 @@ export default async function DowntimePage() {
                             <select
                               name="category"
                               defaultValue={
-                                ev.category ??
-                                (isOverlap
-                                  ? "Timestamp Overlap (Log Error)"
-                                  : "Normal Changeover")
+                                ev.category ?? "Unclassified"
                               }
                               className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
                             >
