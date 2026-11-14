@@ -1,5 +1,8 @@
+import dns from "node:dns";
 import fs from "node:fs";
 import path from "node:path";
+
+dns.setDefaultResultOrder("ipv4first");
 
 const PROJECT_REF = "grmxwrrdlsgwbonskiyf";
 const ACCESS_TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
@@ -32,12 +35,15 @@ async function runQuery(label: string, sql: string) {
 
 async function main() {
   const migrationsDir = path.join(process.cwd(), "supabase", "migrations");
-  const files = [
+  const filterArg = process.argv[2];
+  const allFiles = [
     "001_schema.sql",
     "002_machine_logs.sql",
     "003_production_erp_rls.sql",
     "004_advisor_hardening.sql",
+    "005_service_role_rpc_fix.sql",
   ];
+  const files = filterArg ? allFiles.filter((f) => f.includes(filterArg)) : allFiles;
 
   for (const file of files) {
     const fullPath = path.join(migrationsDir, file);

@@ -1,0 +1,405 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { requireRole } from "@/lib/auth";
+import { createServiceRoleClient } from "@/lib/db";
+import {
+  detectCsvKind,
+  parseOperationsCsv,
+  parseStepsCsv,
+} from "@/lib/ingest";
+import { parseMachineLogCsv } from "@/lib/machine-log";
+import type { Json } from "@/lib/database.types";
+
+const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB per file
+const MAX_ROW_COUNT = 200_000;
+const TELEMETRY_BATCH_SIZE = 500;
+
+// In-memory sliding window rate limiter (20 upload requests per minute per actor)
+const rateLimitBuckets = new Map<string, number[]>();
+
+function checkRateLimit(actorId: string): boolean {
+  const now = Date.now();
+  const windowMs = 60_000;
+  const timestamps = (rateLimitBuckets.get(actorId) ?? []).filter(
+    (t) => now - t < windowMs
+  );
+  if (timestamps.length >= 20) {
+    rateLimitBuckets.set(actorId, timestamps);
+    return false;
+  }
+  timestamps.push(now);
+  rateLimitBuckets.set(actorId, timestamps);
+  return true;
+}
+
+function isBinaryOrGarbage(text: string): boolean {
+  if (!text || text.trim().length === 0) return true;
+  // Reject files containing null bytes or excessive control characters
+  let controlCount = 0;
+  const sampleLen = Math.min(text.length, 4096);
+  for (let i = 0; i < sampleLen; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 0) return true;
+    if (code < 9 || (code > 13 && code < 32)) {
+      controlCount++;
+    }
+  }
+  return controlCount / sampleLen > 0.05;
+}
+
+const ingestOptionsSchema = z.object({
+  cuttingDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Cutting date must be YYYY-MM-DD")
+    .optional(),
+  operationId: z.coerce.number().int().positive().optional(),
+  swapNoteDateLabels: z.coerce.boolean().optional(),
+  dimensionsInCm: z.coerce.boolean().optional(),
+});
+
+export interface FileIngestReport {
+  filename: string;
+  kind: string;
+  batch_id: string;
+  storage_path: string | null;
+  rows_read: number;
+  rows_accepted: number;
+  rows_rejected: number;
+  operations_upserted: number;
+  stones_inserted: number;
+  steps_upserted: number;
+  telemetry_points: number;
+  checks_raised: number;
+  issues: Array<{
+    operation_id: number | null;
+    severity: string;
+    field: string;
+    value: string | null;
+    message: string;
+  }>;
+}
+
+export async function processSingleCsvText(params: {
+  filename: string;
+  csvText: string;
+  cuttingDate?: string;
+  operationId?: number;
+  swapNoteDateLabels?: boolean;
+  dimensionsInCm?: boolean;
+  existingStoragePath?: string | null;
+}): Promise<FileIngestReport> {
+  const { filename, csvText } = params;
+
+  if (isBinaryOrGarbage(csvText)) {
+    throw new Error(
+      `File "${filename}" appears to be binary, empty, or corrupted text.`
+    );
+  }
+
+  const lineCount = csvText.split(/\r?\n/).length;
+  if (lineCount > MAX_ROW_COUNT) {
+    throw new Error(
+      `File "${filename}" has ${lineCount} lines, exceeding limit of ${MAX_ROW_COUNT}.`
+    );
+  }
+
+  const kind = detectCsvKind(csvText);
+  if (kind === "unknown") {
+    throw new Error(
+      `Could not recognize CSV format for "${filename}". Expected native machine log (Cutting Number), operations log (Operation ID, Start Date...), or steps log (Operation ID, Steps, FeedPos...).`
+    );
+  }
+
+  const adminDb = createServiceRoleClient();
+
+  // Save original file to private Storage bucket "raw-logs" unless re-running from existing path
+  let storagePath = params.existingStoragePath ?? null;
+  if (!storagePath) {
+    const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+    storagePath = `${new Date().toISOString().slice(0, 10)}/${Date.now()}_${safeName}`;
+    const { error: uploadError } = await adminDb.storage
+      .from("raw-logs")
+      .upload(storagePath, Buffer.from(csvText, "utf8"), {
+        contentType: "text/csv",
+        upsert: true,
+      });
+
+    if (uploadError) {
+      console.error("[ingest] Storage upload warning:", uploadError.message);
+    }
+  }
+
+  // Get telemetry sampling interval from settings
+  const { data: settingsRow } = await adminDb
+    .from("settings")
+    .select("telemetry_sampling_sec")
+    .eq("id", 1)
+    .maybeSingle();
+  const bucketSeconds = settingsRow?.telemetry_sampling_sec ?? 60;
+
+  if (kind === "operations") {
+    const parsed = parseOperationsCsv(csvText, {
+      swapNoteDateLabels: params.swapNoteDateLabels,
+      dimensionsInCm: params.dimensionsInCm,
+    });
+
+    const payload = {
+      kind: "operations",
+      filename,
+      storage_path: storagePath,
+      rows_read: parsed.rows_read,
+      rows_accepted: parsed.rows_accepted,
+      rows_rejected: parsed.rows_rejected,
+      operations: parsed.operations,
+      steps: [],
+      telemetry: [],
+      checks: parsed.checks,
+    };
+
+    const { data: rpcRes, error: rpcErr } = await adminDb.rpc(
+      "import_log_payload",
+      { p_payload: payload as unknown as Json }
+    );
+
+    if (rpcErr) {
+      throw new Error(`Database RPC import failed: ${rpcErr.message}`);
+    }
+
+    const resObj = (rpcRes ?? {}) as Record<string, unknown>;
+    return {
+      filename,
+      kind: "operations",
+      batch_id: String(resObj.batch_id ?? ""),
+      storage_path: storagePath,
+      rows_read: parsed.rows_read,
+      rows_accepted: parsed.rows_accepted,
+      rows_rejected: parsed.rows_rejected,
+      operations_upserted: Number(resObj.operations_upserted ?? parsed.operations.length),
+      stones_inserted: Number(resObj.stones_inserted ?? 0),
+      steps_upserted: 0,
+      telemetry_points: 0,
+      checks_raised: Number(resObj.checks_raised ?? parsed.checks.length),
+      issues: parsed.checks,
+    };
+  }
+
+  if (kind === "steps") {
+    const parsed = parseStepsCsv(csvText);
+
+    const payload = {
+      kind: "steps",
+      filename,
+      storage_path: storagePath,
+      rows_read: parsed.rows_read,
+      rows_accepted: parsed.rows_accepted,
+      rows_rejected: parsed.rows_rejected,
+      operations: [],
+      steps: parsed.steps,
+      telemetry: [],
+      checks: parsed.checks,
+    };
+
+    const { data: rpcRes, error: rpcErr } = await adminDb.rpc(
+      "import_log_payload",
+      { p_payload: payload as unknown as Json }
+    );
+
+    if (rpcErr) {
+      throw new Error(`Database RPC import failed: ${rpcErr.message}`);
+    }
+
+    const resObj = (rpcRes ?? {}) as Record<string, unknown>;
+    return {
+      filename,
+      kind: "steps",
+      batch_id: String(resObj.batch_id ?? ""),
+      storage_path: storagePath,
+      rows_read: parsed.rows_read,
+      rows_accepted: parsed.rows_accepted,
+      rows_rejected: parsed.rows_rejected,
+      operations_upserted: 0,
+      stones_inserted: 0,
+      steps_upserted: Number(resObj.steps_upserted ?? parsed.steps.length),
+      telemetry_points: 0,
+      checks_raised: Number(resObj.checks_raised ?? parsed.checks.length),
+      issues: parsed.checks,
+    };
+  }
+
+  // Native machine log (`log.CSV`)
+  const cuttingDate = params.cuttingDate;
+  if (!cuttingDate || !/^\d{4}-\d{2}-\d{2}$/.test(cuttingDate)) {
+    throw new Error(
+      `Native machine log "${filename}" has no calendar date; please provide a Cutting Date (YYYY-MM-DD).`
+    );
+  }
+
+  let targetOpId = params.operationId;
+  if (!targetOpId) {
+    const { data: maxOpRow } = await adminDb
+      .from("operations")
+      .select("id")
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    targetOpId = (maxOpRow?.id ?? 0) + 1;
+  }
+
+  const parsed = parseMachineLogCsv(csvText, {
+    operationId: targetOpId,
+    cuttingDate,
+    bucketSeconds,
+  });
+
+  // First import operation, machine_job, steps, and checks via atomic RPC
+  // (Telemetry is chunked in batches of 500 per AGENTS22.md §8)
+  const firstBatchTelemetry = parsed.telemetry.slice(0, TELEMETRY_BATCH_SIZE);
+  const remainingTelemetry = parsed.telemetry.slice(TELEMETRY_BATCH_SIZE);
+
+  const payload = {
+    kind: "machine_log",
+    filename,
+    storage_path: storagePath,
+    rows_read: parsed.rows_read,
+    rows_accepted: parsed.rows_accepted,
+    rows_rejected: parsed.rows_rejected,
+    operations: [
+      {
+        id: parsed.operation_id,
+        machine_code: "MWS-01",
+        started_at: parsed.started_at,
+        ended_at: parsed.ended_at ?? "",
+        status: parsed.status,
+        machine_job: parsed.header,
+      },
+    ],
+    steps: parsed.steps,
+    telemetry: firstBatchTelemetry,
+    checks: parsed.checks,
+  };
+
+  const { data: rpcRes, error: rpcErr } = await adminDb.rpc(
+    "import_log_payload",
+    { p_payload: payload as unknown as Json }
+  );
+
+  if (rpcErr) {
+    throw new Error(`Database RPC import failed: ${rpcErr.message}`);
+  }
+
+  // Chunk remaining telemetry rows in batches of 500
+  for (let i = 0; i < remainingTelemetry.length; i += TELEMETRY_BATCH_SIZE) {
+    const chunk = remainingTelemetry.slice(i, i + TELEMETRY_BATCH_SIZE).map((t) => ({
+      operation_id: t.operation_id,
+      ts: t.ts,
+      channels: t.channels as unknown as Json,
+    }));
+    const { error: chunkErr } = await adminDb
+      .from("telemetry")
+      .upsert(chunk, { onConflict: "operation_id,ts" });
+    if (chunkErr) {
+      throw new Error(`Telemetry batch insert failed: ${chunkErr.message}`);
+    }
+  }
+
+  const resObj = (rpcRes ?? {}) as Record<string, unknown>;
+  return {
+    filename,
+    kind: "machine_log",
+    batch_id: String(resObj.batch_id ?? ""),
+    storage_path: storagePath,
+    rows_read: parsed.rows_read,
+    rows_accepted: parsed.rows_accepted,
+    rows_rejected: parsed.rows_rejected,
+    operations_upserted: 1,
+    stones_inserted: 0, // Do NOT create operation_stones from native log (AGENTS22.md §8)
+    steps_upserted: parsed.steps.length,
+    telemetry_points: parsed.telemetry.length,
+    checks_raised: parsed.checks.length,
+    issues: parsed.checks,
+  };
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const actor = await requireRole(["admin", "supervisor", "operator"]);
+
+    if (!checkRateLimit(actor.id)) {
+      return NextResponse.json(
+        { error: "Rate limit exceeded (max 20 uploads per minute). Please wait." },
+        { status: 429 }
+      );
+    }
+
+    const contentType = request.headers.get("content-type") ?? "";
+    if (!contentType.includes("multipart/form-data")) {
+      return NextResponse.json(
+        { error: "Expected multipart/form-data upload request." },
+        { status: 400 }
+      );
+    }
+
+    const formData = await request.formData();
+    const files = formData.getAll("files") as File[];
+    const singleFile = formData.get("file") as File | null;
+    const allFiles = files.length > 0 ? files : singleFile ? [singleFile] : [];
+
+    if (allFiles.length === 0) {
+      return NextResponse.json(
+        { error: "No CSV files provided in upload request." },
+        { status: 400 }
+      );
+    }
+
+    const optionsParsed = ingestOptionsSchema.safeParse({
+      cuttingDate: formData.get("cuttingDate") || undefined,
+      operationId: formData.get("operationId") || undefined,
+      swapNoteDateLabels: formData.get("swapNoteDateLabels") === "true",
+      dimensionsInCm: formData.get("dimensionsInCm") === "true",
+    });
+
+    if (!optionsParsed.success) {
+      return NextResponse.json(
+        {
+          error:
+            optionsParsed.error.issues[0]?.message ?? "Invalid upload options.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const reports: FileIngestReport[] = [];
+
+    for (const file of allFiles) {
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        return NextResponse.json(
+          {
+            error: `File "${file.name}" (${(file.size / 1048576).toFixed(1)} MB) exceeds max allowed size of 25 MB.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const csvText = await file.text();
+      const report = await processSingleCsvText({
+        filename: file.name,
+        csvText,
+        cuttingDate: optionsParsed.data.cuttingDate,
+        operationId: optionsParsed.data.operationId,
+        swapNoteDateLabels: optionsParsed.data.swapNoteDateLabels,
+        dimensionsInCm: optionsParsed.data.dimensionsInCm,
+      });
+      reports.push(report);
+    }
+
+    return NextResponse.json({
+      ok: true,
+      reports,
+    });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Unexpected ingestion error";
+    console.error("[/api/ingest] Ingestion failure:", { message });
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

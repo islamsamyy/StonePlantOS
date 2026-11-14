@@ -1,3 +1,4 @@
+import "@/lib/supabase/ws-polyfill";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { getServerEnv } from "@/lib/env";

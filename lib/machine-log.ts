@@ -1,0 +1,546 @@
+import Papa from "papaparse";
+import {
+  cleanNumber,
+  cleanInteger,
+  cleanText,
+  cleanTime,
+  addDays,
+} from "./clean";
+import type { ValidationCheck } from "./ingest";
+
+export interface MachineHeaderJob {
+  cutting_number: string | null;
+  cutting_start_time: string | null;
+  marble_length_mm: number | null;
+  marble_width_mm: number | null;
+  marble_height_mm: number | null;
+  marble_hardness: number | null;
+  planned_minutes: number | null;
+  acc_time_s: number | null;
+  jerk_time_s: number | null;
+  extra_cycle: number | null;
+  max_slices: number | null;
+  planned_line_cost_m: number | null;
+  planned_line_cost_avg_m_m2: number | null;
+  web_length_m: number | null;
+  start_pos_mm: number | null;
+  end_pos_mm: number | null;
+  line_length_a1_m: number | null;
+  line_length_a2_m: number | null;
+  line_length_b1_m: number;
+  line_length_b2_m: number;
+  planned_area_m2: number | null;
+}
+
+export interface MachineStepRow {
+  operation_id: number;
+  step_no: number;
+  feed_pos_mm: number;
+  feed_vel_mm_min: number;
+  line_vel_m_s: number;
+  for_length_m: number;
+  back_length_m: number;
+  a1_tension_n: number;
+  a2_tension_n: number;
+  b1_tension_n: number;
+  b2_tension_n: number;
+  swing_angle_d: number;
+  swing_velo_d_min: number;
+  machine_cost_time_min: number;
+  machine_cost_line_m: number;
+  machine_avg_line_m_min: number;
+}
+
+export interface TelemetryBucketRow {
+  operation_id: number;
+  ts: string;
+  channels: Record<string, number>;
+}
+
+export interface MachineLogParseResult {
+  kind: "machine_log";
+  operation_id: number;
+  started_at: string;
+  ended_at: string | null;
+  status: "running" | "completed";
+  rows_read: number;
+  rows_accepted: number;
+  rows_rejected: number;
+  raw_telemetry_rows: number;
+  header: MachineHeaderJob;
+  steps: MachineStepRow[];
+  telemetry: TelemetryBucketRow[];
+  checks: ValidationCheck[];
+}
+
+export function isMachineLog(csvText: string): boolean {
+  const firstLine = csvText
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .find((l) => l.trim().length > 0);
+  if (!firstLine) return false;
+  return firstLine.trim().toLowerCase().startsWith("cutting number");
+}
+
+/**
+ * Pure parser for native multi-wire saw machine log (`log.CSV`)
+ * Source of Truth: AGENTS22.md §3.1, §4 (rule 8), §8
+ */
+export function parseMachineLogCsv(
+  csvText: string,
+  options: {
+    operationId: number;
+    cuttingDate: string; // YYYY-MM-DD
+    bucketSeconds?: number; // default 60
+  }
+): MachineLogParseResult {
+  const opId = options.operationId;
+  const cuttingDate = options.cuttingDate;
+  const bucketSeconds = options.bucketSeconds ?? 60;
+
+  const parsed = Papa.parse<string[]>(csvText.replace(/^\uFEFF/, ""), {
+    header: false,
+    skipEmptyLines: false,
+  });
+
+  const grid = parsed.data;
+  const checks: ValidationCheck[] = [];
+
+  // Locate Block B ("Step,...") and Block C ("Time,...") header indices
+  let stepHeaderIdx = -1;
+  let telemHeaderIdx = -1;
+
+  for (let i = 0; i < grid.length; i++) {
+    const firstCell = cleanText(grid[i]?.[0])?.toLowerCase();
+    if (firstCell === "step" && stepHeaderIdx === -1) {
+      stepHeaderIdx = i;
+    } else if (
+      firstCell === "time" &&
+      stepHeaderIdx !== -1 &&
+      i > stepHeaderIdx &&
+      telemHeaderIdx === -1
+    ) {
+      telemHeaderIdx = i;
+      break;
+    }
+  }
+
+  if (stepHeaderIdx === -1) {
+    throw new Error("Invalid machine log: missing Block B 'Step' header row.");
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. Parse Block A — Header key-values (rows 0 .. stepHeaderIdx - 1)
+  // ---------------------------------------------------------------------------
+  const kvMap = new Map<string, string[]>();
+  let rowsRead = 0;
+  let rowsAccepted = 0;
+  let rowsRejected = 0;
+
+  for (let i = 0; i < stepHeaderIdx; i++) {
+    const row = grid[i] ?? [];
+    const key = cleanText(row[0]);
+    if (!key) continue;
+    rowsRead++;
+    rowsAccepted++;
+    const vals = row
+      .slice(1)
+      .map((c) => cleanText(c))
+      .filter((c): c is string => c !== null);
+    kvMap.set(key.toLowerCase(), vals);
+  }
+
+  const getSingleNum = (key: string): number | null => {
+    const vals = kvMap.get(key.toLowerCase());
+    if (!vals || vals.length === 0) return null;
+    return cleanNumber(vals[0]);
+  };
+
+  const getSingleText = (key: string): string | null => {
+    const vals = kvMap.get(key.toLowerCase());
+    if (!vals || vals.length === 0) return null;
+    return vals[0];
+  };
+
+  const cuttingNumber = getSingleText("cutting number");
+  const cuttingStartTime = cleanTime(getSingleText("cutting start time")) ?? "00:00:00";
+  const marbleLengthMm = getSingleNum("marble length");
+  const marbleWidthMm = getSingleNum("marble width");
+  const marbleHeightMm = getSingleNum("marble height");
+  const marbleHardness = getSingleNum("marble hardness");
+
+  // Time Need has 3 cells: e.g. ["21h", "28m", "0s"] -> 1288 minutes
+  const timeNeedCells = kvMap.get("time need") ?? [];
+  let plannedMinutes: number | null = null;
+  if (timeNeedCells.length > 0) {
+    let totalMin = 0;
+    for (const cell of timeNeedCells) {
+      const lower = cell.toLowerCase();
+      const val = cleanNumber(cell) ?? 0;
+      if (lower.endsWith("h")) totalMin += val * 60;
+      else if (lower.endsWith("m")) totalMin += val;
+      else if (lower.endsWith("s")) totalMin += val / 60;
+    }
+    plannedMinutes = Math.round(totalMin * 1000) / 1000;
+  }
+
+  const accTimeS = getSingleNum("acc time");
+  const jerkTimeS = getSingleNum("jerk time");
+  const extraCycle = cleanInteger(getSingleText("extra cycle"));
+  const maxSlices = cleanInteger(getSingleText("max slices"));
+  const plannedLineCostM = getSingleNum("line cost");
+  const plannedLineCostAvg = getSingleNum("line cost avg");
+  const webLengthM = getSingleNum("web length");
+  const startPosMm = getSingleNum("start position");
+  const endPosMm = getSingleNum("end position");
+  const lineLengthA1 = getSingleNum("line length a1");
+  const lineLengthA2 = getSingleNum("line length a2");
+  const lineLengthB1 = getSingleNum("line length b1") ?? 0;
+  const lineLengthB2 = getSingleNum("line length b2") ?? 0;
+
+  const plannedAreaM2 =
+    marbleLengthMm !== null && marbleWidthMm !== null && maxSlices !== null
+      ? Math.round((marbleLengthMm / 1000) * (marbleWidthMm / 1000) * maxSlices * 1000) /
+        1000
+      : null;
+
+  const header: MachineHeaderJob = {
+    cutting_number: cuttingNumber,
+    cutting_start_time: cuttingStartTime,
+    marble_length_mm: marbleLengthMm,
+    marble_width_mm: marbleWidthMm,
+    marble_height_mm: marbleHeightMm,
+    marble_hardness: marbleHardness,
+    planned_minutes: plannedMinutes,
+    acc_time_s: accTimeS,
+    jerk_time_s: jerkTimeS,
+    extra_cycle: extraCycle,
+    max_slices: maxSlices,
+    planned_line_cost_m: plannedLineCostM,
+    planned_line_cost_avg_m_m2: plannedLineCostAvg,
+    web_length_m: webLengthM,
+    start_pos_mm: startPosMm,
+    end_pos_mm: endPosMm,
+    line_length_a1_m: lineLengthA1,
+    line_length_a2_m: lineLengthA2,
+    line_length_b1_m: lineLengthB1,
+    line_length_b2_m: lineLengthB2,
+    planned_area_m2: plannedAreaM2,
+  };
+
+  // Check Cutting Number starting with 1970 (PLC clock not set -> Info)
+  if (cuttingNumber && cuttingNumber.startsWith("1970")) {
+    checks.push({
+      operation_id: opId,
+      severity: "Info",
+      field: "cutting_number",
+      value: cuttingNumber,
+      message: "Cutting Number starts with 1970 (PLC clock was not set).",
+    });
+  }
+
+  // Check planned wire > larger spool (Reversal needed -> Check)
+  const largerSpoolM = Math.max(lineLengthA1 ?? 0, lineLengthA2 ?? 0);
+  if (plannedLineCostM !== null && largerSpoolM > 0 && plannedLineCostM > largerSpoolM) {
+    checks.push({
+      operation_id: opId,
+      severity: "Check",
+      field: "planned_line_cost_m",
+      value: `${plannedLineCostM} m > spool ${largerSpoolM.toFixed(2)} m`,
+      message: `Planned wire cost (${plannedLineCostM} m) exceeds wire on larger spool (${largerSpoolM.toFixed(2)} m) — direction reversal / second pass required.`,
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. Parse Block B — Planned Step Table
+  // ---------------------------------------------------------------------------
+  const steps: MachineStepRow[] = [];
+  const stepEndIdx = telemHeaderIdx !== -1 ? telemHeaderIdx : grid.length;
+
+  for (let i = stepHeaderIdx + 1; i < stepEndIdx; i++) {
+    const row = grid[i] ?? [];
+    const stepNo = cleanInteger(row[0]);
+    if (stepNo === null || stepNo <= 0) continue;
+
+    rowsRead++;
+
+    const feedPos = cleanNumber(row[1]) ?? 0;
+    const feedVel = cleanNumber(row[2]) ?? 0;
+    const lineVel = cleanNumber(row[3]) ?? 0;
+    const forLen = cleanNumber(row[4]) ?? 0;
+    const backLen = cleanNumber(row[5]) ?? 0;
+    const tenA1 = cleanNumber(row[6]) ?? 0;
+    const tenA2 = cleanNumber(row[7]) ?? 0;
+    const tenB1 = cleanNumber(row[8]) ?? 0;
+    const tenB2 = cleanNumber(row[9]) ?? 0;
+    const swingAngle = cleanNumber(row[10]) ?? 0;
+    const swingVelo = cleanNumber(row[11]) ?? 0;
+    const timeCostMin = cleanNumber(row[12]) ?? 0;
+    const lineCostM = cleanNumber(row[13]) ?? 0;
+    const lineCostAvg = cleanNumber(row[14]) ?? 0;
+
+    // AGENTS22.md §3.1: "Unused slots are all-zero rows (e.g. steps 11-12) -> ignore."
+    if (
+      stepNo > 1 &&
+      feedPos === 0 &&
+      feedVel === 0 &&
+      lineVel === 0 &&
+      forLen === 0 &&
+      backLen === 0
+    ) {
+      rowsRejected++;
+      continue;
+    }
+
+    rowsAccepted++;
+    steps.push({
+      operation_id: opId,
+      step_no: stepNo,
+      feed_pos_mm: feedPos,
+      feed_vel_mm_min: feedVel,
+      line_vel_m_s: lineVel,
+      for_length_m: forLen,
+      back_length_m: backLen,
+      a1_tension_n: tenA1,
+      a2_tension_n: tenA2,
+      b1_tension_n: tenB1,
+      b2_tension_n: tenB2,
+      swing_angle_d: swingAngle,
+      swing_velo_d_min: swingVelo,
+      machine_cost_time_min: timeCostMin,
+      machine_cost_line_m: lineCostM,
+      machine_avg_line_m_min: lineCostAvg,
+    });
+  }
+
+  // Reconcile header planned time & line cost vs Σ steps (>0.5% -> Check)
+  const sumStepTime = steps.reduce((acc, s) => acc + s.machine_cost_time_min, 0);
+  const sumStepLine = steps.reduce((acc, s) => acc + s.machine_cost_line_m, 0);
+
+  if (plannedMinutes !== null && plannedMinutes > 0) {
+    const diffPct = Math.abs(sumStepTime - plannedMinutes) / plannedMinutes;
+    if (diffPct > 0.005) {
+      checks.push({
+        operation_id: opId,
+        severity: "Check",
+        field: "planned_minutes",
+        value: `Header ${plannedMinutes} min vs Σ Steps ${sumStepTime.toFixed(2)} min`,
+        message: "Header Time Need differs from sum of step times by > 0.5%.",
+      });
+    }
+  }
+
+  if (plannedLineCostM !== null && plannedLineCostM > 0) {
+    const diffPct = Math.abs(sumStepLine - plannedLineCostM) / plannedLineCostM;
+    if (diffPct > 0.005) {
+      checks.push({
+        operation_id: opId,
+        severity: "Check",
+        field: "planned_line_cost_m",
+        value: `Header ${plannedLineCostM} m vs Σ Steps ${sumStepLine.toFixed(2)} m`,
+        message: "Header Line Cost differs from sum of step line costs by > 0.5%.",
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Parse Block C — Telemetry (every 5 s, down-sampled to 60 s buckets)
+  // ---------------------------------------------------------------------------
+  let rawTelemetryRows = 0;
+  const telemetry: TelemetryBucketRow[] = [];
+  let firstTsStr = `${cuttingDate}T${cuttingStartTime}`;
+  let lastTsStr: string | null = null;
+
+  if (telemHeaderIdx !== -1) {
+    const rawHeaderCells = grid[telemHeaderIdx] ?? [];
+    const channelNames: string[] = [];
+    const seenNames = new Map<string, number>();
+
+    for (let c = 1; c < rawHeaderCells.length; c++) {
+      const baseName = cleanText(rawHeaderCells[c]);
+      if (!baseName) {
+        channelNames.push(`Channel_${c}`);
+        continue;
+      }
+      const count = (seenNames.get(baseName) ?? 0) + 1;
+      seenNames.set(baseName, count);
+      if (count > 1) {
+        const renamed = `${baseName} (${count})`;
+        channelNames.push(renamed);
+        checks.push({
+          operation_id: opId,
+          severity: "Check",
+          field: "telemetry_columns",
+          value: `${baseName} -> ${renamed}`,
+          message: `Duplicate telemetry column name "${baseName}" renamed to "${renamed}".`,
+        });
+      } else {
+        channelNames.push(baseName);
+      }
+    }
+
+    // Track raw samples for gap detection, clock wrap, and always-zero channels
+    interface RawSample {
+      epochSec: number;
+      isoTs: string;
+      values: Record<string, number>;
+    }
+    const rawSamples: RawSample[] = [];
+    const channelNonZero = new Set<string>();
+
+    let currentDayDate = cuttingDate;
+    let prevTimeOfDaySec: number | null = null;
+
+    for (let r = telemHeaderIdx + 1; r < grid.length; r++) {
+      const row = grid[r];
+      if (!row || row.length === 0) continue;
+
+      const timeStr = cleanTime(row[0]);
+      if (!timeStr) {
+        // Blank trailing rows (~12,635 rows in sample log.CSV) -> ignore
+        continue;
+      }
+
+      rowsRead++;
+      rowsAccepted++;
+      rawTelemetryRows++;
+
+      const [hh, mm, ss] = timeStr.split(":").map(Number);
+      const timeOfDaySec = hh * 3600 + mm * 60 + ss;
+
+      // Overnight clock wrap past midnight -> +1 day
+      if (prevTimeOfDaySec !== null && timeOfDaySec < prevTimeOfDaySec - 3600) {
+        currentDayDate = addDays(currentDayDate, 1);
+      }
+      prevTimeOfDaySec = timeOfDaySec;
+
+      const isoTs = `${currentDayDate}T${timeStr}`;
+      const epochSec = Math.floor(Date.parse(`${isoTs}Z`) / 1000);
+
+      const values: Record<string, number> = {};
+      for (let c = 0; c < channelNames.length; c++) {
+        const chName = channelNames[c];
+        const v = cleanNumber(row[c + 1]);
+        if (v !== null) {
+          values[chName] = v;
+          if (v !== 0) {
+            channelNonZero.add(chName);
+          }
+        }
+      }
+
+      rawSamples.push({ epochSec, isoTs, values });
+    }
+
+    if (rawSamples.length > 0) {
+      firstTsStr = rawSamples[0].isoTs;
+      lastTsStr = rawSamples[rawSamples.length - 1].isoTs;
+
+      // Detect telemetry gaps > 3x median interval
+      if (rawSamples.length >= 3) {
+        const diffs: number[] = [];
+        for (let i = 1; i < rawSamples.length; i++) {
+          diffs.push(rawSamples[i].epochSec - rawSamples[i - 1].epochSec);
+        }
+        const sortedDiffs = [...diffs].sort((a, b) => a - b);
+        const medianInterval = sortedDiffs[Math.floor(sortedDiffs.length / 2)] || 5;
+        const maxGap = Math.max(...diffs);
+        if (maxGap > medianInterval * 3) {
+          checks.push({
+            operation_id: opId,
+            severity: "Check",
+            field: "telemetry_gaps",
+            value: `Max gap ${maxGap}s (median ${medianInterval}s)`,
+            message: `Telemetry gap (${maxGap}s) exceeds 3× median interval (${medianInterval}s).`,
+          });
+        }
+      }
+
+      // Report always-zero channels -> Info
+      const alwaysZero = channelNames.filter((ch) => !channelNonZero.has(ch));
+      if (alwaysZero.length > 0) {
+        checks.push({
+          operation_id: opId,
+          severity: "Info",
+          field: "telemetry_zero_channels",
+          value: alwaysZero.join(", "),
+          message: `${alwaysZero.length} telemetry channels are always 0 (${alwaysZero.slice(0, 6).join(", ")}${alwaysZero.length > 6 ? "…" : ""}).`,
+        });
+      }
+
+      // Down-sample into `bucketSeconds` (60s) buckets by mean per bucket
+      const buckets = new Map<
+        number,
+        { sums: Record<string, number>; counts: Record<string, number> }
+      >();
+
+      for (const sample of rawSamples) {
+        const bucketEpoch =
+          Math.floor(sample.epochSec / bucketSeconds) * bucketSeconds;
+        let b = buckets.get(bucketEpoch);
+        if (!b) {
+          b = { sums: {}, counts: {} };
+          buckets.set(bucketEpoch, b);
+        }
+        for (const [k, v] of Object.entries(sample.values)) {
+          b.sums[k] = (b.sums[k] ?? 0) + v;
+          b.counts[k] = (b.counts[k] ?? 0) + 1;
+        }
+      }
+
+      const sortedBucketEpochs = Array.from(buckets.keys()).sort((a, b) => a - b);
+      for (const be of sortedBucketEpochs) {
+        const b = buckets.get(be)!;
+        const meanChannels: Record<string, number> = {};
+        for (const [k, sum] of Object.entries(b.sums)) {
+          const cnt = b.counts[k] || 1;
+          meanChannels[k] = Math.round((sum / cnt) * 10000) / 10000;
+        }
+        const bucketIso = new Date(be * 1000).toISOString().slice(0, 19);
+        telemetry.push({
+          operation_id: opId,
+          ts: bucketIso,
+          channels: meanChannels,
+        });
+      }
+    }
+  }
+
+  // Determine operation status:
+  // AGENTS22.md §4 Rule 8: "Log shorter than 95 % of planned time -> Info, operation status = running."
+  let status: "running" | "completed" = "completed";
+  let elapsedMinutes = 0;
+  if (lastTsStr) {
+    elapsedMinutes =
+      (Date.parse(`${lastTsStr}Z`) - Date.parse(`${firstTsStr}Z`)) / 60000;
+  }
+
+  if (plannedMinutes !== null && plannedMinutes > 0) {
+    if (elapsedMinutes < plannedMinutes * 0.95) {
+      status = "running";
+      checks.push({
+        operation_id: opId,
+        severity: "Info",
+        field: "status",
+        value: `Elapsed ${elapsedMinutes.toFixed(2)} min / Planned ${plannedMinutes} min`,
+        message: `Telemetry log duration (${elapsedMinutes.toFixed(1)} min) is shorter than 95% of planned time (${plannedMinutes} min); operation marked as running.`,
+      });
+    }
+  }
+
+  return {
+    kind: "machine_log",
+    operation_id: opId,
+    started_at: firstTsStr,
+    ended_at: status === "completed" ? lastTsStr : lastTsStr,
+    status,
+    rows_read: rowsRead,
+    rows_accepted: rowsAccepted,
+    rows_rejected: rowsRejected,
+    raw_telemetry_rows: rawTelemetryRows,
+    header,
+    steps,
+    telemetry,
+    checks,
+  };
+}
