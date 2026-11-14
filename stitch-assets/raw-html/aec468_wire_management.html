@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"surface":"#10131d","on-error":"#690005","surface-variant":"#31343f","surface-dim":"#10131d","on-primary":"#003640","secondary-fixed":"#acedff","on-primary-fixed-variant":"#004e5c","outline-variant":"#3d494c","surface-bright":"#363944","secondary":"#4cd7f6","inverse-surface":"#e0e2f0","error-container":"#93000a","on-tertiary-fixed-variant":"#005236","secondary-fixed-dim":"#4cd7f6","surface-container":"#1c1f29","surface-container-highest":"#31343f","primary-fixed":"#acedff","on-tertiary-fixed":"#002114","on-surface-variant":"#bcc9cd","tertiary-fixed":"#6ffbbe","on-secondary-fixed-variant":"#004e5c","surface-container-high":"#272a34","on-tertiary":"#003824","on-error-container":"#ffdad6","on-secondary":"#003640","primary-fixed-dim":"#4cd7f6","surface-tint":"#4cd7f6","on-background":"#e0e2f0","error":"#ffb4ab","tertiary":"#6ffbbe","outline":"#869397","inverse-primary":"#00687a","surface-container-low":"#181b25","tertiary-container":"#4edea3","background":"#10131d","on-tertiary-container":"#005f40","on-secondary-container":"#00424e","on-primary-fixed":"#001f26","on-primary-container":"#005b6b","secondary-container":"#03b5d3","on-secondary-fixed":"#001f26","inverse-on-surface":"#2d303b","surface-container-lowest":"#0b0e17","tertiary-fixed-dim":"#4edea3","on-surface":"#e0e2f0","primary-container":"#4cd7f6","primary":"#acedff"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"space-md":"0.75rem","space-xs":"0.25rem","gutter-lg":"1rem","margin-lg":"1.5rem","space-xl":"1.5rem","space-sm":"0.5rem","margin":"1rem","space-lg":"1rem","gutter":"0.75rem"},"fontFamily":{"data-metric":["JetBrains Mono"],"headline-sm":["Geist"],"headline-md":["Geist"],"display-lg-mobile":["Geist"],"label-md":["JetBrains Mono"],"data-display":["JetBrains Mono"],"body-sm":["Inter"],"body-md":["Inter"],"label-sm":["JetBrains Mono"],"body-lg":["Inter"],"headline-lg":["Geist"],"data-table":["JetBrains Mono"],"display-lg":["Geist"]},"fontSize":{"data-metric":["14px",{"lineHeight":"18px","fontWeight":"500"}],"headline-sm":["16px",{"lineHeight":"24px","fontWeight":"600"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"display-lg-mobile":["28px",{"lineHeight":"36px","letterSpacing":"-0.01em","fontWeight":"700"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"500"}],"data-display":["28px",{"lineHeight":"32px","letterSpacing":"-0.02em","fontWeight":"700"}],"body-sm":["12px",{"lineHeight":"16px","fontWeight":"400"}],"body-md":["13px",{"lineHeight":"18px","fontWeight":"400"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.08em","fontWeight":"600"}],"body-lg":["15px",{"lineHeight":"22px","fontWeight":"400"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"data-table":["12px",{"lineHeight":"16px","fontWeight":"400"}],"display-lg":["36px",{"lineHeight":"44px","letterSpacing":"-0.02em","fontWeight":"700"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-screen w-[224px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none"><div class="flex flex-col"><div class="h-14 px-space-md flex items-center gap-space-sm border-b border-outline-variant"><img alt="logo.png" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrD0bTb8vm6NqD700U6k-Gr0yOBaBHYvWzN-B03gADsKKvQ91uG2ce7XhacSmiwZS6NGi9IYeQoj8e5MAKUXgoyYrUmhxoUWzeaN0y3qBBaO3krWT6Ac3Xt5ZydVJxihuAVTZWGsrSIg_XwzOQJL7MqY9y8bnaULvMqpFngm1a8WyXe0X0GSjKKs1HOt7p6MTUUSZsXCoUR88KqcoRnruJoj0hLHuGX_oIpll1ApQmviSEHcH49ot915MDSK"/><div class="flex flex-col min-w-0"><div class="flex items-center gap-1.5"><span class="font-headline-sm text-headline-sm text-primary tracking-tight truncate leading-none">WireCut OS</span></div><span class="font-label-sm text-[10px] tracking-wider uppercase text-outline leading-tight truncate">MULTI-WIRE SAW ERP</span></div></div><div class="px-space-md py-1.5 bg-surface-container-lowest/60 border-b border-outline-variant/60 flex items-center justify-between"><div class="flex items-center gap-1.5 min-w-0"><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span><span class="font-label-sm text-[10px] uppercase text-on-surface-variant truncate">Plant 01 - Cairo Helwan</span></div><span class="material-symbols-outlined text-[14px] text-outline">swap_horiz</span></div></div><div class="flex-1 overflow-y-auto px-space-sm py-space-sm space-y-space-md"><div class="space-y-0.5"><div class="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">PRODUCTION</div><nav class="space-y-0.5" data-active-classes="bg-primary-container text-on-primary-container font-medium"><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="dashboard" href="#">Dashboard</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="operations-and-cut-tracking" href="#">Operations &amp; Cut Tracking</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="live-jobs" href="#">Live Jobs</a><a aria-current="page" class="flex items-center px-space-sm py-1.5 rounded transition-colors bg-primary-container text-on-primary-container font-medium" data-path="wire-management-and-diamond-wear" href="#">Wires &amp; Diamond Wear</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="stones-and-blocks" href="#">Stones &amp; Blocks</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="operators" href="#">Operators</a></nav></div><div class="space-y-0.5"><div class="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">ANALYTICS</div><nav class="space-y-0.5" data-active-classes="bg-primary-container text-on-primary-container font-medium"><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="machine-health-and-predictive-maintenance" href="#">Machine Health &amp; Predictive</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="energy" href="#">Energy</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="downtime" href="#">Downtime</a></nav></div><div class="space-y-0.5"><div class="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">DATA</div><nav class="space-y-0.5" data-active-classes="bg-primary-container text-on-primary-container font-medium"><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="upload-log-and-csv-etl-ingestor" href="#">Upload Log &amp; CSV ETL</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="import-history" href="#">Import History</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="data-quality" href="#">Data Quality</a></nav></div><div class="space-y-0.5"><div class="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">ERP</div><nav class="space-y-0.5" data-active-classes="bg-primary-container text-on-primary-container font-medium"><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="inventory" href="#">Inventory</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="maintenance" href="#">Maintenance</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="costing" href="#">Costing</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="orders-and-customers" href="#">Orders &amp; Customers</a></nav></div><div class="space-y-0.5"><div class="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">ADMIN</div><nav class="space-y-0.5" data-active-classes="bg-primary-container text-on-primary-container font-medium"><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="users-and-roles" href="#">Users &amp; Roles</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="settings" href="#">Settings</a></nav></div></div><div class="p-space-sm border-t border-outline-variant bg-surface-container-lowest/80 space-y-1.5"><div class="flex items-center justify-between px-1.5 py-1 rounded bg-tertiary-container/10 border border-tertiary/30"><div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span><span class="font-label-sm text-[10px] text-tertiary uppercase">MQTT ONLINE</span></div><span class="font-label-sm text-[10px] text-on-surface-variant font-data-metric">4 SAWS</span></div><div class="flex items-center justify-between px-1.5 font-label-sm text-[10px] text-outline"><span class="flex items-center gap-1"><span class="material-symbols-outlined text-[12px]">sync</span>SYNC OK</span><span class="font-data-metric text-on-surface-variant">99.8% (2.4 GB)</span></div></div></aside><div class="pl-[224px]"><header class="fixed top-0 left-[224px] right-0 h-14 bg-surface-container-low/90 backdrop-blur-md border-b border-outline-variant z-40 px-space-lg flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-md min-w-0"><div class="relative w-72 lg:w-96"><span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px]">search</span><input class="w-full h-8 pl-8 pr-12 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:outline-none focus:border-secondary transition-colors" placeholder="Search Operation ID, Wire Serial (e.g. BL60LF...), Stone..." type="text"/><kbd class="absolute right-2 top-1/2 -translate-y-1/2 font-data-metric text-[10px] text-outline bg-surface-container border border-outline-variant px-1 rounded">⌘K</kbd></div></div><div class="flex items-center gap-space-sm shrink-0"><div class="flex items-center gap-space-xs bg-surface-container-lowest border border-outline-variant rounded px-2 h-8 text-on-surface font-label-md text-label-md"><span class="material-symbols-outlined text-[15px] text-outline">calendar_today</span><span>Last 30 Days (Oct 1 - Oct 31)</span><span class="material-symbols-outlined text-[14px] text-outline">expand_more</span></div><div class="flex items-center gap-space-xs bg-surface-container-lowest border border-outline-variant rounded px-2 h-8 text-on-surface font-label-md text-label-md"><span class="material-symbols-outlined text-[15px] text-secondary">precision_manufacturing</span><span>All Multi-Wire Saws (Saw #01 - #06)</span><span class="material-symbols-outlined text-[14px] text-outline">expand_more</span></div><button class="h-8 px-space-sm bg-secondary text-on-secondary rounded font-label-sm text-label-sm uppercase tracking-wider flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"><span class="material-symbols-outlined text-[16px]">cloud_upload</span><span class="hidden xl:inline">IMPORT MACHINE LOG</span></button><button class="relative w-8 h-8 rounded bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">notifications</span><span class="absolute -top-1 -right-1 w-4 h-4 bg-error text-on-error rounded-full text-[9px] font-bold font-data-metric flex items-center justify-center animate-pulse">2</span></button><div class="h-6 w-px bg-outline-variant mx-space-xs"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="text-right hidden 2xl:block"><div class="font-headline-sm text-[12px] leading-tight text-on-surface">Ahmed Mostafa</div><div class="font-label-sm text-[10px] uppercase text-outline">Shift Supervisor / Plant Mgr</div></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="relative pt-14 bg-surface min-h-screen"><div class="flex flex-col w-full">
+<div class="p-space-lg space-y-space-md">
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-sm">
+<div class="bg-surface-container rounded p-space-md flex flex-col justify-between relative overflow-hidden group">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-secondary/5 rounded-full pointer-events-none group-hover:scale-110 transition-transform"></div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase text-outline">Active Wires Fleet</span>
+<span class="material-symbols-outlined text-[18px] text-secondary">cable</span>
+</div>
+<div class="my-space-xs flex items-baseline gap-2">
+<span class="font-data-display text-data-display text-on-surface">348</span>
+<span class="font-label-md text-label-md text-outline">WIRES</span>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm">
+<span class="text-on-surface-variant font-data-metric">6 Gang Sets Online</span>
+<span class="text-tertiary font-data-metric">100% DEPLOYED</span>
+</div>
+</div>
+<div class="bg-surface-container rounded p-space-md flex flex-col justify-between relative overflow-hidden group">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-tertiary/5 rounded-full pointer-events-none group-hover:scale-110 transition-transform"></div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase text-outline">Fleet Consumption Rate</span>
+<span class="material-symbols-outlined text-[18px] text-tertiary">speed</span>
+</div>
+<div class="my-space-xs flex items-baseline gap-2">
+<span class="font-data-display text-data-display text-on-surface">3.92</span>
+<span class="font-label-md text-label-md text-outline">m/m² sawn</span>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm">
+<span class="text-outline font-data-metric">Budget: 4.10 m/m²</span>
+<span class="text-tertiary font-data-metric bg-tertiary-container/10 px-1 rounded">-4.4% OPTIMAL</span>
+</div>
+</div>
+<div class="bg-surface-container rounded p-space-md flex flex-col justify-between relative overflow-hidden group">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-primary/5 rounded-full pointer-events-none group-hover:scale-110 transition-transform"></div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase text-outline">Wire Sawn Life Logged</span>
+<span class="material-symbols-outlined text-[18px] text-primary">analytics</span>
+</div>
+<div class="my-space-xs flex items-baseline gap-2">
+<span class="font-data-display text-data-display text-on-surface">148,920</span>
+<span class="font-label-md text-label-md text-outline">METERS</span>
+</div>
+<div class="space-y-1">
+<div class="w-full h-1 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-secondary rounded-full" style="width: 84.1%"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-outline">
+<span>Overall Fleet Duty</span>
+<span class="font-data-metric text-on-surface">84.1% Life</span>
+</div>
+</div>
+</div>
+<div class="bg-surface-container rounded p-space-md flex flex-col justify-between relative overflow-hidden group">
+<div class="absolute -right-6 -bottom-6 w-24 h-24 bg-secondary/5 rounded-full pointer-events-none group-hover:scale-110 transition-transform"></div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase text-outline">MTD Diamond Cost</span>
+<span class="material-symbols-outlined text-[18px] text-secondary">payments</span>
+</div>
+<div class="my-space-xs flex items-baseline gap-2">
+<span class="font-data-display text-data-display text-on-surface">$38,410</span>
+<span class="font-label-md text-label-md text-outline">USD</span>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm">
+<span class="text-outline font-data-metric">Unit Cost</span>
+<span class="font-data-metric text-secondary font-semibold">$11.91 / m² sawn</span>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
+<div class="lg:col-span-6 bg-surface-container rounded p-space-lg flex flex-col justify-between space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="space-y-0.5">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Bead Diameter &amp; Wear Analysis</h2>
+</div>
+<p class="font-body-sm text-body-sm text-outline">Multi-point laser caliper profile and metallurgical matrix degradation</p>
+</div>
+<span class="px-2 py-0.5 rounded font-label-sm text-label-sm text-secondary bg-secondary-container/20">LIVE CALIBRATION</span>
+</div>
+<div class="bg-surface-container-low p-space-md rounded space-y-space-sm">
+<div class="flex items-center justify-between font-label-sm text-label-sm text-outline">
+<span>WEAR DEGRADATION VECTOR</span>
+<span class="text-on-surface font-data-metric">CURRENT AVG: 6.40 mm</span>
+</div>
+<div class="relative py-2">
+<div class="h-3 w-full bg-surface-container-highest rounded-full overflow-hidden flex relative">
+<div class="h-full bg-error/30" style="width: 25%" title="Retirement Zone (&lt;5.80mm)"></div>
+<div class="h-full bg-secondary/30" style="width: 50%" title="Active Wear Zone (5.80mm - 7.00mm)"></div>
+<div class="h-full bg-tertiary/40" style="width: 25%" title="Nominal Initial (7.00mm - 7.30mm)"></div>
+</div>
+<div class="absolute top-0 bottom-0 w-0.5 bg-error shadow-sm" style="left: 25%"></div>
+<div class="absolute -top-1 w-3 h-5 bg-secondary rounded-sm shadow-md" style="left: calc(60% - 6px)" title="Current: 6.40mm"></div>
+</div>
+<div class="flex justify-between font-label-sm text-[10px] text-outline pt-1">
+<div class="text-left">
+<div class="text-error font-data-metric font-semibold">5.80 mm</div>
+<div class="uppercase">Retire Limit</div>
+</div>
+<div class="text-center">
+<div class="text-secondary font-data-metric font-semibold">6.40 mm</div>
+<div class="uppercase text-on-surface-variant">Active Mean (60%)</div>
+</div>
+<div class="text-right">
+<div class="text-tertiary font-data-metric font-semibold">7.30 mm</div>
+<div class="uppercase">Factory Nominal</div>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-3 gap-space-sm">
+<div class="bg-surface-container-lowest p-space-sm rounded">
+<div class="flex items-center justify-between font-label-sm text-[10px] text-outline mb-1">
+<span>GANG A</span>
+<span class="material-symbols-outlined text-[13px] text-tertiary">check_circle</span>
+</div>
+<div class="font-data-display text-[22px] leading-tight text-on-surface">6.52<span class="font-label-sm text-[10px] text-outline ml-1">mm</span></div>
+<span class="font-label-sm text-[10px] text-tertiary">DELTA: -0.78mm</span>
+</div>
+<div class="bg-surface-container-lowest p-space-sm rounded">
+<div class="flex items-center justify-between font-label-sm text-[10px] text-outline mb-1">
+<span>GANG B</span>
+<span class="material-symbols-outlined text-[13px] text-secondary">tune</span>
+</div>
+<div class="font-data-display text-[22px] leading-tight text-on-surface">6.38<span class="font-label-sm text-[10px] text-outline ml-1">mm</span></div>
+<span class="font-label-sm text-[10px] text-on-surface-variant">DELTA: -0.92mm</span>
+</div>
+<div class="bg-surface-container-lowest p-space-sm rounded">
+<div class="flex items-center justify-between font-label-sm text-[10px] text-outline mb-1">
+<span>GANG C</span>
+<span class="material-symbols-outlined text-[13px] text-secondary-container">warning</span>
+</div>
+<div class="font-data-display text-[22px] leading-tight text-on-surface">6.15<span class="font-label-sm text-[10px] text-outline ml-1">mm</span></div>
+<span class="font-label-sm text-[10px] text-error">DELTA: -1.15mm</span>
+</div>
+</div>
+<div class="bg-surface-container-low p-space-md rounded flex items-center justify-between gap-space-md">
+<div class="space-y-0.5 min-w-0">
+<div class="font-label-sm text-label-sm uppercase text-outline">DIAMOND GRIT MATRIX SPECIFICATION</div>
+<div class="font-headline-sm text-body-lg text-on-surface font-semibold truncate">Electroplated &amp; Sintered Cobalt-Bronze Matrix</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Grain: 40–50 US Mesh | Hot-Isostatic Pressed (HIP) Sintering</div>
+</div>
+<div class="shrink-0 flex gap-1">
+<span class="px-2 py-1 bg-surface-container text-on-surface font-label-sm text-[10px] rounded uppercase">Cobalt-Bronze</span>
+<span class="px-2 py-1 bg-surface-container text-secondary font-label-sm text-[10px] rounded uppercase">HIP 35 Conc</span>
+</div>
+</div>
+</div>
+<div class="lg:col-span-6 bg-surface-container rounded p-space-lg flex flex-col justify-between space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="space-y-0.5">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Wire Gang Set Status &amp; Spools</h2>
+</div>
+<p class="font-body-sm text-body-sm text-outline">Active production wire loops and real-time wear progression</p>
+</div>
+<button class="px-space-sm py-1 bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-sm text-label-sm uppercase rounded transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">inventory_2</span>
+<span>Spool Warehouse</span>
+</button>
+</div>
+<div class="space-y-space-sm flex-1 flex flex-col justify-center">
+<div class="bg-surface-container-low rounded p-space-sm space-y-1.5 hover:bg-surface-container-high transition-colors">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="font-data-table text-on-surface font-bold">BL60LF25121507CEB</span>
+<span class="px-1.5 py-0.2 bg-secondary-container/20 text-secondary rounded font-label-sm text-[10px]">SAW #01 DF2000</span>
+</div>
+<span class="font-data-metric text-on-surface text-body-sm font-semibold">74% Consumed</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-secondary rounded-full" style="width: 74%"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-[11px] text-outline">
+<span>60 wires × 21.5 m (Gang A)</span>
+<span class="font-data-metric text-on-surface-variant">13,200 m sawn · Est. 4,600 m left</span>
+</div>
+</div>
+<div class="bg-surface-container-low rounded p-space-sm space-y-1.5 hover:bg-surface-container-high transition-colors">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="font-data-table text-on-surface font-bold">GM72LF26010482B</span>
+<span class="px-1.5 py-0.2 bg-tertiary-container/20 text-tertiary rounded font-label-sm text-[10px]">SAW #03 GM72</span>
+</div>
+<span class="font-data-metric text-tertiary text-body-sm font-semibold">48% Consumed</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-tertiary rounded-full" style="width: 48%"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-[11px] text-outline">
+<span>72 wires × 24.0 m (Gang B)</span>
+<span class="font-data-metric text-on-surface-variant">9,410 m sawn · Est. 10,200 m left</span>
+</div>
+</div>
+<div class="bg-surface-container-low rounded p-space-sm space-y-1.5 hover:bg-surface-container-high transition-colors">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="font-data-table text-on-surface font-bold">BM36LF19077221C</span>
+<span class="px-1.5 py-0.2 bg-error-container/20 text-error rounded font-label-sm text-[10px]">SAW #05 BRETON</span>
+</div>
+<span class="font-data-metric text-error text-body-sm font-semibold">96% Retiring Soon</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-error rounded-full animate-pulse" style="width: 96%"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-[11px] text-outline">
+<span>36 wires × 19.8 m (Gang C)</span>
+<span class="font-data-metric text-error">18,740 m sawn · &lt; 500 m left</span>
+</div>
+</div>
+</div>
+<div class="pt-space-xs flex items-center justify-between text-body-sm">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-secondary">swap_calls</span>
+<span class="font-label-sm text-label-sm">Next scheduled Gang Replacement:</span>
+<span class="font-data-metric text-on-surface font-semibold">Saw #05 (est. 18h)</span>
+</div>
+<button class="text-secondary font-label-sm text-label-sm uppercase hover:underline flex items-center gap-0.5">
+            Stage Spools <span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+<div class="bg-surface-container rounded overflow-hidden">
+<div class="p-space-md bg-surface-container-low flex flex-col md:flex-row md:items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface">Diamond Wire Batches &amp; Loop Sets Master Registry</span>
+<span class="px-2 py-0.5 rounded font-label-sm text-[10px] bg-surface-container-highest text-on-surface-variant font-data-metric">8 BATCHES LOGGED</span>
+</div>
+<div class="flex items-center gap-space-sm flex-wrap">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-[15px] text-outline">filter_list</span>
+<select class="bg-surface-container-lowest text-on-surface font-body-sm text-body-sm pl-7 pr-8 py-1 rounded appearance-none focus:outline-none focus:bg-surface-container-high transition-colors cursor-pointer" id="statusFilter">
+<option value="ALL">All Statuses</option>
+<option value="IN_SERVICE">In Service</option>
+<option value="INSPECTION">Inspection Needed</option>
+<option value="IN_STORAGE">In Storage</option>
+<option value="RETIRED">Retired</option>
+</select>
+<span class="material-symbols-outlined absolute right-1.5 top-1/2 -translate-y-1/2 text-[14px] text-outline pointer-events-none">expand_more</span>
+</div>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-[15px] text-outline">search</span>
+<input class="bg-surface-container-lowest text-on-surface font-body-sm text-body-sm pl-7 pr-3 py-1 rounded placeholder:text-outline focus:outline-none focus:bg-surface-container-high transition-colors w-52" id="batchSearch" placeholder="Filter batch serial or spec..." type="text"/>
+</div>
+<button class="bg-secondary text-on-secondary px-space-sm py-1 rounded font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1 hover:bg-secondary-fixed transition-colors">
+<span class="material-symbols-outlined text-[15px]">add</span>
+<span>Register Batch</span>
+</button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left font-data-table text-data-table border-collapse" id="wireRegistryTable">
+<thead>
+<tr class="bg-surface-container-low text-outline uppercase font-label-sm text-[11px] tracking-wider select-none">
+<th class="py-2.5 px-3">Batch Serial</th>
+<th class="py-2.5 px-3">Manufacturer</th>
+<th class="py-2.5 px-3">Bead Specification</th>
+<th class="py-2.5 px-3">Assigned Saw</th>
+<th class="py-2.5 px-3 text-right">Length (m)</th>
+<th class="py-2.5 px-3 text-right">Area Cut (m²)</th>
+<th class="py-2.5 px-3 text-right">Linear Wear</th>
+<th class="py-2.5 px-3 text-right">Caliber Dia.</th>
+<th class="py-2.5 px-3 text-center">Welds</th>
+<th class="py-2.5 px-3 text-center">Status</th>
+<th class="py-2.5 px-3 text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-high/40">
+<tr class="hover:bg-surface-container-high/60 transition-colors" data-status="IN_SERVICE">
+<td class="py-2.5 px-3">
+<div class="font-bold text-secondary font-data-table">BL60LF25121507CEB</div>
+<div class="text-[10px] text-outline font-label-sm">Spool #109 · Set 01-A</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface">Diamant Boart</td>
+<td class="py-2.5 px-3">
+<div class="text-on-surface font-medium">7.3mm · 36 b/m</div>
+<div class="text-[10px] text-outline">Conc 35 · Sintered Co-Br</div>
+</td>
+<td class="py-2.5 px-3">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">Saw #01 (DF2000)</span>
+</td>
+<td class="py-2.5 px-3 text-right text-on-surface">1,290</td>
+<td class="py-2.5 px-3 text-right text-on-surface">3,367.3</td>
+<td class="py-2.5 px-3 text-right font-semibold text-tertiary">3.83 m/m²</td>
+<td class="py-2.5 px-3 text-right font-bold text-on-surface">6.52 mm</td>
+<td class="py-2.5 px-3 text-center">
+<span class="text-on-surface-variant">0</span>
+</td>
+<td class="py-2.5 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-[10px] bg-tertiary/10 text-tertiary">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span> IN SERVICE
+                </span>
+</td>
+<td class="py-2.5 px-3 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-secondary rounded transition-colors" title="Calibrate Laser Caliper">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+</button>
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-on-surface rounded transition-colors" title="Log Wear Reading">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+</button>
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-on-surface rounded transition-colors" title="Options">
+<span class="material-symbols-outlined text-[16px]">more_vert</span>
+</button>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/60 transition-colors" data-status="IN_SERVICE">
+<td class="py-2.5 px-3">
+<div class="font-bold text-secondary font-data-table">GM72LF26010482B</div>
+<div class="text-[10px] text-outline font-label-sm">Spool #088 · Set 03-B</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface">Tyrolit</td>
+<td class="py-2.5 px-3">
+<div class="text-on-surface font-medium">7.3mm · 38 b/m</div>
+<div class="text-[10px] text-outline">Conc 38 · Electroplated</div>
+</td>
+<td class="py-2.5 px-3">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">Saw #03 (GM72)</span>
+</td>
+<td class="py-2.5 px-3 text-right text-on-surface">1,728</td>
+<td class="py-2.5 px-3 text-right text-on-surface">2,412.8</td>
+<td class="py-2.5 px-3 text-right font-semibold text-secondary">3.90 m/m²</td>
+<td class="py-2.5 px-3 text-right font-bold text-on-surface">6.38 mm</td>
+<td class="py-2.5 px-3 text-center">
+<span class="text-on-surface-variant">1</span>
+</td>
+<td class="py-2.5 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-[10px] bg-tertiary/10 text-tertiary">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span> IN SERVICE
+                </span>
+</td>
+<td class="py-2.5 px-3 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-secondary rounded transition-colors" title="Calibrate Laser Caliper">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+</button>
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-on-surface rounded transition-colors" title="Log Wear Reading">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+</button>
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-on-surface rounded transition-colors" title="Options">
+<span class="material-symbols-outlined text-[16px]">more_vert</span>
+</button>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/60 transition-colors" data-status="INSPECTION">
+<td class="py-2.5 px-3">
+<div class="font-bold text-secondary font-data-table">BM36LF19077221C</div>
+<div class="text-[10px] text-outline font-label-sm">Spool #073 · Set 05-A</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface">Breton Diamond</td>
+<td class="py-2.5 px-3">
+<div class="text-on-surface font-medium">7.3mm · 36 b/m</div>
+<div class="text-[10px] text-outline">Conc 32 · Sintered</div>
+</td>
+<td class="py-2.5 px-3">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">Saw #05 (Breton)</span>
+</td>
+<td class="py-2.5 px-3 text-right text-on-surface">712</td>
+<td class="py-2.5 px-3 text-right text-on-surface">4,570.7</td>
+<td class="py-2.5 px-3 text-right font-semibold text-error">4.10 m/m²</td>
+<td class="py-2.5 px-3 text-right font-bold text-error">5.88 mm</td>
+<td class="py-2.5 px-3 text-center">
+<span class="text-error font-bold">3</span>
+</td>
+<td class="py-2.5 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-[10px] bg-error/15 text-error">
+<span class="w-1.5 h-1.5 rounded-full bg-error animate-ping"></span> INSPECT REPAIR
+                </span>
+</td>
+<td class="py-2.5 px-3 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-secondary rounded transition-colors" title="Calibrate Laser Caliper">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+</button>
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-on-surface rounded transition-colors" title="Log Wear Reading">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+</button>
+<button class="p-1 hover:bg-error-container text-error rounded transition-colors" title="Retire Batch Immediately">
+<span class="material-symbols-outlined text-[16px]">cancel</span>
+</button>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/60 transition-colors" data-status="IN_SERVICE">
+<td class="py-2.5 px-3">
+<div class="font-bold text-secondary font-data-table">BL48LF22081190K</div>
+<div class="text-[10px] text-outline font-label-sm">Spool #112 · Set 02-C</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface">Bidese</td>
+<td class="py-2.5 px-3">
+<div class="text-on-surface font-medium">6.3mm · 40 b/m</div>
+<div class="text-[10px] text-outline">Conc 40 · Thin Kerf</div>
+</td>
+<td class="py-2.5 px-3">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px]">Saw #02 (DF1600)</span>
+</td>
+<td class="py-2.5 px-3 text-right text-on-surface">1,032</td>
+<td class="py-2.5 px-3 text-right text-on-surface">1,890.2</td>
+<td class="py-2.5 px-3 text-right font-semibold text-tertiary">3.65 m/m²</td>
+<td class="py-2.5 px-3 text-right font-bold text-on-surface">6.15 mm</td>
+<td class="py-2.5 px-3 text-center">
+<span class="text-on-surface-variant">0</span>
+</td>
+<td class="py-2.5 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-[10px] bg-tertiary/10 text-tertiary">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span> IN SERVICE
+                </span>
+</td>
+<td class="py-2.5 px-3 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-secondary rounded transition-colors" title="Calibrate Laser Caliper">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+</button>
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-on-surface rounded transition-colors" title="Log Wear Reading">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+</button>
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-on-surface rounded transition-colors" title="Options">
+<span class="material-symbols-outlined text-[16px]">more_vert</span>
+</button>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/60 transition-colors" data-status="IN_STORAGE">
+<td class="py-2.5 px-3">
+<div class="font-bold text-on-surface-variant font-data-table">BL70LF19011923ERR</div>
+<div class="text-[10px] text-outline font-label-sm">Spool #140 · Standby Rack 4</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface">Dellas Diamond</td>
+<td class="py-2.5 px-3">
+<div class="text-on-surface font-medium">7.3mm · 36 b/m</div>
+<div class="text-[10px] text-outline">Conc 36 · Fast Cut Hybrid</div>
+</td>
+<td class="py-2.5 px-3">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-outline font-label-sm text-[10px]">Unassigned (Storage)</span>
+</td>
+<td class="py-2.5 px-3 text-right text-on-surface">1,505</td>
+<td class="py-2.5 px-3 text-right text-outline">0.0</td>
+<td class="py-2.5 px-3 text-right text-outline font-data-metric">—</td>
+<td class="py-2.5 px-3 text-right font-bold text-tertiary">7.30 mm</td>
+<td class="py-2.5 px-3 text-center">
+<span class="text-outline">0</span>
+</td>
+<td class="py-2.5 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-[10px] bg-outline/10 text-outline">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span> IN STORAGE
+                </span>
+</td>
+<td class="py-2.5 px-3 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="px-2 py-0.5 bg-secondary text-on-secondary rounded font-label-sm text-[10px] uppercase font-semibold" title="Mount to Machine">
+                    Mount Loop
+                  </button>
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-on-surface rounded transition-colors" title="Options">
+<span class="material-symbols-outlined text-[16px]">more_vert</span>
+</button>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/60 transition-colors" data-status="RETIRED">
+<td class="py-2.5 px-3 opacity-60">
+<div class="font-bold text-on-surface font-data-table">BL60LF24090114OLD</div>
+<div class="text-[10px] text-outline font-label-sm">Spool #052 · Decommissioned</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface opacity-60">Diamant Boart</td>
+<td class="py-2.5 px-3 opacity-60">
+<div class="text-on-surface font-medium">7.3mm · 36 b/m</div>
+<div class="text-[10px] text-outline">Exhausted Matrix Core</div>
+</td>
+<td class="py-2.5 px-3 opacity-60">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-outline font-label-sm text-[10px]">Previously Saw #01</span>
+</td>
+<td class="py-2.5 px-3 text-right opacity-60">1,290</td>
+<td class="py-2.5 px-3 text-right opacity-60">5,140.0</td>
+<td class="py-2.5 px-3 text-right opacity-60 font-data-metric">4.02 m/m²</td>
+<td class="py-2.5 px-3 text-right font-bold text-outline opacity-60">5.74 mm</td>
+<td class="py-2.5 px-3 text-center opacity-60">
+<span>4</span>
+</td>
+<td class="py-2.5 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label-sm text-[10px] bg-surface-variant text-outline">
+                  RETIRED
+                </span>
+</td>
+<td class="py-2.5 px-3 text-right opacity-60">
+<button class="p-1 hover:bg-surface-container-highest text-outline hover:text-on-surface rounded transition-colors" title="Archived Analytics">
+<span class="material-symbols-outlined text-[16px]">visibility</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="p-space-sm bg-surface-container-low flex items-center justify-between text-body-sm font-label-sm text-[11px] text-outline">
+<div>Showing 6 of 8 registered sets in active plant inventory</div>
+<div class="flex items-center gap-2">
+<button class="px-2 py-1 bg-surface-container rounded hover:bg-surface-container-high transition-colors">Previous</button>
+<span class="font-data-metric text-on-surface">Page 1 / 2</span>
+<button class="px-2 py-1 bg-surface-container rounded hover:bg-surface-container-high transition-colors">Next</button>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-lowest rounded px-space-md py-2 flex flex-col md:flex-row items-center justify-between gap-space-sm font-label-sm text-label-sm">
+<div class="flex items-center gap-2">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-tertiary"></span>
+</span>
+<span class="text-tertiary font-bold tracking-wide">AUTOMATED WIRE INGESTION &amp; TENSILE CALIBRATOR ACTIVE</span>
+<span class="text-outline">|</span>
+<span class="text-on-surface-variant font-data-metric">RS-485 BUS 02: SYNCED (10 Hz)</span>
+</div>
+<div class="flex items-center gap-space-md text-outline">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-secondary">compress</span>
+<span>Hydraulic Tension: <strong class="text-on-surface font-data-metric">2,100 daN (Nominal)</strong></span>
+</div>
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-secondary">water_drop</span>
+<span>Coolant Flow: <strong class="text-on-surface font-data-metric">142 L/min</strong></span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function() {
+    const searchInput = document.getElementById('batchSearch');
+    const statusSelect = document.getElementById('statusFilter');
+    const tableBody = document.querySelector('#wireRegistryTable tbody');
+    if (!searchInput || !statusSelect || !tableBody) return;
+
+    function filterTable() {
+      const query = searchInput.value.toLowerCase().trim();
+      const statusFilter = statusSelect.value;
+      const rows = tableBody.querySelectorAll('tr');
+
+      rows.forEach(row => {
+        const text = row.innerText.toLowerCase();
+        const rowStatus = row.getAttribute('data-status');
+        const matchesQuery = query === '' || text.includes(query);
+        const matchesStatus = statusFilter === 'ALL' || rowStatus === statusFilter;
+
+        if (matchesQuery && matchesStatus) {
+          row.style.display = '';
+        } else {
+          row.style.display = 'none';
+        }
+      });
+    }
+
+    searchInput.addEventListener('input', filterTable);
+    statusSelect.addEventListener('change', filterTable);
+  })();
+</script></main></div></body></html>

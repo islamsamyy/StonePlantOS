@@ -1,0 +1,84 @@
+{
+  "projectId": "12223356030547633808",
+  "projectName": "WireCut OS",
+  "screens": [
+    {
+      "id": "f0721e168bdb4e18ac359e0fc80ac3ef",
+      "name": "f0721e_upload_ingestor",
+      "title": "WireCut OS - Upload Log & CSV ETL Ingestor",
+      "width": 2560,
+      "height": 4034,
+      "deviceType": "DESKTOP",
+      "screenType": "DESIGN",
+      "htmlPath": "stitch-assets/raw-html/f0721e_upload_ingestor.html",
+      "screenshotPath": "public/stitch/screenshots/f0721e168bdb4e18ac359e0fc80ac3ef.png",
+      "htmlSize": 52081,
+      "imageSize": 1017283
+    },
+    {
+      "id": "c285f87d7aff46aabd93547175640b28",
+      "name": "c285f8_operations_tracking",
+      "title": "WireCut OS - Operations & Cut Tracking",
+      "width": 2560,
+      "height": 2494,
+      "deviceType": "DESKTOP",
+      "screenType": "DESIGN",
+      "htmlPath": "stitch-assets/raw-html/c285f8_operations_tracking.html",
+      "screenshotPath": "public/stitch/screenshots/c285f87d7aff46aabd93547175640b28.png",
+      "htmlSize": 59955,
+      "imageSize": 760958
+    },
+    {
+      "id": "ffdbc38d3a544bc6972fcccd0f8d2100",
+      "name": "ffdbc3_production_dashboard",
+      "title": "WireCut OS - Operations & Multi-Wire Production Dashboard",
+      "width": 2560,
+      "height": 3746,
+      "deviceType": "DESKTOP",
+      "screenType": "DESIGN",
+      "htmlPath": "stitch-assets/raw-html/ffdbc3_production_dashboard.html",
+      "screenshotPath": "public/stitch/screenshots/ffdbc38d3a544bc6972fcccd0f8d2100.png",
+      "htmlSize": 65496,
+      "imageSize": 971035
+    },
+    {
+      "id": "aec4682b481140f38b9e5086c8714335",
+      "name": "aec468_wire_management",
+      "title": "WireCut OS - Wire Management & Diamond Wear",
+      "width": 2560,
+      "height": 2638,
+      "deviceType": "DESKTOP",
+      "screenType": "DESIGN",
+      "htmlPath": "stitch-assets/raw-html/aec468_wire_management.html",
+      "screenshotPath": "public/stitch/screenshots/aec4682b481140f38b9e5086c8714335.png",
+      "htmlSize": 45297,
+      "imageSize": 768210
+    },
+    {
+      "id": "456fffa65a1a44dd9ec964328580c824",
+      "name": "456fff_machine_health",
+      "title": "WireCut OS - Machine Health & Predictive Maintenance",
+      "width": 2560,
+      "height": 4202,
+      "deviceType": "DESKTOP",
+      "screenType": "DESIGN",
+      "htmlPath": "stitch-assets/raw-html/456fff_machine_health.html",
+      "screenshotPath": "public/stitch/screenshots/456fffa65a1a44dd9ec964328580c824.png",
+      "htmlSize": 60000,
+      "imageSize": 1201056
+    },
+    {
+      "id": "37e0cb72351945999556696b5f600f60",
+      "name": "37e0cb_energy_analytics",
+      "title": "WireCut OS - Energy & Power Analytics",
+      "width": 2560,
+      "height": 4392,
+      "deviceType": "DESKTOP",
+      "screenType": "DESIGN",
+      "htmlPath": "stitch-assets/raw-html/37e0cb_energy_analytics.html",
+      "screenshotPath": "public/stitch/screenshots/37e0cb72351945999556696b5f600f60.png",
+      "htmlSize": 61663,
+      "imageSize": 1194035
+    }
+  ]
+}

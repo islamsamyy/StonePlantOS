@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"surface":"#10131d","on-error":"#690005","surface-variant":"#31343f","surface-dim":"#10131d","on-primary":"#003640","secondary-fixed":"#acedff","on-primary-fixed-variant":"#004e5c","outline-variant":"#3d494c","surface-bright":"#363944","secondary":"#4cd7f6","inverse-surface":"#e0e2f0","error-container":"#93000a","on-tertiary-fixed-variant":"#005236","secondary-fixed-dim":"#4cd7f6","surface-container":"#1c1f29","surface-container-highest":"#31343f","primary-fixed":"#acedff","on-tertiary-fixed":"#002114","on-surface-variant":"#bcc9cd","tertiary-fixed":"#6ffbbe","on-secondary-fixed-variant":"#004e5c","surface-container-high":"#272a34","on-tertiary":"#003824","on-error-container":"#ffdad6","on-secondary":"#003640","primary-fixed-dim":"#4cd7f6","surface-tint":"#4cd7f6","on-background":"#e0e2f0","error":"#ffb4ab","tertiary":"#6ffbbe","outline":"#869397","inverse-primary":"#00687a","surface-container-low":"#181b25","tertiary-container":"#4edea3","background":"#10131d","on-tertiary-container":"#005f40","on-secondary-container":"#00424e","on-primary-fixed":"#001f26","on-primary-container":"#005b6b","secondary-container":"#03b5d3","on-secondary-fixed":"#001f26","inverse-on-surface":"#2d303b","surface-container-lowest":"#0b0e17","tertiary-fixed-dim":"#4edea3","on-surface":"#e0e2f0","primary-container":"#4cd7f6","primary":"#acedff"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"space-md":"0.75rem","space-xs":"0.25rem","gutter-lg":"1rem","margin-lg":"1.5rem","space-xl":"1.5rem","space-sm":"0.5rem","margin":"1rem","space-lg":"1rem","gutter":"0.75rem"},"fontFamily":{"data-metric":["JetBrains Mono"],"headline-sm":["Geist"],"headline-md":["Geist"],"display-lg-mobile":["Geist"],"label-md":["JetBrains Mono"],"data-display":["JetBrains Mono"],"body-sm":["Inter"],"body-md":["Inter"],"label-sm":["JetBrains Mono"],"body-lg":["Inter"],"headline-lg":["Geist"],"data-table":["JetBrains Mono"],"display-lg":["Geist"]},"fontSize":{"data-metric":["14px",{"lineHeight":"18px","fontWeight":"500"}],"headline-sm":["16px",{"lineHeight":"24px","fontWeight":"600"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"display-lg-mobile":["28px",{"lineHeight":"36px","letterSpacing":"-0.01em","fontWeight":"700"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"500"}],"data-display":["28px",{"lineHeight":"32px","letterSpacing":"-0.02em","fontWeight":"700"}],"body-sm":["12px",{"lineHeight":"16px","fontWeight":"400"}],"body-md":["13px",{"lineHeight":"18px","fontWeight":"400"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.08em","fontWeight":"600"}],"body-lg":["15px",{"lineHeight":"22px","fontWeight":"400"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"data-table":["12px",{"lineHeight":"16px","fontWeight":"400"}],"display-lg":["36px",{"lineHeight":"44px","letterSpacing":"-0.02em","fontWeight":"700"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-screen w-[224px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none"><div class="flex flex-col"><div class="h-14 px-space-md flex items-center gap-space-sm border-b border-outline-variant"><img alt="logo.png" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrD0bTb8vm6NqD700U6k-Gr0yOBaBHYvWzN-B03gADsKKvQ91uG2ce7XhacSmiwZS6NGi9IYeQoj8e5MAKUXgoyYrUmhxoUWzeaN0y3qBBaO3krWT6Ac3Xt5ZydVJxihuAVTZWGsrSIg_XwzOQJL7MqY9y8bnaULvMqpFngm1a8WyXe0X0GSjKKs1HOt7p6MTUUSZsXCoUR88KqcoRnruJoj0hLHuGX_oIpll1ApQmviSEHcH49ot915MDSK"/><div class="flex flex-col min-w-0"><div class="flex items-center gap-1.5"><span class="font-headline-sm text-headline-sm text-primary tracking-tight truncate leading-none">WireCut OS</span></div><span class="font-label-sm text-[10px] tracking-wider uppercase text-outline leading-tight truncate">MULTI-WIRE SAW ERP</span></div></div><div class="px-space-md py-1.5 bg-surface-container-lowest/60 border-b border-outline-variant/60 flex items-center justify-between"><div class="flex items-center gap-1.5 min-w-0"><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span><span class="font-label-sm text-[10px] uppercase text-on-surface-variant truncate">Plant 01 - Cairo Helwan</span></div><span class="material-symbols-outlined text-[14px] text-outline">swap_horiz</span></div></div><div class="flex-1 overflow-y-auto px-space-sm py-space-sm space-y-space-md"><div class="space-y-0.5"><div class="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">PRODUCTION</div><nav class="space-y-0.5" data-active-classes="bg-primary-container text-on-primary-container font-medium"><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="dashboard" href="#">Dashboard</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="operations-and-cut-tracking" href="#">Operations &amp; Cut Tracking</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="live-jobs" href="#">Live Jobs</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="wire-management-and-diamond-wear" href="#">Wires &amp; Diamond Wear</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="stones-and-blocks" href="#">Stones &amp; Blocks</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="operators" href="#">Operators</a></nav></div><div class="space-y-0.5"><div class="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">ANALYTICS</div><nav class="space-y-0.5" data-active-classes="bg-primary-container text-on-primary-container font-medium"><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="machine-health-and-predictive-maintenance" href="#">Machine Health &amp; Predictive</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="energy" href="#">Energy</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="downtime" href="#">Downtime</a></nav></div><div class="space-y-0.5"><div class="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">DATA</div><nav class="space-y-0.5" data-active-classes="bg-primary-container text-on-primary-container font-medium"><a aria-current="page" class="flex items-center px-space-sm py-1.5 rounded transition-colors bg-primary-container text-on-primary-container font-medium" data-path="upload-log-and-csv-etl-ingestor" href="#">Upload Log &amp; CSV ETL</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="import-history" href="#">Import History</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="data-quality" href="#">Data Quality</a></nav></div><div class="space-y-0.5"><div class="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">ERP</div><nav class="space-y-0.5" data-active-classes="bg-primary-container text-on-primary-container font-medium"><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="inventory" href="#">Inventory</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="maintenance" href="#">Maintenance</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="costing" href="#">Costing</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="orders-and-customers" href="#">Orders &amp; Customers</a></nav></div><div class="space-y-0.5"><div class="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">ADMIN</div><nav class="space-y-0.5" data-active-classes="bg-primary-container text-on-primary-container font-medium"><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="users-and-roles" href="#">Users &amp; Roles</a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-body-sm text-body-sm" data-path="settings" href="#">Settings</a></nav></div></div><div class="p-space-sm border-t border-outline-variant bg-surface-container-lowest/80 space-y-1.5"><div class="flex items-center justify-between px-1.5 py-1 rounded bg-tertiary-container/10 border border-tertiary/30"><div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span><span class="font-label-sm text-[10px] text-tertiary uppercase">MQTT ONLINE</span></div><span class="font-label-sm text-[10px] text-on-surface-variant font-data-metric">4 SAWS</span></div><div class="flex items-center justify-between px-1.5 font-label-sm text-[10px] text-outline"><span class="flex items-center gap-1"><span class="material-symbols-outlined text-[12px]">sync</span>SYNC OK</span><span class="font-data-metric text-on-surface-variant">99.8% (2.4 GB)</span></div></div></aside><div class="pl-[224px]"><header class="fixed top-0 left-[224px] right-0 h-14 bg-surface-container-low/90 backdrop-blur-md border-b border-outline-variant z-40 px-space-lg flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-md min-w-0"><div class="relative w-72 lg:w-96"><span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px]">search</span><input class="w-full h-8 pl-8 pr-12 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:outline-none focus:border-secondary transition-colors" placeholder="Search Operation ID, Wire Serial (e.g. BL60LF...), Stone..." type="text"/><kbd class="absolute right-2 top-1/2 -translate-y-1/2 font-data-metric text-[10px] text-outline bg-surface-container border border-outline-variant px-1 rounded">⌘K</kbd></div></div><div class="flex items-center gap-space-sm shrink-0"><div class="flex items-center gap-space-xs bg-surface-container-lowest border border-outline-variant rounded px-2 h-8 text-on-surface font-label-md text-label-md"><span class="material-symbols-outlined text-[15px] text-outline">calendar_today</span><span>Last 30 Days (Oct 1 - Oct 31)</span><span class="material-symbols-outlined text-[14px] text-outline">expand_more</span></div><div class="flex items-center gap-space-xs bg-surface-container-lowest border border-outline-variant rounded px-2 h-8 text-on-surface font-label-md text-label-md"><span class="material-symbols-outlined text-[15px] text-secondary">precision_manufacturing</span><span>All Multi-Wire Saws (Saw #01 - #06)</span><span class="material-symbols-outlined text-[14px] text-outline">expand_more</span></div><button class="h-8 px-space-sm bg-secondary text-on-secondary rounded font-label-sm text-label-sm uppercase tracking-wider flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"><span class="material-symbols-outlined text-[16px]">cloud_upload</span><span class="hidden xl:inline">IMPORT MACHINE LOG</span></button><button class="relative w-8 h-8 rounded bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">notifications</span><span class="absolute -top-1 -right-1 w-4 h-4 bg-error text-on-error rounded-full text-[9px] font-bold font-data-metric flex items-center justify-center animate-pulse">2</span></button><div class="h-6 w-px bg-outline-variant mx-space-xs"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="text-right hidden 2xl:block"><div class="font-headline-sm text-[12px] leading-tight text-on-surface">Ahmed Mostafa</div><div class="font-label-sm text-[10px] uppercase text-outline">Shift Supervisor / Plant Mgr</div></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="relative pt-14 bg-surface min-h-screen"><div class="flex flex-col w-full">
+<div class="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
+<!-- Top Action Breadcrumb & Pipeline Bar -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
+<span class="material-symbols-outlined text-[24px]">terminal</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="font-headline-md text-headline-md text-on-surface tracking-tight">ETL Pipeline &amp; Log Staging</span>
+<span class="px-2 py-0.5 rounded-full bg-tertiary/10 text-tertiary font-label-sm text-label-sm tracking-wider uppercase flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>
+              ENGINE ONLINE v4.2.8
+            </span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm tracking-wide">
+              HEAVY SLAB TELEMETRY CLUSTER
+            </span>
+</div>
+<p class="font-body-sm text-body-sm text-outline mt-0.5">Parse, calibrate schema offsets, resolve hydraulic spikes, and commit CNC telemetry chunks into WireCut Core ERP.</p>
+</div>
+</div>
+<div class="flex items-center gap-space-sm">
+<div class="px-space-sm py-1 rounded bg-surface-container font-label-sm text-label-sm text-on-surface-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[16px]">memory</span>
+<span>PARSER BUFFER: <strong class="text-on-surface font-data-metric">64.0 MB ALLOCATED</strong></span>
+</div>
+<button class="px-space-sm py-1.5 rounded bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-label-sm font-label-sm uppercase flex items-center gap-1.5 transition-colors" id="toggleEngineConfig">
+<span class="material-symbols-outlined text-[16px] text-outline">tune</span>
+<span>Config Rules</span>
+</button>
+</div>
+</div>
+<!-- Main Ingestion Bento: Dropzone + Active Pipeline Inspector -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg">
+<!-- Upload Dropzone (5 cols) -->
+<div class="xl:col-span-5 bg-surface-container rounded-xl p-space-lg flex flex-col justify-between relative overflow-hidden group">
+<div class="absolute -right-16 -top-16 w-56 h-56 bg-secondary/5 rounded-full blur-3xl pointer-events-none"></div>
+<div>
+<div class="flex items-center justify-between pb-space-sm">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-secondary">cloud_upload</span>
+              STEP 1: INGEST ARTIFACT
+            </span>
+<span class="font-data-metric text-[11px] text-outline">MAX CHUNK 128MB</span>
+</div>
+<!-- Drag and Drop Active Target Area -->
+<div class="mt-space-sm bg-surface-container-lowest/80 rounded-xl p-space-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 hover:bg-surface-container-lowest" id="dropzoneContainer">
+<input accept=".csv,.dat,.json,.xml,.zip" class="hidden" id="fileInput" type="file"/>
+<div class="w-14 h-14 rounded-full bg-surface-container flex items-center justify-center text-secondary group-hover:scale-105 transition-transform duration-200 shadow-md">
+<span class="material-symbols-outlined text-[30px]">file_upload</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-on-surface mt-space-md">Drop CNC / Multi-Wire Saw Log</h3>
+<p class="font-body-sm text-body-sm text-outline max-w-xs mt-1">Accepts raw daily machine exports, PLC dumps, or batched zip archives</p>
+<button class="mt-space-md px-space-md py-2 bg-secondary text-on-secondary rounded font-label-sm text-label-sm uppercase tracking-wider flex items-center gap-2 hover:bg-secondary-fixed shadow-sm transition-colors" onclick="document.getElementById('fileInput').click()" type="button">
+<span class="material-symbols-outlined text-[16px]">folder_open</span>
+              Browse Local Drives
+            </button>
+</div>
+</div>
+<!-- Format Compatibility Matrix -->
+<div class="mt-space-md pt-space-sm space-y-space-xs">
+<div class="font-label-sm text-[10px] text-outline uppercase tracking-widest">Supported Hardware Pre-sets</div>
+<div class="grid grid-cols-2 gap-space-xs">
+<div class="bg-surface-container-low rounded p-2 flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<div class="min-w-0">
+<div class="font-label-md text-label-md text-on-surface truncate">DF2000 Saw CSV</div>
+<div class="font-data-metric text-[10px] text-outline">Dardani / Pedrini v2.1</div>
+</div>
+</div>
+<div class="bg-surface-container-low rounded p-2 flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<div class="min-w-0">
+<div class="font-label-md text-label-md text-on-surface truncate">Gaspari Menotti GM72</div>
+<div class="font-data-metric text-[10px] text-outline">DAT / Flat ASCII</div>
+</div>
+</div>
+<div class="bg-surface-container-low rounded p-2 flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<div class="min-w-0">
+<div class="font-label-md text-label-md text-on-surface truncate">Breton Smart-Cut</div>
+<div class="font-data-metric text-[10px] text-outline">XML / CSV Sensor Bus</div>
+</div>
+</div>
+<div class="bg-surface-container-low rounded p-2 flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<div class="min-w-0">
+<div class="font-label-md text-label-md text-on-surface truncate">MQTT Historian</div>
+<div class="font-data-metric text-[10px] text-outline">JSON Time-Series Chunk</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Live Job Metadata & Sanity Inspector (7 cols) -->
+<div class="xl:col-span-7 bg-surface-container rounded-xl p-space-lg flex flex-col justify-between">
+<div>
+<!-- Header Banner of Active Staged Artifact -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm pb-space-sm">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="px-2 py-1 rounded bg-secondary/15 text-secondary font-label-sm text-label-sm uppercase font-data-metric">STAGED JOB #ETL-8841</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-data-metric truncate">df2000_shift2_oct31.csv</span>
+<span class="text-outline text-body-sm">· 4.12 MB</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded bg-tertiary/10 text-tertiary text-label-sm font-label-sm uppercase flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+                PARSED CLEAN
+              </span>
+</div>
+</div>
+<!-- Machine Fingerprint Strip -->
+<div class="mt-space-sm bg-surface-container-lowest rounded-lg p-space-md grid grid-cols-2 md:grid-cols-4 gap-space-md text-body-sm">
+<div>
+<div class="font-label-sm text-[10px] uppercase text-outline">Detected Unit</div>
+<div class="font-data-metric text-data-metric text-on-surface flex items-center gap-1.5 mt-0.5">
+<span class="material-symbols-outlined text-secondary text-[16px]">precision_manufacturing</span>
+                Saw #01 (DF2000)
+              </div>
+</div>
+<div>
+<div class="font-label-sm text-[10px] uppercase text-outline">Logging Period</div>
+<div class="font-data-metric text-data-metric text-on-surface mt-0.5">2024-10-31 06:00 → 14:00</div>
+</div>
+<div>
+<div class="font-label-sm text-[10px] uppercase text-outline">Cycle Identifier</div>
+<div class="font-data-metric text-data-metric text-secondary mt-0.5">CYC-20241031-S1</div>
+</div>
+<div>
+<div class="font-label-sm text-[10px] uppercase text-outline">Sampling Frequency</div>
+<div class="font-data-metric text-data-metric text-on-surface mt-0.5">1 Hz (20s Aggregated)</div>
+</div>
+</div>
+<!-- 4 Core Metric KPI Blocks -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-space-sm mt-space-md">
+<div class="bg-surface-container-high rounded-lg p-space-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[10px] uppercase text-outline">Valid Telemetry</span>
+<span class="material-symbols-outlined text-tertiary text-[16px]">done_all</span>
+</div>
+<div class="mt-2">
+<div class="font-data-display text-data-display text-tertiary">1,438</div>
+<div class="font-label-sm text-[11px] text-tertiary/80 mt-0.5">99.86% Integrity</div>
+</div>
+</div>
+<div class="bg-surface-container-high rounded-lg p-space-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[10px] uppercase text-outline">Outlier Clamped</span>
+<span class="material-symbols-outlined text-error text-[16px]">warning</span>
+</div>
+<div class="mt-2">
+<div class="font-data-display text-data-display text-error">2</div>
+<div class="font-label-sm text-[11px] text-error/80 mt-0.5">&gt;310kg Hyd. Spikes</div>
+</div>
+</div>
+<div class="bg-surface-container-high rounded-lg p-space-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[10px] uppercase text-outline">Deduplicated</span>
+<span class="material-symbols-outlined text-secondary text-[16px]">filter_alt_off</span>
+</div>
+<div class="mt-2">
+<div class="font-data-display text-data-display text-on-surface">0</div>
+<div class="font-label-sm text-[11px] text-outline mt-0.5">Zero Collisions</div>
+</div>
+</div>
+<div class="bg-surface-container-high rounded-lg p-space-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[10px] uppercase text-outline">Sawn Area Delta</span>
+<span class="material-symbols-outlined text-secondary text-[16px]">square_foot</span>
+</div>
+<div class="mt-2">
+<div class="font-data-display text-data-display text-secondary">3,225<span class="text-body-sm font-normal text-on-surface-variant">.4 m²</span></div>
+<div class="font-label-sm text-[11px] text-outline mt-0.5">Across 68 Wires</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Inline Visual Health Sparkline -->
+<div class="mt-space-md pt-space-sm bg-surface-container-lowest/60 rounded-lg p-space-sm">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-sm text-[10px] uppercase text-outline">DOWNFEED VELOCITY DRIFT OVER 1,440 CHUNKS (MM/MIN)</span>
+<span class="font-data-metric text-[11px] text-secondary">MEAN: 3.18 mm/min · NOMINAL</span>
+</div>
+<!-- Clean SVG sparkline curve -->
+<svg class="w-full h-10 text-secondary" fill="none" preserveaspectratio="none" viewbox="0 0 600 40">
+<path d="M0,28 L30,26 L60,27 L90,24 L120,25 L150,22 L180,24 L210,18 L240,22 L270,23 L300,10 L310,38 L320,18 L350,19 L380,20 L410,21 L440,19 L470,20 L500,19 L530,22 L560,20 L600,19" stroke="currentColor" stroke-linecap="round" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+<path d="M0,28 L30,26 L60,27 L90,24 L120,25 L150,22 L180,24 L210,18 L240,22 L270,23 L300,10 L310,38 L320,18 L350,19 L380,20 L410,21 L440,19 L470,20 L500,19 L530,22 L560,20 L600,19 L600,40 L0,40 Z" fill="currentColor" fill-opacity="0.08"></path>
+</svg>
+</div>
+</div>
+</div>
+<!-- Section 2: Visual Schema Reconciliation & Field Mapping -->
+<div class="bg-surface-container rounded-xl p-space-lg">
+<div class="flex flex-wrap items-center justify-between gap-space-sm pb-space-md">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-secondary">hub</span>
+            STEP 2: SCHEMA RECONCILIATION &amp; FIELD ALIGNMENT
+          </span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface mt-0.5">Ingress Payload → WireCut Standard Data Model</h2>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-tertiary bg-tertiary/10 px-2 py-1 rounded">14 / 14 COLUMNS MATCHED (100%)</span>
+<button class="px-space-sm py-1 rounded bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase transition-colors">
+            Reset Mapping Preset
+          </button>
+</div>
+</div>
+<!-- Mapping Table Grid -->
+<div class="overflow-x-auto rounded-lg bg-surface-container-lowest">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low text-outline font-label-sm text-label-sm uppercase tracking-wider h-9">
+<th class="px-space-md py-1.5">Raw Source Header (CSV)</th>
+<th class="px-space-md py-1.5">Mapping Connector</th>
+<th class="px-space-md py-1.5">WireCut ERP Target Field</th>
+<th class="px-space-md py-1.5">Cast Datatype</th>
+<th class="px-space-md py-1.5">Parsed Preview Value</th>
+<th class="px-space-md py-1.5 text-right">Validation</th>
+</tr>
+</thead>
+<tbody class="font-data-table text-data-table divide-y divide-surface-container-high/40">
+<tr class="hover:bg-surface-container-high/50 transition-colors">
+<td class="px-space-md py-2 text-primary font-medium">timestamp_utc</td>
+<td class="px-space-md py-2 text-outline">
+<span class="material-symbols-outlined text-[16px] text-secondary">arrow_right_alt</span>
+</td>
+<td class="px-space-md py-2 text-on-surface font-semibold">telemetry_timestamp</td>
+<td class="px-space-md py-2"><span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">ISO8601 UTC</span></td>
+<td class="px-space-md py-2 text-on-surface-variant">2024-10-31T14:22:01.000Z</td>
+<td class="px-space-md py-2 text-right">
+<span class="inline-flex items-center gap-1 text-tertiary font-label-sm text-[11px]"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>VALID</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/50 transition-colors">
+<td class="px-space-md py-2 text-primary font-medium">saw_id</td>
+<td class="px-space-md py-2 text-outline">
+<span class="material-symbols-outlined text-[16px] text-secondary">arrow_right_alt</span>
+</td>
+<td class="px-space-md py-2 text-on-surface font-semibold">machine_asset_code</td>
+<td class="px-space-md py-2"><span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">VARCHAR(32)</span></td>
+<td class="px-space-md py-2 text-on-surface-variant">SAW_01_DF2000</td>
+<td class="px-space-md py-2 text-right">
+<span class="inline-flex items-center gap-1 text-tertiary font-label-sm text-[11px]"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>RESOLVED</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/50 transition-colors">
+<td class="px-space-md py-2 text-primary font-medium">downfeed_rate_mmpm</td>
+<td class="px-space-md py-2 text-outline">
+<span class="material-symbols-outlined text-[16px] text-secondary">arrow_right_alt</span>
+</td>
+<td class="px-space-md py-2 text-on-surface font-semibold">downfeed_velocity</td>
+<td class="px-space-md py-2"><span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">DECIMAL(6,2) mm/min</span></td>
+<td class="px-space-md py-2 text-on-surface-variant font-data-metric text-secondary">3.12</td>
+<td class="px-space-md py-2 text-right">
+<span class="inline-flex items-center gap-1 text-tertiary font-label-sm text-[11px]"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>IN RANGE</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/50 transition-colors">
+<td class="px-space-md py-2 text-primary font-medium">hyd_tension_kg</td>
+<td class="px-space-md py-2 text-outline">
+<span class="material-symbols-outlined text-[16px] text-secondary">arrow_right_alt</span>
+</td>
+<td class="px-space-md py-2 text-on-surface font-semibold">hydraulic_wire_tension</td>
+<td class="px-space-md py-2"><span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">FLOAT (kg/wire)</span></td>
+<td class="px-space-md py-2 text-on-surface-variant font-data-metric">280.40</td>
+<td class="px-space-md py-2 text-right">
+<span class="inline-flex items-center gap-1 text-tertiary font-label-sm text-[11px]"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>CLAMP RULE ON</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/50 transition-colors">
+<td class="px-space-md py-2 text-primary font-medium">motor_pwr_kw</td>
+<td class="px-space-md py-2 text-outline">
+<span class="material-symbols-outlined text-[16px] text-secondary">arrow_right_alt</span>
+</td>
+<td class="px-space-md py-2 text-on-surface font-semibold">spindle_power_consumption</td>
+<td class="px-space-md py-2"><span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">FLOAT (kW)</span></td>
+<td class="px-space-md py-2 text-on-surface-variant font-data-metric">84.20</td>
+<td class="px-space-md py-2 text-right">
+<span class="inline-flex items-center gap-1 text-tertiary font-label-sm text-[11px]"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>VALID</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/50 transition-colors">
+<td class="px-space-md py-2 text-primary font-medium">stone_grade</td>
+<td class="px-space-md py-2 text-outline">
+<span class="material-symbols-outlined text-[16px] text-secondary">arrow_right_alt</span>
+</td>
+<td class="px-space-md py-2 text-on-surface font-semibold">raw_material_hardness_id</td>
+<td class="px-space-md py-2"><span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">FOREIGN_KEY</span></td>
+<td class="px-space-md py-2 text-on-surface-variant font-mono">SPANISH_EMPERADOR_H10</td>
+<td class="px-space-md py-2 text-right">
+<span class="inline-flex items-center gap-1 text-tertiary font-label-sm text-[11px]"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>CATALOG LINKED</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Section 3: Staging Table & Row Level Inspector -->
+<div class="bg-surface-container rounded-xl p-space-lg space-y-space-md">
+<!-- Staging Controls & Filters -->
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-secondary">table_view</span>
+            STEP 3: STAGED TELEMETRY INSPECTOR
+          </span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface mt-0.5">Parsed Telemetry Chunks Ready for Database Commit</h2>
+</div>
+<!-- Filter tabs: Valid vs Flagged Outliers -->
+<div class="flex items-center gap-2 bg-surface-container-lowest p-1 rounded-lg">
+<button class="px-space-sm py-1 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold transition-colors flex items-center gap-1.5" id="btnShowAll">
+<span>Valid Records (1,438)</span>
+</button>
+<button class="px-space-sm py-1 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-sm text-label-sm uppercase transition-colors flex items-center gap-1.5" id="btnShowFlagged">
+<span class="w-2 h-2 rounded-full bg-error"></span>
+<span>Flagged Outliers (2)</span>
+</button>
+</div>
+</div>
+<!-- Telemetry Data Grid -->
+<div class="overflow-x-auto rounded-lg bg-surface-container-lowest">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low text-outline font-label-sm text-label-sm uppercase tracking-wider h-9">
+<th class="px-space-md py-1.5">#Row ID</th>
+<th class="px-space-md py-1.5">Timestamp (UTC)</th>
+<th class="px-space-md py-1.5">Linear Downfeed</th>
+<th class="px-space-md py-1.5">Wire Tension</th>
+<th class="px-space-md py-1.5">Main Motor</th>
+<th class="px-space-md py-1.5">Coolant Flow</th>
+<th class="px-space-md py-1.5">Cut Depth (Z)</th>
+<th class="px-space-md py-1.5">Diamond Wire Spd</th>
+<th class="px-space-md py-1.5 text-right">ETL Action</th>
+</tr>
+</thead>
+<tbody class="font-data-table text-data-table divide-y divide-surface-container-high/40" id="stagingTableBody">
+<tr class="hover:bg-surface-container-high/40">
+<td class="px-space-md py-2 font-data-metric text-outline">000001</td>
+<td class="px-space-md py-2 text-on-surface font-mono">2024-10-31 06:00:20</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">3.12 mm/min</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">280.4 kg</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">84.2 kW</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">420 L/min</td>
+<td class="px-space-md py-2 text-secondary font-data-metric">14.2 mm</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">32.4 m/s</td>
+<td class="px-space-md py-2 text-right">
+<span class="px-2 py-0.5 rounded bg-tertiary/10 text-tertiary font-label-sm text-[10px] uppercase">APPROVED</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/40">
+<td class="px-space-md py-2 font-data-metric text-outline">000002</td>
+<td class="px-space-md py-2 text-on-surface font-mono">2024-10-31 06:00:40</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">3.15 mm/min</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">281.0 kg</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">84.5 kW</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">422 L/min</td>
+<td class="px-space-md py-2 text-secondary font-data-metric">15.3 mm</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">32.4 m/s</td>
+<td class="px-space-md py-2 text-right">
+<span class="px-2 py-0.5 rounded bg-tertiary/10 text-tertiary font-label-sm text-[10px] uppercase">APPROVED</span>
+</td>
+</tr>
+<!-- Clamped Outlier Row Highlight -->
+<tr class="bg-error/5 hover:bg-error/10 border-l-2 border-l-error">
+<td class="px-space-md py-2 font-data-metric text-error">000342</td>
+<td class="px-space-md py-2 text-error font-mono">2024-10-31 07:54:20</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">3.20 mm/min</td>
+<td class="px-space-md py-2 text-error font-data-metric font-bold">314.8 kg ➔ 300.0 kg</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">89.1 kW</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">418 L/min</td>
+<td class="px-space-md py-2 text-secondary font-data-metric">340.8 mm</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">32.2 m/s</td>
+<td class="px-space-md py-2 text-right">
+<span class="px-2 py-0.5 rounded bg-error/15 text-error font-label-sm text-[10px] uppercase font-semibold">CLAMPED SPIKE</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/40">
+<td class="px-space-md py-2 font-data-metric text-outline">000343</td>
+<td class="px-space-md py-2 text-on-surface font-mono">2024-10-31 07:54:40</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">3.18 mm/min</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">282.1 kg</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">85.0 kW</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">420 L/min</td>
+<td class="px-space-md py-2 text-secondary font-data-metric">341.9 mm</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">32.4 m/s</td>
+<td class="px-space-md py-2 text-right">
+<span class="px-2 py-0.5 rounded bg-tertiary/10 text-tertiary font-label-sm text-[10px] uppercase">APPROVED</span>
+</td>
+</tr>
+<!-- Second Clamped Row -->
+<tr class="bg-error/5 hover:bg-error/10 border-l-2 border-l-error">
+<td class="px-space-md py-2 font-data-metric text-error">000889</td>
+<td class="px-space-md py-2 text-error font-mono">2024-10-31 10:56:00</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">2.95 mm/min</td>
+<td class="px-space-md py-2 text-error font-data-metric font-bold">312.4 kg ➔ 300.0 kg</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">91.4 kW</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">425 L/min</td>
+<td class="px-space-md py-2 text-secondary font-data-metric">812.5 mm</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">32.1 m/s</td>
+<td class="px-space-md py-2 text-right">
+<span class="px-2 py-0.5 rounded bg-error/15 text-error font-label-sm text-[10px] uppercase font-semibold">CLAMPED SPIKE</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/40">
+<td class="px-space-md py-2 font-data-metric text-outline">001440</td>
+<td class="px-space-md py-2 text-on-surface font-mono">2024-10-31 14:00:00</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">0.00 mm/min</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">120.0 kg</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">0.8 kW</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">0 L/min</td>
+<td class="px-space-md py-2 text-secondary font-data-metric">1,450.0 mm</td>
+<td class="px-space-md py-2 text-on-surface font-data-metric">0.0 m/s</td>
+<td class="px-space-md py-2 text-right">
+<span class="px-2 py-0.5 rounded bg-tertiary/10 text-tertiary font-label-sm text-[10px] uppercase">CUT COMPLETE</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Action Confirmation & Database Commit Bar -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-8 h-8 rounded bg-tertiary/10 text-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">verified</span>
+</div>
+<div>
+<div class="font-headline-sm text-body-lg font-semibold text-on-surface">Target Destination: <code class="text-secondary font-data-metric">production.saw_telemetry_timeseries</code></div>
+<div class="font-body-sm text-body-sm text-outline">Total 1,440 operational records will be committed with partition key: <span class="font-data-metric text-on-surface">2024_W44</span></div>
+</div>
+</div>
+<div class="flex items-center gap-space-sm">
+<button class="px-space-md py-2 rounded bg-surface-container-high hover:bg-surface-container-highest text-error font-label-sm text-label-sm uppercase tracking-wider flex items-center gap-1.5 transition-colors" id="discardBtn">
+<span class="material-symbols-outlined text-[16px]">delete_sweep</span>
+<span>Discard Staging</span>
+</button>
+<button class="px-space-lg py-2 rounded bg-primary text-on-primary hover:bg-primary-fixed-dim font-headline-sm text-headline-sm tracking-wide flex items-center gap-2 shadow-md transition-all active:scale-[0.98]" id="commitBtn">
+<span class="material-symbols-outlined text-[20px]">database</span>
+<span>Commit 1,440 Rows to ERP DB</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Section 4: Ingestion History & Audit Log -->
+<div class="bg-surface-container rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-secondary">history</span>
+            AUDIT TRAIL
+          </span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface mt-0.5">Recent Machine Log Ingestions</h2>
+</div>
+<button class="font-label-sm text-label-sm text-secondary hover:underline flex items-center gap-1">
+<span>View Full Ingest Archive</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+<div class="overflow-x-auto rounded-lg bg-surface-container-lowest">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low text-outline font-label-sm text-label-sm uppercase tracking-wider h-9">
+<th class="px-space-md py-1.5">Ingested At</th>
+<th class="px-space-md py-1.5">Source File Name</th>
+<th class="px-space-md py-1.5">Machine Asset</th>
+<th class="px-space-md py-1.5">Operator / Submitter</th>
+<th class="px-space-md py-1.5">Payload Size</th>
+<th class="px-space-md py-1.5">Records</th>
+<th class="px-space-md py-1.5">ETL Duration</th>
+<th class="px-space-md py-1.5 text-right">Commit Status</th>
+</tr>
+</thead>
+<tbody class="font-data-table text-data-table divide-y divide-surface-container-high/40">
+<tr class="hover:bg-surface-container-high/40">
+<td class="px-space-md py-2.5 text-on-surface font-mono">2024-10-31 12:14:02</td>
+<td class="px-space-md py-2.5 font-medium text-primary font-mono">gm72_shift1_oct31.dat</td>
+<td class="px-space-md py-2.5 text-on-surface">Saw #02 (Gaspari GM72)</td>
+<td class="px-space-md py-2.5 text-on-surface-variant">Tarek Zaki (Shift A)</td>
+<td class="px-space-md py-2.5 font-data-metric">6.8 MB</td>
+<td class="px-space-md py-2.5 font-data-metric text-on-surface">2,880</td>
+<td class="px-space-md py-2.5 font-data-metric text-outline">1.42s</td>
+<td class="px-space-md py-2.5 text-right">
+<span class="px-2 py-0.5 rounded bg-tertiary/10 text-tertiary font-label-sm text-[11px] uppercase font-semibold">COMMITTED</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/40">
+<td class="px-space-md py-2.5 text-on-surface font-mono">2024-10-31 08:30:19</td>
+<td class="px-space-md py-2.5 font-medium text-primary font-mono">df2000_nightshift_oct30.csv</td>
+<td class="px-space-md py-2.5 text-on-surface">Saw #01 (DF2000)</td>
+<td class="px-space-md py-2.5 text-on-surface-variant">Karim Farouk (Shift C)</td>
+<td class="px-space-md py-2.5 font-data-metric">4.0 MB</td>
+<td class="px-space-md py-2.5 font-data-metric text-on-surface">1,440</td>
+<td class="px-space-md py-2.5 font-data-metric text-outline">0.94s</td>
+<td class="px-space-md py-2.5 text-right">
+<span class="px-2 py-0.5 rounded bg-tertiary/10 text-tertiary font-label-sm text-[11px] uppercase font-semibold">COMMITTED</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/40">
+<td class="px-space-md py-2.5 text-on-surface font-mono">2024-10-30 22:05:44</td>
+<td class="px-space-md py-2.5 font-medium text-primary font-mono">breton_sc5_slab892.xml</td>
+<td class="px-space-md py-2.5 text-on-surface">Saw #04 (Breton Multi)</td>
+<td class="px-space-md py-2.5 text-on-surface-variant">Ahmed Mostafa (Plant Mgr)</td>
+<td class="px-space-md py-2.5 font-data-metric">18.2 MB</td>
+<td class="px-space-md py-2.5 font-data-metric text-on-surface">5,760</td>
+<td class="px-space-md py-2.5 font-data-metric text-outline">3.11s</td>
+<td class="px-space-md py-2.5 text-right">
+<span class="px-2 py-0.5 rounded bg-tertiary/10 text-tertiary font-label-sm text-[11px] uppercase font-semibold">COMMITTED</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/40">
+<td class="px-space-md py-2.5 text-on-surface font-mono">2024-10-30 16:45:11</td>
+<td class="px-space-md py-2.5 font-medium text-error font-mono">mqtt_dump_corrupt_hdr.json</td>
+<td class="px-space-md py-2.5 text-on-surface">Saw #03 (Pedrini M5)</td>
+<td class="px-space-md py-2.5 text-on-surface-variant">Tarek Zaki (Shift A)</td>
+<td class="px-space-md py-2.5 font-data-metric">1.1 MB</td>
+<td class="px-space-md py-2.5 font-data-metric text-error">0</td>
+<td class="px-space-md py-2.5 font-data-metric text-outline">0.22s</td>
+<td class="px-space-md py-2.5 text-right">
+<span class="px-2 py-0.5 rounded bg-error/15 text-error font-label-sm text-[11px] uppercase font-semibold">REJECTED (HEADER)</span>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-high/40">
+<td class="px-space-md py-2.5 text-on-surface font-mono">2024-10-30 14:10:55</td>
+<td class="px-space-md py-2.5 font-medium text-primary font-mono">df2000_shift2_oct30.csv</td>
+<td class="px-space-md py-2.5 text-on-surface">Saw #01 (DF2000)</td>
+<td class="px-space-md py-2.5 text-on-surface-variant">Karim Farouk (Shift B)</td>
+<td class="px-space-md py-2.5 font-data-metric">4.1 MB</td>
+<td class="px-space-md py-2.5 font-data-metric text-on-surface">1,440</td>
+<td class="px-space-md py-2.5 font-data-metric text-outline">0.88s</td>
+<td class="px-space-md py-2.5 text-right">
+<span class="px-2 py-0.5 rounded bg-tertiary/10 text-tertiary font-label-sm text-[11px] uppercase font-semibold">COMMITTED</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Notification Toast (Hidden by default, triggered on interactive buttons) -->
+<div class="fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none" id="toastNotification">
+<div class="bg-surface-container-highest border border-secondary/40 text-on-surface px-space-md py-space-sm rounded-lg shadow-xl flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-secondary text-[20px]" id="toastIcon">check_circle</span>
+<span class="font-body-md text-body-md" id="toastMessage">Database sync initialized</span>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function () {
+    const dropzone = document.getElementById('dropzoneContainer');
+    const fileInput = document.getElementById('fileInput');
+    const commitBtn = document.getElementById('commitBtn');
+    const discardBtn = document.getElementById('discardBtn');
+    const toast = document.getElementById('toastNotification');
+    const toastMessage = document.getElementById('toastMessage');
+    const toastIcon = document.getElementById('toastIcon');
+
+    function showToast(msg, iconName = 'check_circle', isError = false) {
+      toastMessage.textContent = msg;
+      toastIcon.textContent = iconName;
+      if (isError) {
+        toastIcon.classList.remove('text-secondary', 'text-tertiary');
+        toastIcon.classList.add('text-error');
+      } else {
+        toastIcon.classList.remove('text-error');
+        toastIcon.classList.add('text-tertiary');
+      }
+      toast.classList.remove('translate-y-24', 'opacity-0', 'pointer-events-none');
+      setTimeout(() => {
+        toast.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
+      }, 3600);
+    }
+
+    if (dropzone && fileInput) {
+      ['dragenter', 'dragover'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropzone.classList.add('bg-surface-container');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('bg-surface-container');
+        });
+      });
+
+      dropzone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+          showToast(`Ingesting ${files[0].name} (${(files[0].size / (1024 * 1024)).toFixed(2)} MB)...`, 'sync');
+        }
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+          showToast(`Loaded ${e.target.files[0].name} into Staging Inspector`, 'upload_file');
+        }
+      });
+    }
+
+    if (commitBtn) {
+      commitBtn.addEventListener('click', () => {
+        commitBtn.disabled = true;
+        commitBtn.innerHTML = `
+          <span class="material-symbols-outlined text-[20px] animate-spin">refresh</span>
+          <span>Committing to TimescaleDB...</span>
+        `;
+        setTimeout(() => {
+          commitBtn.disabled = false;
+          commitBtn.innerHTML = `
+            <span class="material-symbols-outlined text-[20px]">done_all</span>
+            <span>Committed 1,440 Rows Successfully</span>
+          `;
+          commitBtn.classList.remove('bg-primary', 'text-on-primary');
+          commitBtn.classList.add('bg-tertiary', 'text-on-tertiary');
+          showToast('1,440 Log records successfully merged into live saw operations.', 'database');
+        }, 1200);
+      });
+    }
+
+    if (discardBtn) {
+      discardBtn.addEventListener('click', () => {
+        showToast('Staged file buffer discarded. Pipeline cleared.', 'delete', true);
+      });
+    }
+
+    // Toggle filter buttons between All and Flagged
+    const btnShowAll = document.getElementById('btnShowAll');
+    const btnShowFlagged = document.getElementById('btnShowFlagged');
+    const tableRows = document.querySelectorAll('#stagingTableBody tr');
+
+    if (btnShowAll && btnShowFlagged) {
+      btnShowFlagged.addEventListener('click', () => {
+        btnShowFlagged.classList.remove('text-on-surface-variant');
+        btnShowFlagged.classList.add('bg-error/20', 'text-error', 'font-semibold');
+        btnShowAll.classList.remove('bg-secondary', 'text-on-secondary');
+        btnShowAll.classList.add('text-on-surface-variant');
+
+        tableRows.forEach(row => {
+          if (!row.classList.contains('border-l-error')) {
+            row.style.display = 'none';
+          } else {
+            row.style.display = '';
+          }
+        });
+      });
+
+      btnShowAll.addEventListener('click', () => {
+        btnShowAll.classList.add('bg-secondary', 'text-on-secondary');
+        btnShowAll.classList.remove('text-on-surface-variant');
+        btnShowFlagged.classList.remove('bg-error/20', 'text-error', 'font-semibold');
+        btnShowFlagged.classList.add('text-on-surface-variant');
+
+        tableRows.forEach(row => {
+          row.style.display = '';
+        });
+      });
+    }
+  })();
+</script></main></div></body></html>
