@@ -1,36 +1,82 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# WireCut OS — Marble Multi-Wire Saw ERP & Analytics System
 
-## Getting Started
+Production ERP, PLC telemetry ingestion, and unit economics platform built with **Next.js 16 (App Router, TypeScript strict)** and **Supabase (Postgres 15+, RLS, Auth, Storage)**.
 
-First, run the development server:
+Designed for **Marbelila** multi-wire diamond saw operations (`MWS-01`).
+
+---
+
+## 1. Architecture & Core Principles
+
+1. **Zero Fake / Mock Data**: Every KPI card, chart, table, and status badge reads live rows from Supabase Postgres tables and SQL views (`operation_kpis`, `wire_kpis`, `stone_kpis`, `operator_kpis`, `daily_kpis`, `downtime_gaps`, `machine_health_kpis`, `plan_vs_actual`, `data_quality_score`, `operation_steps_calc`, `operation_cost_kpis`, `roller_groove_kpis`). Unknown or inapplicable numbers always display `"—"`, never `0` or `NaN`.
+2. **All KPI Formulas Live in SQL Views**: Components and pages never re-implement domain formulas. All step calculations, slab area formulas, downtime gaps, wire consumption rates, and cost allocations are computed in Postgres views (`supabase/migrations/001_schema.sql` through `005_service_role_rpc_fix.sql`).
+3. **Immutable Raw Files & Atomic Ingestion**: Every uploaded CSV is archived in the private Supabase Storage bucket `raw-logs` (`upload_batches.storage_path`) and ingested atomically via the Postgres RPC `public.import_log_payload(jsonb)`. Stored batches can be re-parsed and re-imported at any time from `/dashboard/import-history`.
+4. **Role-Based Row Level Security (RLS) & Audit Trail**:
+   - Roles (`profiles.role`): `admin`, `supervisor`, `operator`, `accountant`, `viewer`.
+   - Every table enforces strict RLS policies per role, and all writes are recorded by `public.audit_log_trigger()` into `public.audit_log`.
+
+---
+
+## 2. Quick Start (Local Development)
+
+### Prerequisites
+- Node.js 20+ (Node.js 22 recommended)
+- Supabase project (connected to `grmxwrrdlsgwbonskiyf`)
+
+### Environment Setup
+Copy `.env.example` to `.env.local` and fill in your credentials (never commit `.env.local`):
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Required variables in `.env.local`:
+```ini
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
+SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Install & Run
+```bash
+npm install
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000). If no users exist yet in `public.profiles`, `/login` displays the **First Admin Bootstrap** form so you can create your initial administrator account immediately.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## 3. Supported CSV Formats (`/api/ingest` & `/dashboard/upload`)
 
-To learn more about Next.js, take a look at the following resources:
+WireCut OS auto-detects and ingests all three factory log formats:
+1. **Native Machine Log (`log.CSV`)**:
+   - 3-block CSV exported directly by the PLC (`Block A` header key-values, `Block B` 12-slot cutting recipe, `Block C` 5-second 28-channel telemetry).
+   - Requires a `cuttingDate` (`YYYY-MM-DD`, since the PLC file only stores time-of-day) and optional `operationId` (defaults to `max(id) + 1`).
+   - Down-samples 5-second telemetry into 60-second mean buckets (`telemetry` table) and populates `machine_jobs` and `operation_steps`. Does **not** create `operation_stones` rows (stone identity is not in the PLC log).
+2. **Flat Operations Log (`sample-operations-log.csv`)**:
+   - Operator logbook rows (`Operation ID`, start/end dates & times, wire serial, groove set, A1/A2 spool lengths, power meter reading, total loops, stone name, block number, dimensions, slab count).
+3. **Flat Steps Log (`sample-steps-log.csv`)**:
+   - Multi-step feed & wire speed recipes (`Operation ID`, `Steps`, `FeedPos`, `FeedVelocity`, `LineVelociy`, `ForLength`, `BackLength`, `A1/A2 Tension`, `CostTime`, `CostLine`, `AverageLineConsumption`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 4. Verification & Test Suite
 
-## Deploy on Vercel
+```bash
+# 1. Strict TypeScript check
+npm run typecheck
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+# 2. ESLint check
+npm run lint
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# 3. Unit tests (clean.ts, ingest.ts, machine-log.ts against /samples)
+npm test
+
+# 4. Live Supabase SQL KPI View assertions (110 completed ops + #111 running, 172 stone rows, 469+10 steps)
+npm run test:sql
+
+# 5. Production build
+npm run build
+```
+
+See [PRODUCTION.md](./PRODUCTION.md) for deployment, database migrations, RLS matrix, backup procedures, and operational runbooks.

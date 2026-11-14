@@ -1,0 +1,54 @@
+name: WireCut OS CI
+
+on:
+  push:
+    branches: [main, master, "feature/**"]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Unit Tests & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: maadi
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: maadi/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript strict typecheck
+        run: npm run typecheck
+
+      - name: ESLint verification
+        run: npm run lint
+
+      - name: Unit tests (clean, ingest, machine-log)
+        run: npm test
+
+      - name: Next.js production build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_ci_placeholder_key
+          SUPABASE_SERVICE_ROLE_KEY: sb_secret_ci_placeholder_key
+        run: npm run build
+
+      - name: Verify service-role key is absent from client bundle
+        run: |
+          if grep -rn "sb_secret_" .next/static/ ; then
+            echo "❌ Service-role key leaked into .next/static/ client bundle!"
+            exit 1
+          fi
+          echo "✅ Zero secrets found in .next/static/ client bundle."
+

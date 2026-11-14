@@ -4,9 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests",
+    "test:sql": "tsx scripts/test-sql-views.ts",
+    "test:e2e": "playwright test",
+    "seed:logs": "tsx scripts/seed-real-logs.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
