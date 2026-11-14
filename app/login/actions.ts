@@ -12,8 +12,8 @@ const authSchema = z.object({
 });
 
 export async function signInAction(formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const password = String(formData.get("password") ?? "").trim();
   const nextPath = String(formData.get("next") ?? "/dashboard");
 
   const parsed = authSchema.safeParse({ email, password });
@@ -36,8 +36,8 @@ export async function signInAction(formData: FormData) {
 }
 
 export async function signUpAction(formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const password = String(formData.get("password") ?? "").trim();
   const fullName = String(formData.get("fullName") ?? "").trim();
 
   const parsed = authSchema.safeParse({ email, password, fullName });
