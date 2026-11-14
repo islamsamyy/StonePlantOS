@@ -1,0 +1,2053 @@
+﻿export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
+  public: {
+    Tables: {
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_role: string | null
+          created_at: string
+          id: number
+          new_data: Json | null
+          old_data: Json | null
+          row_id: string | null
+          table_name: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_role?: string | null
+          created_at?: string
+          id?: number
+          new_data?: Json | null
+          old_data?: Json | null
+          row_id?: string | null
+          table_name: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_role?: string | null
+          created_at?: string
+          id?: number
+          new_data?: Json | null
+          old_data?: Json | null
+          row_id?: string | null
+          table_name?: string
+        }
+        Relationships: []
+      }
+      cost_inputs: {
+        Row: {
+          depreciation_per_h: number
+          electricity_price_per_kwh: number
+          id: number
+          labour_rate_per_h: number
+          selling_price_per_m2: number
+          stone_id: number | null
+          updated_at: string
+          updated_by: string | null
+          wire_price_per_m: number
+        }
+        Insert: {
+          depreciation_per_h?: number
+          electricity_price_per_kwh?: number
+          id?: number
+          labour_rate_per_h?: number
+          selling_price_per_m2?: number
+          stone_id?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          wire_price_per_m?: number
+        }
+        Update: {
+          depreciation_per_h?: number
+          electricity_price_per_kwh?: number
+          id?: number
+          labour_rate_per_h?: number
+          selling_price_per_m2?: number
+          stone_id?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          wire_price_per_m?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cost_inputs_stone_id_fkey"
+            columns: ["stone_id"]
+            isOneToOne: true
+            referencedRelation: "stones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cost_inputs_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customers: {
+        Row: {
+          code: string
+          contact_name: string | null
+          country: string | null
+          created_at: string
+          email: string | null
+          id: number
+          name: string
+          phone: string | null
+        }
+        Insert: {
+          code: string
+          contact_name?: string | null
+          country?: string | null
+          created_at?: string
+          email?: string | null
+          id?: number
+          name: string
+          phone?: string | null
+        }
+        Update: {
+          code?: string
+          contact_name?: string | null
+          country?: string | null
+          created_at?: string
+          email?: string | null
+          id?: number
+          name?: string
+          phone?: string | null
+        }
+        Relationships: []
+      }
+      data_checks: {
+        Row: {
+          batch_id: string | null
+          created_at: string
+          field: string
+          id: number
+          message: string
+          operation_id: number | null
+          resolved_at: string | null
+          resolved_by: string | null
+          severity: string
+          status: string
+          value: string | null
+        }
+        Insert: {
+          batch_id?: string | null
+          created_at?: string
+          field: string
+          id?: number
+          message: string
+          operation_id?: number | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          severity: string
+          status?: string
+          value?: string | null
+        }
+        Update: {
+          batch_id?: string | null
+          created_at?: string
+          field?: string
+          id?: number
+          message?: string
+          operation_id?: number | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          severity?: string
+          status?: string
+          value?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "data_checks_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "upload_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "data_checks_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "data_checks_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "data_checks_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "data_checks_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      downtime_reasons: {
+        Row: {
+          category: string
+          operation_id: number
+          reason: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          category?: string
+          operation_id: number
+          reason?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          category?: string
+          operation_id?: number
+          reason?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "downtime_reasons_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "downtime_reasons_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "downtime_reasons_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "downtime_reasons_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "downtime_reasons_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_items: {
+        Row: {
+          category: string
+          id: number
+          location_id: number | null
+          min_level: number
+          name: string
+          qty_on_hand: number
+          sku: string
+          unit: string
+          unit_cost: number
+          updated_at: string
+          wire_serial: string | null
+        }
+        Insert: {
+          category: string
+          id?: number
+          location_id?: number | null
+          min_level?: number
+          name: string
+          qty_on_hand?: number
+          sku: string
+          unit?: string
+          unit_cost?: number
+          updated_at?: string
+          wire_serial?: string | null
+        }
+        Update: {
+          category?: string
+          id?: number
+          location_id?: number | null
+          min_level?: number
+          name?: string
+          qty_on_hand?: number
+          sku?: string
+          unit?: string
+          unit_cost?: number
+          updated_at?: string
+          wire_serial?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_items_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_items_wire_serial_fkey"
+            columns: ["wire_serial"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["wire_serial"]
+          },
+          {
+            foreignKeyName: "inventory_items_wire_serial_fkey"
+            columns: ["wire_serial"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["wire_serial"]
+          },
+          {
+            foreignKeyName: "inventory_items_wire_serial_fkey"
+            columns: ["wire_serial"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["wire_serial"]
+          },
+          {
+            foreignKeyName: "inventory_items_wire_serial_fkey"
+            columns: ["wire_serial"]
+            isOneToOne: false
+            referencedRelation: "wire_kpis"
+            referencedColumns: ["wire_serial"]
+          },
+          {
+            foreignKeyName: "inventory_items_wire_serial_fkey"
+            columns: ["wire_serial"]
+            isOneToOne: false
+            referencedRelation: "wires"
+            referencedColumns: ["serial"]
+          },
+        ]
+      }
+      inventory_locations: {
+        Row: {
+          code: string
+          created_at: string
+          id: number
+          name: string
+          zone_type: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: number
+          name: string
+          zone_type?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: number
+          name?: string
+          zone_type?: string
+        }
+        Relationships: []
+      }
+      inventory_movements: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: number
+          item_id: number
+          movement_type: string
+          notes: string | null
+          qty: number
+          reference_op_id: number | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          item_id: number
+          movement_type: string
+          notes?: string | null
+          qty: number
+          reference_op_id?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          item_id?: number
+          movement_type?: string
+          notes?: string | null
+          qty?: number
+          reference_op_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_movements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movements_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movements_reference_op_id_fkey"
+            columns: ["reference_op_id"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "inventory_movements_reference_op_id_fkey"
+            columns: ["reference_op_id"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "inventory_movements_reference_op_id_fkey"
+            columns: ["reference_op_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "inventory_movements_reference_op_id_fkey"
+            columns: ["reference_op_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      machine_alert_rules: {
+        Row: {
+          crit_threshold: number
+          enabled: boolean
+          id: number
+          label: string
+          metric_key: string
+          unit: string
+          updated_at: string
+          warn_threshold: number
+        }
+        Insert: {
+          crit_threshold: number
+          enabled?: boolean
+          id?: number
+          label: string
+          metric_key: string
+          unit: string
+          updated_at?: string
+          warn_threshold: number
+        }
+        Update: {
+          crit_threshold?: number
+          enabled?: boolean
+          id?: number
+          label?: string
+          metric_key?: string
+          unit?: string
+          updated_at?: string
+          warn_threshold?: number
+        }
+        Relationships: []
+      }
+      machine_jobs: {
+        Row: {
+          acc_time_s: number | null
+          created_at: string
+          cutting_number: string | null
+          cutting_start_time: string | null
+          end_pos_mm: number | null
+          extra_cycle: number | null
+          jerk_time_s: number | null
+          line_length_a1_m: number | null
+          line_length_a2_m: number | null
+          line_length_b1_m: number | null
+          line_length_b2_m: number | null
+          marble_hardness: number | null
+          marble_height_mm: number | null
+          marble_length_mm: number | null
+          marble_width_mm: number | null
+          max_slices: number | null
+          operation_id: number
+          planned_area_m2: number | null
+          planned_line_cost_avg_m_m2: number | null
+          planned_line_cost_m: number | null
+          planned_minutes: number | null
+          start_pos_mm: number | null
+          web_length_m: number | null
+        }
+        Insert: {
+          acc_time_s?: number | null
+          created_at?: string
+          cutting_number?: string | null
+          cutting_start_time?: string | null
+          end_pos_mm?: number | null
+          extra_cycle?: number | null
+          jerk_time_s?: number | null
+          line_length_a1_m?: number | null
+          line_length_a2_m?: number | null
+          line_length_b1_m?: number | null
+          line_length_b2_m?: number | null
+          marble_hardness?: number | null
+          marble_height_mm?: number | null
+          marble_length_mm?: number | null
+          marble_width_mm?: number | null
+          max_slices?: number | null
+          operation_id: number
+          planned_area_m2?: number | null
+          planned_line_cost_avg_m_m2?: number | null
+          planned_line_cost_m?: number | null
+          planned_minutes?: number | null
+          start_pos_mm?: number | null
+          web_length_m?: number | null
+        }
+        Update: {
+          acc_time_s?: number | null
+          created_at?: string
+          cutting_number?: string | null
+          cutting_start_time?: string | null
+          end_pos_mm?: number | null
+          extra_cycle?: number | null
+          jerk_time_s?: number | null
+          line_length_a1_m?: number | null
+          line_length_a2_m?: number | null
+          line_length_b1_m?: number | null
+          line_length_b2_m?: number | null
+          marble_hardness?: number | null
+          marble_height_mm?: number | null
+          marble_length_mm?: number | null
+          marble_width_mm?: number | null
+          max_slices?: number | null
+          operation_id?: number
+          planned_area_m2?: number | null
+          planned_line_cost_avg_m_m2?: number | null
+          planned_line_cost_m?: number | null
+          planned_minutes?: number | null
+          start_pos_mm?: number | null
+          web_length_m?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "machine_jobs_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "machine_jobs_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "machine_jobs_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "machine_jobs_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maintenance_tasks: {
+        Row: {
+          code: string
+          created_at: string
+          id: number
+          interval_value: number
+          last_completed_area_m2: number
+          last_completed_at: string | null
+          last_completed_hours: number
+          machine_code: string
+          status: string
+          title: string
+          trigger_type: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: number
+          interval_value: number
+          last_completed_area_m2?: number
+          last_completed_at?: string | null
+          last_completed_hours?: number
+          machine_code?: string
+          status?: string
+          title: string
+          trigger_type: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: number
+          interval_value?: number
+          last_completed_area_m2?: number
+          last_completed_at?: string | null
+          last_completed_hours?: number
+          machine_code?: string
+          status?: string
+          title?: string
+          trigger_type?: string
+        }
+        Relationships: []
+      }
+      operation_details: {
+        Row: {
+          a1_length_m: number | null
+          a2_length_m: number | null
+          cutting_direction: string | null
+          groove_set: number | null
+          groove_use_no: number | null
+          notes: string | null
+          operation_id: number
+          operator_end: string | null
+          operator_start: string | null
+          power_before: number | null
+          total_loops: number | null
+          wire_on_spools_m: number | null
+          wire_state: string | null
+        }
+        Insert: {
+          a1_length_m?: number | null
+          a2_length_m?: number | null
+          cutting_direction?: string | null
+          groove_set?: number | null
+          groove_use_no?: number | null
+          notes?: string | null
+          operation_id: number
+          operator_end?: string | null
+          operator_start?: string | null
+          power_before?: number | null
+          total_loops?: number | null
+          wire_on_spools_m?: number | null
+          wire_state?: string | null
+        }
+        Update: {
+          a1_length_m?: number | null
+          a2_length_m?: number | null
+          cutting_direction?: string | null
+          groove_set?: number | null
+          groove_use_no?: number | null
+          notes?: string | null
+          operation_id?: number
+          operator_end?: string | null
+          operator_start?: string | null
+          power_before?: number | null
+          total_loops?: number | null
+          wire_on_spools_m?: number | null
+          wire_state?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_details_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_details_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_details_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_details_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operation_steps: {
+        Row: {
+          a1_tension_n: number | null
+          a2_tension_n: number | null
+          b1_tension_n: number | null
+          b2_tension_n: number | null
+          back_length_m: number
+          feed_pos_mm: number
+          feed_vel_mm_min: number
+          for_length_m: number
+          id: number
+          line_vel_m_s: number
+          machine_avg_line_m_min: number | null
+          machine_cost_line_m: number | null
+          machine_cost_time_min: number | null
+          operation_id: number
+          recorded_avg_line_m: number | null
+          recorded_cost_line_m: number | null
+          recorded_cost_time_min: number | null
+          step_no: number
+          swing_angle_d: number | null
+          swing_velo_d_min: number | null
+        }
+        Insert: {
+          a1_tension_n?: number | null
+          a2_tension_n?: number | null
+          b1_tension_n?: number | null
+          b2_tension_n?: number | null
+          back_length_m: number
+          feed_pos_mm: number
+          feed_vel_mm_min: number
+          for_length_m: number
+          id?: number
+          line_vel_m_s: number
+          machine_avg_line_m_min?: number | null
+          machine_cost_line_m?: number | null
+          machine_cost_time_min?: number | null
+          operation_id: number
+          recorded_avg_line_m?: number | null
+          recorded_cost_line_m?: number | null
+          recorded_cost_time_min?: number | null
+          step_no: number
+          swing_angle_d?: number | null
+          swing_velo_d_min?: number | null
+        }
+        Update: {
+          a1_tension_n?: number | null
+          a2_tension_n?: number | null
+          b1_tension_n?: number | null
+          b2_tension_n?: number | null
+          back_length_m?: number
+          feed_pos_mm?: number
+          feed_vel_mm_min?: number
+          for_length_m?: number
+          id?: number
+          line_vel_m_s?: number
+          machine_avg_line_m_min?: number | null
+          machine_cost_line_m?: number | null
+          machine_cost_time_min?: number | null
+          operation_id?: number
+          recorded_avg_line_m?: number | null
+          recorded_cost_line_m?: number | null
+          recorded_cost_time_min?: number | null
+          step_no?: number
+          swing_angle_d?: number | null
+          swing_velo_d_min?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_steps_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_steps_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_steps_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_steps_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operation_stones: {
+        Row: {
+          area_m2: number | null
+          block_no: string | null
+          height_mm: number | null
+          id: number
+          length_mm: number | null
+          operation_id: number
+          slab_factor: number
+          slabs: number | null
+          stone_id: number | null
+          stone_name: string
+          width_mm: number | null
+        }
+        Insert: {
+          area_m2?: number | null
+          block_no?: string | null
+          height_mm?: number | null
+          id?: number
+          length_mm?: number | null
+          operation_id: number
+          slab_factor?: number
+          slabs?: number | null
+          stone_id?: number | null
+          stone_name: string
+          width_mm?: number | null
+        }
+        Update: {
+          area_m2?: number | null
+          block_no?: string | null
+          height_mm?: number | null
+          id?: number
+          length_mm?: number | null
+          operation_id?: number
+          slab_factor?: number
+          slabs?: number | null
+          stone_id?: number | null
+          stone_name?: string
+          width_mm?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_stones_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_stones_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_stones_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_stones_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operation_stones_stone_id_fkey"
+            columns: ["stone_id"]
+            isOneToOne: false
+            referencedRelation: "stones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operation_wire: {
+        Row: {
+          operation_id: number
+          wire_id: number
+        }
+        Insert: {
+          operation_id: number
+          wire_id: number
+        }
+        Update: {
+          operation_id?: number
+          wire_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_wire_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_wire_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_wire_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_wire_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operation_wire_wire_id_fkey"
+            columns: ["wire_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["wire_id"]
+          },
+          {
+            foreignKeyName: "operation_wire_wire_id_fkey"
+            columns: ["wire_id"]
+            isOneToOne: false
+            referencedRelation: "wire_kpis"
+            referencedColumns: ["wire_id"]
+          },
+          {
+            foreignKeyName: "operation_wire_wire_id_fkey"
+            columns: ["wire_id"]
+            isOneToOne: false
+            referencedRelation: "wires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operations: {
+        Row: {
+          batch_id: string | null
+          created_at: string
+          ended_at: string | null
+          id: number
+          machine_code: string
+          started_at: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          batch_id?: string | null
+          created_at?: string
+          ended_at?: string | null
+          id: number
+          machine_code?: string
+          started_at: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          batch_id?: string | null
+          created_at?: string
+          ended_at?: string | null
+          id?: number
+          machine_code?: string
+          started_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operations_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "upload_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_allocations: {
+        Row: {
+          allocated_area_m2: number
+          allocated_at: string
+          allocated_by: string | null
+          allocated_slabs: number
+          id: number
+          operation_id: number
+          order_line_id: number
+        }
+        Insert: {
+          allocated_area_m2: number
+          allocated_at?: string
+          allocated_by?: string | null
+          allocated_slabs?: number
+          id?: number
+          operation_id: number
+          order_line_id: number
+        }
+        Update: {
+          allocated_area_m2?: number
+          allocated_at?: string
+          allocated_by?: string | null
+          allocated_slabs?: number
+          id?: number
+          operation_id?: number
+          order_line_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_allocations_allocated_by_fkey"
+            columns: ["allocated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_allocations_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "order_allocations_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "order_allocations_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "order_allocations_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_allocations_order_line_id_fkey"
+            columns: ["order_line_id"]
+            isOneToOne: false
+            referencedRelation: "order_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_lines: {
+        Row: {
+          id: number
+          order_id: number
+          required_area_m2: number
+          required_slabs: number | null
+          stone_id: number | null
+          stone_name: string
+          thickness_mm: number
+          unit_price_per_m2: number
+        }
+        Insert: {
+          id?: number
+          order_id: number
+          required_area_m2: number
+          required_slabs?: number | null
+          stone_id?: number | null
+          stone_name: string
+          thickness_mm?: number
+          unit_price_per_m2?: number
+        }
+        Update: {
+          id?: number
+          order_id?: number
+          required_area_m2?: number
+          required_slabs?: number | null
+          stone_id?: number | null
+          stone_name?: string
+          thickness_mm?: number
+          unit_price_per_m2?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_lines_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_lines_stone_id_fkey"
+            columns: ["stone_id"]
+            isOneToOne: false
+            referencedRelation: "stones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          customer_id: number
+          due_date: string | null
+          id: number
+          notes: string | null
+          order_number: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          customer_id: number
+          due_date?: string | null
+          id?: number
+          notes?: string | null
+          order_number: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          customer_id?: number
+          due_date?: string | null
+          id?: number
+          notes?: string | null
+          order_number?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string
+          full_name: string | null
+          id: string
+          is_active: boolean
+          role: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          full_name?: string | null
+          id: string
+          is_active?: boolean
+          role?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          full_name?: string | null
+          id?: string
+          is_active?: boolean
+          role?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      quality_records: {
+        Row: {
+          bow_deflection_mm: number | null
+          created_at: string
+          id: number
+          inspector: string | null
+          measured_max_mm: number
+          measured_min_mm: number
+          operation_id: number
+          reject_cause: string | null
+          rejected_slabs: number
+          status: string
+          stone_name: string | null
+          target_thickness_mm: number
+        }
+        Insert: {
+          bow_deflection_mm?: number | null
+          created_at?: string
+          id?: number
+          inspector?: string | null
+          measured_max_mm: number
+          measured_min_mm: number
+          operation_id: number
+          reject_cause?: string | null
+          rejected_slabs?: number
+          status?: string
+          stone_name?: string | null
+          target_thickness_mm?: number
+        }
+        Update: {
+          bow_deflection_mm?: number | null
+          created_at?: string
+          id?: number
+          inspector?: string | null
+          measured_max_mm?: number
+          measured_min_mm?: number
+          operation_id?: number
+          reject_cause?: string | null
+          rejected_slabs?: number
+          status?: string
+          stone_name?: string | null
+          target_thickness_mm?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quality_records_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "quality_records_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "quality_records_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "quality_records_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roller_grooves: {
+        Row: {
+          groove_set: number
+          last_inspected_at: string | null
+          manual_offset_uses: number
+          max_uses: number
+          notes: string | null
+          status: string
+        }
+        Insert: {
+          groove_set: number
+          last_inspected_at?: string | null
+          manual_offset_uses?: number
+          max_uses?: number
+          notes?: string | null
+          status?: string
+        }
+        Update: {
+          groove_set?: number
+          last_inspected_at?: string | null
+          manual_offset_uses?: number
+          max_uses?: number
+          notes?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      settings: {
+        Row: {
+          id: number
+          reversal_overhead_min: number
+          slab_factor: number
+          telemetry_sampling_sec: number
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          reversal_overhead_min?: number
+          slab_factor?: number
+          telemetry_sampling_sec?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          reversal_overhead_min?: number
+          slab_factor?: number
+          telemetry_sampling_sec?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      stones: {
+        Row: {
+          aliases: string[]
+          created_at: string
+          hardness: number | null
+          id: number
+          name: string
+        }
+        Insert: {
+          aliases?: string[]
+          created_at?: string
+          hardness?: number | null
+          id?: number
+          name: string
+        }
+        Update: {
+          aliases?: string[]
+          created_at?: string
+          hardness?: number | null
+          id?: number
+          name?: string
+        }
+        Relationships: []
+      }
+      telemetry: {
+        Row: {
+          channels: Json
+          id: number
+          operation_id: number
+          ts: string
+        }
+        Insert: {
+          channels?: Json
+          id?: number
+          operation_id: number
+          ts: string
+        }
+        Update: {
+          channels?: Json
+          id?: number
+          operation_id?: number
+          ts?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telemetry_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "telemetry_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "telemetry_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "telemetry_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      upload_batches: {
+        Row: {
+          checks_raised: number
+          created_at: string
+          filename: string
+          id: string
+          kind: string
+          rows_accepted: number
+          rows_read: number
+          rows_rejected: number
+          storage_path: string | null
+          uploaded_by: string | null
+        }
+        Insert: {
+          checks_raised?: number
+          created_at?: string
+          filename: string
+          id?: string
+          kind: string
+          rows_accepted?: number
+          rows_read?: number
+          rows_rejected?: number
+          storage_path?: string | null
+          uploaded_by?: string | null
+        }
+        Update: {
+          checks_raised?: number
+          created_at?: string
+          filename?: string
+          id?: string
+          kind?: string
+          rows_accepted?: number
+          rows_read?: number
+          rows_rejected?: number
+          storage_path?: string | null
+          uploaded_by?: string | null
+        }
+        Relationships: []
+      }
+      wires: {
+        Row: {
+          bead_diameter_initial_mm: number
+          bead_diameter_min_mm: number
+          created_at: string
+          id: number
+          initial_length_m: number | null
+          serial: string
+          status: string
+        }
+        Insert: {
+          bead_diameter_initial_mm?: number
+          bead_diameter_min_mm?: number
+          created_at?: string
+          id?: number
+          initial_length_m?: number | null
+          serial: string
+          status?: string
+        }
+        Update: {
+          bead_diameter_initial_mm?: number
+          bead_diameter_min_mm?: number
+          created_at?: string
+          id?: number
+          initial_length_m?: number | null
+          serial?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      work_orders: {
+        Row: {
+          assigned_to: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: number
+          machine_code: string
+          operation_id: number | null
+          priority: string
+          status: string
+          task_id: number | null
+          title: string
+          wo_number: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: number
+          machine_code?: string
+          operation_id?: number | null
+          priority?: string
+          status?: string
+          task_id?: number | null
+          title: string
+          wo_number: string
+        }
+        Update: {
+          assigned_to?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: number
+          machine_code?: string
+          operation_id?: number | null
+          priority?: string
+          status?: string
+          task_id?: number | null
+          title?: string
+          wo_number?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_orders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_orders_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "work_orders_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "work_orders_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "work_orders_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_orders_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "maintenance_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      daily_kpis: {
+        Row: {
+          cut_date: string | null
+          downtime_hours: number | null
+          operations_count: number | null
+          power_used_kwh: number | null
+          rate_m2_h: number | null
+          total_area_m2: number | null
+          total_hours: number | null
+          total_slabs: number | null
+          wire_used_m: number | null
+        }
+        Relationships: []
+      }
+      data_quality_score: {
+        Row: {
+          confirmed_count: number | null
+          fixed_count: number | null
+          ignored_count: number | null
+          open_checks: number | null
+          open_errors: number | null
+          open_infos: number | null
+          score_pct: number | null
+          total_checks: number | null
+          total_operations: number | null
+        }
+        Relationships: []
+      }
+      downtime_gaps: {
+        Row: {
+          category: string | null
+          gap_end: string | null
+          gap_hours: number | null
+          gap_start: string | null
+          groove_set: number | null
+          is_overlap: boolean | null
+          operation_id: number | null
+          operator_start: string | null
+          prev_operation_id: number | null
+          reason: string | null
+          reason_updated_at: string | null
+          wire_serial: string | null
+        }
+        Relationships: []
+      }
+      machine_health_kpis: {
+        Row: {
+          dancer_a1_amplitude: number | null
+          dancer_a2_amplitude: number | null
+          machine_code: string | null
+          max_bearing_temp_c: number | null
+          max_motor_temp_c: number | null
+          mean_main1_torque: number | null
+          mean_main2_torque: number | null
+          mean_main3_torque: number | null
+          mean_main4_torque: number | null
+          operation_id: number | null
+          started_at: string | null
+          status: string | null
+          telemetry_buckets: number | null
+          tension_a1_deviation_n: number | null
+          tension_a2_deviation_n: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telemetry_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "telemetry_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "telemetry_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "telemetry_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operation_cost_kpis: {
+        Row: {
+          area_m2: number | null
+          cost_per_m2: number | null
+          depreciation_cost: number | null
+          estimated_revenue: number | null
+          hours: number | null
+          labour_cost: number | null
+          line_m: number | null
+          operation_id: number | null
+          power_cost: number | null
+          power_used_kwh: number | null
+          started_at: string | null
+          status: string | null
+          stone_names: string | null
+          total_cost: number | null
+          wire_cost: number | null
+          wire_serial: string | null
+        }
+        Relationships: []
+      }
+      operation_kpis: {
+        Row: {
+          a1_length_m: number | null
+          a2_length_m: number | null
+          area_m2: number | null
+          batch_id: string | null
+          block_nos: string | null
+          calc_time_min: number | null
+          cutting_direction: string | null
+          downtime_before_h: number | null
+          ended_at: string | null
+          groove_set: number | null
+          groove_use_no: number | null
+          hours: number | null
+          line_m: number | null
+          line_per_m2: number | null
+          loops_diff: number | null
+          machine_code: string | null
+          next_power_before: number | null
+          open_checks: number | null
+          open_errors: number | null
+          open_infos: number | null
+          operation_id: number | null
+          operator_end: string | null
+          operator_start: string | null
+          power_before: number | null
+          power_meter_reset: boolean | null
+          power_per_m2_kwh: number | null
+          power_used_kwh: number | null
+          prev_ended_at: string | null
+          prev_operation_id: number | null
+          rate_m2_h: number | null
+          slabs: number | null
+          started_at: string | null
+          status: string | null
+          step_count: number | null
+          stone_names: string | null
+          stone_rows_count: number | null
+          total_loops: number | null
+          wire_id: number | null
+          wire_on_spools_m: number | null
+          wire_serial: string | null
+          wire_state: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operations_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "upload_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operation_steps_calc: {
+        Row: {
+          a1_tension_n: number | null
+          a2_tension_n: number | null
+          avg_line_m: number | null
+          b1_tension_n: number | null
+          b2_tension_n: number | null
+          back_length_m: number | null
+          cost_line_m: number | null
+          cost_time_min: number | null
+          feed_pos_mm: number | null
+          feed_vel_mm_min: number | null
+          for_length_m: number | null
+          id: number | null
+          length_suspect: boolean | null
+          line_vel_m_s: number | null
+          machine_avg_line_m_min: number | null
+          machine_cost_line_m: number | null
+          machine_cost_time_min: number | null
+          operation_id: number | null
+          recorded_avg_line_m: number | null
+          recorded_cost_line_m: number | null
+          recorded_cost_time_min: number | null
+          step_no: number | null
+          swing_angle_d: number | null
+          swing_velo_d_min: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_steps_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_steps_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_steps_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "operation_steps_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operator_kpis: {
+        Row: {
+          avg_downtime_before_h: number | null
+          avg_rate_m2_h: number | null
+          loop_mismatch_count: number | null
+          operations_count: number | null
+          operator_name: string | null
+          total_area_m2: number | null
+          total_downtime_before_h: number | null
+          total_hours: number | null
+          total_slabs: number | null
+        }
+        Relationships: []
+      }
+      plan_vs_actual: {
+        Row: {
+          actual_area_m2: number | null
+          actual_hours: number | null
+          actual_line_cost_m: number | null
+          actual_line_per_m2: number | null
+          cutting_number: string | null
+          cutting_start_time: string | null
+          larger_spool_m: number | null
+          line_length_a1_m: number | null
+          line_length_a2_m: number | null
+          marble_hardness: number | null
+          marble_height_mm: number | null
+          marble_length_mm: number | null
+          marble_width_mm: number | null
+          max_slices: number | null
+          operation_id: number | null
+          planned_area_m2: number | null
+          planned_hours: number | null
+          planned_line_cost_avg_m_m2: number | null
+          planned_line_cost_m: number | null
+          planned_minutes: number | null
+          reversal_needed: boolean | null
+          status: string | null
+          time_pct: number | null
+          wire_coverage_pct: number | null
+          wire_pct: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "machine_jobs_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "downtime_gaps"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "machine_jobs_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operation_cost_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "machine_jobs_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operation_kpis"
+            referencedColumns: ["operation_id"]
+          },
+          {
+            foreignKeyName: "machine_jobs_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roller_groove_kpis: {
+        Row: {
+          current_uses: number | null
+          groove_set: number | null
+          last_inspected_at: string | null
+          last_used_at: string | null
+          logged_operations: number | null
+          manual_offset_uses: number | null
+          max_uses: number | null
+          notes: string | null
+          status: string | null
+          total_area_m2: number | null
+          total_hours: number | null
+        }
+        Relationships: []
+      }
+      stone_kpis: {
+        Row: {
+          allocated_hours: number | null
+          line_per_m2: number | null
+          operations_count: number | null
+          power_per_m2_kwh: number | null
+          speed_m2_h: number | null
+          stone_id: number | null
+          stone_name: string | null
+          total_area_m2: number | null
+          total_slabs: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_stones_stone_id_fkey"
+            columns: ["stone_id"]
+            isOneToOne: false
+            referencedRelation: "stones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wire_kpis: {
+        Row: {
+          bead_diameter_initial_mm: number | null
+          bead_diameter_min_mm: number | null
+          estimated_bead_diameter_mm: number | null
+          first_use_at: string | null
+          initial_length_m: number | null
+          last_use_at: string | null
+          line_per_m2: number | null
+          operations_count: number | null
+          total_area_m2: number | null
+          total_hours: number | null
+          total_line_used_m: number | null
+          wire_id: number | null
+          wire_serial: string | null
+          wire_status: string | null
+        }
+        Relationships: []
+      }
+    }
+    Functions: {
+      get_my_role: { Args: never; Returns: string }
+      import_log_payload: { Args: { p_payload: Json }; Returns: Json }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

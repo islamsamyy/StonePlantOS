@@ -1,0 +1,62 @@
+import fs from "node:fs";
+import path from "node:path";
+
+const PROJECT_REF = "grmxwrrdlsgwbonskiyf";
+const ACCESS_TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
+
+if (!ACCESS_TOKEN) {
+  console.error("Missing SUPABASE_ACCESS_TOKEN env var");
+  process.exit(1);
+}
+
+async function runQuery(label: string, sql: string) {
+  const res = await fetch(
+    `https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${ACCESS_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query: sql }),
+    }
+  );
+
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`[${label}] HTTP ${res.status}: ${text}`);
+  }
+  console.log(`✅ Applied ${label} (HTTP ${res.status})`);
+  return text;
+}
+
+async function main() {
+  const migrationsDir = path.join(process.cwd(), "supabase", "migrations");
+  const files = [
+    "001_schema.sql",
+    "002_machine_logs.sql",
+    "003_production_erp_rls.sql",
+    "004_advisor_hardening.sql",
+  ];
+
+  for (const file of files) {
+    const fullPath = path.join(migrationsDir, file);
+    const sql = fs.readFileSync(fullPath, "utf8");
+    await runQuery(file, sql);
+  }
+
+  // Verify tables and views created
+  const verifyOut = await runQuery(
+    "verify_schema",
+    `SELECT table_name, table_type
+     FROM information_schema.tables
+     WHERE table_schema = 'public'
+     ORDER BY table_type, table_name;`
+  );
+  console.log("Public schema objects:", verifyOut);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
