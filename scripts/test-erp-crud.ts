@@ -190,11 +190,13 @@ async function testAllErpCrudAndKpis() {
   const { data: opCosts, error: opCostErr } = await supabase
     .from("operation_cost_kpis")
     .select("*")
+    .gt("area_m2", 0)
+    .order("operation_id", { ascending: false })
     .limit(5);
   if (opCostErr || !opCosts || opCosts.length === 0) {
     throw new Error(`operation_cost_kpis view failed: ${opCostErr?.message}`);
   }
-  console.log(`✅ 4. Costing CRUD & operation_cost_kpis view verified (Sample Op #${opCosts[0].operation_id} cost/m² = $${opCosts[0].cost_per_m2?.toFixed(2)})`);
+  console.log(`✅ 4. Costing CRUD & operation_cost_kpis view verified (Sample Op #${opCosts[0].operation_id}: Area=${opCosts[0].area_m2?.toFixed(2)} m², Cost/m²=$${opCosts[0].cost_per_m2?.toFixed(2)})`);
 
   // ---------------------------------------------------------------------------
   // 5. Orders, Customers, Allocations & Quality Records CRUD
