@@ -1,0 +1,137 @@
+"use client";
+
+import { useState } from "react";
+
+export interface TelemetryBucketClient {
+  ts: string;
+  channels: Record<string, number>;
+}
+
+const CHANNEL_GROUPS: Record<string, string[]> = {
+  "Velocity & Feed": ["Feed Velocity", "Line Velocity", "Feed Cutting Position"],
+  "Main Drive Torque": ["Main1 Torque", "Main2 Torque", "Main3 Torque", "Main4 Torque"],
+  "Wire Tensions & Dancers": ["Tension A1", "Tension A2", "Dancer A1", "Dancer A2"],
+  "Bearing & Motor Temps": [
+    "Main1 Bearing Temp1",
+    "Main2 Bearing Temp1",
+    "Main1 Motor Temp",
+    "Main3 Motor Temp",
+    "Main3 Motor Temp (2)",
+  ],
+};
+
+export default function TelemetryZoomChart({
+  buckets,
+}: {
+  buckets: TelemetryBucketClient[];
+}) {
+  const [groupKey, setGroupKey] = useState<string>("Velocity & Feed");
+  const [zoomStart, setZoomStart] = useState(0);
+  const [zoomEnd, setZoomEnd] = useState(Math.max(0, buckets.length - 1));
+
+  if (buckets.length === 0) {
+    return (
+      <div className="py-10 text-center text-outline font-body-sm">
+        No telemetry time-series recorded for this operation (only native machine logs include 5s/60s telemetry streams).
+      </div>
+    );
+  }
+
+  const safeStart = Math.max(0, Math.min(zoomStart, buckets.length - 1));
+  const safeEnd = Math.max(safeStart, Math.min(zoomEnd, buckets.length - 1));
+  const visible = buckets.slice(safeStart, safeEnd + 1);
+  const selectedChannels = CHANNEL_GROUPS[groupKey] ?? CHANNEL_GROUPS["Velocity & Feed"];
+
+  return (
+    <div className="space-y-space-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1">
+          {Object.keys(CHANNEL_GROUPS).map((g) => (
+            <button
+              key={g}
+              type="button"
+              onClick={() => setGroupKey(g)}
+              className={`px-2.5 py-1 rounded font-label-sm text-[11px] uppercase transition-colors ${
+                groupKey === g
+                  ? "bg-secondary text-on-secondary font-semibold"
+                  : "bg-surface-container-low text-outline hover:text-on-surface"
+              }`}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+
+        {/* Zoom Controls */}
+        <div className="flex items-center gap-2 font-mono text-xs text-outline">
+          <span>Zoom Window:</span>
+          <input
+            type="number"
+            min={0}
+            max={Math.max(0, buckets.length - 1)}
+            value={safeStart}
+            onChange={(e) => setZoomStart(Number(e.target.value))}
+            aria-label="Zoom start bucket"
+            className="w-14 h-7 px-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-center"
+          />
+          <span>to</span>
+          <input
+            type="number"
+            min={0}
+            max={Math.max(0, buckets.length - 1)}
+            value={safeEnd}
+            onChange={(e) => setZoomEnd(Number(e.target.value))}
+            aria-label="Zoom end bucket"
+            className="w-14 h-7 px-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-center"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setZoomStart(0);
+              setZoomEnd(buckets.length - 1);
+            }}
+            className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface hover:text-secondary"
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {/* Telemetry Bucket Table / Spark Bars */}
+      <div className="overflow-x-auto rounded border border-outline-variant bg-surface-container-lowest">
+        <table className="w-full text-left border-collapse font-mono text-[11px]">
+          <thead>
+            <tr className="bg-surface-container-low text-outline uppercase h-8 border-b border-outline-variant">
+              <th className="px-3 py-1">Bucket Timestamp (60s Mean)</th>
+              {selectedChannels.map((ch) => (
+                <th key={ch} className="px-3 py-1 text-right">
+                  {ch}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-surface-container-high/40">
+            {visible.map((b) => (
+              <tr key={b.ts} className="hover:bg-surface-container-high/40">
+                <td className="px-3 py-1.5 text-secondary font-semibold">
+                  {b.ts.replace("T", " ")}
+                </td>
+                {selectedChannels.map((ch) => {
+                  const val = b.channels[ch];
+                  return (
+                    <td key={ch} className="px-3 py-1.5 text-right text-on-surface">
+                      {val !== undefined && Number.isFinite(val)
+                        ? val.toFixed(2)
+                        : "—"}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+

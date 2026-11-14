@@ -1,71 +1,66 @@
+import Link from "next/link";
+import { getCurrentProfile } from "@/lib/auth";
+import { createUserServerClient } from "@/lib/supabase/server";
+import { fmt, fmtDate, type OperationCostKpiRow } from "@/lib/kpi";
+import { updateGlobalCostInputsAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Costing & Stone Margin Engine | WireCut OS",
-  description: "Unit economic analysis, diamond wire amortized cost, electricity tariffs, labor rates, and margin per stone",
+  description:
+    "Unit economic analysis, diamond wire amortized cost, electricity tariffs, labor rates, and margin per operation",
 };
 
-export default function CostingPage() {
-  const stoneCostings = [
-    {
-      stone: "Spanish Emperador (H:10)",
-      wireCostM2: "$17.22",
-      powerCostM2: "$1.51",
-      laborCostM2: "$2.80",
-      overheadM2: "$1.40",
-      totalCostM2: "$22.93",
-      sellingPriceM2: "$48.00",
-      grossMargin: "52.2%",
-      marginStatus: "HIGH MARGIN",
-      marginColor: "text-tertiary bg-tertiary/10 border-tertiary/30",
-    },
-    {
-      stone: "Botticino Classico (H:7)",
-      wireCostM2: "$16.09",
-      powerCostM2: "$1.30",
-      laborCostM2: "$2.50",
-      overheadM2: "$1.25",
-      totalCostM2: "$21.14",
-      sellingPriceM2: "$42.00",
-      grossMargin: "49.7%",
-      marginStatus: "HEALTHY",
-      marginColor: "text-secondary bg-secondary/10 border-secondary/30",
-    },
-    {
-      stone: "Volakas White (H:6)",
-      wireCostM2: "$15.13",
-      powerCostM2: "$1.16",
-      laborCostM2: "$2.30",
-      overheadM2: "$1.15",
-      totalCostM2: "$19.74",
-      sellingPriceM2: "$55.00",
-      grossMargin: "64.1%",
-      marginStatus: "PREMIUM",
-      marginColor: "text-tertiary bg-tertiary/10 border-tertiary/30",
-    },
-    {
-      stone: "Bianco Carrara C12 (H:5)",
-      wireCostM2: "$14.21",
-      powerCostM2: "$1.02",
-      laborCostM2: "$2.10",
-      overheadM2: "$1.05",
-      totalCostM2: "$18.38",
-      sellingPriceM2: "$38.00",
-      grossMargin: "51.6%",
-      marginStatus: "HIGH MARGIN",
-      marginColor: "text-tertiary bg-tertiary/10 border-tertiary/30",
-    },
-    {
-      stone: "Turkish Piatra Grey (H:8)",
-      wireCostM2: "$16.93",
-      powerCostM2: "$1.45",
-      laborCostM2: "$2.70",
-      overheadM2: "$1.35",
-      totalCostM2: "$22.43",
-      sellingPriceM2: "$36.00",
-      grossMargin: "37.7%",
-      marginStatus: "TIGHT MARGIN",
-      marginColor: "text-warning bg-warning/10 border-warning/30",
-    },
-  ];
+export default async function CostingPage() {
+  const [profile, supabase] = await Promise.all([
+    getCurrentProfile(),
+    createUserServerClient(),
+  ]);
+
+  const canManage =
+    profile?.role === "admin" ||
+    profile?.role === "supervisor" ||
+    profile?.role === "accountant";
+
+  const [costInputsRes, opCostRes] = await Promise.all([
+    supabase
+      .from("cost_inputs")
+      .select("*")
+      .is("stone_id", null)
+      .maybeSingle(),
+    supabase
+      .from("operation_cost_kpis")
+      .select("*")
+      .order("operation_id", { ascending: false }),
+  ]);
+
+  const globalInputs = costInputsRes.data;
+  const opCosts = (opCostRes.data ?? []) as OperationCostKpiRow[];
+
+  const completedCostOps = opCosts.filter(
+    (o) =>
+      o.status === "completed" &&
+      o.total_cost !== null &&
+      (o.area_m2 ?? 0) > 0
+  );
+
+  const sumTotalCost = completedCostOps.reduce(
+    (acc, o) => acc + (o.total_cost ?? 0),
+    0
+  );
+  const sumRevenue = completedCostOps.reduce(
+    (acc, o) => acc + (o.estimated_revenue ?? 0),
+    0
+  );
+  const sumArea = completedCostOps.reduce(
+    (acc, o) => acc + (o.area_m2 ?? 0),
+    0
+  );
+
+  const meanCostPerM2 = sumArea > 0 ? sumTotalCost / sumArea : null;
+  const blendedMarginPct =
+    sumRevenue > 0 ? ((sumRevenue - sumTotalCost) / sumRevenue) * 100 : null;
 
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
@@ -73,7 +68,9 @@ export default function CostingPage() {
       <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
         <div className="flex items-center gap-space-md min-w-0">
           <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">request_quote</span>
+            <span className="material-symbols-outlined text-[24px]">
+              request_quote
+            </span>
           </div>
           <div>
             <div className="flex items-center gap-space-sm flex-wrap">
@@ -81,70 +78,187 @@ export default function CostingPage() {
                 Costing &amp; Gross Margin Engine
               </h1>
               <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-                ERP PHASE 2 FINANCIALS
+                {completedCostOps.length} COSTED OPERATIONS
               </span>
             </div>
             <p className="font-body-sm text-body-sm text-outline mt-0.5">
-              Cost allocation per cut operation and per m²: diamond wire amortized consumption, TOU electricity, labour, and stone margin.
+              Live cost allocation per cut operation and per m² from <code className="font-mono">operation_cost_kpis</code> SQL view and <code className="font-mono">cost_inputs</code> table.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-space-sm">
-          <button className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1 transition-colors">
-            <span className="material-symbols-outlined text-[15px]">tune</span>
-            Rate Parameters
-          </button>
-          <button className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1 hover:bg-secondary-fixed transition-colors">
-            <span className="material-symbols-outlined text-[15px]">file_download</span>
-            Export Margin Report
-          </button>
+          <a
+            href="/api/export?dataset=costing"
+            className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/40 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[15px]">
+              file_download
+            </span>
+            Export Costing CSV
+          </a>
         </div>
       </div>
 
       {/* KPI Blocks */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Mean Production Cost</span>
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Mean Production Cost
+          </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
-            $20.92 <span className="text-[14px] font-normal text-on-surface-variant">/ m²</span>
+            ${fmt(meanCostPerM2, 2)}{" "}
+            <span className="text-[14px] font-normal text-on-surface-variant">
+              / m²
+            </span>
           </div>
-          <span className="font-mono text-[11px] text-tertiary mt-1">Wire represents 77.2%</span>
+          <span className="text-[11px] text-tertiary mt-1 block">
+            Total Cost: ${fmt(sumTotalCost, 0)}
+          </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Blended Plant Margin</span>
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Blended Plant Gross Margin
+          </span>
           <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
-            51.1%
+            {fmt(blendedMarginPct, 1)}%
           </div>
-          <span className="font-mono text-[11px] text-tertiary mt-1">+2.4% vs 2023 Benchmark</span>
+          <span className="text-[11px] text-tertiary mt-1 block">
+            Est. Revenue: ${fmt(sumRevenue, 0)}
+          </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Diamond Wire Unit Rate</span>
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Diamond Wire Unit Rate
+          </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
-            $4.18 <span className="text-[14px] font-normal text-on-surface-variant">/ m</span>
+            ${fmt(globalInputs?.wire_price_per_m, 2)}{" "}
+            <span className="text-[14px] font-normal text-on-surface-variant">
+              / m
+            </span>
           </div>
-          <span className="font-mono text-[11px] text-outline mt-1">Amortized purchase index</span>
+          <span className="text-[11px] text-outline mt-1 block">
+            Configured in cost_inputs
+          </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Electricity Tariff Average</span>
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Electricity &amp; Labour Rates
+          </span>
           <div className="font-data-display text-data-display text-primary font-bold mt-1">
-            $0.082 <span className="text-[14px] font-normal text-on-surface-variant">/ kWh</span>
+            ${fmt(globalInputs?.electricity_price_per_kwh, 3)} / $
+            {fmt(globalInputs?.labour_rate_per_h, 2)}
           </div>
-          <span className="font-mono text-[11px] text-outline mt-1">Blended TOU Mid-Peak</span>
+          <span className="text-[11px] text-outline mt-1 block">
+            per kWh / per Operating Hour
+          </span>
         </div>
       </div>
 
-      {/* Cost Table */}
+      {/* Cost Inputs Calibration Form */}
+      <form
+        action={updateGlobalCostInputsAction}
+        className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md"
+      >
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+              Global Cost Inputs (cost_inputs Table)
+            </h2>
+            <p className="text-[11px] font-mono text-outline">
+              Updating these parameters recalculates <code className="text-secondary">operation_cost_kpis</code> in real time
+            </p>
+          </div>
+          {canManage && (
+            <button
+              type="submit"
+              className="px-4 py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-bold hover:bg-secondary-fixed transition-colors"
+            >
+              Save Cost Inputs
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 font-mono text-xs">
+          <div>
+            <label className="text-[10px] uppercase text-outline block mb-1">
+              Wire Price ($ / m)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              name="wirePricePerM"
+              defaultValue={globalInputs?.wire_price_per_m ?? 4.18}
+              disabled={!canManage}
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+            />
+          </div>
+          <div>
+            <label className="text-[10px] uppercase text-outline block mb-1">
+              Electricity ($ / kWh)
+            </label>
+            <input
+              type="number"
+              step="0.001"
+              name="electricityPricePerKwh"
+              defaultValue={globalInputs?.electricity_price_per_kwh ?? 0.082}
+              disabled={!canManage}
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+            />
+          </div>
+          <div>
+            <label className="text-[10px] uppercase text-outline block mb-1">
+              Labour Rate ($ / h)
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              name="labourRatePerH"
+              defaultValue={globalInputs?.labour_rate_per_h ?? 18.0}
+              disabled={!canManage}
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+            />
+          </div>
+          <div>
+            <label className="text-[10px] uppercase text-outline block mb-1">
+              Depreciation ($ / h)
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              name="depreciationPerH"
+              defaultValue={globalInputs?.depreciation_per_h ?? 12.5}
+              disabled={!canManage}
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+            />
+          </div>
+          <div>
+            <label className="text-[10px] uppercase text-outline block mb-1">
+              Selling Price ($ / m²)
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              name="sellingPricePerM2"
+              defaultValue={globalInputs?.selling_price_per_m2 ?? 45.0}
+              disabled={!canManage}
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+            />
+          </div>
+        </div>
+      </form>
+
+      {/* Operation Cost Table */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
-        <div className="flex items-center justify-between pb-1">
+        <div className="flex items-center justify-between pb-1 flex-wrap gap-2">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Unit Cost &amp; Profitability by Marble Variety
+            Operation Cost &amp; Gross Margin Ledger (operation_cost_kpis SQL View)
           </h2>
           <span className="font-mono text-[11px] text-outline">
-            Unit formulas: Wire consumption (m/m²) × $4.18/m + Energy intensity (kWh/m²) × $0.082/kWh + Labor
+            Showing {opCosts.length} operations
           </span>
         </div>
 
@@ -152,51 +266,73 @@ export default function CostingPage() {
           <table className="w-full text-left border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-4 py-2">Stone Variety</th>
-                <th className="px-4 py-2 text-right">Wire Cost / m²</th>
-                <th className="px-4 py-2 text-right">Power Cost / m²</th>
-                <th className="px-4 py-2 text-right">Labor / m²</th>
-                <th className="px-4 py-2 text-right">Overhead / m²</th>
-                <th className="px-4 py-2 text-right">Total Cost / m²</th>
-                <th className="px-4 py-2 text-right">Sale Price / m²</th>
-                <th className="px-4 py-2 text-right">Gross Margin</th>
-                <th className="px-4 py-2 text-right">Tier</th>
+                <th className="px-3 py-2">Op #</th>
+                <th className="px-3 py-2">Date</th>
+                <th className="px-3 py-2">Stone Variety</th>
+                <th className="px-3 py-2 text-right">Area (m²)</th>
+                <th className="px-3 py-2 text-right">Wire Cost</th>
+                <th className="px-3 py-2 text-right">Power Cost</th>
+                <th className="px-3 py-2 text-right">Labour + Depr.</th>
+                <th className="px-3 py-2 text-right">Total Cost</th>
+                <th className="px-3 py-2 text-right">Cost / m²</th>
+                <th className="px-3 py-2 text-right">Margin %</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-              {stoneCostings.map((cost) => (
-                <tr key={cost.stone} className="hover:bg-surface-container-high/40 transition-colors">
-                  <td className="px-4 py-2.5 text-on-surface font-sans font-semibold">
-                    {cost.stone}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-secondary font-bold">
-                    {cost.wireCostM2}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-primary">
-                    {cost.powerCostM2}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-outline">
-                    {cost.laborCostM2}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-outline">
-                    {cost.overheadM2}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-on-surface font-bold">
-                    {cost.totalCostM2}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-on-surface font-semibold">
-                    {cost.sellingPriceM2}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-tertiary font-bold">
-                    {cost.grossMargin}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${cost.marginColor}`}>
-                      {cost.marginStatus}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {opCosts.map((c) => {
+                const labourPlusDepr =
+                  (c.labour_cost ?? 0) + (c.depreciation_cost ?? 0);
+                const grossMarginPct =
+                  c.estimated_revenue &&
+                    c.total_cost !== null &&
+                    c.estimated_revenue > 0
+                    ? ((c.estimated_revenue - c.total_cost) /
+                      c.estimated_revenue) *
+                    100
+                    : null;
+                return (
+                  <tr
+                    key={c.operation_id}
+                    className="hover:bg-surface-container-high/40 transition-colors"
+                  >
+                    <td className="px-3 py-2.5 text-secondary font-bold">
+                      <Link
+                        href={`/dashboard/operations/${c.operation_id}`}
+                        className="hover:underline"
+                      >
+                        OP #{c.operation_id}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2.5 text-outline text-[11px]">
+                      {fmtDate(c.started_at)}
+                    </td>
+                    <td className="px-3 py-2.5 text-on-surface font-sans">
+                      {c.stone_names || "—"}
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-on-surface">
+                      {fmt(c.area_m2, 2)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-secondary">
+                      ${fmt(c.wire_cost, 2)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-primary">
+                      ${fmt(c.power_cost, 2)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-outline">
+                      ${fmt(labourPlusDepr, 2)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-on-surface font-bold">
+                      ${fmt(c.total_cost, 2)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-on-surface font-semibold">
+                      ${fmt(c.cost_per_m2, 2)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-bold text-tertiary">
+                      {fmt(grossMarginPct, 1)}%
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -1,59 +1,107 @@
+import Link from "next/link";
+import { getCurrentProfile } from "@/lib/auth";
+import { createUserServerClient } from "@/lib/supabase/server";
+import { fmt, fmtInt, fmtDate } from "@/lib/kpi";
+import {
+  createCustomerAction,
+  createOrderWithLineAction,
+  allocateOperationToOrderLineAction,
+  createQualityRecordAction,
+} from "./actions";
+
+export const dynamic = "force-dynamic";
+
 export const metadata = {
-  title: "Orders & Customers Fulfillment | WireCut OS",
-  description: "Customer sales orders, slab allocation from completed cut operations, and fulfillment tracking",
+  title: "Orders, Customers & Quality Fulfillment | WireCut OS",
+  description:
+    "Customer sales orders, slab allocation from completed cut operations, and slab quality inspection tracking",
 };
 
-export default function OrdersPage() {
-  const orders = [
-    {
-      id: "SO-2024-89",
-      customer: "Al-Ahram Architectural Finishes",
-      stone: "Spanish Emperador",
-      thickness: "20 mm",
-      targetArea: "4,500 m²",
-      allocatedArea: "3,225 m²",
-      fulfillment: "71.7%",
-      dueDate: "2024-11-15",
-      status: "CUTTING IN PROGRESS",
-      statusColor: "text-secondary bg-secondary/10 border-secondary/30",
-    },
-    {
-      id: "SO-2024-88",
-      customer: "Nile Luxury Marble Exports",
-      stone: "Volakas White",
-      thickness: "20 mm",
-      targetArea: "2,800 m²",
-      allocatedArea: "2,800 m²",
-      fulfillment: "100.0%",
-      dueDate: "2024-11-05",
-      status: "READY FOR PACKING",
-      statusColor: "text-tertiary bg-tertiary/10 border-tertiary/30",
-    },
-    {
-      id: "SO-2024-87",
-      customer: "Cairo Modern Stone Ltd",
-      stone: "Botticino Classico",
-      thickness: "30 mm",
-      targetArea: "3,200 m²",
-      allocatedArea: "1,600 m²",
-      fulfillment: "50.0%",
-      dueDate: "2024-11-20",
-      status: "QUEUED FOR SAW #02",
-      statusColor: "text-warning bg-warning/10 border-warning/30",
-    },
-    {
-      id: "SO-2024-86",
-      customer: "Red Sea Resorts Development",
-      stone: "Bianco Carrara C12",
-      thickness: "20 mm",
-      targetArea: "5,000 m²",
-      allocatedArea: "5,000 m²",
-      fulfillment: "100.0%",
-      dueDate: "2024-10-31",
-      status: "DISPATCHED",
-      statusColor: "text-primary bg-primary/10 border-primary/30",
-    },
-  ];
+export default async function OrdersPage() {
+  const [profile, supabase] = await Promise.all([
+    getCurrentProfile(),
+    createUserServerClient(),
+  ]);
+
+  const canManageOrders =
+    profile?.role === "admin" ||
+    profile?.role === "supervisor" ||
+    profile?.role === "accountant";
+  const canLogQuality =
+    profile?.role === "admin" ||
+    profile?.role === "supervisor" ||
+    profile?.role === "operator";
+
+  const [
+    customersRes,
+    ordersRes,
+    linesRes,
+    allocationsRes,
+    qualityRes,
+    stonesRes,
+    opsRes,
+  ] = await Promise.all([
+    supabase.from("customers").select("*").order("id", { ascending: false }),
+    supabase.from("orders").select("*").order("created_at", { ascending: false }),
+    supabase.from("order_lines").select("*").order("id", { ascending: false }),
+    supabase
+      .from("order_allocations")
+      .select("*")
+      .order("allocated_at", { ascending: false }),
+    supabase
+      .from("quality_records")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase.from("stones").select("id, name").order("name", { ascending: true }),
+    supabase
+      .from("operation_kpis")
+      .select("operation_id, stone_names, area_m2, slabs")
+      .eq("status", "completed")
+      .order("operation_id", { ascending: false })
+      .limit(30),
+  ]);
+
+  const customers = customersRes.data ?? [];
+  const orders = ordersRes.data ?? [];
+  const lines = linesRes.data ?? [];
+  const allocations = allocationsRes.data ?? [];
+  const qualityRecords = qualityRes.data ?? [];
+  const stones = stonesRes.data ?? [];
+  const recentOps = opsRes.data ?? [];
+
+  const customerMap = new Map<number, string>();
+  for (const c of customers) customerMap.set(c.id, c.name);
+
+  const stoneMap = new Map<number, string>();
+  for (const s of stones) stoneMap.set(s.id, s.name);
+
+  const orderMap = new Map<
+    number,
+    NonNullable<typeof ordersRes.data>[number]
+  >();
+  for (const o of orders) orderMap.set(o.id, o);
+
+  const allocatedByLine = new Map<number, number>();
+  for (const al of allocations) {
+    allocatedByLine.set(
+      al.order_line_id,
+      (allocatedByLine.get(al.order_line_id) ?? 0) + (al.allocated_area_m2 ?? 0)
+    );
+  }
+
+  const totalRequestedArea = lines.reduce(
+    (acc, l) => acc + (l.required_area_m2 ?? 0),
+    0
+  );
+  const totalAllocatedArea = allocations.reduce(
+    (acc, a) => acc + (a.allocated_area_m2 ?? 0),
+    0
+  );
+  const fulfillmentPct =
+    totalRequestedArea > 0
+      ? Math.min(100, (totalAllocatedArea / totalRequestedArea) * 100)
+      : null;
 
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
@@ -61,78 +109,280 @@ export default function OrdersPage() {
       <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
         <div className="flex items-center gap-space-md min-w-0">
           <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">receipt_long</span>
+            <span className="material-symbols-outlined text-[24px]">
+              receipt_long
+            </span>
           </div>
           <div>
             <div className="flex items-center gap-space-sm flex-wrap">
               <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                Customer Orders &amp; Slab Allocation
+                Customer Orders, Slab Allocation &amp; Quality
               </h1>
               <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-                ERP PHASE 2 SALES
+                {orders.length} ORDERS • {customers.length} CUSTOMERS
               </span>
             </div>
             <p className="font-body-sm text-body-sm text-outline mt-0.5">
-              Sales order lines, slab reservation from cut operations (operation_stones), customer accounts, and dispatch tracking.
+              Sales order lines (<code className="font-mono">orders / order_lines</code>), slab allocation from completed cut operations (<code className="font-mono">order_allocations</code>), and slab quality inspection (<code className="font-mono">quality_records</code>).
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-space-sm">
-          <button className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1 transition-colors">
-            <span className="material-symbols-outlined text-[15px]">people</span>
-            Customer Directory
-          </button>
-          <button className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1 hover:bg-secondary-fixed transition-colors">
-            <span className="material-symbols-outlined text-[15px]">add</span>
-            New Sales Order
-          </button>
+          <a
+            href="/api/export?dataset=orders"
+            className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/40 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[15px]">
+              file_download
+            </span>
+            Export Orders CSV
+          </a>
         </div>
       </div>
 
       {/* KPI Blocks */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Open Contract Volume</span>
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Open Contract Volume
+          </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
-            15,500 <span className="text-[14px] font-normal text-on-surface-variant">m²</span>
+            {fmt(totalRequestedArea, 1, "m²")}
           </div>
-          <span className="font-mono text-[11px] text-tertiary mt-1">12,625 m² Allocated (81.5%)</span>
+          <span className="text-[11px] text-outline mt-1 block">
+            Across {lines.length} order line(s)
+          </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Ready for Dispatch</span>
-          <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
-            2,800 <span className="text-[14px] font-normal text-on-surface-variant">m²</span>
-          </div>
-          <span className="font-mono text-[11px] text-tertiary mt-1">Nile Luxury Exports</span>
-        </div>
-
-        <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Active Cutting Allocation</span>
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Allocated Sawn Area
+          </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
-            4,825 <span className="text-[14px] font-normal text-on-surface-variant">m²</span>
+            {fmt(totalAllocatedArea, 1, "m²")}
           </div>
-          <span className="font-mono text-[11px] text-outline mt-1">Saws #01, #02, #03 Slicing</span>
+          <span className="text-[11px] text-tertiary mt-1 block">
+            {allocations.length} operation allocation(s)
+          </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">On-Time Delivery Rate</span>
-          <div className="font-data-display text-data-display text-primary font-bold mt-1">
-            96.8%
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Fulfillment Progress
+          </span>
+          <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
+            {fmt(fulfillmentPct, 1)}%
           </div>
-          <span className="font-mono text-[11px] text-outline mt-1">Past 90 Days</span>
+          <span className="text-[11px] text-outline mt-1 block">
+            Allocated / Requested m²
+          </span>
+        </div>
+
+        <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Quality Inspections Logged
+          </span>
+          <div className="font-data-display text-data-display text-primary font-bold mt-1">
+            {fmtInt(qualityRecords.length)}
+          </div>
+          <span className="text-[11px] text-outline mt-1 block">
+            In public.quality_records
+          </span>
         </div>
       </div>
 
-      {/* Orders Table */}
+      {/* CRUD Forms */}
+      {canManageOrders && (
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-space-md font-mono text-xs">
+          {/* 1. Create Customer */}
+          <form
+            action={createCustomerAction}
+            className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2.5"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
+                1. Add Customer
+              </h2>
+              <span className="text-[10px] uppercase text-secondary">
+                customers
+              </span>
+            </div>
+            <input
+              type="text"
+              name="name"
+              required
+              placeholder="Customer / Company Name"
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                name="contactName"
+                placeholder="Contact Person"
+                className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+              />
+              <input
+                type="text"
+                name="phone"
+                placeholder="Phone"
+                className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-1.5 rounded bg-secondary text-on-secondary font-bold uppercase hover:bg-secondary-fixed transition-colors"
+            >
+              Register Customer
+            </button>
+          </form>
+
+          {/* 2. Create Sales Order & Line */}
+          <form
+            action={createOrderWithLineAction}
+            className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2.5"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
+                2. Create Sales Order
+              </h2>
+              <span className="text-[10px] uppercase text-tertiary">
+                orders + order_lines
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                name="orderNumber"
+                required
+                placeholder="Order # (e.g. SO-101)"
+                className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+              />
+              <select
+                name="customerId"
+                required
+                className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+              >
+                <option value="">Select Customer...</option>
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                name="stoneId"
+                className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
+              >
+                <option value="">Any Stone</option>
+                {stones.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                step="0.1"
+                name="requestedAreaM2"
+                required
+                placeholder="Target m²"
+                className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
+              />
+              <input
+                type="date"
+                name="dueDate"
+                className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={customers.length === 0}
+              className="w-full py-1.5 rounded bg-primary text-on-primary font-bold uppercase hover:bg-primary-fixed transition-colors disabled:opacity-50"
+            >
+              Create Sales Order
+            </button>
+          </form>
+
+          {/* 3. Allocate Operation Output to Order Line */}
+          <form
+            action={allocateOperationToOrderLineAction}
+            className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2.5"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
+                3. Allocate Sawn Operation
+              </h2>
+              <span className="text-[10px] uppercase text-secondary">
+                order_allocations
+              </span>
+            </div>
+            <select
+              name="orderLineId"
+              required
+              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+            >
+              <option value="">Select Order Line...</option>
+              {lines.map((l) => {
+                const ord = orderMap.get(l.order_id);
+                return (
+                  <option key={l.id} value={l.id}>
+                    {ord?.order_number ?? `Order #${l.order_id}`} —{" "}
+                    {l.stone_id ? stoneMap.get(l.stone_id) ?? l.stone_name : l.stone_name} (
+                    {l.required_area_m2} m²)
+                  </option>
+                );
+              })}
+            </select>
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                name="operationId"
+                required
+                className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
+              >
+                <option value="">Operation...</option>
+                {recentOps.map((op) => (
+                  <option key={op.operation_id ?? 0} value={op.operation_id ?? 0}>
+                    OP #{op.operation_id} ({fmt(op.area_m2, 0)}m²)
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                name="allocatedSlabs"
+                placeholder="Slabs"
+                className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
+              />
+              <input
+                type="number"
+                step="0.01"
+                name="allocatedAreaM2"
+                required
+                placeholder="Area m²"
+                className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={lines.length === 0}
+              className="w-full py-1.5 rounded bg-tertiary text-on-tertiary font-bold uppercase hover:bg-tertiary-fixed transition-colors disabled:opacity-50"
+            >
+              Allocate Slabs
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Orders & Lines Table */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex items-center justify-between pb-1">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Sales Orders &amp; Material Allocation Ledger
+            Sales Order Lines &amp; Material Allocation Ledger
           </h2>
           <span className="font-mono text-[11px] text-outline">
-            Slabs allocated directly from completed operations and verified loop inventory
+            Showing {lines.length} order line(s)
           </span>
         </div>
 
@@ -140,47 +390,194 @@ export default function OrdersPage() {
           <table className="w-full text-left border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-4 py-2">Order #</th>
-                <th className="px-4 py-2">Client / Project</th>
-                <th className="px-4 py-2">Stone Specification</th>
-                <th className="px-4 py-2 text-right">Target m²</th>
-                <th className="px-4 py-2 text-right">Allocated m²</th>
-                <th className="px-4 py-2 text-center">Fulfillment</th>
-                <th className="px-4 py-2 text-center">Due Date</th>
-                <th className="px-4 py-2 text-right">Status</th>
+                <th className="px-3 py-2">Order #</th>
+                <th className="px-3 py-2">Customer</th>
+                <th className="px-3 py-2">Stone Specification</th>
+                <th className="px-3 py-2 text-right">Target m²</th>
+                <th className="px-3 py-2 text-right">Allocated m²</th>
+                <th className="px-3 py-2 text-center">Fulfillment</th>
+                <th className="px-3 py-2 text-center">Due Date</th>
+                <th className="px-3 py-2 text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-              {orders.map((ord) => (
-                <tr key={ord.id} className="hover:bg-surface-container-high/40 transition-colors">
-                  <td className="px-4 py-2.5 text-secondary font-bold font-mono">
-                    {ord.id}
-                  </td>
-                  <td className="px-4 py-2.5 text-on-surface font-sans font-semibold">
-                    {ord.customer}
-                  </td>
-                  <td className="px-4 py-2.5 text-on-surface-variant font-sans text-[11px]">
-                    {ord.stone} ({ord.thickness})
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-on-surface font-bold">
-                    {ord.targetArea}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-secondary font-bold">
-                    {ord.allocatedArea}
-                  </td>
-                  <td className="px-4 py-2.5 text-center text-tertiary font-bold">
-                    {ord.fulfillment}
-                  </td>
-                  <td className="px-4 py-2.5 text-center text-outline">
-                    {ord.dueDate}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${ord.statusColor}`}>
-                      {ord.status}
-                    </span>
+              {lines.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-outline">
+                    No customer orders created yet. Add a customer and sales order above.
                   </td>
                 </tr>
+              ) : (
+                lines.map((line) => {
+                  const ord = orderMap.get(line.order_id);
+                  const allocM2 = allocatedByLine.get(line.id) ?? 0;
+                  const pct =
+                    line.required_area_m2 > 0
+                      ? Math.min(100, (allocM2 / line.required_area_m2) * 100)
+                      : 0;
+                  return (
+                    <tr
+                      key={line.id}
+                      className="hover:bg-surface-container-high/40 transition-colors"
+                    >
+                      <td className="px-3 py-2.5 text-secondary font-bold">
+                        {ord?.order_number ?? `#${line.order_id}`}
+                      </td>
+                      <td className="px-3 py-2.5 text-on-surface font-sans font-semibold">
+                        {ord
+                          ? customerMap.get(ord.customer_id) ?? "—"
+                          : "—"}
+                      </td>
+                      <td className="px-3 py-2.5 text-on-surface-variant font-sans text-[11px]">
+                        {line.stone_id
+                          ? stoneMap.get(line.stone_id) ?? line.stone_name
+                          : line.stone_name}{" "}
+                        ({line.thickness_mm} mm)
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-on-surface font-bold">
+                        {fmt(line.required_area_m2, 1)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-secondary font-bold">
+                        {fmt(allocM2, 1)}
+                      </td>
+                      <td className="px-3 py-2.5 text-center text-tertiary font-bold">
+                        {fmt(pct, 1)}%
+                      </td>
+                      <td className="px-3 py-2.5 text-center text-outline">
+                        {ord?.due_date ?? "—"}
+                      </td>
+                      <td className="px-3 py-2.5 text-right uppercase font-bold text-secondary">
+                        {ord?.status ?? "confirmed"}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Slab Quality Inspection Section (quality_records) */}
+      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+              Slab Quality &amp; Thickness Inspection (quality_records Table)
+            </h2>
+            <p className="font-mono text-[11px] text-outline">
+              Record caliper thickness range and rejected slabs per operation
+            </p>
+          </div>
+        </div>
+
+        {canLogQuality && (
+          <form
+            action={createQualityRecordAction}
+            className="grid grid-cols-2 sm:grid-cols-6 gap-2 font-mono text-xs bg-surface-container-low p-3 rounded-lg border border-outline-variant/40"
+          >
+            <select
+              name="operationId"
+              required
+              className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
+            >
+              <option value="">Select Operation...</option>
+              {recentOps.map((op) => (
+                <option key={op.operation_id ?? 0} value={op.operation_id ?? 0}>
+                  OP #{op.operation_id} ({op.stone_names || "Stone"})
+                </option>
               ))}
+            </select>
+            <input
+              type="number"
+              name="rejectedSlabs"
+              defaultValue={0}
+              placeholder="Rejected Slabs"
+              className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
+            />
+            <input
+              type="number"
+              step="0.1"
+              name="thicknessMinMm"
+              defaultValue={19.8}
+              placeholder="Min Thickness (mm)"
+              className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
+            />
+            <input
+              type="number"
+              step="0.1"
+              name="thicknessMaxMm"
+              defaultValue={20.2}
+              placeholder="Max Thickness (mm)"
+              className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
+            />
+            <input
+              type="text"
+              name="defectReason"
+              placeholder="Defect notes..."
+              className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface font-sans"
+            />
+            <button
+              type="submit"
+              className="bg-secondary text-on-secondary rounded px-3 py-1.5 font-bold uppercase hover:bg-secondary-fixed transition-colors"
+            >
+              Log Quality
+            </button>
+          </form>
+        )}
+
+        <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
+          <table className="w-full text-left border-collapse text-body-sm">
+            <thead>
+              <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-8">
+                <th className="px-3 py-1.5">Record #</th>
+                <th className="px-3 py-1.5">Operation</th>
+                <th className="px-3 py-1.5 text-right">Rejected Slabs</th>
+                <th className="px-3 py-1.5 text-right">Measured Min / Max</th>
+                <th className="px-3 py-1.5">Defect Notes</th>
+                <th className="px-3 py-1.5 text-center">Status</th>
+                <th className="px-3 py-1.5">Logged At</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
+              {qualityRecords.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-6 text-center text-outline">
+                    No quality records logged yet.
+                  </td>
+                </tr>
+              ) : (
+                qualityRecords.map((q) => (
+                  <tr key={q.id}>
+                    <td className="px-3 py-2 text-secondary font-bold">
+                      QC-{q.id}
+                    </td>
+                    <td className="px-3 py-2">
+                      <Link
+                        href={`/dashboard/operations/${q.operation_id}`}
+                        className="text-secondary hover:underline font-bold"
+                      >
+                        OP #{q.operation_id}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2 text-right text-error font-bold">
+                      {fmtInt(q.rejected_slabs)}
+                    </td>
+                    <td className="px-3 py-2 text-right text-tertiary">
+                      {fmt(q.measured_min_mm, 1)} / {fmt(q.measured_max_mm, 1)} mm
+                    </td>
+                    <td className="px-3 py-2 text-outline font-sans">
+                      {q.reject_cause ?? "—"}
+                    </td>
+                    <td className="px-3 py-2 text-center uppercase text-secondary font-bold">
+                      {q.status}
+                    </td>
+                    <td className="px-3 py-2 text-outline text-[11px]">
+                      {fmtDate(q.created_at)}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

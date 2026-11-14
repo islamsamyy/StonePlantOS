@@ -361,3 +361,4 @@ $$;
 
 REVOKE ALL ON FUNCTION public.import_log_payload(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.import_log_payload(jsonb) TO authenticated, service_role;
+

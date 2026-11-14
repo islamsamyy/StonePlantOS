@@ -9,3 +9,4 @@ export default async function LoginPage({
   const nextPath = params.next || "/dashboard";
   return <LoginForm nextPath={nextPath} />;
 }
+

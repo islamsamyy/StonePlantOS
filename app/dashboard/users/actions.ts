@@ -122,3 +122,4 @@ export async function createOrInviteUserAction(formData: FormData) {
 
   revalidatePath("/dashboard/users");
 }
+

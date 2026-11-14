@@ -1,59 +1,68 @@
+import Link from "next/link";
+import { getCurrentProfile } from "@/lib/auth";
+import { createUserServerClient } from "@/lib/supabase/server";
+import { fmt, fmtInt, type DataQualityScoreRow } from "@/lib/kpi";
+import {
+  updateCheckStatusAction,
+  bulkResolveChecksAction,
+} from "./actions";
+
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Data Quality & Validation Audit | WireCut OS",
-  description: "Automated integrity checks, sensor anomaly resolution, and data quality scoring",
+  description:
+    "Automated integrity checks, sensor anomaly resolution, and data quality scoring",
 };
 
-export default function DataQualityPage() {
-  const checks = [
-    {
-      id: "CHK-892",
-      opId: "OP #108",
-      severity: "Check",
-      severityColor: "text-warning bg-warning/10 border-warning/30",
-      field: "wire_spool_coverage",
-      value: "Planned Wire (12,647m) > A1 (6,066m)",
-      message: "Planned line cost exceeds wire on larger spool; reversal required",
-      status: "Confirmed",
-      statusColor: "text-tertiary bg-tertiary/10",
-      rule: "Rule 8 (Spool Capacity)",
-    },
-    {
-      id: "CHK-891",
-      opId: "OP #105",
-      severity: "Check",
-      severityColor: "text-warning bg-warning/10 border-warning/30",
-      field: "power_before",
-      value: "84,120 kWh (Prev: 84,210 kWh)",
-      message: "Power meter reading lower than previous operation; check meter reset",
-      status: "Open",
-      statusColor: "text-error bg-error/10 animate-pulse",
-      rule: "Rule 5 (Meter Monotonicity)",
-    },
-    {
-      id: "CHK-890",
-      opId: "OP #101",
-      severity: "Info",
-      severityColor: "text-secondary bg-secondary/10 border-secondary/30",
-      field: "cutting_number",
-      value: "1970010115",
-      message: "Cutting number starts with 1970; machine RTC clock was not set",
-      status: "Ignored",
-      statusColor: "text-outline bg-surface-container-high",
-      rule: "Rule 8 (Clock Sync)",
-    },
-    {
-      id: "CHK-889",
-      opId: "OP #098",
-      severity: "Check",
-      severityColor: "text-warning bg-warning/10 border-warning/30",
-      field: "total_loops",
-      value: "Note: 60 | Slabs: 58",
-      message: "Sum of slabs (58) differs from Total Loops note (60) in operator log",
-      status: "Fixed",
-      statusColor: "text-tertiary bg-tertiary/10",
-      rule: "Rule 6 (Slab Reconcile)",
-    },
-  ];
+interface DataQualityPageProps {
+  searchParams: Promise<{ status?: string; severity?: string; op?: string }>;
+}
+
+export default async function DataQualityPage({
+  searchParams,
+}: DataQualityPageProps) {
+  const params = await searchParams;
+  const statusFilter = params.status?.trim() || "ALL";
+  const severityFilter = params.severity?.trim() || "ALL";
+  const opFilter = params.op?.trim() || "";
+
+  const [profile, supabase] = await Promise.all([
+    getCurrentProfile(),
+    createUserServerClient(),
+  ]);
+
+  const canResolve =
+    profile?.role === "admin" || profile?.role === "supervisor";
+
+  let checksQuery = supabase
+    .from("data_checks")
+    .select("*")
+    .order("id", { ascending: false })
+    .limit(250);
+
+  if (statusFilter !== "ALL") {
+    checksQuery = checksQuery.eq("status", statusFilter);
+  }
+  if (severityFilter !== "ALL") {
+    checksQuery = checksQuery.eq("severity", severityFilter);
+  }
+  if (opFilter && /^\d+$/.test(opFilter)) {
+    checksQuery = checksQuery.eq("operation_id", Number(opFilter));
+  }
+
+  const [scoreRes, checksRes] = await Promise.all([
+    supabase.from("data_quality_score").select("*").maybeSingle(),
+    checksQuery,
+  ]);
+
+  const scoreRow = (scoreRes.data ?? null) as DataQualityScoreRow | null;
+  const checks = checksRes.data ?? [];
+
+  const resolvedCount =
+    (scoreRow?.confirmed_count ?? 0) +
+    (scoreRow?.fixed_count ?? 0) +
+    (scoreRow?.ignored_count ?? 0);
 
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
@@ -61,7 +70,9 @@ export default function DataQualityPage() {
       <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
         <div className="flex items-center gap-space-md min-w-0">
           <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">verified</span>
+            <span className="material-symbols-outlined text-[24px]">
+              verified
+            </span>
           </div>
           <div>
             <div className="flex items-center gap-space-sm flex-wrap">
@@ -70,7 +81,7 @@ export default function DataQualityPage() {
               </h1>
               <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
-                INTEGRITY SCORE: 98.4%
+                INTEGRITY SCORE: {fmt(scoreRow?.score_pct, 2)}%
               </span>
             </div>
             <p className="font-body-sm text-body-sm text-outline mt-0.5">
@@ -79,115 +90,296 @@ export default function DataQualityPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-space-sm">
-          <button className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1 transition-colors">
-            <span className="material-symbols-outlined text-[15px]">refresh</span>
-            Re-run All Checks
-          </button>
+        <div className="flex items-center gap-space-sm flex-wrap">
+          <a
+            href="/api/export?dataset=data_checks"
+            className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/40 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[15px]">
+              file_download
+            </span>
+            Export Checks CSV
+          </a>
+
+          {canResolve && (
+            <form
+              action={bulkResolveChecksAction}
+              className="flex items-center gap-1.5 font-mono text-xs"
+            >
+              <select
+                name="severity"
+                defaultValue="ALL"
+                className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-on-surface"
+              >
+                <option value="ALL">All Open Checks</option>
+                <option value="Check">Severity: Check</option>
+                <option value="Info">Severity: Info</option>
+                <option value="Error">Severity: Error</option>
+              </select>
+              <select
+                name="status"
+                defaultValue="Confirmed"
+                className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-on-surface"
+              >
+                <option value="Confirmed">Mark Confirmed</option>
+                <option value="Fixed">Mark Fixed</option>
+                <option value="Ignored">Mark Ignored</option>
+              </select>
+              <button
+                type="submit"
+                className="px-3 py-1 rounded bg-secondary text-on-secondary font-bold uppercase hover:bg-secondary-fixed transition-colors"
+              >
+                Bulk Apply
+              </button>
+            </form>
+          )}
         </div>
       </div>
 
       {/* KPI Blocks */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Data Quality Score</span>
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Data Quality Score (data_quality_score)
+          </span>
           <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
-            98.4%
+            {fmt(scoreRow?.score_pct, 2)}%
           </div>
-          <span className="font-mono text-[11px] text-outline mt-1">Formula: 1 − (3E + 1C) / (3 × Ops)</span>
+          <span className="text-[11px] text-outline mt-1 block">
+            Formula: 1 − (3E + 1C) / (3 × {fmtInt(scoreRow?.total_operations)} Ops)
+          </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Open Actions Required</span>
-          <div className="font-data-display text-data-display text-error font-bold mt-1">
-            1 <span className="text-[14px] font-normal text-on-surface-variant">check pending</span>
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Open Checks Pending Review
+          </span>
+          <div className="font-data-display text-data-display text-warning font-bold mt-1">
+            {fmtInt(
+              (scoreRow?.open_errors ?? 0) +
+                (scoreRow?.open_checks ?? 0) +
+                (scoreRow?.open_infos ?? 0)
+            )}
           </div>
-          <span className="font-mono text-[11px] text-error/80 mt-1">Power Meter Monotonicity</span>
+          <span className="text-[11px] text-outline mt-1 block">
+            {fmtInt(scoreRow?.open_errors)} Errors ·{" "}
+            {fmtInt(scoreRow?.open_checks)} Checks ·{" "}
+            {fmtInt(scoreRow?.open_infos)} Info
+          </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Resolved Checks</span>
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Resolved Checks (Confirmed / Fixed / Ignored)
+          </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
-            42 <span className="text-[14px] font-normal text-on-surface-variant">confirmed/fixed</span>
+            {fmtInt(resolvedCount)}
           </div>
-          <span className="font-mono text-[11px] text-tertiary mt-1">Zero Silent Mutations</span>
+          <span className="text-[11px] text-tertiary mt-1 block">
+            {fmtInt(scoreRow?.confirmed_count)} Confirmed ·{" "}
+            {fmtInt(scoreRow?.fixed_count)} Fixed ·{" "}
+            {fmtInt(scoreRow?.ignored_count)} Ignored
+          </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">Critical Pipeline Errors</span>
-          <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
-            0
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            Open Critical Errors
+          </span>
+          <div className="font-data-display text-data-display text-error font-bold mt-1">
+            {fmtInt(scoreRow?.open_errors)}
           </div>
-          <span className="font-mono text-[11px] text-outline mt-1">Zero Dropped Records</span>
+          <span className="text-[11px] text-outline mt-1 block">
+            Zero silent mutations on import
+          </span>
         </div>
       </div>
 
       {/* Data Checks Table */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
-        <div className="flex items-center justify-between pb-1">
-          <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Validation Ledger (data_checks)
-          </h2>
-          <span className="font-mono text-[11px] text-outline">
-            Workflow: Open → Confirmed | Fixed | Ignored
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+          <div>
+            <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+              Validation Ledger (data_checks Table)
+            </h2>
+            <span className="font-mono text-[11px] text-outline">
+              Showing {checks.length} records • Workflow: Open → Confirmed | Fixed | Ignored
+            </span>
+          </div>
+
+          <form method="GET" className="flex items-center gap-2 font-mono text-xs">
+            <input
+              type="text"
+              name="op"
+              defaultValue={opFilter}
+              placeholder="Op ID (e.g. 111)"
+              className="w-28 bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-on-surface"
+            />
+            <select
+              name="severity"
+              defaultValue={severityFilter}
+              className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-on-surface"
+            >
+              <option value="ALL">All Severities</option>
+              <option value="Error">Error</option>
+              <option value="Check">Check</option>
+              <option value="Info">Info</option>
+            </select>
+            <select
+              name="status"
+              defaultValue={statusFilter}
+              className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-on-surface"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="Open">Open</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="Fixed">Fixed</option>
+              <option value="Ignored">Ignored</option>
+            </select>
+            <button
+              type="submit"
+              className="px-3 py-1 rounded bg-secondary text-on-secondary font-semibold uppercase"
+            >
+              Filter
+            </button>
+          </form>
         </div>
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
           <table className="w-full text-left border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-4 py-2">Check ID</th>
-                <th className="px-4 py-2">Operation</th>
-                <th className="px-4 py-2 text-center">Severity</th>
-                <th className="px-4 py-2">Field &amp; Discrepancy</th>
-                <th className="px-4 py-2">Diagnostic Message</th>
-                <th className="px-4 py-2 text-center">Status</th>
-                <th className="px-4 py-2 text-right">Actions</th>
+                <th className="px-3 py-2">Check ID</th>
+                <th className="px-3 py-2">Operation</th>
+                <th className="px-3 py-2 text-center">Severity</th>
+                <th className="px-3 py-2">Field &amp; Discrepancy</th>
+                <th className="px-3 py-2">Diagnostic Message</th>
+                <th className="px-3 py-2 text-center">Status</th>
+                {canResolve && <th className="px-3 py-2 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-              {checks.map((chk) => (
-                <tr key={chk.id} className="hover:bg-surface-container-high/40 transition-colors">
-                  <td className="px-4 py-2.5 text-secondary font-bold font-mono">
-                    {chk.id}
-                  </td>
-                  <td className="px-4 py-2.5 text-on-surface font-sans font-semibold">
-                    {chk.opId}
-                  </td>
-                  <td className="px-4 py-2.5 text-center">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${chk.severityColor}`}>
-                      {chk.severity}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="text-on-surface font-bold text-[11px]">{chk.field}</div>
-                    <div className="text-outline text-[10px]">{chk.value}</div>
-                  </td>
-                  <td className="px-4 py-2.5 text-on-surface-variant font-sans text-[11px] max-w-sm">
-                    {chk.message}
-                  </td>
-                  <td className="px-4 py-2.5 text-center">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${chk.statusColor}`}>
-                      {chk.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-sans">
-                    {chk.status === "Open" ? (
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button className="px-2 py-0.5 bg-tertiary text-on-tertiary font-bold text-[10px] rounded uppercase hover:bg-tertiary-fixed">
-                          Confirm
-                        </button>
-                        <button className="px-2 py-0.5 bg-surface-container-high text-on-surface text-[10px] rounded uppercase hover:bg-surface-container-highest">
-                          Ignore
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-outline text-[11px]">Audit Logged</span>
-                    )}
+              {checks.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={canResolve ? 7 : 6}
+                    className="px-4 py-8 text-center text-outline"
+                  >
+                    No data checks match the selected filters.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                checks.map((chk) => {
+                  const sevBadge =
+                    chk.severity === "Error"
+                      ? "text-error bg-error/15 border-error/30"
+                      : chk.severity === "Check"
+                      ? "text-warning bg-warning/15 border-warning/30"
+                      : "text-secondary bg-secondary/15 border-secondary/30";
+
+                  const statusBadge =
+                    chk.status === "Open"
+                      ? "text-error bg-error/10"
+                      : chk.status === "Confirmed" || chk.status === "Fixed"
+                      ? "text-tertiary bg-tertiary/10"
+                      : "text-outline bg-surface-container-high";
+
+                  return (
+                    <tr
+                      key={chk.id}
+                      className="hover:bg-surface-container-high/40 transition-colors"
+                    >
+                      <td className="px-3 py-2.5 text-secondary font-bold">
+                        CHK-{chk.id}
+                      </td>
+                      <td className="px-3 py-2.5 text-on-surface font-sans font-semibold">
+                        {chk.operation_id ? (
+                          <Link
+                            href={`/dashboard/operations/${chk.operation_id}`}
+                            className="text-secondary hover:underline font-mono"
+                          >
+                            OP #{chk.operation_id}
+                          </Link>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold border ${sevBadge}`}
+                        >
+                          {chk.severity}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="text-on-surface font-bold text-[11px]">
+                          {chk.field ?? "—"}
+                        </div>
+                        <div className="text-outline text-[10px] max-w-[200px] truncate">
+                          {chk.value ?? "—"}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-on-surface-variant font-sans text-[11px] max-w-md">
+                        {chk.message}
+                      </td>
+                      <td className="px-3 py-2.5 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${statusBadge}`}
+                        >
+                          {chk.status}
+                        </span>
+                      </td>
+                      {canResolve && (
+                        <td className="px-3 py-2.5 text-right font-sans">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            {(["Confirmed", "Fixed", "Ignored"] as const).map(
+                              (nextSt) => (
+                                <form
+                                  key={nextSt}
+                                  action={updateCheckStatusAction}
+                                >
+                                  <input
+                                    type="hidden"
+                                    name="checkId"
+                                    value={chk.id}
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="status"
+                                    value={nextSt}
+                                  />
+                                  {chk.operation_id && (
+                                    <input
+                                      type="hidden"
+                                      name="operationId"
+                                      value={chk.operation_id}
+                                    />
+                                  )}
+                                  <button
+                                    type="submit"
+                                    disabled={chk.status === nextSt}
+                                    className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase transition-colors ${
+                                      chk.status === nextSt
+                                        ? "bg-surface-container text-outline opacity-50 cursor-not-allowed"
+                                        : nextSt === "Confirmed"
+                                        ? "bg-tertiary/20 text-tertiary hover:bg-tertiary hover:text-on-tertiary"
+                                        : nextSt === "Fixed"
+                                        ? "bg-secondary/20 text-secondary hover:bg-secondary hover:text-on-secondary"
+                                        : "bg-surface-container-high text-on-surface hover:bg-surface-container-highest"
+                                    }`}
+                                  >
+                                    {nextSt}
+                                  </button>
+                                </form>
+                              )
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

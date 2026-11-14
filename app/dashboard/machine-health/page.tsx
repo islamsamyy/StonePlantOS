@@ -1,327 +1,530 @@
-"use client";
+import Link from "next/link";
+import { getCurrentProfile } from "@/lib/auth";
+import { createUserServerClient } from "@/lib/supabase/server";
+import { fmt, fmtDate, type MachineHealthKpiRow } from "@/lib/kpi";
+import {
+  updateAlertRuleAction,
+  createAlertWorkOrderAction,
+} from "./actions";
 
-import { useState } from "react";
-import FleetHealthMatrix from "./components/FleetHealthMatrix";
-import MotorTelemetryGrid from "./components/MotorTelemetryGrid";
-import BearingVibrationGauge from "./components/BearingVibrationGauge";
-import PredictiveMaintenanceAlerts from "./components/PredictiveMaintenanceAlerts";
-import WorkOrderModal from "./components/WorkOrderModal";
-import DiagnosticModal from "./components/DiagnosticModal";
-import type { SawId, ToastState, WorkOrderData } from "./types";
+export const dynamic = "force-dynamic";
 
-export default function MachineHealthPage() {
-  const [selectedSawId, setSelectedSawId] = useState<SawId>("SAW-06");
+export const metadata = {
+  title: "Machine Health & Predictive Maintenance | WireCut OS",
+  description:
+    "Motor torque Main 1-4, bearing temperatures, tension deviation, dancer amplitude, and configurable alert rules",
+};
 
-  // Modals state
-  const [isWorkOrderOpen, setIsWorkOrderOpen] = useState(false);
-  const [workOrderSaw, setWorkOrderSaw] = useState("Saw #05 (BM36)");
-  const [workOrderComponent, setWorkOrderComponent] = useState("Guide Pulley Rubber Liner");
-  const [workOrderAssetTag, setWorkOrderAssetTag] = useState("PULLEY-LINER-05");
+export default async function MachineHealthPage() {
+  const [profile, supabase] = await Promise.all([
+    getCurrentProfile(),
+    createUserServerClient(),
+  ]);
 
-  const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
-  const [diagnosticSawId, setDiagnosticSawId] = useState<SawId>("SAW-06");
-  const [diagnosticAssetTag, setDiagnosticAssetTag] = useState("TENS-CYL-06");
+  const canManage =
+    profile?.role === "admin" || profile?.role === "supervisor";
 
-  // Toast Notification state
-  const [toast, setToast] = useState<ToastState>({
-    show: false,
-    message: "",
-    icon: "check_circle",
-    isError: false,
-  });
+  const [healthRes, rulesRes, telemetryRes, workOrdersRes] = await Promise.all([
+    supabase
+      .from("machine_health_kpis")
+      .select("*")
+      .order("operation_id", { ascending: false }),
+    supabase
+      .from("machine_alert_rules")
+      .select("*")
+      .order("id", { ascending: true }),
+    supabase
+      .from("telemetry")
+      .select("operation_id, ts, channels")
+      .order("ts", { ascending: false })
+      .limit(30),
+    supabase
+      .from("work_orders")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(10),
+  ]);
 
-  const showToast = (message: string, icon = "check_circle", isError = false) => {
-    setToast({ show: true, message, icon, isError });
-    setTimeout(() => {
-      setToast((prev) => ({ ...prev, show: false }));
-    }, 4500);
-  };
+  const healthRows = (healthRes.data ?? []) as MachineHealthKpiRow[];
+  const latestHealth = healthRows[0] ?? null;
+  const rules = rulesRes.data ?? [];
+  const telemetryBuckets = telemetryRes.data ?? [];
+  const recentWorkOrders = workOrdersRes.data ?? [];
 
-  const handleOpenWorkOrder = (
-    sawUnit = "Saw #05 (BM36)",
-    component = "Guide Pulley Rubber Liner",
-    assetTag = "PULLEY-LINER-05"
-  ) => {
-    setWorkOrderSaw(sawUnit);
-    setWorkOrderComponent(component);
-    setWorkOrderAssetTag(assetTag);
-    setIsWorkOrderOpen(true);
-  };
-
-  const handleWorkOrderSubmitted = (wo: WorkOrderData) => {
-    setIsWorkOrderOpen(false);
-    showToast(
-      `Work order ${wo.id} dispatched to ${wo.assignedTech} for ${wo.sawUnit}`,
-      "assignment_turned_in"
-    );
-  };
-
-  const handleOpenDiagnostic = (sawId: SawId = "SAW-06", assetTag = "TENS-CYL-06") => {
-    setDiagnosticSawId(sawId);
-    setDiagnosticAssetTag(assetTag);
-    setIsDiagnosticOpen(true);
-  };
-
-  const handleCalibrateBaselines = () => {
-    showToast(
-      "Recalibrating edge DSP accelerometer baselines across all 6 saws...",
-      "tune"
-    );
-    setTimeout(() => {
-      showToast(
-        "All 6-saw vibration and hydraulic baselines aligned with ISO 10816-3 Class II",
-        "check_circle"
+  const getMetricValueForRule = (
+    metricKey: string,
+    h: MachineHealthKpiRow | null
+  ): number | null => {
+    if (!h) return null;
+    if (metricKey.includes("temp")) return h.max_bearing_temp_c;
+    if (metricKey.includes("torque")) {
+      return Math.max(
+        h.mean_main1_torque ?? 0,
+        h.mean_main2_torque ?? 0,
+        h.mean_main3_torque ?? 0,
+        h.mean_main4_torque ?? 0
       );
-    }, 1200);
+    }
+    if (metricKey.includes("tension")) {
+      return Math.max(
+        h.tension_a1_deviation_n ?? 0,
+        h.tension_a2_deviation_n ?? 0
+      );
+    }
+    if (metricKey.includes("dancer")) {
+      return Math.max(h.dancer_a1_amplitude ?? 0, h.dancer_a2_amplitude ?? 0);
+    }
+    return h.max_motor_temp_c ?? h.max_bearing_temp_c;
   };
 
   return (
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)]">
-      <div className="flex flex-col w-full text-on-surface">
-        {/* Operational Diagnostics Sub-Header Bar (Lines 6-28 of raw HTML) */}
-        <div className="w-full bg-surface-container-low px-space-lg py-space-md flex flex-wrap items-center justify-between gap-y-3 border-b border-outline-variant/30">
-          <div className="flex items-center gap-space-md min-w-0 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-tertiary animate-pulse"></span>
-              <span className="font-headline-md text-headline-md tracking-tight text-on-surface">
-                Machine Health &amp; Predictive Maintenance
+      <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full text-on-surface">
+        {/* Header Banner */}
+        <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
+          <div className="flex items-center gap-space-md min-w-0">
+            <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
+              <span className="material-symbols-outlined text-[24px]">
+                monitor_heart
               </span>
             </div>
-            <span className="font-data-table text-data-table text-on-surface-variant bg-surface-container px-2 py-0.5 rounded font-mono">
-              FLEET TELEMETRY REAL-TIME : ISO 10816-3 CL.II
-            </span>
-          </div>
-          <div className="flex items-center gap-space-sm font-mono flex-wrap">
-            <div className="flex items-center bg-surface-container-lowest rounded px-2.5 py-1 text-on-surface-variant font-label-sm text-label-sm gap-2 border border-outline-variant/30">
-              <span className="material-symbols-outlined text-[14px] text-secondary">sensors</span>
-              <span>ACQUISITION: 100 Hz / EDGE DSP</span>
+            <div>
+              <div className="flex items-center gap-space-sm flex-wrap">
+                <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
+                  Machine Health &amp; Telemetry Diagnostics
+                </h1>
+                <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
+                  {healthRows.length} TELEMETRY-ENABLED OPERATION
+                  {healthRows.length === 1 ? "" : "S"}
+                </span>
+              </div>
+              <p className="font-body-sm text-body-sm text-outline mt-0.5">
+                Live calculations from <code className="font-mono">machine_health_kpis</code> SQL view: Main 1–4 motor torque, bearing temperatures, tension deviation, and dancer amplitude.
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={handleCalibrateBaselines}
-              className="bg-surface-container-high hover:bg-surface-bright text-on-surface px-3 py-1 rounded font-label-sm text-label-sm uppercase tracking-wider flex items-center gap-1.5 transition-colors border border-outline-variant/30"
+          </div>
+
+          <div className="flex items-center gap-space-sm">
+            <Link
+              href="/dashboard/maintenance"
+              className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
             >
-              <span className="material-symbols-outlined text-[15px] text-secondary">tune</span>
-              <span>Calibrate Baselines</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOpenWorkOrder()}
-              className="bg-primary-container text-on-primary-container hover:bg-primary font-label-sm text-label-sm font-semibold uppercase tracking-wider px-3.5 py-1 rounded flex items-center gap-1.5 transition-colors shadow-sm"
-            >
-              <span className="material-symbols-outlined text-[16px]">add_alert</span>
-              <span>Issue Work Order</span>
-            </button>
+              <span className="material-symbols-outlined text-[16px]">
+                build
+              </span>
+              Work Orders ({recentWorkOrders.length})
+            </Link>
           </div>
         </div>
 
-        {/* Page Content Container */}
-        <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
-          {/* Top-Level Fleet KPIs (Lines 30-95 of raw HTML + Task Brief Requirement 2) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter font-mono">
-            {/* KPI 1: OVERALL FLEET HEALTH INDEX */}
-            <div className="bg-surface-container p-space-md rounded flex flex-col justify-between relative overflow-hidden shadow-sm border border-outline-variant/30 group">
-              <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-tertiary/5 rounded-full pointer-events-none group-hover:scale-110 transition-transform"></div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-label-sm text-label-sm uppercase tracking-wider text-outline">
-                  Overall Fleet Health Index
-                </span>
-                <span className="font-label-sm text-[10px] text-tertiary bg-tertiary/10 px-1.5 py-0.5 rounded font-bold">
-                  ISO 10816 OK
-                </span>
-              </div>
-              <div className="flex items-baseline gap-2 mb-2">
-                <span className="font-data-display text-data-display text-tertiary font-bold tabular-nums">
-                  94.2
-                </span>
-                <span className="font-label-md text-label-md text-on-surface-variant">%</span>
-                <span className="font-label-sm text-[10px] text-tertiary flex items-center ml-auto font-data-metric font-semibold">
-                  <span className="material-symbols-outlined text-[12px]">trending_up</span> +0.4% 7d
-                </span>
-              </div>
-              <div className="w-full bg-surface-container-lowest h-1.5 rounded-full overflow-hidden mb-2">
-                <div className="bg-tertiary h-full rounded-full" style={{ width: "94.2%" }}></div>
-              </div>
-              <div className="flex items-center justify-between font-label-sm text-[11px] text-on-surface-variant pt-1 border-t border-outline-variant/20">
-                <span className="truncate">Primary Bearing Temp</span>
-                <span className="font-data-metric text-on-surface font-semibold shrink-0">
-                  46.2°C <span className="text-outline text-[10px]">(Peak 58.4°C #06)</span>
-                </span>
-              </div>
+        {/* Top-Level Telemetry KPIs */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
+          {/* KPI 1: Max Bearing Temp */}
+          <div className="bg-surface-container p-space-md rounded-lg flex flex-col justify-between border border-outline-variant/40">
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-label-sm text-label-sm uppercase text-outline">
+                Max Bearing Temperature
+              </span>
+              <span className="material-symbols-outlined text-secondary text-[18px]">
+                thermostat
+              </span>
             </div>
-
-            {/* KPI 2: NEXT SCHEDULED OVERHAUL */}
-            <div className="bg-surface-container p-space-md rounded flex flex-col justify-between relative overflow-hidden shadow-sm border border-outline-variant/30 group">
-              <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-secondary/5 rounded-full pointer-events-none group-hover:scale-110 transition-transform"></div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-label-sm text-label-sm uppercase tracking-wider text-outline">
-                  Next Scheduled Overhaul
-                </span>
-                <span className="font-label-sm text-[10px] text-secondary bg-secondary/10 px-1.5 py-0.5 rounded font-bold">
-                  CRITICAL TIMING
-                </span>
-              </div>
-              <div className="flex items-baseline gap-2 mb-2">
-                <span className="font-data-display text-data-display text-secondary font-bold tabular-nums">
-                  18h 40m
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm mb-2">
-                <span className="truncate">Saw #05 Pulley Rubber Liner</span>
-                <span className="font-data-metric text-secondary shrink-0 font-semibold">BM36 Gang</span>
-              </div>
-              <div className="flex items-center justify-between font-label-sm text-[11px] text-on-surface-variant pt-1 border-t border-outline-variant/20">
-                <span className="truncate">Hydraulic Circuit</span>
-                <span className="font-data-metric text-on-surface font-semibold shrink-0">
-                  162.4 bar <span className="text-outline text-[10px]">(Nom 160-170)</span>
-                </span>
-              </div>
+            <div className="flex items-baseline gap-2 my-1">
+              <span className="font-data-display text-data-display text-tertiary font-bold tabular-nums">
+                {fmt(latestHealth?.max_bearing_temp_c, 1)}
+              </span>
+              <span className="font-label-md text-label-md text-on-surface-variant">
+                °C
+              </span>
             </div>
-
-            {/* KPI 3: UNPLANNED DOWNTIME MTD */}
-            <div className="bg-surface-container p-space-md rounded flex flex-col justify-between relative overflow-hidden shadow-sm border border-outline-variant/30 group">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-label-sm text-label-sm uppercase tracking-wider text-outline">
-                  Unplanned Downtime MTD
-                </span>
-                <span className="font-label-sm text-[10px] text-on-surface-variant bg-surface-container-high px-1.5 py-0.5 rounded font-bold">
-                  TOLERANCE &lt; 1%
-                </span>
-              </div>
-              <div className="flex items-baseline gap-2 mb-2">
-                <span className="font-data-display text-data-display text-on-surface font-bold tabular-nums">
-                  3h 12m
-                </span>
-                <span className="font-label-sm text-[11px] text-outline font-data-metric font-semibold">
-                  0.68% TOTAL RUN
-                </span>
-              </div>
-              <div className="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant mb-2">
-                <span>
-                  MTBF: <strong className="text-on-surface font-data-metric">342 hrs</strong>
-                </span>
-                <span>
-                  MTTR: <strong className="text-on-surface font-data-metric">48 mins</strong>
-                </span>
-              </div>
-              <div className="flex items-center justify-between font-label-sm text-[11px] text-on-surface-variant pt-1 border-t border-outline-variant/20">
-                <span className="truncate">Fleet Spindle Power</span>
-                <span className="font-data-metric text-on-surface font-semibold shrink-0">
-                  418 kW <span className="text-outline text-[10px]">(91.2% PF)</span>
-                </span>
-              </div>
-            </div>
-
-            {/* KPI 4: FLEET VIB ANOMALY INDEX */}
-            <div className="bg-surface-container p-space-md rounded flex flex-col justify-between relative overflow-hidden shadow-sm border border-outline-variant/30 group">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-label-sm text-label-sm uppercase tracking-wider text-outline">
-                  Fleet Vib Anomaly Index
-                </span>
-                <span className="font-label-sm text-[10px] text-tertiary bg-tertiary/10 px-1.5 py-0.5 rounded font-bold">
-                  CLASS A (GOOD)
-                </span>
-              </div>
-              <div className="flex items-baseline gap-2 mb-2">
-                <span className="font-data-display text-data-display text-tertiary font-bold tabular-nums">
-                  0.18
-                </span>
-                <span className="font-label-md text-label-md text-on-surface-variant">mm/s RMS</span>
-              </div>
-              <div className="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant mb-2">
-                <span>Flywheel Bearings</span>
-                <span className="font-data-metric text-tertiary font-semibold">
-                  Max: Saw #06 (0.41 mm/s)
-                </span>
-              </div>
-              <div className="flex items-center justify-between font-label-sm text-[11px] text-on-surface-variant pt-1 border-t border-outline-variant/20">
-                <span className="truncate">ISO 10816 Curve</span>
-                <span className="font-data-metric text-tertiary font-semibold shrink-0">
-                  Rigid Foundation
-                </span>
-              </div>
+            <div className="text-[11px] text-outline flex justify-between pt-1 border-t border-outline-variant/20">
+              <span>Max Motor Temp</span>
+              <span className="text-on-surface font-semibold">
+                {fmt(latestHealth?.max_motor_temp_c, 1, "°C")}
+              </span>
             </div>
           </div>
 
-          {/* Section 1: 6-Saw Primary Fleet Health Status Matrix (Requirement 3) */}
-          <FleetHealthMatrix
-            selectedSawId={selectedSawId}
-            onSelectSaw={setSelectedSawId}
-            onOpenWorkOrder={handleOpenWorkOrder}
-            onOpenTripLog={handleOpenDiagnostic}
-            onNotify={showToast}
-          />
+          {/* KPI 2: Mean Main Motor Torque */}
+          <div className="bg-surface-container p-space-md rounded-lg flex flex-col justify-between border border-outline-variant/40">
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-label-sm text-label-sm uppercase text-outline">
+                Mean Torque (Main 1–4)
+              </span>
+              <span className="material-symbols-outlined text-primary text-[18px]">
+                speed
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2 my-1">
+              <span className="font-data-display text-data-display text-on-surface font-bold tabular-nums">
+                {fmt(latestHealth?.mean_main1_torque, 2)}
+              </span>
+              <span className="font-label-md text-label-md text-on-surface-variant">
+                % (M1)
+              </span>
+            </div>
+            <div className="text-[11px] text-outline flex justify-between pt-1 border-t border-outline-variant/20">
+              <span>M2 / M3 / M4 Mean</span>
+              <span className="text-on-surface font-semibold">
+                {fmt(latestHealth?.mean_main2_torque, 2)}% /{" "}
+                {fmt(latestHealth?.mean_main3_torque, 2)}% /{" "}
+                {fmt(latestHealth?.mean_main4_torque, 2)}%
+              </span>
+            </div>
+          </div>
 
-          {/* Section 2: Motor Telemetry Grid (Requirement 4) */}
-          <MotorTelemetryGrid
-            selectedSawId={selectedSawId}
-            onSelectSaw={setSelectedSawId}
-            onNotify={showToast}
-          />
+          {/* KPI 3: Tension Deviation */}
+          <div className="bg-surface-container p-space-md rounded-lg flex flex-col justify-between border border-outline-variant/40">
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-label-sm text-label-sm uppercase text-outline">
+                Tension Deviation (A1 / A2)
+              </span>
+              <span className="material-symbols-outlined text-tertiary text-[18px]">
+                compress
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2 my-1">
+              <span className="font-data-display text-data-display text-secondary font-bold tabular-nums">
+                {fmt(latestHealth?.tension_a1_deviation_n, 2)}
+              </span>
+              <span className="font-label-md text-label-md text-on-surface-variant">
+                N (A1)
+              </span>
+            </div>
+            <div className="text-[11px] text-outline flex justify-between pt-1 border-t border-outline-variant/20">
+              <span>A2 Deviation</span>
+              <span className="text-on-surface font-semibold">
+                {fmt(latestHealth?.tension_a2_deviation_n, 2, "N")}
+              </span>
+            </div>
+          </div>
 
-          {/* Section 3: Bearing Vibration Gauge & Slurry Diagnostics (Requirement 5) */}
-          <BearingVibrationGauge
-            selectedSawId={selectedSawId}
-            onOpenTripLog={handleOpenDiagnostic}
-            onNotify={showToast}
-          />
+          {/* KPI 4: Dancer Amplitude */}
+          <div className="bg-surface-container p-space-md rounded-lg flex flex-col justify-between border border-outline-variant/40">
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-label-sm text-label-sm uppercase text-outline">
+                Dancer A1 / A2 Amplitude
+              </span>
+              <span className="material-symbols-outlined text-warning text-[18px]">
+                graphic_eq
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2 my-1">
+              <span className="font-data-display text-data-display text-on-surface font-bold tabular-nums">
+                {fmt(latestHealth?.dancer_a1_amplitude, 2)} /{" "}
+                {fmt(latestHealth?.dancer_a2_amplitude, 2)}
+              </span>
+            </div>
+            <div className="text-[11px] text-outline flex justify-between pt-1 border-t border-outline-variant/20">
+              <span>Telemetry Buckets</span>
+              <span className="text-on-surface font-semibold">
+                {latestHealth?.telemetry_buckets ?? 0} buckets (60s)
+              </span>
+            </div>
+          </div>
+        </div>
 
-          {/* Section 4: Predictive Maintenance Alerts & Component Replacement Ledger (Requirement 6) */}
-          <PredictiveMaintenanceAlerts
-            onOpenWorkOrder={handleOpenWorkOrder}
-            onInspectSensor={(sawId, assetTag) => handleOpenDiagnostic(sawId, assetTag)}
-            onNotify={showToast}
-          />
+        {/* Alert Rules Table & Quick Work Order Creation */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-space-md">
+          {/* Alert Rules (8 cols) */}
+          <div className="xl:col-span-8 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+                  Configurable Telemetry Alert Rules (machine_alert_rules)
+                </h2>
+                <p className="text-[11px] font-mono text-outline">
+                  Evaluated against latest <code className="text-secondary">machine_health_kpis</code> operation (#
+                  {latestHealth?.operation_id ?? "—"})
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
+              <table className="w-full text-left border-collapse text-body-sm">
+                <thead>
+                  <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
+                    <th className="px-3 py-2">Metric / Sensor</th>
+                    <th className="px-3 py-2 text-right">Current Value</th>
+                    <th className="px-3 py-2 text-right">Warn Threshold</th>
+                    <th className="px-3 py-2 text-right">Crit Threshold</th>
+                    <th className="px-3 py-2 text-center">State</th>
+                    {canManage && <th className="px-3 py-2 text-right">Update</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
+                  {rules.map((rule) => {
+                    const currentVal = getMetricValueForRule(
+                      rule.metric_key,
+                      latestHealth
+                    );
+                    const isCrit =
+                      rule.enabled &&
+                      currentVal !== null &&
+                      currentVal >= rule.crit_threshold;
+                    const isWarn =
+                      rule.enabled &&
+                      !isCrit &&
+                      currentVal !== null &&
+                      currentVal >= rule.warn_threshold;
+
+                    return (
+                      <tr
+                        key={rule.id}
+                        className="hover:bg-surface-container-high/40 transition-colors"
+                      >
+                        <td className="px-3 py-2.5">
+                          <div className="text-on-surface font-sans font-semibold">
+                            {rule.label}
+                          </div>
+                          <div className="text-[10px] text-outline">
+                            {rule.metric_key} ({rule.unit})
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-bold text-secondary">
+                          {fmt(currentVal, 2, rule.unit)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-warning">
+                          {fmt(rule.warn_threshold, 1, rule.unit)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-error">
+                          {fmt(rule.crit_threshold, 1, rule.unit)}
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              !rule.enabled
+                                ? "text-outline bg-surface-container-high"
+                                : isCrit
+                                ? "text-error bg-error/15 border border-error/30"
+                                : isWarn
+                                ? "text-warning bg-warning/15 border border-warning/30"
+                                : "text-tertiary bg-tertiary/10 border border-tertiary/30"
+                            }`}
+                          >
+                            {!rule.enabled
+                              ? "DISABLED"
+                              : isCrit
+                              ? "CRITICAL"
+                              : isWarn
+                              ? "WARNING"
+                              : "NOMINAL"}
+                          </span>
+                        </td>
+                        {canManage && (
+                          <td className="px-3 py-2.5 text-right">
+                            <form
+                              action={updateAlertRuleAction}
+                              className="inline-flex items-center gap-1"
+                            >
+                              <input
+                                type="hidden"
+                                name="ruleId"
+                                value={rule.id}
+                              />
+                              <input
+                                type="number"
+                                step="0.1"
+                                name="warnThreshold"
+                                defaultValue={rule.warn_threshold}
+                                className="w-16 bg-surface-container border border-outline-variant rounded px-1.5 py-0.5 text-[11px] text-right"
+                                title="Warning Threshold"
+                              />
+                              <input
+                                type="number"
+                                step="0.1"
+                                name="critThreshold"
+                                defaultValue={rule.crit_threshold}
+                                className="w-16 bg-surface-container border border-outline-variant rounded px-1.5 py-0.5 text-[11px] text-right"
+                                title="Critical Threshold"
+                              />
+                              <input
+                                type="hidden"
+                                name="enabled"
+                                value="true"
+                              />
+                              <button
+                                type="submit"
+                                className="px-2 py-0.5 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase"
+                              >
+                                Save
+                              </button>
+                            </form>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Create Work Order from Machine Health Alert (4 cols) */}
+          <div className="xl:col-span-4 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
+            <div>
+              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+                Dispatch Maintenance Work Order
+              </h2>
+              <p className="text-[11px] font-mono text-outline">
+                Create a work order linked to a telemetry alert or operation
+              </p>
+            </div>
+
+            {canManage ? (
+              <form
+                action={createAlertWorkOrderAction}
+                className="space-y-2.5 font-mono text-xs"
+              >
+                <div>
+                  <label className="text-[10px] uppercase text-outline block mb-1">
+                    Machine Unit Code
+                  </label>
+                  <input
+                    type="text"
+                    name="machineCode"
+                    defaultValue="SAW-01"
+                    required
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase text-outline block mb-1">
+                    Work Order Title
+                  </label>
+                  <input
+                    type="text"
+                    name="title"
+                    required
+                    placeholder="e.g. Inspect Sub-1 Bearing & Tensioner"
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase text-outline block mb-1">
+                    Priority
+                  </label>
+                  <select
+                    name="priority"
+                    defaultValue="high"
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="critical">Critical</option>
+                  </select>
+                </div>
+                <input
+                  type="hidden"
+                  name="operationId"
+                  value={latestHealth?.operation_id ?? ""}
+                />
+                <div>
+                  <label className="text-[10px] uppercase text-outline block mb-1">
+                    Technician Notes
+                  </label>
+                  <textarea
+                    name="description"
+                    rows={2}
+                    placeholder="Diagnostic context from telemetry..."
+                    className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2 rounded bg-secondary text-on-secondary font-bold uppercase hover:bg-secondary-fixed transition-colors"
+                >
+                  Create Work Order
+                </button>
+              </form>
+            ) : (
+              <div className="p-4 rounded bg-surface-container-lowest text-outline text-xs font-mono">
+                Supervisor or Admin role required to modify thresholds or dispatch work orders.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Raw Downsampled Telemetry Table */}
+        <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+              60-Second Downsampled Telemetry Stream (telemetry table)
+            </h2>
+            <span className="font-mono text-[11px] text-outline">
+              Showing {telemetryBuckets.length} buckets
+            </span>
+          </div>
+
+          <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
+            <table className="w-full text-left border-collapse text-body-sm">
+              <thead>
+                <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
+                  <th className="px-3 py-2">Timestamp (UTC)</th>
+                  <th className="px-3 py-2">Op #</th>
+                  <th className="px-3 py-2 text-right">Z-Pos (mm)</th>
+                  <th className="px-3 py-2 text-right">Downfeed (mm/min)</th>
+                  <th className="px-3 py-2 text-right">Main 1–4 Torque (%)</th>
+                  <th className="px-3 py-2 text-right">Tension A1 / A2 (N)</th>
+                  <th className="px-3 py-2 text-right">Max Bearing Temp (°C)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
+                {telemetryBuckets.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-6 text-center text-outline">
+                      No telemetry points recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  telemetryBuckets.map((t) => {
+                    const ch = (t.channels ?? {}) as Record<string, number>;
+                    return (
+                      <tr
+                        key={`${t.operation_id}-${t.ts}`}
+                        className="hover:bg-surface-container-high/40 transition-colors"
+                      >
+                        <td className="px-3 py-2 text-outline">
+                          {fmtDate(t.ts)}:{t.ts.slice(17, 19)}
+                        </td>
+                        <td className="px-3 py-2 text-secondary font-bold">
+                          <Link
+                            href={`/dashboard/operations/${t.operation_id}`}
+                            className="hover:underline"
+                          >
+                            OP #{t.operation_id}
+                          </Link>
+                        </td>
+                        <td className="px-3 py-2 text-right text-on-surface font-semibold">
+                          {fmt(ch["Current_Position"], 2)}
+                        </td>
+                        <td className="px-3 py-2 text-right text-secondary">
+                          {fmt(ch["Down_Feed_Speed"], 2)}
+                        </td>
+                        <td className="px-3 py-2 text-right text-on-surface">
+                          {fmt(ch["Main1_Actual_Torque"], 2)} /{" "}
+                          {fmt(ch["Main2_Actual_Torque"], 2)} /{" "}
+                          {fmt(ch["Main3_Actual_Torque"], 2)} /{" "}
+                          {fmt(ch["Main4_Actual_Torque"], 2)}
+                        </td>
+                        <td className="px-3 py-2 text-right text-tertiary">
+                          {fmt(ch["Tension_Display_A1"], 1)} /{" "}
+                          {fmt(ch["Tension_Display_A2"], 1)}
+                        </td>
+                        <td className="px-3 py-2 text-right text-on-surface">
+                          {fmt(ch["Max_Bearing_Temp"], 1, "°C")}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
-
-      {/* MODAL 1: Work Order Dispatcher */}
-      <WorkOrderModal
-        isOpen={isWorkOrderOpen}
-        onClose={() => setIsWorkOrderOpen(false)}
-        initialSawUnit={workOrderSaw}
-        initialComponent={workOrderComponent}
-        initialAssetTag={workOrderAssetTag}
-        onSubmit={handleWorkOrderSubmitted}
-      />
-
-      {/* MODAL 2: Deep Diagnostic Inspector & Trip Log */}
-      <DiagnosticModal
-        isOpen={isDiagnosticOpen}
-        onClose={() => setIsDiagnosticOpen(false)}
-        sawId={diagnosticSawId}
-        assetTag={diagnosticAssetTag}
-        onNotify={showToast}
-      />
-
-      {/* FLOATING SYSTEM TOAST */}
-      {toast.show && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <div
-            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg shadow-xl border text-body-sm font-mono ${
-              toast.isError
-                ? "bg-surface-container-high border-error/50 text-error"
-                : "bg-surface-container-high border-tertiary/40 text-on-surface"
-            }`}
-          >
-            <span
-              className={`material-symbols-outlined text-[18px] ${
-                toast.isError ? "text-error" : "text-tertiary"
-              }`}
-            >
-              {toast.icon}
-            </span>
-            <span>{toast.message}</span>
-            <button
-              type="button"
-              onClick={() => setToast((prev) => ({ ...prev, show: false }))}
-              className="ml-2 text-outline hover:text-on-surface transition-colors"
-            >
-              <span className="material-symbols-outlined text-[14px]">close</span>
-            </button>
-          </div>
-        </div>
-      )}
     </main>
   );
 }

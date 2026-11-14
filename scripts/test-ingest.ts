@@ -69,3 +69,4 @@ if (uniqueStepOps.size !== 62) {
 }
 
 console.log("✅ All flat-CSV ingestion assertions passed (110 ops, 172 stones, 31 wires, 16 stones, 469 steps across 62 ops)!");
+
