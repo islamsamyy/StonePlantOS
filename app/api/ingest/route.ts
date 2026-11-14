@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
@@ -62,6 +63,8 @@ export interface FileIngestReport {
   kind: string;
   batch_id: string;
   storage_path: string | null;
+  operation_id: number | null;
+  operation_ids: number[];
   rows_read: number;
   rows_accepted: number;
   rows_rejected: number;
@@ -166,11 +169,14 @@ export async function processSingleCsvText(params: {
     }
 
     const resObj = (rpcRes ?? {}) as Record<string, unknown>;
+    const opIds = parsed.operations.map((o) => o.id);
     return {
       filename,
       kind: "operations",
       batch_id: String(resObj.batch_id ?? ""),
       storage_path: storagePath,
+      operation_id: opIds[0] ?? null,
+      operation_ids: opIds,
       rows_read: parsed.rows_read,
       rows_accepted: parsed.rows_accepted,
       rows_rejected: parsed.rows_rejected,
@@ -209,11 +215,14 @@ export async function processSingleCsvText(params: {
     }
 
     const resObj = (rpcRes ?? {}) as Record<string, unknown>;
+    const stepOpIds = Array.from(new Set(parsed.steps.map((s) => s.operation_id)));
     return {
       filename,
       kind: "steps",
       batch_id: String(resObj.batch_id ?? ""),
       storage_path: storagePath,
+      operation_id: stepOpIds[0] ?? null,
+      operation_ids: stepOpIds,
       rows_read: parsed.rows_read,
       rows_accepted: parsed.rows_accepted,
       rows_rejected: parsed.rows_rejected,
@@ -308,6 +317,8 @@ export async function processSingleCsvText(params: {
     kind: "machine_log",
     batch_id: String(resObj.batch_id ?? ""),
     storage_path: storagePath,
+    operation_id: parsed.operation_id,
+    operation_ids: [parsed.operation_id],
     rows_read: parsed.rows_read,
     rows_accepted: parsed.rows_accepted,
     rows_rejected: parsed.rows_rejected,
@@ -391,6 +402,8 @@ export async function POST(request: NextRequest) {
       });
       reports.push(report);
     }
+
+    revalidatePath("/dashboard", "layout");
 
     return NextResponse.json({
       ok: true,

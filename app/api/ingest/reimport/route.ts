@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
@@ -66,6 +67,8 @@ export async function POST(request: NextRequest) {
       operationId: parsed.data.operationId,
       existingStoragePath: batch.storage_path,
     });
+
+    revalidatePath("/dashboard", "layout");
 
     return NextResponse.json({
       ok: true,

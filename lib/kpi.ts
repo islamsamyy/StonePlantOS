@@ -119,7 +119,9 @@ export function summarizeOperations(
   let minStartMs: number | null = null;
   let maxEndMs: number | null = null;
 
-  for (const op of completed) {
+  // Aggregate across all operations (completed + active native machine logs) so
+  // uploading a native machine log (`log.CSV`) or flat CSV immediately updates KPIs
+  for (const op of ops) {
     if (op.area_m2 !== null && op.area_m2 > 0) {
       sumArea += op.area_m2;
       hasArea = true;
@@ -179,16 +181,18 @@ export function summarizeOperations(
         activeWires.length
       : null;
 
+  const totalCount = ops.length;
+
   return {
     completedOperations: completedCount,
     runningOperations: running.length,
     totalAreaM2: hasArea ? sumArea : null,
     avgAreaPerOpM2:
-      hasArea && completedCount > 0 ? sumArea / completedCount : null,
+      hasArea && totalCount > 0 ? sumArea / totalCount : null,
     totalSlabs: hasSlabs ? sumSlabs : null,
     totalHours: hasHours ? sumHours : null,
     avgCycleTimeH:
-      hasHours && completedCount > 0 ? sumHours / completedCount : null,
+      hasHours && totalCount > 0 ? sumHours / totalCount : null,
     outputRateM2H:
       hasArea && hasHours && sumHours > 0 ? sumArea / sumHours : null,
     totalDowntimeH: downtimeCount > 0 ? sumDowntime : null,

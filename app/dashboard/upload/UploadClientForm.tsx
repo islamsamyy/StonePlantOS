@@ -4,19 +4,30 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
+interface FileIngestIssue {
+  operation_id: number | null;
+  severity: string;
+  field: string;
+  value: string | null;
+  message: string;
+}
+
 interface FileIngestReport {
   filename: string;
-  kind: "machine_log" | "operations" | "steps";
-  batchId: string;
-  storagePath: string;
-  rowsRead: number;
-  rowsAccepted: number;
-  rowsRejected: number;
-  operationsUpserted: number;
-  stonesInserted: number;
-  stepsInserted: number;
-  telemetryDownsampledBuckets: number;
-  checksRaised: number;
+  kind: string;
+  batch_id: string;
+  storage_path: string | null;
+  operation_id: number | null;
+  operation_ids: number[];
+  rows_read: number;
+  rows_accepted: number;
+  rows_rejected: number;
+  operations_upserted: number;
+  stones_inserted: number;
+  steps_upserted: number;
+  telemetry_points: number;
+  checks_raised: number;
+  issues: FileIngestIssue[];
 }
 
 export default function UploadClientForm({
@@ -26,8 +37,12 @@ export default function UploadClientForm({
 }) {
   const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
-  const [cuttingDate, setCuttingDate] = useState("2026-03-04");
-  const [operationId, setOperationId] = useState(String(nextSuggestedOpId));
+  const [cuttingDate, setCuttingDate] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  // Leave empty by default so `/api/ingest` automatically allocates `MAX(id) + 1` on every upload
+  const [operationId, setOperationId] = useState("");
+  const [suggestedId, setSuggestedId] = useState(nextSuggestedOpId);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reports, setReports] = useState<FileIngestReport[]>([]);
@@ -57,8 +72,8 @@ export default function UploadClientForm({
       if (cuttingDate) {
         formData.append("cuttingDate", cuttingDate);
       }
-      if (operationId) {
-        formData.append("operationId", operationId);
+      if (operationId.trim()) {
+        formData.append("operationId", operationId.trim());
       }
 
       const res = await fetch("/api/ingest", {
@@ -70,7 +85,17 @@ export default function UploadClientForm({
       if (!res.ok) {
         setErrorMsg(json.error ?? "Failed to ingest CSV file(s).");
       } else {
-        setReports(json.reports ?? []);
+        const returnedReports: FileIngestReport[] = json.reports ?? [];
+        setReports(returnedReports);
+        // Advance suggested ID if a new operation was created
+        const maxCreatedId = returnedReports.reduce((max, r) => {
+          const rid = r.operation_id ?? 0;
+          return rid > max ? rid : max;
+        }, 0);
+        if (maxCreatedId >= suggestedId) {
+          setSuggestedId(maxCreatedId + 1);
+        }
+        setOperationId("");
         router.refresh();
       }
     } catch (err) {
@@ -140,14 +165,14 @@ export default function UploadClientForm({
           </div>
           <div>
             <label className="block text-[10px] uppercase text-outline mb-1">
-              Target Operation ID for Native Machine Log (Default: max+1 = #{nextSuggestedOpId})
+              Target Operation ID for Native Machine Log (Leave blank to auto-create #{suggestedId})
             </label>
             <input
               type="number"
               min={1}
               value={operationId}
               onChange={(e) => setOperationId(e.target.value)}
-              placeholder={String(nextSuggestedOpId)}
+              placeholder={`Auto: #${suggestedId} (or enter existing ID to overwrite)`}
               className="w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-1.5 text-on-surface"
             />
           </div>
@@ -177,84 +202,158 @@ export default function UploadClientForm({
 
       {/* Structured Ingestion Report */}
       {reports.length > 0 && (
-        <div className="bg-surface-container rounded-xl p-space-md border border-tertiary/40 space-y-3">
-          <div className="flex items-center justify-between">
+        <div className="bg-surface-container rounded-xl p-space-md border border-tertiary/40 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-tertiary font-semibold">
               <span className="material-symbols-outlined text-[20px]">
                 check_circle
               </span>
               <span>Ingestion Complete — Structured Batch Report</span>
             </div>
-            <Link
-              href="/dashboard/data-quality"
-              className="font-mono text-xs text-secondary hover:underline"
-            >
-              Inspect Data Checks →
-            </Link>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+              {reports[0]?.operation_id && (
+                <Link
+                  href={`/dashboard/operations/${reports[0].operation_id}`}
+                  className="px-3 py-1 rounded bg-secondary text-on-secondary font-bold hover:bg-secondary-fixed transition-colors"
+                >
+                  Inspect Operation #{reports[0].operation_id} →
+                </Link>
+              )}
+              <Link
+                href="/dashboard/live-jobs"
+                className="px-3 py-1 rounded bg-surface-container-high border border-outline-variant text-on-surface hover:border-secondary transition-colors"
+              >
+                Live Jobs →
+              </Link>
+              <Link
+                href="/dashboard/machine-health"
+                className="px-3 py-1 rounded bg-surface-container-high border border-outline-variant text-on-surface hover:border-secondary transition-colors"
+              >
+                Machine Health →
+              </Link>
+              <Link
+                href="/dashboard/data-quality"
+                className="px-3 py-1 rounded bg-surface-container-high border border-outline-variant text-secondary hover:underline"
+              >
+                Data Checks →
+              </Link>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 font-mono text-xs">
             {reports.map((rep) => (
               <div
-                key={rep.batchId}
-                className="bg-surface-container-lowest p-3 rounded border border-outline-variant/50 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2"
+                key={rep.batch_id || rep.filename}
+                className="bg-surface-container-lowest p-3 rounded border border-outline-variant/50 space-y-3"
               >
-                <div>
-                  <span className="text-[10px] text-outline block">FILE</span>
-                  <span className="text-on-surface font-bold truncate block">
-                    {rep.filename}
-                  </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-9 gap-2">
+                  <div>
+                    <span className="text-[10px] text-outline block">FILE</span>
+                    <span className="text-on-surface font-bold truncate block">
+                      {rep.filename}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-outline block">FORMAT</span>
+                    <span className="text-secondary font-bold">{rep.kind}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-outline block">
+                      TARGET OP #
+                    </span>
+                    {rep.operation_id ? (
+                      <Link
+                        href={`/dashboard/operations/${rep.operation_id}`}
+                        className="text-secondary font-bold hover:underline"
+                      >
+                        #{rep.operation_id}
+                        {rep.operation_ids.length > 1
+                          ? ` (+${rep.operation_ids.length - 1})`
+                          : ""}
+                      </Link>
+                    ) : (
+                      <span className="text-on-surface">—</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-outline block">
+                      ROWS ACCEPTED
+                    </span>
+                    <span className="text-tertiary font-bold">
+                      {rep.rows_accepted} / {rep.rows_read}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-outline block">
+                      REJECTED
+                    </span>
+                    <span className="text-on-surface">{rep.rows_rejected}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-outline block">
+                      OPS UPSERTED
+                    </span>
+                    <span className="text-on-surface font-bold">
+                      {rep.operations_upserted}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-outline block">
+                      STEPS / STONES
+                    </span>
+                    <span className="text-on-surface">
+                      {rep.steps_upserted} / {rep.stones_inserted}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-outline block">
+                      TELEMETRY (60s)
+                    </span>
+                    <span className="text-on-surface">
+                      {rep.telemetry_points}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-outline block">
+                      CHECKS RAISED
+                    </span>
+                    <span className="text-warning font-bold">
+                      {rep.checks_raised}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-[10px] text-outline block">FORMAT</span>
-                  <span className="text-secondary font-bold">{rep.kind}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-outline block">
-                    ROWS ACCEPTED
-                  </span>
-                  <span className="text-tertiary font-bold">
-                    {rep.rowsAccepted} / {rep.rowsRead}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-outline block">
-                    REJECTED
-                  </span>
-                  <span className="text-on-surface">{rep.rowsRejected}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-outline block">
-                    OPS UPSERTED
-                  </span>
-                  <span className="text-on-surface font-bold">
-                    {rep.operationsUpserted}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-outline block">
-                    STEPS / STONES
-                  </span>
-                  <span className="text-on-surface">
-                    {rep.stepsInserted} / {rep.stonesInserted}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-outline block">
-                    TELEMETRY (60s)
-                  </span>
-                  <span className="text-on-surface">
-                    {rep.telemetryDownsampledBuckets}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-outline block">
-                    CHECKS RAISED
-                  </span>
-                  <span className="text-warning font-bold">
-                    {rep.checksRaised}
-                  </span>
-                </div>
+
+                {rep.issues && rep.issues.length > 0 && (
+                  <div className="border-t border-outline-variant/30 pt-2 space-y-1">
+                    <div className="text-[10px] uppercase text-outline font-bold">
+                      Validation Checks Raised ({rep.issues.length})
+                    </div>
+                    {rep.issues.slice(0, 6).map((iss, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-start gap-2 text-[11px] bg-surface-container-low px-2.5 py-1 rounded"
+                      >
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 ${
+                            iss.severity === "Error"
+                              ? "bg-error/15 text-error"
+                              : iss.severity === "Check"
+                                ? "bg-amber-400/15 text-amber-300"
+                                : "bg-secondary/15 text-secondary"
+                          }`}
+                        >
+                          {iss.severity}
+                        </span>
+                        <span className="text-outline shrink-0">
+                          [{iss.field}]
+                        </span>
+                        <span className="text-on-surface font-sans">
+                          {iss.message}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -263,4 +362,3 @@ export default function UploadClientForm({
     </div>
   );
 }
-

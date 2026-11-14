@@ -4,6 +4,25 @@ import path from "node:path";
 
 dns.setDefaultResultOrder("ipv4first");
 
+function loadEnvLocal() {
+  const envPath = path.join(process.cwd(), ".env.local");
+  if (!fs.existsSync(envPath)) return;
+  const content = fs.readFileSync(envPath, "utf8");
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    const k = trimmed.slice(0, eq).trim();
+    const v = trimmed.slice(eq + 1).trim();
+    if (!process.env[k]) {
+      process.env[k] = v;
+    }
+  }
+}
+
+loadEnvLocal();
+
 const PROJECT_REF = "grmxwrrdlsgwbonskiyf";
 const ACCESS_TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
 
@@ -42,6 +61,7 @@ async function main() {
     "003_production_erp_rls.sql",
     "004_advisor_hardening.sql",
     "005_service_role_rpc_fix.sql",
+    "006_machine_log_kpi_visibility.sql",
   ];
   const files = filterArg ? allFiles.filter((f) => f.includes(filterArg)) : allFiles;
 
