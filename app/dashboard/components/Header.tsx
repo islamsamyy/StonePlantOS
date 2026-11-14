@@ -1,10 +1,11 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ROUTE_META: Record<string, { section: string; title: string }> = {
-  "/dashboard": { section: "PRODUCTION", title: "Operations Dashboard" },
+  "/dashboard": { section: "PRODUCTION", title: "Multi-Wire Production Dashboard" },
   "/dashboard/operations": { section: "PRODUCTION", title: "Operations & Cut Tracking" },
   "/dashboard/live-jobs": { section: "PRODUCTION", title: "Live Jobs Telemetry" },
   "/dashboard/wires": { section: "PRODUCTION", title: "Wire Management & Diamond Wear" },
@@ -28,8 +29,14 @@ export default function Header() {
   const pathname = usePathname();
   const currentMeta = ROUTE_META[pathname] || {
     section: "PRODUCTION",
-    title: "Operations Dashboard",
+    title: "Multi-Wire Production Dashboard",
   };
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = `${currentMeta.title} | WireCut OS`;
+    }
+  }, [currentMeta.title]);
 
   return (
     <header className="fixed top-0 left-[224px] right-0 h-14 bg-surface-container-low/90 backdrop-blur-md border-b border-outline-variant z-40 px-space-lg flex items-center justify-between gap-space-md">

@@ -221,7 +221,7 @@ export default function FleetPowerGrid({
   const [searchQuery, setSearchQuery] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [saws] = useState<SawTelemetryCard[]>(INITIAL_SAW_CARDS);
-  const [logRows, setLogRows] = useState<PowerQualityRecord[]>(INITIAL_LOG_ROWS);
+  const [logRows] = useState<PowerQualityRecord[]>(INITIAL_LOG_ROWS);
 
   const handleRefresh = () => {
     setIsRefreshing(true);

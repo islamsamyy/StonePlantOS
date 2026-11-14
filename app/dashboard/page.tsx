@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import ProductionKPIGrid from "./components/ProductionKPIGrid";
 import ActiveSawCards from "./components/ActiveSawCards";
 import DowntimeChart from "./components/DowntimeChart";
 import OperationsTable from "./components/OperationsTable";
+
+export const metadata: Metadata = {
+  title: "Multi-Wire Production Dashboard",
+};
 
 export default function DashboardPage() {
   return (

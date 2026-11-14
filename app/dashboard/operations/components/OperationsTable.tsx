@@ -271,7 +271,6 @@ export default function OperationsTable({ onNotify }: OperationsTableProps) {
   const [sortField, setSortField] = useState<keyof OperationRecord>("opNumber");
   const [sortAsc, setSortAsc] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
 
   // Selected row for inspecting telemetry or layout
   const [inspectingOp, setInspectingOp] = useState<OperationRecord | null>(null);

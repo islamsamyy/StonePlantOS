@@ -241,7 +241,7 @@ export default function SchemaMappingTable({ onToast }: SchemaMappingTableProps)
                   colSpan={6}
                   className="px-space-md py-6 text-center text-outline font-mono text-sm"
                 >
-                  No fields matched filter "{searchQuery}"
+                  No fields matched filter &quot;{searchQuery}&quot;
                 </td>
               </tr>
             )}
