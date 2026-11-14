@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { UserProfile } from "@/lib/auth";
+import { signOutAction } from "@/app/login/actions";
 
 const ROUTE_META: Record<string, { section: string; title: string }> = {
   "/dashboard": { section: "PRODUCTION", title: "Multi-Wire Production Dashboard" },
@@ -17,19 +19,36 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   "/dashboard/upload": { section: "DATA", title: "Upload Log & CSV ETL Ingestor" },
   "/dashboard/import-history": { section: "DATA", title: "Import History" },
   "/dashboard/data-quality": { section: "DATA", title: "Data Quality & Anomaly Rules" },
-  "/dashboard/inventory": { section: "ERP", title: "Diamond Wire Inventory" },
-  "/dashboard/maintenance": { section: "ERP", title: "Preventive Maintenance Schedule" },
+  "/dashboard/inventory": { section: "ERP", title: "Diamond Wire & Spares Inventory" },
+  "/dashboard/maintenance": { section: "ERP", title: "Preventive Maintenance & Work Orders" },
   "/dashboard/costing": { section: "ERP", title: "Wire Cutting Cost Analysis" },
-  "/dashboard/orders": { section: "ERP", title: "Customer Orders & Cutting Plans" },
+  "/dashboard/orders": { section: "ERP", title: "Customer Orders & Slab Allocations" },
   "/dashboard/users": { section: "ADMIN", title: "User Access & Shift Roles" },
   "/dashboard/settings": { section: "ADMIN", title: "Plant & Saw Configuration" },
 };
 
-export default function Header() {
+export default function Header({
+  profile,
+  openAlerts = 0,
+  machines = [],
+}: {
+  profile: UserProfile;
+  openAlerts?: number;
+  machines?: string[];
+}) {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const [query, setQuery] = useState(searchParams.get("q") ?? "");
+  const currentRange = searchParams.get("range") ?? "all";
+  const currentMachine = searchParams.get("machine") ?? "all";
+
   const currentMeta = ROUTE_META[pathname] || {
     section: "PRODUCTION",
-    title: "Multi-Wire Production Dashboard",
+    title: pathname.startsWith("/dashboard/operations/")
+      ? `Operation #${pathname.split("/").pop()}`
+      : "Multi-Wire Production Dashboard",
   };
 
   useEffect(() => {
@@ -37,6 +56,32 @@ export default function Header() {
       document.title = `${currentMeta.title} | WireCut OS`;
     }
   }, [currentMeta.title]);
+
+  const updateUrlParam = (key: string, value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (!value || value === "all") {
+      params.delete(key);
+    } else {
+      params.set(key, value);
+    }
+    router.push(`${pathname}?${params.toString()}`);
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    const params = new URLSearchParams(searchParams.toString());
+    if (trimmed) {
+      params.set("q", trimmed);
+    } else {
+      params.delete("q");
+    }
+    const targetPath =
+      pathname === "/dashboard" ? "/dashboard/operations" : pathname;
+    router.push(`${targetPath}?${params.toString()}`);
+  };
+
+  const canUpload = ["admin", "supervisor", "operator"].includes(profile.role);
 
   return (
     <header className="fixed top-0 left-[224px] right-0 h-14 bg-surface-container-low/90 backdrop-blur-md border-b border-outline-variant z-40 px-space-lg flex items-center justify-between gap-space-md">
@@ -52,93 +97,107 @@ export default function Header() {
           </span>
         </div>
 
-        <div className="relative w-72 lg:w-96">
+        <form onSubmit={handleSearchSubmit} className="relative w-64 lg:w-80">
           <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px]">
             search
           </span>
           <input
             type="text"
-            placeholder="Search Operation ID, Wire Serial (e.g. BL60LF...), Stone..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search Op ID, Wire Serial, Stone..."
             className="w-full h-8 pl-8 pr-12 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:outline-none focus:border-secondary transition-colors"
           />
-          <kbd className="absolute right-2 top-1/2 -translate-y-1/2 font-data-metric text-[10px] text-outline bg-surface-container border border-outline-variant px-1 rounded">
-            ⌘K
-          </kbd>
-        </div>
+          <button
+            type="submit"
+            className="absolute right-2 top-1/2 -translate-y-1/2 font-data-metric text-[10px] text-outline bg-surface-container border border-outline-variant px-1.5 py-0.5 rounded hover:text-on-surface"
+          >
+            GO
+          </button>
+        </form>
       </div>
 
       {/* Action Controls & User Profile */}
       <div className="flex items-center gap-space-sm shrink-0">
-        {/* Date Range Selector */}
-        <button
-          type="button"
-          className="flex items-center gap-space-xs bg-surface-container-lowest border border-outline-variant rounded px-2 h-8 text-on-surface font-label-md text-label-md hover:border-outline transition-colors"
+        {/* Date Range Filter (URL-driven) */}
+        <select
+          aria-label="Date range filter"
+          value={currentRange}
+          onChange={(e) => updateUrlParam("range", e.target.value)}
+          className="bg-surface-container-lowest border border-outline-variant rounded px-2 h-8 text-on-surface font-label-md text-label-md focus:outline-none focus:border-secondary"
         >
-          <span className="material-symbols-outlined text-[15px] text-outline">
-            calendar_today
-          </span>
-          <span>Last 30 Days (Oct 1 - Oct 31)</span>
-          <span className="material-symbols-outlined text-[14px] text-outline">
-            expand_more
-          </span>
-        </button>
+          <option value="all">All Dates</option>
+          <option value="7d">Last 7 Days</option>
+          <option value="30d">Last 30 Days</option>
+          <option value="90d">Last 90 Days</option>
+          <option value="365d">Last 12 Months</option>
+        </select>
 
-        {/* Machine Filter Selector */}
-        <button
-          type="button"
-          className="flex items-center gap-space-xs bg-surface-container-lowest border border-outline-variant rounded px-2 h-8 text-on-surface font-label-md text-label-md hover:border-outline transition-colors"
+        {/* Machine Filter (URL-driven) */}
+        <select
+          aria-label="Machine filter"
+          value={currentMachine}
+          onChange={(e) => updateUrlParam("machine", e.target.value)}
+          className="bg-surface-container-lowest border border-outline-variant rounded px-2 h-8 text-on-surface font-label-md text-label-md focus:outline-none focus:border-secondary"
         >
-          <span className="material-symbols-outlined text-[15px] text-secondary">
-            precision_manufacturing
-          </span>
-          <span>All Multi-Wire Saws (Saw #01 - #06)</span>
-          <span className="material-symbols-outlined text-[14px] text-outline">
-            expand_more
-          </span>
-        </button>
+          <option value="all">All Saws</option>
+          {machines.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
 
-        {/* CTA Button */}
+        {/* CTA Button (role-gated) */}
+        {canUpload && (
+          <Link
+            href="/dashboard/upload"
+            className="h-8 px-space-sm bg-secondary text-on-secondary rounded font-label-sm text-label-sm uppercase tracking-wider flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors font-semibold"
+          >
+            <span className="material-symbols-outlined text-[16px]">cloud_upload</span>
+            <span className="hidden xl:inline">IMPORT MACHINE LOG</span>
+          </Link>
+        )}
+
+        {/* Data Quality Notifications Link */}
         <Link
-          href="/dashboard/upload"
-          className="h-8 px-space-sm bg-secondary text-on-secondary rounded font-label-sm text-label-sm uppercase tracking-wider flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors font-semibold"
-        >
-          <span className="material-symbols-outlined text-[16px]">cloud_upload</span>
-          <span className="hidden xl:inline">IMPORT MACHINE LOG</span>
-        </Link>
-
-        {/* Notifications */}
-        <button
-          type="button"
-          aria-label="Notifications"
+          href="/dashboard/data-quality"
+          aria-label="Open Data Quality Checks"
           className="relative w-8 h-8 rounded bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"
         >
           <span className="material-symbols-outlined text-[18px]">notifications</span>
-          <span className="absolute -top-1 -right-1 w-4 h-4 bg-error text-on-error rounded-full text-[9px] font-bold font-data-metric flex items-center justify-center animate-pulse">
-            2
-          </span>
-        </button>
+          {openAlerts > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-error text-on-error rounded-full text-[9px] font-bold font-data-metric flex items-center justify-center">
+              {openAlerts > 99 ? "99+" : openAlerts}
+            </span>
+          )}
+        </Link>
 
         {/* Separator */}
         <div className="h-6 w-px bg-outline-variant mx-space-xs" />
 
-        {/* User Profile */}
+        {/* Real User Profile + Logout */}
         <div className="flex items-center gap-space-sm pl-space-xs">
           <div className="text-right hidden 2xl:block">
             <div className="font-headline-sm text-[12px] leading-tight text-on-surface">
-              Ahmed Mostafa
+              {profile.full_name || profile.email}
             </div>
-            <div className="font-label-sm text-[10px] uppercase text-outline">
-              Shift Supervisor / Plant Mgr
+            <div className="font-label-sm text-[10px] uppercase text-secondary">
+              {profile.role}
             </div>
           </div>
-          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-on-primary text-[18px]">
-              person
-            </span>
-          </div>
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              title="Sign Out"
+              className="h-8 px-2 rounded bg-surface-container-lowest border border-outline-variant flex items-center gap-1 text-on-surface-variant hover:text-error hover:border-error transition-colors font-label-sm text-[10px] uppercase"
+            >
+              <span className="material-symbols-outlined text-[16px]">logout</span>
+              <span className="hidden xl:inline">Sign Out</span>
+            </button>
+          </form>
         </div>
       </div>
     </header>
   );
 }
-
