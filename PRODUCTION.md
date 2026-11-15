@@ -30,6 +30,8 @@ All migrations are additive and idempotent:
    - Private Storage bucket `"raw-logs"` and storage RLS policies.
 4. `004_advisor_hardening.sql`: Revokes `EXECUTE` from `PUBLIC, anon` on `SECURITY DEFINER` functions, sets `security_invoker = true` on all 12 views, adds FK indexes, and splits write RLS policies by operation (`INSERT`, `UPDATE`, `DELETE`).
 5. `005_service_role_rpc_fix.sql`: Allows `auth.role() = 'service_role'` inside `public.import_log_payload(jsonb)` so server-verified ingestion and CLI seeding execute cleanly.
+6. `006_machine_log_kpi_visibility.sql`: Native machine log KPI fallback for planned area, slices, and duration.
+7. `007_update_slab_factor_52.sql`: Updates authoritative `slab_factor` default from 53 to 52, correcting block dimension parsing (header collision fix between A1 length and stone length) and aligning all area math to `L(m) × W(m) × H(m) × 52 = Area (m²)` with dimensions measured in cm.
 
 ---
 

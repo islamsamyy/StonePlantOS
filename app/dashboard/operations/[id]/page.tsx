@@ -316,7 +316,7 @@ export default async function OperationDetailPage({
                 </h3>
               </div>
               <span className="font-label-sm text-[10px] uppercase text-outline bg-surface-container-high px-2 py-0.5 rounded font-mono">
-                {stones.length} STONE LINES • TRUE MM SCALE
+                {stones.length} STONE LINES • CM SCALE
               </span>
             </div>
 
@@ -326,7 +326,7 @@ export default async function OperationDetailPage({
                   <tr className="bg-surface-container-low text-outline font-label-sm text-[10px] uppercase tracking-wider h-8">
                     <th className="px-3 py-1">Block #</th>
                     <th className="px-3 py-1">Stone Type</th>
-                    <th className="px-3 py-1">Dimensions (L × W × H mm)</th>
+                    <th className="px-3 py-1">Dimensions (L × W × H cm)</th>
                     <th className="px-3 py-1 text-center">Slabs</th>
                     <th className="px-3 py-1 text-center">Factor</th>
                     <th className="px-3 py-1 text-right">Generated Area (m²)</th>
@@ -348,9 +348,10 @@ export default async function OperationDetailPage({
                         <td className="px-3 py-2 text-on-surface font-sans font-semibold">
                           {st.stone_name}
                         </td>
-                        <td className="px-3 py-2 text-on-surface-variant">
-                          {fmtInt(st.length_mm)} × {fmtInt(st.width_mm)} ×{" "}
-                          {fmtInt(st.height_mm)} mm
+                        <td className="px-3 py-2 text-on-surface-variant font-mono">
+                          {st.length_mm != null ? fmt(st.length_mm / 10, 0) : "—"} ×{" "}
+                          {st.width_mm != null ? fmt(st.width_mm / 10, 0) : "—"} ×{" "}
+                          {st.height_mm != null ? fmt(st.height_mm / 10, 0) : "—"} cm
                         </td>
                         <td className="px-3 py-2 text-center text-on-surface font-semibold">
                           {fmtInt(st.slabs)}
@@ -366,6 +367,11 @@ export default async function OperationDetailPage({
                   )}
                 </tbody>
               </table>
+            </div>
+
+            <div className="mt-2.5 pt-2 border-t border-outline-variant/30 flex items-center justify-between text-[11px] text-outline font-sans">
+              <span>Formula: L(m) × W(m) × H(m) × 52 = Area (m²)</span>
+              <span className="font-mono">Block dimensions measured in cm</span>
             </div>
           </div>
 

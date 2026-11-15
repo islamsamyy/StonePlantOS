@@ -31,7 +31,7 @@ export default async function SettingsPage() {
       .order("groove_set", { ascending: true }),
   ]);
 
-  const slabFactor = settingsRes.data?.slab_factor ?? 53;
+  const slabFactor = settingsRes.data?.slab_factor ?? 52;
   const reversalOverheadMin = settingsRes.data?.reversal_overhead_min ?? 0.2;
   const telemetrySamplingSec = settingsRes.data?.telemetry_sampling_sec ?? 60;
 

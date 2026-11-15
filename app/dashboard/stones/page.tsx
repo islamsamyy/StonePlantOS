@@ -32,7 +32,7 @@ export default async function StonesPage() {
 
   const stones = (stoneKpisRes.data ?? []) as StoneKpiRow[];
   const rawStones = stonesTableRes.data ?? [];
-  const slabFactor = settingsRes.data?.slab_factor ?? 53;
+  const slabFactor = settingsRes.data?.slab_factor ?? 52;
 
   const stoneMetaMap = new Map<
     number,

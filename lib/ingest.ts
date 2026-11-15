@@ -135,10 +135,38 @@ function findHeaderKey(
 ): string | undefined {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const normCandidates = candidates.map(norm);
-  for (const h of headers) {
-    const nh = norm(h);
-    if (normCandidates.some((c) => nh === c || nh.includes(c))) {
-      return h;
+
+  // Pass 1: exact match
+  for (const c of normCandidates) {
+    for (const h of headers) {
+      if (norm(h) === c) {
+        return h;
+      }
+    }
+  }
+
+  // Pass 2: substring match (avoiding collisions like A1/A2/wire/spool length matching stone length)
+  for (const c of normCandidates) {
+    for (const h of headers) {
+      const nh = norm(h);
+      if (
+        (c === "length" ||
+          c === "lengthmm" ||
+          c === "lengthcm" ||
+          c === "blocklength" ||
+          c === "stonelength") &&
+        (nh.includes("a1") ||
+          nh.includes("a2") ||
+          nh.includes("spool") ||
+          nh.includes("wire") ||
+          nh.includes("web") ||
+          nh.includes("line"))
+      ) {
+        continue;
+      }
+      if (nh.includes(c)) {
+        return h;
+      }
     }
   }
   return undefined;
@@ -171,16 +199,40 @@ export function parseOperationsCsv(
   const kGrooveUse = findHeaderKey(headers, ["groove set use no", "groove use"]);
   const kWireState = findHeaderKey(headers, ["wire state"]);
   const kDirection = findHeaderKey(headers, ["cutting direction", "direction"]);
-  const kA1 = findHeaderKey(headers, ["a1 length before", "a1 length"]);
-  const kA2 = findHeaderKey(headers, ["a2 length before", "a2 length"]);
-  const kSpools = findHeaderKey(headers, ["wire on spools before", "wire on spools"]);
+  const kA1 = findHeaderKey(headers, ["a1 length before (m)", "a1 length before", "a1 length", "a1"]);
+  const kA2 = findHeaderKey(headers, ["a2 length before (m)", "a2 length before", "a2 length", "a2"]);
+  const kSpools = findHeaderKey(headers, ["wire on spools before (m)", "wire on spools before", "wire on spools", "spools"]);
   const kPower = findHeaderKey(headers, ["power before cutting", "power before"]);
   const kTotalLoops = findHeaderKey(headers, ["total loops"]);
   const kStoneName = findHeaderKey(headers, ["stone name", "stone"]);
   const kBlockNo = findHeaderKey(headers, ["block no", "block"]);
-  const kLen = findHeaderKey(headers, ["length (mm)", "length"]);
-  const kWid = findHeaderKey(headers, ["width (mm)", "width"]);
-  const kHei = findHeaderKey(headers, ["height (mm)", "height"]);
+  const kLen = findHeaderKey(headers, [
+    "length (mm)",
+    "length (cm)",
+    "length mm",
+    "length cm",
+    "block length",
+    "stone length",
+    "length",
+  ]);
+  const kWid = findHeaderKey(headers, [
+    "width (mm)",
+    "width (cm)",
+    "width mm",
+    "width cm",
+    "block width",
+    "stone width",
+    "width",
+  ]);
+  const kHei = findHeaderKey(headers, [
+    "height (mm)",
+    "height (cm)",
+    "height mm",
+    "height cm",
+    "block height",
+    "stone height",
+    "height",
+  ]);
   const kSlabs = findHeaderKey(headers, ["no. of slabs", "slabs"]);
 
   const checks: ValidationCheck[] = [];
@@ -322,9 +374,27 @@ export function parseOperationsCsv(
       const rawH = kHei ? cleanNumber(row[kHei]) : null;
       const slabs = kSlabs ? cleanInteger(row[kSlabs]) : null;
 
-      const length_mm = rawL !== null ? Math.round(rawL * scale * 100) / 100 : null;
-      const width_mm = rawW !== null ? Math.round(rawW * scale * 100) / 100 : null;
-      const height_mm = rawH !== null ? Math.round(rawH * scale * 100) / 100 : null;
+      const isExplicitCm =
+        Boolean(options?.dimensionsInCm) ||
+        Boolean(kLen && kLen.toLowerCase().includes("cm")) ||
+        Boolean(kWid && kWid.toLowerCase().includes("cm")) ||
+        Boolean(kHei && kHei.toLowerCase().includes("cm"));
+
+      const detectScale = (v: number | null): number => {
+        if (v === null || v <= 0) return 1;
+        if (isExplicitCm) return 10;
+        if (v < 10) return 1000;
+        if (v < 500) return 10;
+        return 1;
+      };
+
+      const scaleL = detectScale(rawL);
+      const scaleW = detectScale(rawW);
+      const scaleH = detectScale(rawH);
+
+      const length_mm = rawL !== null ? Math.round(rawL * scaleL * 100) / 100 : null;
+      const width_mm = rawW !== null ? Math.round(rawW * scaleW * 100) / 100 : null;
+      const height_mm = rawH !== null ? Math.round(rawH * scaleH * 100) / 100 : null;
 
       if (
         length_mm === null ||
