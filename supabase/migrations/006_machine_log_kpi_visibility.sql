@@ -166,3 +166,4 @@ LEFT JOIN step_agg st ON st.operation_id = oo.operation_id
 LEFT JOIN wire_info wi ON wi.operation_id = oo.operation_id
 LEFT JOIN check_agg ca ON ca.operation_id = oo.operation_id
 LEFT JOIN public.machine_jobs mj ON mj.operation_id = oo.operation_id;
+
