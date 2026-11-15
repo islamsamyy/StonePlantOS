@@ -242,8 +242,6 @@ export function parseOperationsCsv(
   let rowsAccepted = 0;
   let rowsRejected = 0;
 
-  const scale = options?.dimensionsInCm ? 10 : 1;
-
   for (const row of rows) {
     // Skip completely empty or junk placeholder rows
     const rawOpId = kOpId ? row[kOpId] : undefined;

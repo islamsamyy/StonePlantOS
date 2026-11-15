@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { UserProfile } from "@/lib/auth";
 import { signOutAction } from "@/app/login/actions";
 
@@ -27,6 +27,19 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   "/dashboard/settings": { section: "ADMIN", title: "Plant & Saw Configuration" },
 };
 
+function subscribeToSearch(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+
+function getSearchSnapshot(): string {
+  return window.location.search;
+}
+
+function getServerSearchSnapshot(): string {
+  return "";
+}
+
 export default function Header({
   profile,
   openAlerts = 0,
@@ -38,11 +51,22 @@ export default function Header({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const searchParams = useSearchParams();
 
-  const [query, setQuery] = useState(searchParams.get("q") ?? "");
-  const currentRange = searchParams.get("range") ?? "all";
-  const currentMachine = searchParams.get("machine") ?? "all";
+  // Read URL search via useSyncExternalStore to avoid Next.js dev-mode
+  // NavigationPromisesContext from conditionally suspending with use()
+  const rawSearch = useSyncExternalStore(
+    subscribeToSearch,
+    getSearchSnapshot,
+    getServerSearchSnapshot
+  );
+
+  const searchParams = new URLSearchParams(rawSearch);
+  const [localRange, setLocalRange] = useState<string | null>(null);
+  const [localMachine, setLocalMachine] = useState<string | null>(null);
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
+
+  const currentRange = localRange ?? searchParams.get("range") ?? "all";
+  const currentMachine = localMachine ?? searchParams.get("machine") ?? "all";
 
   const currentMeta = ROUTE_META[pathname] || {
     section: "PRODUCTION",
@@ -58,19 +82,25 @@ export default function Header({
   }, [currentMeta.title]);
 
   const updateUrlParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(
+      typeof window !== "undefined" ? window.location.search : ""
+    );
     if (!value || value === "all") {
       params.delete(key);
     } else {
       params.set(key, value);
     }
+    if (key === "range") setLocalRange(value);
+    if (key === "machine") setLocalMachine(value);
     router.push(`${pathname}?${params.toString()}`);
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(
+      typeof window !== "undefined" ? window.location.search : ""
+    );
     if (trimmed) {
       params.set("q", trimmed);
     } else {
