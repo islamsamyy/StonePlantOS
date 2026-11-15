@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { signInAction, signUpAction, resetPasswordAction } from "./actions";
+import MaadiLogo from "@/app/components/MaadiLogo";
 
 export default function LoginForm({ nextPath }: { nextPath: string }) {
   const [mode, setMode] = useState<"signin" | "signup" | "reset">("signin");
@@ -35,16 +36,14 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
     <div className="min-h-screen bg-surface text-on-surface flex flex-col justify-center items-center p-6">
       <div className="w-full max-w-md bg-surface-container border border-outline-variant rounded-lg p-6 shadow-xl space-y-6">
         {/* Brand Header */}
-        <div className="flex items-center gap-3 pb-4 border-b border-outline-variant">
-          <div className="w-10 h-10 rounded bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-on-primary font-bold shadow">
-            <span className="material-symbols-outlined text-[22px]">diamond</span>
-          </div>
+        <div className="flex flex-col items-center text-center gap-3 pb-5 border-b border-outline-variant">
+          <MaadiLogo size="lg" />
           <div>
-            <h1 className="font-headline-md text-headline-md text-primary leading-tight">
+            <h1 className="font-headline-md text-headline-md font-semibold text-primary leading-tight">
               WireCut OS
             </h1>
-            <p className="font-label-sm text-label-sm uppercase text-outline tracking-wider">
-              Marbelila Multi-Wire Saw ERP
+            <p className="font-label-sm text-label-sm uppercase text-outline tracking-wider mt-0.5">
+              Maadi Marble Multi-Wire Saw ERP
             </p>
           </div>
         </div>

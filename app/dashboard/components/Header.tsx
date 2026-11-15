@@ -53,7 +53,7 @@ export default function Header({
 
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.title = `${currentMeta.title} | WireCut OS`;
+      document.title = `${currentMeta.title} | Maadi Marble`;
     }
   }, [currentMeta.title]);
 
@@ -84,7 +84,7 @@ export default function Header({
   const canUpload = ["admin", "supervisor", "operator"].includes(profile.role);
 
   return (
-    <header className="fixed top-0 left-[224px] right-0 h-14 bg-surface-container-low/90 backdrop-blur-md border-b border-outline-variant z-40 px-space-lg flex items-center justify-between gap-space-md">
+    <header className="fixed top-0 left-[248px] right-0 h-16 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 px-space-lg flex items-center justify-between gap-space-md">
       {/* Breadcrumb & Global Search */}
       <div className="flex items-center gap-space-md min-w-0">
         <div className="flex items-center gap-2 shrink-0">

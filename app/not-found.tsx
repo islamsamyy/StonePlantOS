@@ -1,11 +1,12 @@
 import Link from "next/link";
+import MaadiLogo from "@/app/components/MaadiLogo";
 
 export default function NotFound() {
   return (
     <div className="min-h-screen bg-surface text-on-surface flex flex-col items-center justify-center p-6 select-none">
       <div className="max-w-md w-full bg-surface-container-low border border-outline-variant rounded-xl p-8 text-center space-y-6 shadow-2xl">
-        <div className="mx-auto w-16 h-16 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-on-primary shadow-lg">
-          <span className="material-symbols-outlined text-[32px]">precision_manufacturing</span>
+        <div className="flex justify-center">
+          <MaadiLogo size="lg" />
         </div>
 
         <div className="space-y-2">

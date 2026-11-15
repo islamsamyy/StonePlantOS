@@ -8,10 +8,10 @@ import { createUserServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | WireCut OS",
-    default: "Multi-Wire Production Dashboard | WireCut OS",
+    template: "%s | Maadi Marble - WireCut OS",
+    default: "Multi-Wire Production Dashboard | Maadi Marble",
   },
-  description: "Real-time Operations & Multi-Wire Production ERP System",
+  description: "Maadi Marble Real-time Operations & Multi-Wire Production ERP System",
 };
 
 export default async function DashboardLayout({
@@ -42,7 +42,7 @@ export default async function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-surface text-on-surface">
-      <Suspense fallback={<aside className="fixed left-0 top-0 h-screen w-[224px] bg-surface-container-low" />}>
+      <Suspense fallback={<aside className="fixed left-0 top-0 h-screen w-[248px] bg-surface-container-low" />}>
         <Sidebar
           userRole={profile.role}
           machineCount={machineCount}
@@ -50,14 +50,14 @@ export default async function DashboardLayout({
           dqScorePct={dqScorePct}
         />
       </Suspense>
-      <Suspense fallback={<header className="fixed top-0 left-[224px] right-0 h-14 bg-surface-container-low" />}>
+      <Suspense fallback={<header className="fixed top-0 left-[248px] right-0 h-16 bg-surface-container-low" />}>
         <Header
           profile={profile}
           openAlerts={openAlerts}
           machines={Array.from(uniqueMachines)}
         />
       </Suspense>
-      <div className="pl-[224px] pt-14 min-h-screen bg-surface">
+      <div className="pl-[248px] pt-16 min-h-screen bg-surface">
         {children}
       </div>
     </div>

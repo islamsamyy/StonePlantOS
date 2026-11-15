@@ -123,32 +123,32 @@
   --font-body-md: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-body-lg: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  --text-data-metric: 14px;
-  --text-data-metric--line-height: 18px;
-  --text-headline-sm: 16px;
-  --text-headline-sm--line-height: 24px;
-  --text-headline-md: 20px;
-  --text-headline-md--line-height: 28px;
-  --text-headline-lg: 24px;
-  --text-headline-lg--line-height: 32px;
-  --text-display-lg: 36px;
-  --text-display-lg--line-height: 44px;
-  --text-display-lg-mobile: 28px;
-  --text-display-lg-mobile--line-height: 36px;
-  --text-label-md: 12px;
-  --text-label-md--line-height: 16px;
-  --text-label-sm: 11px;
-  --text-label-sm--line-height: 14px;
-  --text-data-display: 28px;
-  --text-data-display--line-height: 32px;
-  --text-body-sm: 12px;
-  --text-body-sm--line-height: 16px;
-  --text-body-md: 13px;
-  --text-body-md--line-height: 18px;
-  --text-body-lg: 15px;
-  --text-body-lg--line-height: 22px;
-  --text-data-table: 12px;
-  --text-data-table--line-height: 16px;
+  --text-data-metric: 15px;
+  --text-data-metric--line-height: 20px;
+  --text-headline-sm: 18px;
+  --text-headline-sm--line-height: 25px;
+  --text-headline-md: 22px;
+  --text-headline-md--line-height: 30px;
+  --text-headline-lg: 26px;
+  --text-headline-lg--line-height: 34px;
+  --text-display-lg: 38px;
+  --text-display-lg--line-height: 46px;
+  --text-display-lg-mobile: 30px;
+  --text-display-lg-mobile--line-height: 38px;
+  --text-label-md: 13px;
+  --text-label-md--line-height: 18px;
+  --text-label-sm: 11.5px;
+  --text-label-sm--line-height: 15px;
+  --text-data-display: 32px;
+  --text-data-display--line-height: 38px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-md: 14.5px;
+  --text-body-md--line-height: 21px;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 24px;
+  --text-data-table: 13px;
+  --text-data-table--line-height: 18px;
 }
 
 @layer base {
@@ -157,6 +157,7 @@
     padding: 0;
     background-color: var(--surface);
     color: var(--on-surface);
+    font-size: 15px;
   }
   body {
     overscroll-behavior: none;

@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "WireCut OS - Multi-Wire Saw ERP",
-  description: "Real-time Operations & Multi-Wire Production ERP System",
+  title: "Maadi Marble | WireCut OS - Multi-Wire Saw ERP",
+  description: "Maadi Marble Real-time Operations & Multi-Wire Production ERP System",
 };
 
 export default function RootLayout({

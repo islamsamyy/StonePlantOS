@@ -103,10 +103,10 @@ export default function ActiveSawCards({
             return (
               <div
                 key={opId}
-                className={`bg-surface-container rounded-lg p-space-md flex flex-col justify-between space-y-space-sm relative transition-all duration-200 hover:border-secondary/50 ${
+                className={`bg-surface-container rounded-xl p-5 flex flex-col justify-between space-y-space-md relative transition-all duration-200 shadow-md hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-0.5 hover:border-secondary/60 ${
                   isRunning
-                    ? "border border-amber-400/40"
-                    : "border border-outline-variant/60"
+                    ? "border border-amber-400/50 ring-1 ring-amber-400/15"
+                    : "border border-outline-variant/70"
                 }`}
               >
                 <div className="flex items-start justify-between border-b border-outline-variant/60 pb-space-sm">

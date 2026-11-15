@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { UserRole } from "@/lib/auth";
+import MaadiLogo from "@/app/components/MaadiLogo";
 
 interface NavItem {
   label: string;
@@ -103,23 +104,21 @@ export default function Sidebar({
   };
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-[224px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none">
+    <aside className="fixed left-0 top-0 h-screen w-[248px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none">
       {/* Top Header & Plant Badge */}
       <div className="flex flex-col shrink-0">
-        <div className="h-14 px-space-md flex items-center gap-space-sm border-b border-outline-variant">
-          <div className="w-8 h-8 rounded bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-on-primary font-bold shadow-sm shrink-0">
-            <span className="material-symbols-outlined text-[18px]">diamond</span>
-          </div>
-          <div className="flex flex-col min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="font-headline-sm text-headline-sm text-primary tracking-tight truncate leading-none">
+        <div className="h-16 px-space-md flex items-center justify-between gap-space-sm border-b border-outline-variant">
+          <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
+            <MaadiLogo size="sm" />
+            <div className="flex flex-col min-w-0">
+              <span className="font-headline-sm text-[15px] font-semibold text-primary tracking-tight truncate leading-none">
                 WireCut OS
               </span>
+              <span className="font-label-sm text-[10px] tracking-wider uppercase text-outline leading-tight truncate mt-0.5">
+                MULTI-WIRE ERP
+              </span>
             </div>
-            <span className="font-label-sm text-[10px] tracking-wider uppercase text-outline leading-tight truncate">
-              MULTI-WIRE SAW ERP
-            </span>
-          </div>
+          </Link>
         </div>
 
         <div className="px-space-md py-1.5 bg-surface-container-lowest/60 border-b border-outline-variant/60 flex items-center justify-between">
