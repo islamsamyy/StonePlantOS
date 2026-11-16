@@ -4,9 +4,11 @@ import { createUserServerClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth";
 import { fmt, fmtDate, fmtInt } from "@/lib/kpi";
 import { updateCheckStatusAction } from "@/app/dashboard/data-quality/actions";
+import { toggleOperationStatusAction } from "../actions";
 import OperationDataForm, {
   type OperationFormInitialData,
 } from "../OperationDataForm";
+import { StepComparisonChart } from "@/app/dashboard/components/AnalyticsCharts";
 import TelemetryZoomChart, {
   type TelemetryBucketClient,
 } from "./TelemetryZoomChart";
@@ -197,6 +199,22 @@ export default async function OperationDetailPage({
         </div>
 
         <div className="flex items-center gap-space-xs">
+          {canEditOperation && (
+            <form action={toggleOperationStatusAction}>
+              <input type="hidden" name="operation_id" value={opId} />
+              <input
+                type="hidden"
+                name="next_status"
+                value={op.status === "running" ? "completed" : "running"}
+              />
+              <button
+                type="submit"
+                className="px-space-sm py-1.5 rounded bg-secondary/15 hover:bg-secondary/25 text-secondary border border-secondary/30 font-label-sm text-label-sm uppercase font-semibold"
+              >
+                {op.status === "running" ? "Mark Completed" : "Reopen as Running"}
+              </button>
+            </form>
+          )}
           <Link
             href={`/dashboard/operations/${Math.max(1, opId - 1)}`}
             className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase"
@@ -475,6 +493,19 @@ export default async function OperationDetailPage({
               <span className="font-mono">Block dimensions measured in cm</span>
             </div>
           </div>
+
+          {/* Step-by-Step Calc vs Recorded Chart */}
+          {steps.length > 0 && (
+            <StepComparisonChart
+              data={steps.map((s) => ({
+                step: `S${s.step_no}`,
+                calc_avg: Number((s.avg_line_m ?? 0).toFixed(2)),
+                recorded_avg: Number(
+                  (s.recorded_avg_line_m ?? s.machine_avg_line_m_min ?? 0).toFixed(2)
+                ),
+              }))}
+            />
+          )}
 
           {/* Recipe Steps Table (operation_steps_calc) */}
           <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60">

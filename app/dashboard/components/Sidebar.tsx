@@ -74,6 +74,12 @@ const NAV_SECTIONS: NavSection[] = [
         roles: ["admin", "supervisor"],
       },
       {
+        label: "Audit Log",
+        href: "/dashboard/audit-log",
+        icon: "policy",
+        roles: ["admin", "supervisor"],
+      },
+      {
         label: "Settings",
         href: "/dashboard/settings",
         icon: "settings",

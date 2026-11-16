@@ -59,4 +59,15 @@ describe("machine-log.ts — Native Machine Log Parser (AGENTS22.md §3.1)", () 
     expect(fieldsChecked.has("telemetry_columns")).toBe(true);
     expect(fieldsChecked.has("status")).toBe(true);
   });
+
+  it("rejects non-machine-log CSVs and throws when cuttingDate is invalid", () => {
+    expect(isMachineLog("Operation ID,Stone Name\n1,Volax")).toBe(false);
+    const raw = fs.readFileSync(machineCsvPath, "utf8");
+    expect(() =>
+      parseMachineLogCsv(raw, {
+        operationId: 112,
+        cuttingDate: "bad-date",
+      })
+    ).toThrow();
+  });
 });

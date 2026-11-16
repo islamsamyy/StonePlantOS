@@ -170,3 +170,32 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
     steps_upserted: stepsPayload.length,
   };
 }
+
+export async function toggleOperationStatusAction(formData: FormData) {
+  await requireRole(["admin", "supervisor", "operator"]);
+  const opId = Number(formData.get("operation_id"));
+  const nextStatus = formData.get("next_status") === "running" ? "running" : "completed";
+  if (!Number.isFinite(opId) || opId <= 0) return;
+
+  const adminDb = createServiceRoleClient();
+  const updatePayload: { status: "running" | "completed"; ended_at?: string } = {
+    status: nextStatus,
+  };
+  if (nextStatus === "completed") {
+    updatePayload.ended_at = new Date().toISOString().slice(0, 19);
+  }
+  await adminDb.from("operations").update(updatePayload).eq("id", opId);
+  revalidatePath("/dashboard", "layout");
+  revalidatePath(`/dashboard/operations/${opId}`);
+}
+
+export async function deleteOperationAction(formData: FormData) {
+  await requireRole(["admin"]);
+  const opId = Number(formData.get("operation_id"));
+  if (!Number.isFinite(opId) || opId <= 0) return;
+
+  const adminDb = createServiceRoleClient();
+  await adminDb.from("operations").delete().eq("id", opId);
+  revalidatePath("/dashboard", "layout");
+  revalidatePath("/dashboard/operations");
+}

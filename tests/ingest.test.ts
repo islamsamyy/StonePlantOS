@@ -100,5 +100,33 @@ describe("ingest.ts — Operations & Steps CSV Parsers (AGENTS22.md §3.2 & §3.
     );
     expect(op21Step3?.recorded_avg_line_m).toBe(70.0);
   });
+
+  it("raises Rule 1-6 validation checks on anomalous operations CSV rows", () => {
+    const csv = `Operation ID,Start Date,Start Time,End Date,End Time,Wire Serial,Cutting Direction,A1 length,A2 length,Power Before,Total loops,Stone Name,Block No.,Length,Width,Height,No. of Slabs
+1,2026-10-01,10:00:00,2026-10-01,09:00:00,K3150,From A1 to A2,200,1200,5000,10,Volax,BLK-1,250,180,180,8
+2,2026-10-01,08:30:00,2026-10-01,12:00:00,K3150,From A1 to A2,200,1200,4500,5,Volax,BLK-1,250,180,180,5
+3,2026-10-01,11:00:00,2026-10-01,14:00:00,K3150,From A1 to A2,200,1200,4500,5,Volax,BLK-2,250,180,180,5`;
+
+    const res = parseOperationsCsv(csv);
+    const fields = new Set(res.checks.map((c) => c.field));
+    expect(fields.has("ended_at")).toBe(true); // Rule 1: ended before started
+    expect(fields.has("cutting_direction")).toBe(true); // Rule 3: A1 < A2 when A1->A2
+    expect(fields.has("a1_length_m / a2_length_m")).toBe(true); // Rule 4: copy-paste
+    expect(fields.has("power_before")).toBe(true); // Rule 5: power decreased
+    expect(fields.has("total_loops")).toBe(true); // Rule 6: 10 != 8
+    expect(fields.has("block_no")).toBe(true); // Duplicate block BLK-1
+  });
+
+  it("raises Rule 7 checks on anomalous steps CSV rows", () => {
+    const csv = `Operation ID,Steps,FeedPos(mm),FeedVelocity(mm/min),LineVelociy(m/s),ForLength(m),BackLength(m)
+10,1,100,0,21,1200,1190
+10,2,50,1.6,21,1100,1200`;
+
+    const res = parseStepsCsv(csv);
+    const fields = new Set(res.checks.map((c) => c.field));
+    expect(fields.has("step_1.feed_vel_mm_min")).toBe(true);
+    expect(fields.has("step_2.feed_pos_mm")).toBe(true);
+    expect(fields.has("step_2.back_length_m")).toBe(true);
+  });
 });
 
