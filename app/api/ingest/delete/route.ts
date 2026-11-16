@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
 
@@ -26,6 +27,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     await adminDb.from("data_checks").delete().eq("batch_id", batchId);
+    await adminDb.from("operations").delete().eq("batch_id", batchId);
 
     const { error: delErr } = await adminDb
       .from("upload_batches")
@@ -35,6 +37,8 @@ export async function DELETE(request: NextRequest) {
     if (delErr) {
       return NextResponse.json({ error: delErr.message }, { status: 500 });
     }
+
+    revalidatePath("/dashboard", "layout");
 
     return NextResponse.json({ ok: true });
   } catch (err) {
