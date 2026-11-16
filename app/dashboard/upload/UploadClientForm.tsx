@@ -3,7 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import OperationDataForm from "../operations/OperationDataForm";
+import OperationDataForm, {
+  type OperationFormInitialData,
+} from "../operations/OperationDataForm";
 
 interface FileIngestIssue {
   operation_id: number | null;
@@ -56,13 +58,164 @@ export default function UploadClientForm({
   const [operationId, setOperationId] = useState("");
   const [suggestedId, setSuggestedId] = useState(nextSuggestedOpId);
   const [submitting, setSubmitting] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reports, setReports] = useState<FileIngestReport[]>([]);
+  const [prefilledData, setPrefilledData] =
+    useState<OperationFormInitialData | null>(null);
+  const [prefillNonce, setPrefillNonce] = useState(0);
 
   const handleFileChange = (selected: FileList | null) => {
     if (!selected) return;
     setFiles(Array.from(selected));
     setErrorMsg(null);
+  };
+
+  const handlePreviewMachineLog = async () => {
+    if (activeTab === "file" && files.length === 0) {
+      setErrorMsg("Please select a Machine Log CSV file first.");
+      return;
+    }
+    if (activeTab === "paste" && !pastedCsv.trim()) {
+      setErrorMsg("Please paste a Machine Log CSV first.");
+      return;
+    }
+
+    setPreviewing(true);
+    setErrorMsg(null);
+
+    try {
+      let rawCsvText = "";
+      let filename = pastedFilename.trim() || "machine-log.CSV";
+      let res: Response;
+
+      if (activeTab === "paste") {
+        rawCsvText = pastedCsv;
+        res = await fetch("/api/ingest/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pastedCsv,
+            filename,
+            cuttingDate,
+            operationId: operationId.trim() ? Number(operationId.trim()) : undefined,
+          }),
+        });
+      } else {
+        rawCsvText = await files[0].text();
+        filename = files[0].name;
+        const formData = new FormData();
+        formData.append("file", files[0]);
+        formData.append("cuttingDate", cuttingDate);
+        if (operationId.trim()) {
+          formData.append("operationId", operationId.trim());
+        }
+        res = await fetch("/api/ingest/preview", {
+          method: "POST",
+          body: formData,
+        });
+      }
+
+      const json = await res.json();
+      if (!res.ok) {
+        setErrorMsg(json.error ?? "Machine Log strict validation failed.");
+        return;
+      }
+
+      const pv = json.preview as {
+        operation_id: number;
+        started_at: string;
+        ended_at: string | null;
+        status: "running" | "completed";
+        header: Record<string, unknown>;
+        steps: Array<Record<string, unknown>>;
+        telemetry: Array<{ ts: string; channels: Record<string, number> }>;
+        checks: Array<{
+          severity: string;
+          field: string;
+          value?: string | null;
+          message: string;
+        }>;
+      };
+
+      const a1Len = pv.header.line_length_a1_m;
+      const a2Len = pv.header.line_length_a2_m;
+      const spoolsSum =
+        a1Len != null || a2Len != null
+          ? Number(a1Len ?? 0) + Number(a2Len ?? 0)
+          : null;
+
+      setPrefilledData({
+        operation_id: pv.operation_id,
+        machine_code: "MWS-01",
+        started_at: pv.started_at,
+        ended_at: pv.ended_at ?? "",
+        status: pv.status,
+        wire_serial: "",
+        operator_start: "",
+        operator_end: "",
+        groove_set: "",
+        groove_use_no: "",
+        wire_state: "",
+        cutting_direction: "",
+        a1_length_m: a1Len != null ? String(a1Len) : "",
+        a2_length_m: a2Len != null ? String(a2Len) : "",
+        wire_on_spools_m: spoolsSum != null ? String(spoolsSum) : "",
+        power_before: "",
+        total_loops: "",
+        stones: [
+          {
+            stone_name: "",
+            block_no: String(pv.header.cutting_number ?? ""),
+            length_cm:
+              pv.header.marble_length_mm != null
+                ? String(Number(pv.header.marble_length_mm) / 10)
+                : "",
+            width_cm:
+              pv.header.marble_width_mm != null
+                ? String(Number(pv.header.marble_width_mm) / 10)
+                : "",
+            height_cm:
+              pv.header.marble_height_mm != null
+                ? String(Number(pv.header.marble_height_mm) / 10)
+                : "",
+            slabs:
+              pv.header.max_slices != null ? String(pv.header.max_slices) : "",
+          },
+        ],
+        steps: pv.steps.map((st) => ({
+          step_no: String(st.step_no ?? ""),
+          feed_pos_mm: String(st.feed_pos_mm ?? 0),
+          feed_vel_mm_min: String(st.feed_vel_mm_min ?? 0),
+          line_vel_m_s: String(st.line_vel_m_s ?? 0),
+          for_length_m: String(st.for_length_m ?? 0),
+          back_length_m: String(st.back_length_m ?? 0),
+          a1_tension_n: st.a1_tension_n != null ? String(st.a1_tension_n) : "",
+          a2_tension_n: st.a2_tension_n != null ? String(st.a2_tension_n) : "",
+          recorded_cost_time_min: "",
+          recorded_cost_line_m: "",
+          recorded_avg_line_m: "",
+          b1_tension_n: Number(st.b1_tension_n ?? 0),
+          b2_tension_n: Number(st.b2_tension_n ?? 0),
+          swing_angle_d: Number(st.swing_angle_d ?? 0),
+          swing_velo_d_min: Number(st.swing_velo_d_min ?? 0),
+          machine_cost_time_min: Number(st.machine_cost_time_min ?? 0),
+          machine_cost_line_m: Number(st.machine_cost_line_m ?? 0),
+          machine_avg_line_m_min: Number(st.machine_avg_line_m_min ?? 0),
+        })),
+        machine_job: pv.header,
+        telemetry: pv.telemetry,
+        checks: pv.checks,
+        raw_csv_text: rawCsvText,
+        raw_filename: json.filename ?? filename,
+      });
+      setPrefillNonce((n) => n + 1);
+      setActiveTab("manual");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Network error");
+    } finally {
+      setPreviewing(false);
+    }
   };
 
   const handleFileOrPasteSubmit = async (e: FormEvent) => {
@@ -192,11 +345,14 @@ export default function UploadClientForm({
 
       {activeTab === "manual" ? (
         <OperationDataForm
+          key={prefillNonce}
+          initialData={prefilledData ?? undefined}
           nextSuggestedOpId={suggestedId}
           stoneOptions={stoneOptions}
           wireOptions={wireOptions}
           onSaved={(opId) => {
             if (opId >= suggestedId) setSuggestedId(opId + 1);
+            setPrefilledData(null);
           }}
         />
       ) : (
@@ -306,11 +462,29 @@ export default function UploadClientForm({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={handlePreviewMachineLog}
+              disabled={
+                previewing ||
+                submitting ||
+                (activeTab === "file" ? files.length === 0 : !pastedCsv.trim())
+              }
+              className="px-4 py-2 rounded bg-tertiary text-on-tertiary font-label-sm text-label-sm uppercase font-bold flex items-center gap-2 hover:opacity-90 transition-opacity disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[18px]">
+                fact_check
+              </span>
+              {previewing
+                ? "Validating Strict Machine Schema..."
+                : "Parse Machine Log & Auto-Fill Form (Strict)"}
+            </button>
             <button
               type="submit"
               disabled={
                 submitting ||
+                previewing ||
                 (activeTab === "file" ? files.length === 0 : !pastedCsv.trim())
               }
               className="px-5 py-2 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-bold flex items-center gap-2 hover:bg-secondary-fixed transition-colors disabled:opacity-50"
@@ -321,8 +495,8 @@ export default function UploadClientForm({
               {submitting
                 ? "Archiving & Running Atomic Import RPC..."
                 : activeTab === "paste"
-                  ? "Ingest Pasted CSV Data"
-                  : "Ingest Selected CSV File(s)"}
+                  ? "Ingest Pasted CSV Directly"
+                  : "Ingest Selected CSV Directly"}
             </button>
           </div>
         </form>

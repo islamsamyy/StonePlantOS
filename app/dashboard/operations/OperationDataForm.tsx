@@ -26,6 +26,13 @@ export interface StepFormRow {
   recorded_cost_time_min: string;
   recorded_cost_line_m: string;
   recorded_avg_line_m: string;
+  b1_tension_n?: number;
+  b2_tension_n?: number;
+  swing_angle_d?: number;
+  swing_velo_d_min?: number;
+  machine_cost_time_min?: number;
+  machine_cost_line_m?: number;
+  machine_avg_line_m_min?: number;
 }
 
 export interface OperationFormInitialData {
@@ -48,6 +55,16 @@ export interface OperationFormInitialData {
   total_loops: string;
   stones: StoneFormRow[];
   steps: StepFormRow[];
+  machine_job?: Record<string, unknown> | null;
+  telemetry?: Array<{ ts: string; channels: Record<string, number> }>;
+  checks?: Array<{
+    severity: string;
+    field: string;
+    value?: string | null;
+    message: string;
+  }>;
+  raw_csv_text?: string | null;
+  raw_filename?: string | null;
 }
 
 const emptyStone = (): StoneFormRow => ({
@@ -197,6 +214,13 @@ export default function OperationDataForm({
           recorded_cost_time_min: toNumOrNull(st.recorded_cost_time_min),
           recorded_cost_line_m: toNumOrNull(st.recorded_cost_line_m),
           recorded_avg_line_m: toNumOrNull(st.recorded_avg_line_m),
+          b1_tension_n: st.b1_tension_n,
+          b2_tension_n: st.b2_tension_n,
+          swing_angle_d: st.swing_angle_d,
+          swing_velo_d_min: st.swing_velo_d_min,
+          machine_cost_time_min: st.machine_cost_time_min,
+          machine_cost_line_m: st.machine_cost_line_m,
+          machine_avg_line_m_min: st.machine_avg_line_m_min,
         }));
 
       const res = await saveOperationDataAction({
@@ -219,6 +243,11 @@ export default function OperationDataForm({
         total_loops: toNumOrNull(totalLoops),
         stones: validStones,
         steps: validSteps,
+        machine_job: initialData?.machine_job ?? null,
+        telemetry: initialData?.telemetry ?? undefined,
+        checks: initialData?.checks ?? undefined,
+        raw_csv_text: initialData?.raw_csv_text ?? null,
+        raw_filename: initialData?.raw_filename ?? null,
       });
 
       if (!res.ok) {
@@ -259,6 +288,21 @@ export default function OperationDataForm({
           Direct DB Form • Atomic RPC
         </span>
       </div>
+
+      {initialData?.machine_job && (
+        <div className="p-3 rounded-lg bg-secondary/10 border border-secondary/40 font-mono text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="text-secondary font-semibold">
+            Auto-Filled from Strict Machine Log ({initialData.raw_filename ?? "log.CSV"}):{" "}
+            <span className="text-on-surface">
+              {initialData.steps.length} active steps •{" "}
+              {initialData.telemetry?.length ?? 0} telemetry buckets (60s)
+            </span>
+          </div>
+          <div className="text-outline text-[11px]">
+            Add Wire Serial, Operator, Groove Set &amp; Stone Blocks below before applying.
+          </div>
+        </div>
+      )}
 
       {/* Core Operation Metadata */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 font-mono text-xs">

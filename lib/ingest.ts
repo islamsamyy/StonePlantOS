@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { isMachineLog } from "./machine-log";
 import {
   cleanDate,
   cleanTime,
@@ -93,6 +94,10 @@ export type CsvLogKind = "machine_log" | "operations" | "steps" | "unknown";
  * Auto-detects which of the 3 CSV formats was uploaded (AGENTS22.md §3)
  */
 export function detectCsvKind(csvText: string): CsvLogKind {
+  if (isMachineLog(csvText)) {
+    return "machine_log";
+  }
+
   const lines = csvText
     .replace(/^\uFEFF/, "")
     .split(/\r?\n/)

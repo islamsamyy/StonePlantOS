@@ -27,6 +27,13 @@ const stepInputSchema = z.object({
   recorded_cost_time_min: z.coerce.number().nullable().optional(),
   recorded_cost_line_m: z.coerce.number().nullable().optional(),
   recorded_avg_line_m: z.coerce.number().nullable().optional(),
+  b1_tension_n: z.coerce.number().nullable().optional(),
+  b2_tension_n: z.coerce.number().nullable().optional(),
+  swing_angle_d: z.coerce.number().nullable().optional(),
+  swing_velo_d_min: z.coerce.number().nullable().optional(),
+  machine_cost_time_min: z.coerce.number().nullable().optional(),
+  machine_cost_line_m: z.coerce.number().nullable().optional(),
+  machine_avg_line_m_min: z.coerce.number().nullable().optional(),
 });
 
 const operationFormSchema = z.object({
@@ -52,6 +59,27 @@ const operationFormSchema = z.object({
   total_loops: z.coerce.number().int().nonnegative().nullable().optional(),
   stones: z.array(stoneInputSchema).optional(),
   steps: z.array(stepInputSchema).optional(),
+  machine_job: z.record(z.string(), z.unknown()).nullable().optional(),
+  telemetry: z
+    .array(
+      z.object({
+        ts: z.string(),
+        channels: z.record(z.string(), z.number()),
+      })
+    )
+    .optional(),
+  checks: z
+    .array(
+      z.object({
+        severity: z.string(),
+        field: z.string(),
+        value: z.string().nullable().optional(),
+        message: z.string(),
+      })
+    )
+    .optional(),
+  raw_csv_text: z.string().optional().nullable(),
+  raw_filename: z.string().optional().nullable(),
 });
 
 export type OperationFormInput = z.infer<typeof operationFormSchema>;
@@ -106,17 +134,60 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
     back_length_m: st.back_length_m,
     a1_tension_n: st.a1_tension_n ?? null,
     a2_tension_n: st.a2_tension_n ?? null,
+    b1_tension_n: st.b1_tension_n ?? 0,
+    b2_tension_n: st.b2_tension_n ?? 0,
+    swing_angle_d: st.swing_angle_d ?? 0,
+    swing_velo_d_min: st.swing_velo_d_min ?? 0,
+    machine_cost_time_min: st.machine_cost_time_min ?? null,
+    machine_cost_line_m: st.machine_cost_line_m ?? null,
+    machine_avg_line_m_min: st.machine_avg_line_m_min ?? null,
     recorded_cost_time_min: st.recorded_cost_time_min ?? null,
     recorded_cost_line_m: st.recorded_cost_line_m ?? null,
     recorded_avg_line_m: st.recorded_avg_line_m ?? null,
   }));
 
+  // Archive raw CSV if this came from Machine Log Auto-Fill
+  let storagePath: string | null = null;
+  const isMachineLogOrigin = Boolean(data.machine_job || data.raw_csv_text);
+  const filename =
+    data.raw_filename?.trim() ||
+    (isMachineLogOrigin
+      ? `machine-log-op-${targetOpId}.csv`
+      : `manual-entry-op-${targetOpId}.json`);
+
+  if (data.raw_csv_text && data.raw_csv_text.trim()) {
+    const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+    storagePath = `${new Date().toISOString().slice(0, 10)}/${Date.now()}_${safeName}`;
+    await adminDb.storage
+      .from("raw-logs")
+      .upload(storagePath, Buffer.from(data.raw_csv_text, "utf8"), {
+        contentType: "text/csv",
+        upsert: true,
+      });
+  }
+
+  const telemetryRows = (data.telemetry ?? []).map((t) => ({
+    operation_id: targetOpId,
+    ts: t.ts,
+    channels: t.channels,
+  }));
+  const firstBatchTelemetry = telemetryRows.slice(0, 500);
+  const remainingTelemetry = telemetryRows.slice(500);
+
+  const checksPayload = (data.checks ?? []).map((c) => ({
+    operation_id: targetOpId,
+    severity: c.severity,
+    field: c.field,
+    value: c.value ?? null,
+    message: c.message,
+  }));
+
   const payload = {
-    kind: "operations",
-    filename: `manual-entry-op-${targetOpId}.json`,
-    storage_path: null,
-    rows_read: 1 + stonesPayload.length + stepsPayload.length,
-    rows_accepted: 1 + stonesPayload.length + stepsPayload.length,
+    kind: isMachineLogOrigin ? "machine_log" : "operations",
+    filename,
+    storage_path: storagePath,
+    rows_read: 1 + stonesPayload.length + stepsPayload.length + telemetryRows.length,
+    rows_accepted: 1 + stonesPayload.length + stepsPayload.length + telemetryRows.length,
     rows_rejected: 0,
     operations: [
       {
@@ -140,11 +211,12 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
           total_loops: data.total_loops ?? null,
         },
         ...(stonesPayload.length > 0 ? { stones: stonesPayload } : {}),
+        ...(data.machine_job ? { machine_job: data.machine_job } : {}),
       },
     ],
     steps: stepsPayload,
-    telemetry: [],
-    checks: [],
+    telemetry: firstBatchTelemetry,
+    checks: checksPayload,
   };
 
   const { data: rpcRes, error: rpcErr } = await adminDb.rpc(
@@ -157,6 +229,23 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
       ok: false as const,
       error: `Database RPC save failed: ${rpcErr.message}`,
     };
+  }
+
+  for (let i = 0; i < remainingTelemetry.length; i += 500) {
+    const chunk = remainingTelemetry.slice(i, i + 500).map((t) => ({
+      operation_id: t.operation_id,
+      ts: t.ts,
+      channels: t.channels as unknown as Json,
+    }));
+    const { error: chunkErr } = await adminDb
+      .from("telemetry")
+      .upsert(chunk, { onConflict: "operation_id,ts" });
+    if (chunkErr) {
+      return {
+        ok: false as const,
+        error: `Telemetry batch insert failed: ${chunkErr.message}`,
+      };
+    }
   }
 
   revalidatePath("/dashboard", "layout");

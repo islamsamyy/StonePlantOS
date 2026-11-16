@@ -73,13 +73,53 @@ export interface MachineLogParseResult {
   checks: ValidationCheck[];
 }
 
+const ALLOWED_HEADER_KEYS = new Set([
+  "cutting number",
+  "cutting start time",
+  "cutting end time",
+  "time need",
+  "acc time",
+  "jerk time",
+  "extra cycle",
+  "max slices",
+  "line cost",
+  "line cost avg",
+  "web length",
+  "start position",
+  "end position",
+  "line length a1",
+  "line length a2",
+  "line length b1",
+  "line length b2",
+  "marble length",
+  "marble width",
+  "marble height",
+  "marble hardness",
+]);
+
 export function isMachineLog(csvText: string): boolean {
-  const firstLine = csvText
+  const nonEmptyLines = csvText
     .replace(/^\uFEFF/, "")
     .split(/\r?\n/)
-    .find((l) => l.trim().length > 0);
-  if (!firstLine) return false;
-  return firstLine.trim().toLowerCase().startsWith("cutting number");
+    .map((l) => l.replace(/,+$/, "").trim())
+    .filter((l) => l.length > 0)
+    .slice(0, 40);
+  if (nonEmptyLines.length === 0) return false;
+
+  const firstLower = nonEmptyLines[0].toLowerCase();
+  if (firstLower.startsWith("cutting number")) {
+    return true;
+  }
+
+  // Also detect header-trimmed machine logs starting with "Cutting Start Time,..." + "Step,Feed Position..."
+  const hasStartTime = nonEmptyLines.some((l) =>
+    l.toLowerCase().startsWith("cutting start time,")
+  );
+  const hasStepRow = nonEmptyLines.some((l) => {
+    const lower = l.toLowerCase();
+    return lower.startsWith("step,") && lower.includes("feed position");
+  });
+  return hasStartTime && hasStepRow;
 }
 
 /**
@@ -92,11 +132,23 @@ export function parseMachineLogCsv(
     operationId: number;
     cuttingDate: string; // YYYY-MM-DD
     bucketSeconds?: number; // default 60
+    strict?: boolean; // when true, deny any unknown keys or malformed machine log blocks
   }
 ): MachineLogParseResult {
   const opId = options.operationId;
   const cuttingDate = options.cuttingDate;
   const bucketSeconds = options.bucketSeconds ?? 60;
+  const strict = options.strict ?? false;
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cuttingDate)) {
+    throw new Error(`Invalid cuttingDate "${cuttingDate}" (expected YYYY-MM-DD).`);
+  }
+
+  if (strict && !isMachineLog(csvText)) {
+    throw new Error(
+      "Denied: File is not a valid Native Machine Log (must contain Cutting Start Time / Cutting Number and Step table)."
+    );
+  }
 
   const parsed = Papa.parse<string[]>(csvText.replace(/^\uFEFF/, ""), {
     header: false,
@@ -129,6 +181,30 @@ export function parseMachineLogCsv(
     throw new Error("Invalid machine log: missing Block B 'Step' header row.");
   }
 
+  if (strict) {
+    const stepHeaderJoined = (grid[stepHeaderIdx] ?? [])
+      .map((c) => (cleanText(c) ?? "").toLowerCase())
+      .join(",");
+    if (
+      !stepHeaderJoined.includes("feed position") ||
+      !stepHeaderJoined.includes("feed velocity")
+    ) {
+      throw new Error(
+        "Denied: Machine log Step table does not match allowed columns (Step, Feed Position mm, Feed Velocity mm/min, ...)."
+      );
+    }
+    if (telemHeaderIdx !== -1) {
+      const telemHeaderJoined = (grid[telemHeaderIdx] ?? [])
+        .map((c) => (cleanText(c) ?? "").toLowerCase())
+        .join(",");
+      if (!telemHeaderJoined.includes("feed abs position")) {
+        throw new Error(
+          "Denied: Machine log Telemetry table does not match allowed columns (Time, Feed abs Position, ...)."
+        );
+      }
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // 1. Parse Block A — Header key-values (rows 0 .. stepHeaderIdx - 1)
   // ---------------------------------------------------------------------------
@@ -141,13 +217,19 @@ export function parseMachineLogCsv(
     const row = grid[i] ?? [];
     const key = cleanText(row[0]);
     if (!key) continue;
+    const keyLower = key.toLowerCase();
+    if (strict && !ALLOWED_HEADER_KEYS.has(keyLower)) {
+      throw new Error(
+        `Denied: Unexpected header key "${key}" is not allowed in strict machine log mode.`
+      );
+    }
     rowsRead++;
     rowsAccepted++;
     const vals = row
       .slice(1)
       .map((c) => cleanText(c))
       .filter((c): c is string => c !== null);
-    kvMap.set(key.toLowerCase(), vals);
+    kvMap.set(keyLower, vals);
   }
 
   const getSingleNum = (key: string): number | null => {
@@ -350,6 +432,7 @@ export function parseMachineLogCsv(
   const telemetry: TelemetryBucketRow[] = [];
   let firstTsStr = `${cuttingDate}T${cuttingStartTime}`;
   let lastTsStr: string | null = null;
+  const footerMap = new Map<string, string>();
 
   if (telemHeaderIdx !== -1) {
     const rawHeaderCells = grid[telemHeaderIdx] ?? [];
@@ -395,9 +478,28 @@ export function parseMachineLogCsv(
       const row = grid[r];
       if (!row || row.length === 0) continue;
 
-      const timeStr = cleanTime(row[0]);
-      if (!timeStr) {
+      const rawFirst = cleanText(row[0]);
+      if (!rawFirst) {
         // Blank trailing rows (~12,635 rows in sample log.CSV) -> ignore
+        continue;
+      }
+
+      const timeStr = cleanTime(rawFirst);
+      if (!timeStr) {
+        // Check if this is a footer metadata key (e.g. Cutting End Time, Line Length A1)
+        const keyLower = rawFirst.toLowerCase();
+        if (ALLOWED_HEADER_KEYS.has(keyLower)) {
+          const valText = cleanText(row[1]);
+          if (valText !== null) {
+            footerMap.set(keyLower, valText);
+          }
+          rowsRead++;
+          rowsAccepted++;
+        } else if (strict) {
+          throw new Error(
+            `Denied: Unexpected footer/telemetry key "${rawFirst}" is not allowed in strict machine log mode.`
+          );
+        }
         continue;
       }
 
@@ -506,25 +608,43 @@ export function parseMachineLogCsv(
     }
   }
 
-  // Determine operation status:
-  // AGENTS22.md §4 Rule 8: "Log shorter than 95 % of planned time -> Info, operation status = running."
+  // Determine operation status & ended_at:
+  // If footer "Cutting End Time" is present, the cut completed (handle midnight rollover if end < start).
   let status: "running" | "completed" = "completed";
-  let elapsedMinutes = 0;
-  if (lastTsStr) {
-    elapsedMinutes =
-      (Date.parse(`${lastTsStr}Z`) - Date.parse(`${firstTsStr}Z`)) / 60000;
-  }
+  let endedAtStr: string | null = lastTsStr;
 
-  if (plannedMinutes !== null && plannedMinutes > 0) {
-    if (elapsedMinutes < plannedMinutes * 0.95) {
-      status = "running";
-      checks.push({
-        operation_id: opId,
-        severity: "Info",
-        field: "status",
-        value: `Elapsed ${elapsedMinutes.toFixed(2)} min / Planned ${plannedMinutes} min`,
-        message: `Telemetry log duration (${elapsedMinutes.toFixed(1)} min) is shorter than 95% of planned time (${plannedMinutes} min); operation marked as running.`,
-      });
+  const footerEndRaw =
+    footerMap.get("cutting end time") ??
+    kvMap.get("cutting end time")?.[0] ??
+    null;
+  const footerEndTime = footerEndRaw ? cleanTime(footerEndRaw) : null;
+
+  if (footerEndTime) {
+    const endDate =
+      footerEndTime < cuttingStartTime
+        ? addDays(cuttingDate, 1)
+        : cuttingDate;
+    endedAtStr = `${endDate}T${footerEndTime}`;
+    status = "completed";
+  } else {
+    // AGENTS22.md §4 Rule 8: "Log shorter than 95 % of planned time -> Info, operation status = running."
+    let elapsedMinutes = 0;
+    if (lastTsStr) {
+      elapsedMinutes =
+        (Date.parse(`${lastTsStr}Z`) - Date.parse(`${firstTsStr}Z`)) / 60000;
+    }
+
+    if (plannedMinutes !== null && plannedMinutes > 0) {
+      if (elapsedMinutes < plannedMinutes * 0.95) {
+        status = "running";
+        checks.push({
+          operation_id: opId,
+          severity: "Info",
+          field: "status",
+          value: `Elapsed ${elapsedMinutes.toFixed(2)} min / Planned ${plannedMinutes} min`,
+          message: `Telemetry log duration (${elapsedMinutes.toFixed(1)} min) is shorter than 95% of planned time (${plannedMinutes} min); operation marked as running.`,
+        });
+      }
     }
   }
 
@@ -532,7 +652,7 @@ export function parseMachineLogCsv(
     kind: "machine_log",
     operation_id: opId,
     started_at: firstTsStr,
-    ended_at: status === "completed" ? lastTsStr : lastTsStr,
+    ended_at: endedAtStr,
     status,
     rows_read: rowsRead,
     rows_accepted: rowsAccepted,

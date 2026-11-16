@@ -1,0 +1,117 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { requireRole } from "@/lib/auth";
+import { createServiceRoleClient } from "@/lib/db";
+import { isMachineLog, parseMachineLogCsv } from "@/lib/machine-log";
+
+const previewOptionsSchema = z.object({
+  cuttingDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Cutting date must be YYYY-MM-DD"),
+  operationId: z.coerce.number().int().positive().optional(),
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    await requireRole(["admin", "supervisor", "operator"]);
+
+    const contentType = request.headers.get("content-type") ?? "";
+    let csvText = "";
+    let filename = "machine-log.CSV";
+    let rawCuttingDate = "";
+    let rawOpId: unknown = undefined;
+
+    if (contentType.includes("application/json")) {
+      const body = await request.json();
+      csvText = typeof body?.pastedCsv === "string" ? body.pastedCsv : "";
+      filename =
+        typeof body?.filename === "string" && body.filename.trim()
+          ? body.filename.trim()
+          : filename;
+      rawCuttingDate = String(body?.cuttingDate ?? "");
+      rawOpId = body?.operationId || undefined;
+    } else if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const file = formData.get("file") as File | null;
+      const files = formData.getAll("files") as File[];
+      const targetFile = file ?? files[0] ?? null;
+
+      if (targetFile) {
+        filename = targetFile.name;
+        csvText = await targetFile.text();
+      } else if (typeof formData.get("pastedCsv") === "string") {
+        csvText = String(formData.get("pastedCsv"));
+      }
+      rawCuttingDate = String(formData.get("cuttingDate") ?? "");
+      rawOpId = formData.get("operationId") || undefined;
+    } else {
+      return NextResponse.json(
+        { error: "Expected multipart/form-data or application/json request." },
+        { status: 400 }
+      );
+    }
+
+    if (!csvText.trim()) {
+      return NextResponse.json(
+        { error: "No machine log CSV data provided." },
+        { status: 400 }
+      );
+    }
+
+    const opts = previewOptionsSchema.safeParse({
+      cuttingDate: rawCuttingDate,
+      operationId: rawOpId,
+    });
+    if (!opts.success) {
+      return NextResponse.json(
+        { error: opts.error.issues[0]?.message ?? "Invalid cuttingDate." },
+        { status: 400 }
+      );
+    }
+
+    if (!isMachineLog(csvText)) {
+      return NextResponse.json(
+        {
+          error:
+            "Denied: Only Native Machine Log sheets (Cutting Start Time / Cutting Number + Step table) are allowed here.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const adminDb = createServiceRoleClient();
+    let targetOpId = opts.data.operationId;
+    if (!targetOpId) {
+      const { data: maxOpRow } = await adminDb
+        .from("operations")
+        .select("id")
+        .order("id", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      targetOpId = (maxOpRow?.id ?? 0) + 1;
+    }
+
+    const { data: settingsRow } = await adminDb
+      .from("settings")
+      .select("telemetry_sampling_sec")
+      .eq("id", 1)
+      .maybeSingle();
+
+    const parsed = parseMachineLogCsv(csvText, {
+      operationId: targetOpId,
+      cuttingDate: opts.data.cuttingDate,
+      bucketSeconds: settingsRow?.telemetry_sampling_sec ?? 60,
+      strict: true,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      filename,
+      preview: parsed,
+    });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Strict machine log preview failed.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

@@ -70,4 +70,48 @@ describe("machine-log.ts — Native Machine Log Parser (AGENTS22.md §3.1)", () 
       })
     ).toThrow();
   });
+
+  it("strict mode parses Cutting Start Time + Cutting End Time midnight rollover and denies unknown fields", () => {
+    const snippet = `,,,
+,,,
+Cutting Start Time,09:43:18,,,
+Time Need,13h,23m,0s
+Line Cost,7467.94m,,,
+Line Cost Avg,2.31564m/m2,,,
+Line Length A1,9989.70m,,,
+Line Length A2,10607.99m,,,
+Step,Feed Position mm,Feed Velocity mm/min,Line m/s,Forword Length m,Backword Length m,Tension A1 N,Tension A2 N,Tension B1 N,Tension B2 N,Swing Angle d,Swing Velo d/min,Time Cost Step min,Line Cost Step m,Line Cost Avg m/min
+1,0,1.8,22,1200,1195,180,180,0,0,0,0,0,0,0
+2,100,1.8,22,1200,1195,180,180,0,0,0,0,55.55556,137.8965,2.482136
+9,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Time,Feed abs Position,Feed Cutting Position,Feed Velocity,Line Velocity
+09:43:23,426.4,0,0,0
+09:43:28,426.5,0.13,1.8,-17.7
+Cutting End Time,03:43:00,,,`;
+
+    expect(isMachineLog(snippet)).toBe(true);
+    const res = parseMachineLogCsv(snippet, {
+      operationId: 1,
+      cuttingDate: "2026-11-16",
+      strict: true,
+    });
+    expect(res.status).toBe("completed");
+    expect(res.started_at).toBe("2026-11-16T09:43:23");
+    expect(res.ended_at).toBe("2026-11-17T03:43:00"); // Midnight rollover!
+    expect(res.steps.length).toBe(2); // Step 9 all-zero ignored
+    expect(res.header.line_length_a1_m).toBeCloseTo(9989.7, 2);
+
+    // Strict mode denies unexpected keys
+    const badSnippet = snippet.replace(
+      "Cutting Start Time,09:43:18,,,",
+      "Unknown Rogue Field,123,,,\nCutting Start Time,09:43:18,,,"
+    );
+    expect(() =>
+      parseMachineLogCsv(badSnippet, {
+        operationId: 1,
+        cuttingDate: "2026-11-16",
+        strict: true,
+      })
+    ).toThrow(/Denied: Unexpected header key/);
+  });
 });
