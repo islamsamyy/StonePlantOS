@@ -89,6 +89,16 @@ describe("ingest.ts — Operations & Steps CSV Parsers (AGENTS22.md §3.2 & §3.
 
     const distinctOps = new Set(res.steps.map((s) => s.operation_id));
     expect(distinctOps.size).toBe(62);
+
+    // Verify AvgLine recorded (original) is prioritized over calculated AverageLineConsumption(m)
+    const op2Step2 = res.steps.find(
+      (s) => s.operation_id === 2 && s.step_no === 2
+    );
+    expect(op2Step2?.recorded_avg_line_m).toBe(4.0);
+    const op21Step3 = res.steps.find(
+      (s) => s.operation_id === 21 && s.step_no === 3
+    );
+    expect(op21Step3?.recorded_avg_line_m).toBe(70.0);
   });
 });
 

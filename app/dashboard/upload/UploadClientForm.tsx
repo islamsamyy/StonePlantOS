@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import OperationDataForm from "../operations/OperationDataForm";
 
 interface FileIngestIssue {
   operation_id: number | null;
@@ -32,11 +33,22 @@ interface FileIngestReport {
 
 export default function UploadClientForm({
   nextSuggestedOpId,
+  stoneOptions = [],
+  wireOptions = [],
 }: {
   nextSuggestedOpId: number;
+  stoneOptions?: string[];
+  wireOptions?: string[];
 }) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<"file" | "paste" | "manual">(
+    "file"
+  );
   const [files, setFiles] = useState<File[]>([]);
+  const [pastedCsv, setPastedCsv] = useState("");
+  const [pastedFilename, setPastedFilename] = useState(
+    `pasted-log-${new Date().toISOString().slice(0, 10)}.csv`
+  );
   const [cuttingDate, setCuttingDate] = useState(() =>
     new Date().toISOString().slice(0, 10)
   );
@@ -53,10 +65,14 @@ export default function UploadClientForm({
     setErrorMsg(null);
   };
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleFileOrPasteSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (files.length === 0) {
+    if (activeTab === "file" && files.length === 0) {
       setErrorMsg("Please select at least one CSV file to ingest.");
+      return;
+    }
+    if (activeTab === "paste" && !pastedCsv.trim()) {
+      setErrorMsg("Please paste CSV or spreadsheet rows to ingest.");
       return;
     }
 
@@ -65,29 +81,41 @@ export default function UploadClientForm({
     setReports([]);
 
     try {
-      const formData = new FormData();
-      for (const f of files) {
-        formData.append("files", f);
+      let res: Response;
+      if (activeTab === "paste") {
+        res = await fetch("/api/ingest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pastedCsv,
+            filename: pastedFilename.trim() || undefined,
+            cuttingDate: cuttingDate || undefined,
+            operationId: operationId.trim() ? Number(operationId.trim()) : undefined,
+          }),
+        });
+      } else {
+        const formData = new FormData();
+        for (const f of files) {
+          formData.append("files", f);
+        }
+        if (cuttingDate) {
+          formData.append("cuttingDate", cuttingDate);
+        }
+        if (operationId.trim()) {
+          formData.append("operationId", operationId.trim());
+        }
+        res = await fetch("/api/ingest", {
+          method: "POST",
+          body: formData,
+        });
       }
-      if (cuttingDate) {
-        formData.append("cuttingDate", cuttingDate);
-      }
-      if (operationId.trim()) {
-        formData.append("operationId", operationId.trim());
-      }
-
-      const res = await fetch("/api/ingest", {
-        method: "POST",
-        body: formData,
-      });
 
       const json = await res.json();
       if (!res.ok) {
-        setErrorMsg(json.error ?? "Failed to ingest CSV file(s).");
+        setErrorMsg(json.error ?? "Failed to ingest CSV data.");
       } else {
         const returnedReports: FileIngestReport[] = json.reports ?? [];
         setReports(returnedReports);
-        // Advance suggested ID if a new operation was created
         const maxCreatedId = returnedReports.reduce((max, r) => {
           const rid = r.operation_id ?? 0;
           return rid > max ? rid : max;
@@ -107,98 +135,198 @@ export default function UploadClientForm({
 
   return (
     <div className="space-y-space-md">
-      <form
-        onSubmit={handleSubmit}
-        className="bg-surface-container rounded-xl p-space-lg border border-outline-variant/60 space-y-space-md"
-      >
-        <div className="flex items-center justify-between border-b border-outline-variant/30 pb-3 flex-wrap gap-2">
-          <div>
-            <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              Multi-Format CSV Ingestion Dropzone
-            </h2>
-            <p className="text-[12px] text-outline mt-0.5">
-              Auto-detects Native Machine Log (<code className="font-mono">log.CSV</code>), Flat Operations Log (<code className="font-mono">Operation ID,Stone Name,...</code>), or Flat Recipe Steps Log (<code className="font-mono">Operation ID,Step,From,...</code>).
-            </p>
-          </div>
-          <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary font-mono text-[10px] font-bold uppercase">
-            Max 25 MB / File • Atomic RPC
-          </span>
-        </div>
-
-        {/* File Picker */}
-        <label className="block border-2 border-dashed border-outline-variant hover:border-secondary rounded-xl p-6 text-center cursor-pointer bg-surface-container-lowest transition-colors">
-          <input
-            type="file"
-            accept=".csv,text/csv,text/plain"
-            multiple
-            onChange={(e) => handleFileChange(e.target.files)}
-            className="hidden"
-          />
-          <span className="material-symbols-outlined text-secondary text-[32px]">
+      {/* Mode Switcher */}
+      <div className="flex flex-wrap items-center gap-2 bg-surface-container-low p-1.5 rounded-xl border border-outline-variant/60 w-fit">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("file");
+            setErrorMsg(null);
+          }}
+          className={`px-3.5 py-1.5 rounded-lg font-label-sm text-xs uppercase font-bold flex items-center gap-1.5 transition-colors ${
+            activeTab === "file"
+              ? "bg-secondary text-on-secondary"
+              : "text-outline hover:text-on-surface"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[16px]">
             upload_file
           </span>
-          <div className="font-headline-sm text-on-surface font-semibold mt-1">
-            {files.length > 0
-              ? `${files.length} file(s) staged: ${files
-                  .map((f) => `${f.name} (${(f.size / 1024).toFixed(1)} KB)`)
-                  .join(", ")}`
-              : "Click to select one or more .CSV log files"}
-          </div>
-          <div className="font-mono text-[11px] text-outline mt-1">
-            Original raw files are archived untouched in private Storage bucket &ldquo;raw-logs&rdquo;
-          </div>
-        </label>
+          Upload .CSV File(s)
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("paste");
+            setErrorMsg(null);
+          }}
+          className={`px-3.5 py-1.5 rounded-lg font-label-sm text-xs uppercase font-bold flex items-center gap-1.5 transition-colors ${
+            activeTab === "paste"
+              ? "bg-secondary text-on-secondary"
+              : "text-outline hover:text-on-surface"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[16px]">
+            content_paste
+          </span>
+          Paste CSV / Table Data
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("manual");
+            setErrorMsg(null);
+          }}
+          className={`px-3.5 py-1.5 rounded-lg font-label-sm text-xs uppercase font-bold flex items-center gap-1.5 transition-colors ${
+            activeTab === "manual"
+              ? "bg-tertiary text-on-tertiary"
+              : "text-outline hover:text-on-surface"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[16px]">
+            edit_note
+          </span>
+          Manual Operation &amp; Steps Form
+        </button>
+      </div>
 
-        {/* Native Machine Log Parameters */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md bg-surface-container-low p-space-md rounded-lg border border-outline-variant/40 font-mono text-xs">
-          <div>
-            <label className="block text-[10px] uppercase text-outline mb-1">
-              Cutting Date (Required for Native Machine log.CSV — file has time-only rows)
-            </label>
-            <input
-              type="date"
-              value={cuttingDate}
-              onChange={(e) => setCuttingDate(e.target.value)}
-              required
-              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-1.5 text-on-surface"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] uppercase text-outline mb-1">
-              Target Operation ID for Native Machine Log (Leave blank to auto-create #{suggestedId})
-            </label>
-            <input
-              type="number"
-              min={1}
-              value={operationId}
-              onChange={(e) => setOperationId(e.target.value)}
-              placeholder={`Auto: #${suggestedId} (or enter existing ID to overwrite)`}
-              className="w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-1.5 text-on-surface"
-            />
-          </div>
-        </div>
-
-        {errorMsg && (
-          <div className="p-3 rounded bg-error/15 border border-error/40 text-error font-mono text-xs">
-            {errorMsg}
-          </div>
-        )}
-
-        <div className="flex items-center justify-end gap-2">
-          <button
-            type="submit"
-            disabled={submitting || files.length === 0}
-            className="px-5 py-2 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-bold flex items-center gap-2 hover:bg-secondary-fixed transition-colors disabled:opacity-50"
-          >
-            <span className="material-symbols-outlined text-[18px]">
-              cloud_upload
+      {activeTab === "manual" ? (
+        <OperationDataForm
+          nextSuggestedOpId={suggestedId}
+          stoneOptions={stoneOptions}
+          wireOptions={wireOptions}
+          onSaved={(opId) => {
+            if (opId >= suggestedId) setSuggestedId(opId + 1);
+          }}
+        />
+      ) : (
+        <form
+          onSubmit={handleFileOrPasteSubmit}
+          className="bg-surface-container rounded-xl p-space-lg border border-outline-variant/60 space-y-space-md"
+        >
+          <div className="flex items-center justify-between border-b border-outline-variant/30 pb-3 flex-wrap gap-2">
+            <div>
+              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+                {activeTab === "file"
+                  ? "Multi-Format CSV Ingestion Dropzone"
+                  : "Direct CSV / Spreadsheet Text Ingestor"}
+              </h2>
+              <p className="text-[12px] text-outline mt-0.5">
+                Auto-detects Native Machine Log (<code className="font-mono">log.CSV</code>), Flat Operations Log (<code className="font-mono">Operation ID,Stone Name,...</code>), or Flat Recipe Steps Log (<code className="font-mono">Operation ID,Steps,FeedPos(mm),...</code>).
+              </p>
+            </div>
+            <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary font-mono text-[10px] font-bold uppercase">
+              Max 25 MB / Batch • Atomic RPC
             </span>
-            {submitting
-              ? "Archiving & Running Atomic Import RPC..."
-              : "Ingest Selected CSV File(s)"}
-          </button>
-        </div>
-      </form>
+          </div>
+
+          {activeTab === "file" ? (
+            <label className="block border-2 border-dashed border-outline-variant hover:border-secondary rounded-xl p-6 text-center cursor-pointer bg-surface-container-lowest transition-colors">
+              <input
+                type="file"
+                accept=".csv,text/csv,text/plain"
+                multiple
+                onChange={(e) => handleFileChange(e.target.files)}
+                className="hidden"
+              />
+              <span className="material-symbols-outlined text-secondary text-[32px]">
+                upload_file
+              </span>
+              <div className="font-headline-sm text-on-surface font-semibold mt-1">
+                {files.length > 0
+                  ? `${files.length} file(s) staged: ${files
+                      .map((f) => `${f.name} (${(f.size / 1024).toFixed(1)} KB)`)
+                      .join(", ")}`
+                  : "Click to select one or more .CSV log files"}
+              </div>
+              <div className="font-mono text-[11px] text-outline mt-1">
+                Original raw files are archived untouched in private Storage bucket &ldquo;raw-logs&rdquo;
+              </div>
+            </label>
+          ) : (
+            <div className="space-y-3">
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-outline mb-1">
+                  Batch Archive Filename
+                </label>
+                <input
+                  type="text"
+                  value={pastedFilename}
+                  onChange={(e) => setPastedFilename(e.target.value)}
+                  className="w-full sm:w-96 h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-outline mb-1">
+                  Paste Raw CSV or Spreadsheet Rows (Include Header Row)
+                </label>
+                <textarea
+                  rows={10}
+                  value={pastedCsv}
+                  onChange={(e) => setPastedCsv(e.target.value)}
+                  placeholder={`Operation ID,Steps,FeedPos(mm),FeedVelocity(mm/min),LineVelociy(m/s),ForLength(m),BackLength(m),A1 tension,A2 tension,CostTime(min),CostLine(m),AverageLineConsumption(m),AvgLine recorded (original)\n1,1,0,1.4,21,1200,1196,180,180,0,0,0.0,0.0`}
+                  className="w-full p-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-mono text-xs focus:outline-none focus:border-secondary"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Native Machine Log Parameters */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md bg-surface-container-low p-space-md rounded-lg border border-outline-variant/40 font-mono text-xs">
+            <div>
+              <label className="block text-[10px] uppercase text-outline mb-1">
+                Cutting Date (Required for Native Machine log.CSV — file has time-only rows)
+              </label>
+              <input
+                type="date"
+                value={cuttingDate}
+                onChange={(e) => setCuttingDate(e.target.value)}
+                required
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-1.5 text-on-surface"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] uppercase text-outline mb-1">
+                Target Operation ID for Native Machine Log (Leave blank to auto-create #{suggestedId})
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={operationId}
+                onChange={(e) => setOperationId(e.target.value)}
+                placeholder={`Auto: #${suggestedId} (or enter existing ID to overwrite)`}
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-1.5 text-on-surface"
+              />
+            </div>
+          </div>
+
+          {errorMsg && (
+            <div className="p-3 rounded bg-error/15 border border-error/40 text-error font-mono text-xs">
+              {errorMsg}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="submit"
+              disabled={
+                submitting ||
+                (activeTab === "file" ? files.length === 0 : !pastedCsv.trim())
+              }
+              className="px-5 py-2 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-bold flex items-center gap-2 hover:bg-secondary-fixed transition-colors disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[18px]">
+                cloud_upload
+              </span>
+              {submitting
+                ? "Archiving & Running Atomic Import RPC..."
+                : activeTab === "paste"
+                  ? "Ingest Pasted CSV Data"
+                  : "Ingest Selected CSV File(s)"}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Structured Ingestion Report */}
       {reports.length > 0 && (

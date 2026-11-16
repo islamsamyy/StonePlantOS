@@ -343,64 +343,126 @@ export async function POST(request: NextRequest) {
     }
 
     const contentType = request.headers.get("content-type") ?? "";
-    if (!contentType.includes("multipart/form-data")) {
-      return NextResponse.json(
-        { error: "Expected multipart/form-data upload request." },
-        { status: 400 }
-      );
-    }
-
-    const formData = await request.formData();
-    const files = formData.getAll("files") as File[];
-    const singleFile = formData.get("file") as File | null;
-    const allFiles = files.length > 0 ? files : singleFile ? [singleFile] : [];
-
-    if (allFiles.length === 0) {
-      return NextResponse.json(
-        { error: "No CSV files provided in upload request." },
-        { status: 400 }
-      );
-    }
-
-    const optionsParsed = ingestOptionsSchema.safeParse({
-      cuttingDate: formData.get("cuttingDate") || undefined,
-      operationId: formData.get("operationId") || undefined,
-      swapNoteDateLabels: formData.get("swapNoteDateLabels") === "true",
-      dimensionsInCm: formData.get("dimensionsInCm") === "true",
-    });
-
-    if (!optionsParsed.success) {
-      return NextResponse.json(
-        {
-          error:
-            optionsParsed.error.issues[0]?.message ?? "Invalid upload options.",
-        },
-        { status: 400 }
-      );
-    }
-
     const reports: FileIngestReport[] = [];
 
-    for (const file of allFiles) {
-      if (file.size > MAX_FILE_SIZE_BYTES) {
+    if (contentType.includes("application/json")) {
+      const jsonBody = await request.json();
+      const pastedCsv =
+        typeof jsonBody?.pastedCsv === "string" ? jsonBody.pastedCsv : "";
+      if (!pastedCsv.trim()) {
+        return NextResponse.json(
+          { error: "No pasted CSV text provided." },
+          { status: 400 }
+        );
+      }
+      if (Buffer.byteLength(pastedCsv, "utf8") > MAX_FILE_SIZE_BYTES) {
+        return NextResponse.json(
+          { error: "Pasted CSV text exceeds max allowed size of 25 MB." },
+          { status: 400 }
+        );
+      }
+      const optionsParsed = ingestOptionsSchema.safeParse({
+        cuttingDate: jsonBody?.cuttingDate || undefined,
+        operationId: jsonBody?.operationId || undefined,
+        swapNoteDateLabels: Boolean(jsonBody?.swapNoteDateLabels),
+        dimensionsInCm: Boolean(jsonBody?.dimensionsInCm),
+      });
+      if (!optionsParsed.success) {
         return NextResponse.json(
           {
-            error: `File "${file.name}" (${(file.size / 1048576).toFixed(1)} MB) exceeds max allowed size of 25 MB.`,
+            error:
+              optionsParsed.error.issues[0]?.message ?? "Invalid upload options.",
           },
           { status: 400 }
         );
       }
-
-      const csvText = await file.text();
+      const filename =
+        typeof jsonBody?.filename === "string" && jsonBody.filename.trim()
+          ? jsonBody.filename.trim()
+          : `pasted-log-${new Date().toISOString().slice(0, 10)}.csv`;
       const report = await processSingleCsvText({
-        filename: file.name,
-        csvText,
+        filename,
+        csvText: pastedCsv,
         cuttingDate: optionsParsed.data.cuttingDate,
         operationId: optionsParsed.data.operationId,
         swapNoteDateLabels: optionsParsed.data.swapNoteDateLabels,
         dimensionsInCm: optionsParsed.data.dimensionsInCm,
       });
       reports.push(report);
+    } else if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const files = formData.getAll("files") as File[];
+      const singleFile = formData.get("file") as File | null;
+      const allFiles = files.length > 0 ? files : singleFile ? [singleFile] : [];
+      const pastedCsv = formData.get("pastedCsv");
+
+      const optionsParsed = ingestOptionsSchema.safeParse({
+        cuttingDate: formData.get("cuttingDate") || undefined,
+        operationId: formData.get("operationId") || undefined,
+        swapNoteDateLabels: formData.get("swapNoteDateLabels") === "true",
+        dimensionsInCm: formData.get("dimensionsInCm") === "true",
+      });
+
+      if (!optionsParsed.success) {
+        return NextResponse.json(
+          {
+            error:
+              optionsParsed.error.issues[0]?.message ?? "Invalid upload options.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (allFiles.length === 0 && (typeof pastedCsv !== "string" || !pastedCsv.trim())) {
+        return NextResponse.json(
+          { error: "No CSV files or pasted CSV text provided in upload request." },
+          { status: 400 }
+        );
+      }
+
+      for (const file of allFiles) {
+        if (file.size > MAX_FILE_SIZE_BYTES) {
+          return NextResponse.json(
+            {
+              error: `File "${file.name}" (${(file.size / 1048576).toFixed(1)} MB) exceeds max allowed size of 25 MB.`,
+            },
+            { status: 400 }
+          );
+        }
+
+        const csvText = await file.text();
+        const report = await processSingleCsvText({
+          filename: file.name,
+          csvText,
+          cuttingDate: optionsParsed.data.cuttingDate,
+          operationId: optionsParsed.data.operationId,
+          swapNoteDateLabels: optionsParsed.data.swapNoteDateLabels,
+          dimensionsInCm: optionsParsed.data.dimensionsInCm,
+        });
+        reports.push(report);
+      }
+
+      if (typeof pastedCsv === "string" && pastedCsv.trim()) {
+        const pastedFilename =
+          typeof formData.get("pastedFilename") === "string" &&
+          String(formData.get("pastedFilename")).trim()
+            ? String(formData.get("pastedFilename")).trim()
+            : `pasted-log-${new Date().toISOString().slice(0, 10)}.csv`;
+        const report = await processSingleCsvText({
+          filename: pastedFilename,
+          csvText: pastedCsv,
+          cuttingDate: optionsParsed.data.cuttingDate,
+          operationId: optionsParsed.data.operationId,
+          swapNoteDateLabels: optionsParsed.data.swapNoteDateLabels,
+          dimensionsInCm: optionsParsed.data.dimensionsInCm,
+        });
+        reports.push(report);
+      }
+    } else {
+      return NextResponse.json(
+        { error: "Expected multipart/form-data or application/json request." },
+        { status: 400 }
+      );
     }
 
     revalidatePath("/dashboard", "layout");

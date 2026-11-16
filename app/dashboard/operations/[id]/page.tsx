@@ -4,6 +4,9 @@ import { createUserServerClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth";
 import { fmt, fmtDate, fmtInt } from "@/lib/kpi";
 import { updateCheckStatusAction } from "@/app/dashboard/data-quality/actions";
+import OperationDataForm, {
+  type OperationFormInitialData,
+} from "../OperationDataForm";
 import TelemetryZoomChart, {
   type TelemetryBucketClient,
 } from "./TelemetryZoomChart";
@@ -35,40 +38,54 @@ export default async function OperationDetailPage({
   ]);
   const canResolveChecks =
     profile?.role === "admin" || profile?.role === "supervisor";
+  const canEditOperation =
+    profile?.role === "admin" ||
+    profile?.role === "supervisor" ||
+    profile?.role === "operator";
 
-  const [kpiRes, stonesRes, stepsRes, planRes, telemRes, checksRes] =
-    await Promise.all([
-      supabase
-        .from("operation_kpis")
-        .select("*")
-        .eq("operation_id", opId)
-        .maybeSingle(),
-      supabase
-        .from("operation_stones")
-        .select("*")
-        .eq("operation_id", opId)
-        .order("id", { ascending: true }),
-      supabase
-        .from("operation_steps_calc")
-        .select("*")
-        .eq("operation_id", opId)
-        .order("step_no", { ascending: true }),
-      supabase
-        .from("plan_vs_actual")
-        .select("*")
-        .eq("operation_id", opId)
-        .maybeSingle(),
-      supabase
-        .from("telemetry")
-        .select("ts, channels")
-        .eq("operation_id", opId)
-        .order("ts", { ascending: true }),
-      supabase
-        .from("data_checks")
-        .select("*")
-        .eq("operation_id", opId)
-        .order("id", { ascending: true }),
-    ]);
+  const [
+    kpiRes,
+    stonesRes,
+    stepsRes,
+    planRes,
+    telemRes,
+    checksRes,
+    stoneOptsRes,
+    wireOptsRes,
+  ] = await Promise.all([
+    supabase
+      .from("operation_kpis")
+      .select("*")
+      .eq("operation_id", opId)
+      .maybeSingle(),
+    supabase
+      .from("operation_stones")
+      .select("*")
+      .eq("operation_id", opId)
+      .order("id", { ascending: true }),
+    supabase
+      .from("operation_steps_calc")
+      .select("*")
+      .eq("operation_id", opId)
+      .order("step_no", { ascending: true }),
+    supabase
+      .from("plan_vs_actual")
+      .select("*")
+      .eq("operation_id", opId)
+      .maybeSingle(),
+    supabase
+      .from("telemetry")
+      .select("ts, channels")
+      .eq("operation_id", opId)
+      .order("ts", { ascending: true }),
+    supabase
+      .from("data_checks")
+      .select("*")
+      .eq("operation_id", opId)
+      .order("id", { ascending: true }),
+    supabase.from("stones").select("name").order("name", { ascending: true }),
+    supabase.from("wires").select("serial").order("serial", { ascending: true }),
+  ]);
 
   const op = kpiRes.data;
   if (!op) {
@@ -89,6 +106,65 @@ export default async function OperationDetailPage({
 
   const sumCalcTime = steps.reduce((a, s) => a + (s.cost_time_min ?? 0), 0);
   const sumCalcLine = steps.reduce((a, s) => a + (s.cost_line_m ?? 0), 0);
+
+  const formInitialData: OperationFormInitialData = {
+    operation_id: opId,
+    machine_code: op.machine_code ?? "MWS-01",
+    started_at: op.started_at ?? "",
+    ended_at: op.ended_at ?? "",
+    status: op.status === "running" ? "running" : "completed",
+    wire_serial: op.wire_serial ?? "",
+    operator_start: op.operator_start ?? "",
+    operator_end: op.operator_end ?? "",
+    groove_set: op.groove_set != null ? String(op.groove_set) : "",
+    groove_use_no: op.groove_use_no != null ? String(op.groove_use_no) : "",
+    wire_state:
+      op.wire_state === "First use" || op.wire_state === "Second use"
+        ? op.wire_state
+        : "",
+    cutting_direction:
+      op.cutting_direction === "From A1 to A2" ||
+      op.cutting_direction === "From A2 to A1"
+        ? op.cutting_direction
+        : "",
+    a1_length_m: op.a1_length_m != null ? String(op.a1_length_m) : "",
+    a2_length_m: op.a2_length_m != null ? String(op.a2_length_m) : "",
+    wire_on_spools_m:
+      op.wire_on_spools_m != null ? String(op.wire_on_spools_m) : "",
+    power_before: op.power_before != null ? String(op.power_before) : "",
+    total_loops: op.total_loops != null ? String(op.total_loops) : "",
+    stones: stones.map((s) => ({
+      stone_name: s.stone_name,
+      block_no: s.block_no ?? "",
+      length_cm: s.length_mm != null ? String(s.length_mm / 10) : "",
+      width_cm: s.width_mm != null ? String(s.width_mm / 10) : "",
+      height_cm: s.height_mm != null ? String(s.height_mm / 10) : "",
+      slabs: s.slabs != null ? String(s.slabs) : "",
+    })),
+    steps: steps.map((st) => ({
+      step_no: String(st.step_no ?? ""),
+      feed_pos_mm: String(st.feed_pos_mm ?? 0),
+      feed_vel_mm_min: String(st.feed_vel_mm_min ?? 0),
+      line_vel_m_s: String(st.line_vel_m_s ?? 0),
+      for_length_m: String(st.for_length_m ?? 0),
+      back_length_m: String(st.back_length_m ?? 0),
+      a1_tension_n: st.a1_tension_n != null ? String(st.a1_tension_n) : "",
+      a2_tension_n: st.a2_tension_n != null ? String(st.a2_tension_n) : "",
+      recorded_cost_time_min:
+        st.recorded_cost_time_min != null
+          ? String(st.recorded_cost_time_min)
+          : "",
+      recorded_cost_line_m:
+        st.recorded_cost_line_m != null
+          ? String(st.recorded_cost_line_m)
+          : "",
+      recorded_avg_line_m:
+        st.recorded_avg_line_m != null ? String(st.recorded_avg_line_m) : "",
+    })),
+  };
+
+  const stoneOptions = (stoneOptsRes.data ?? []).map((s) => s.name);
+  const wireOptions = (wireOptsRes.data ?? []).map((w) => w.serial);
 
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
@@ -298,6 +374,31 @@ export default async function OperationDetailPage({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Per-Operation Data Entry / Edit Form (role-gated) */}
+      {canEditOperation && (
+        <details className="bg-surface-container-low rounded-xl border border-outline-variant/60">
+          <summary className="cursor-pointer px-space-md py-3 font-headline-sm text-sm font-semibold text-secondary flex items-center justify-between select-none">
+            <span className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-[18px]">
+                edit_note
+              </span>
+              Feed / Update Data for Operation #{opId} (Metadata, Stone Blocks &amp; Recipe Steps Form)
+            </span>
+            <span className="font-mono text-[11px] text-outline uppercase">
+              Click to expand
+            </span>
+          </summary>
+          <div className="p-space-md pt-0">
+            <OperationDataForm
+              initialData={formInitialData}
+              stoneOptions={stoneOptions}
+              wireOptions={wireOptions}
+              lockedOperationId
+            />
+          </div>
+        </details>
       )}
 
       {/* Two Column Layout: Stone Lines + Steps vs Telemetry + Data Checks */}

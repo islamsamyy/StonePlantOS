@@ -603,7 +603,11 @@ export function parseStepsCsv(csvText: string): StepsIngestResult {
   const kA2Ten = findHeaderKey(headers, ["a2 tension", "tension a2"]);
   const kCostTime = findHeaderKey(headers, ["costtime", "time cost step"]);
   const kCostLine = findHeaderKey(headers, ["costline", "line cost step"]);
-  const kAvgLine = findHeaderKey(headers, ["averagelineconsumption", "avgline"]);
+  const kAvgLine = findHeaderKey(headers, [
+    "avgline recorded",
+    "avgline",
+    "averagelineconsumption",
+  ]);
 
   const steps: ParsedStepRow[] = [];
   const checks: ValidationCheck[] = [];

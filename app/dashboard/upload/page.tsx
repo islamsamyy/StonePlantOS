@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmtInt, fmtDate } from "@/lib/kpi";
 import UploadClientForm from "./UploadClientForm";
+import { RemoveBatchButton } from "./RemoveBatchButton";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export const metadata = {
 export default async function UploadPage() {
   const supabase = await createUserServerClient();
 
-  const [maxOpRes, batchesRes] = await Promise.all([
+  const [maxOpRes, batchesRes, stonesRes, wiresRes] = await Promise.all([
     supabase
       .from("operations")
       .select("id")
@@ -26,10 +27,14 @@ export default async function UploadPage() {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(10),
+    supabase.from("stones").select("name").order("name", { ascending: true }),
+    supabase.from("wires").select("serial").order("serial", { ascending: true }),
   ]);
 
   const nextSuggestedOpId = (maxOpRes.data?.id ?? 110) + 1;
   const recentBatches = batchesRes.data ?? [];
+  const stoneOptions = (stonesRes.data ?? []).map((s) => s.name);
+  const wireOptions = (wiresRes.data ?? []).map((w) => w.serial);
 
   return (
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)] text-on-surface">
@@ -72,7 +77,11 @@ export default async function UploadPage() {
         </div>
 
         {/* Interactive Client Upload Form */}
-        <UploadClientForm nextSuggestedOpId={nextSuggestedOpId} />
+        <UploadClientForm
+          nextSuggestedOpId={nextSuggestedOpId}
+          stoneOptions={stoneOptions}
+          wireOptions={wireOptions}
+        />
 
         {/* Cleaning & Validation Rules Reference */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-space-md font-mono text-xs">
@@ -152,16 +161,19 @@ export default async function UploadPage() {
                       {fmtInt(b.checks_raised)}
                     </td>
                     <td className="px-3 py-2 text-right">
-                      {b.storage_path ? (
-                        <a
-                          href={`/api/ingest/download?batchId=${b.id}`}
-                          className="text-secondary hover:underline text-[11px] font-bold"
-                        >
-                          Download CSV
-                        </a>
-                      ) : (
-                        "—"
-                      )}
+                      <div className="inline-flex items-center gap-3">
+                        {b.storage_path ? (
+                          <a
+                            href={`/api/ingest/download?batchId=${b.id}`}
+                            className="text-secondary hover:underline text-[11px] font-bold"
+                          >
+                            Download CSV
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                        <RemoveBatchButton batchId={b.id} filename={b.filename} />
+                      </div>
                     </td>
                   </tr>
                 ))}
