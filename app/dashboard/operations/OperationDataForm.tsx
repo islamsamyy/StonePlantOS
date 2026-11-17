@@ -63,6 +63,7 @@ export interface OperationFormInitialData {
     message: string;
   }>;
   raw_csv_text?: string | null;
+  raw_storage_path?: string | null;
   raw_filename?: string | null;
 }
 
@@ -273,18 +274,32 @@ export default function OperationDataForm({
           machine_job: initialData?.machine_job ?? null,
           telemetry: initialData?.telemetry ?? undefined,
           checks: initialData?.checks ?? undefined,
-          raw_csv_text: initialData?.raw_csv_text ?? null,
+          raw_csv_text: initialData?.raw_storage_path
+            ? null
+            : (initialData?.raw_csv_text ?? null),
+          raw_storage_path: initialData?.raw_storage_path ?? null,
           raw_filename: initialData?.raw_filename ?? null,
         }),
       });
 
-      const res = (await apiRes.json()) as {
+      const rawText = await apiRes.text();
+      let res: {
         ok?: boolean;
         error?: string;
         operation_id?: number;
         stones_inserted?: number;
         steps_upserted?: number;
-      };
+      } = {};
+      try {
+        res = JSON.parse(rawText);
+      } catch {
+        setErrorMsg(
+          apiRes.status === 413
+            ? "Request payload exceeded server limit (413). Please upload the file via the Signed Storage flow."
+            : rawText.slice(0, 200) || `Server error (${apiRes.status})`
+        );
+        return;
+      }
 
       if (!apiRes.ok || !res.ok || !res.operation_id) {
         setErrorMsg(res.error ?? "Failed to save operation.");

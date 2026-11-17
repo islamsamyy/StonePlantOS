@@ -22,15 +22,38 @@ export async function POST(request: NextRequest) {
     let rawCuttingDate = "";
     let rawOpId: unknown = undefined;
 
+    const adminDb = createServiceRoleClient();
+    let storagePath: string | null = null;
+
     if (contentType.includes("application/json")) {
       const body = await request.json();
-      csvText = typeof body?.pastedCsv === "string" ? body.pastedCsv : "";
+      storagePath =
+        typeof body?.storagePath === "string" && body.storagePath.trim()
+          ? body.storagePath.trim()
+          : null;
       filename =
         typeof body?.filename === "string" && body.filename.trim()
           ? body.filename.trim()
           : filename;
       rawCuttingDate = String(body?.cuttingDate ?? "");
       rawOpId = body?.operationId || undefined;
+
+      if (storagePath) {
+        const { data: blob, error: dlErr } = await adminDb.storage
+          .from("raw-logs")
+          .download(storagePath);
+        if (dlErr || !blob) {
+          return NextResponse.json(
+            {
+              error: `Failed to read uploaded file from Storage: ${dlErr?.message ?? "Unknown"}`,
+            },
+            { status: 400 }
+          );
+        }
+        csvText = await blob.text();
+      } else {
+        csvText = typeof body?.pastedCsv === "string" ? body.pastedCsv : "";
+      }
     } else if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
       const file = formData.get("file") as File | null;
@@ -86,7 +109,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const adminDb = createServiceRoleClient();
     let targetOpId = opts.data.operationId;
     if (!targetOpId) {
       const { data: maxOpRow } = await adminDb
@@ -114,6 +136,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       filename,
+      storagePath,
       preview: parsed,
     });
   } catch (err) {

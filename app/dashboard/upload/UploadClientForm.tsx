@@ -115,7 +115,8 @@ export default function UploadClientForm({
     setErrorMsg(null);
 
     try {
-      let rawCsvText = "";
+      let rawCsvText: string | null = null;
+      let uploadedStoragePath: string | null = null;
       let filename = pastedFilename.trim() || "machine-log.CSV";
       let res: Response;
 
@@ -132,17 +133,43 @@ export default function UploadClientForm({
           }),
         });
       } else {
-        rawCsvText = await files[0].text();
-        filename = files[0].name;
-        const formData = new FormData();
-        formData.append("file", await compressFileIfLarge(files[0]));
-        formData.append("cuttingDate", cuttingDate);
-        if (operationId.trim()) {
-          formData.append("operationId", operationId.trim());
+        const targetFile = files[0];
+        filename = targetFile.name;
+
+        const urlRes = await fetch("/api/ingest/upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename }),
+        });
+        const urlJson = await parseJsonResponse(urlRes);
+        if (!urlRes.ok || !urlJson.signedUrl || !urlJson.storagePath) {
+          setErrorMsg(
+            (urlJson.error as string) ?? "Failed to initialize direct Storage upload."
+          );
+          return;
         }
+
+        const putRes = await fetch(String(urlJson.signedUrl), {
+          method: "PUT",
+          headers: { "Content-Type": "text/csv" },
+          body: targetFile,
+        });
+        if (!putRes.ok) {
+          setErrorMsg(`Direct Storage upload failed (${putRes.status}).`);
+          return;
+        }
+
+        uploadedStoragePath = String(urlJson.storagePath);
+
         res = await fetch("/api/ingest/preview", {
           method: "POST",
-          body: formData,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            storagePath: uploadedStoragePath,
+            filename,
+            cuttingDate,
+            operationId: operationId.trim() ? Number(operationId.trim()) : undefined,
+          }),
         });
       }
 
@@ -236,7 +263,8 @@ export default function UploadClientForm({
         machine_job: pv.header,
         telemetry: pv.telemetry,
         checks: pv.checks,
-        raw_csv_text: rawCsvText,
+        raw_csv_text: uploadedStoragePath ? null : rawCsvText,
+        raw_storage_path: uploadedStoragePath,
         raw_filename: (json.filename as string | undefined) ?? filename,
       });
       setPrefillNonce((n) => n + 1);

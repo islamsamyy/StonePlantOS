@@ -94,6 +94,7 @@ const operationFormSchema = z.object({
     )
     .optional(),
   raw_csv_text: z.string().optional().nullable(),
+  raw_storage_path: z.string().optional().nullable(),
   raw_filename: z.string().optional().nullable(),
 });
 
@@ -170,15 +171,17 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
   }));
 
   // Archive raw CSV if this came from Machine Log Auto-Fill
-  let storagePath: string | null = null;
-  const isMachineLogOrigin = Boolean(data.machine_job || data.raw_csv_text);
+  let storagePath: string | null = data.raw_storage_path ?? null;
+  const isMachineLogOrigin = Boolean(
+    data.machine_job || data.raw_csv_text || data.raw_storage_path
+  );
   const filename =
     data.raw_filename?.trim() ||
     (isMachineLogOrigin
       ? `machine-log-op-${targetOpId}.csv`
       : `manual-entry-op-${targetOpId}.json`);
 
-  if (data.raw_csv_text && data.raw_csv_text.trim()) {
+  if (!storagePath && data.raw_csv_text && data.raw_csv_text.trim()) {
     const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
     storagePath = `${new Date().toISOString().slice(0, 10)}/${Date.now()}_${safeName}`;
     await adminDb.storage
