@@ -13,6 +13,7 @@ const stoneInputSchema = z.object({
   width_mm: z.coerce.number().positive("Width must be > 0").nullable().optional(),
   height_mm: z.coerce.number().positive("Height must be > 0").nullable().optional(),
   slabs: z.coerce.number().int().nonnegative().nullable().optional(),
+  block_owner: z.string().trim().optional().nullable(),
 });
 
 const stepInputSchema = z.object({
@@ -34,6 +35,8 @@ const stepInputSchema = z.object({
   machine_cost_time_min: z.coerce.number().nullable().optional(),
   machine_cost_line_m: z.coerce.number().nullable().optional(),
   machine_avg_line_m_min: z.coerce.number().nullable().optional(),
+  cut_status: z.string().trim().optional().nullable(),
+  recorder_name: z.string().trim().optional().nullable(),
 });
 
 const operationFormSchema = z.object({
@@ -57,6 +60,18 @@ const operationFormSchema = z.object({
   wire_on_spools_m: z.coerce.number().nonnegative().nullable().optional(),
   power_before: z.coerce.number().nonnegative().nullable().optional(),
   total_loops: z.coerce.number().int().nonnegative().nullable().optional(),
+  notes: z.string().trim().optional().nullable(),
+  wire_diameter_mm: z.coerce.number().positive().nullable().optional(),
+  roller_diameter_mm: z.coerce.number().positive().nullable().optional(),
+  spool_a1_condition: z.string().trim().optional().nullable(),
+  spool_a2_condition: z.string().trim().optional().nullable(),
+  power_after: z.coerce.number().nonnegative().nullable().optional(),
+  a1_length_end_m: z.coerce.number().nonnegative().nullable().optional(),
+  a2_length_end_m: z.coerce.number().nonnegative().nullable().optional(),
+  tables_condition: z.string().trim().optional().nullable(),
+  cut_straightness: z.string().trim().optional().nullable(),
+  cabin_pulleys_condition: z.string().trim().optional().nullable(),
+  roller_condition: z.string().trim().optional().nullable(),
   stones: z.array(stoneInputSchema).optional(),
   steps: z.array(stepInputSchema).optional(),
   machine_job: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -255,6 +270,48 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
         ok: false as const,
         error: `Telemetry batch insert failed: ${chunkErr.message}`,
       };
+    }
+  }
+
+  // Persist Operator Paper Sheet extended fields (migration 010)
+  await adminDb
+    .from("operation_details")
+    .update({
+      notes: data.notes ?? null,
+      wire_diameter_mm: data.wire_diameter_mm ?? null,
+      roller_diameter_mm: data.roller_diameter_mm ?? null,
+      spool_a1_condition: data.spool_a1_condition ?? null,
+      spool_a2_condition: data.spool_a2_condition ?? null,
+      power_after: data.power_after ?? null,
+      a1_length_end_m: data.a1_length_end_m ?? null,
+      a2_length_end_m: data.a2_length_end_m ?? null,
+      tables_condition: data.tables_condition ?? null,
+      cut_straightness: data.cut_straightness ?? null,
+      cabin_pulleys_condition: data.cabin_pulleys_condition ?? null,
+      roller_condition: data.roller_condition ?? null,
+    })
+    .eq("operation_id", targetOpId);
+
+  for (const s of data.stones ?? []) {
+    if (s.block_owner && s.block_no) {
+      await adminDb
+        .from("operation_stones")
+        .update({ block_owner: s.block_owner })
+        .eq("operation_id", targetOpId)
+        .eq("block_no", s.block_no);
+    }
+  }
+
+  for (const st of data.steps ?? []) {
+    if (st.cut_status || st.recorder_name) {
+      await adminDb
+        .from("operation_steps")
+        .update({
+          cut_status: st.cut_status ?? null,
+          recorder_name: st.recorder_name ?? null,
+        })
+        .eq("operation_id", targetOpId)
+        .eq("step_no", st.step_no);
     }
   }
 

@@ -6,6 +6,7 @@ import Link from "next/link";
 import OperationDataForm, {
   type OperationFormInitialData,
 } from "../operations/OperationDataForm";
+import OperatorSheetForm from "./OperatorSheetForm";
 
 interface FileIngestIssue {
   operation_id: number | null;
@@ -72,9 +73,9 @@ export default function UploadClientForm({
   wireOptions?: string[];
 }) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"file" | "paste" | "manual">(
-    "file"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "file" | "paste" | "manual" | "sheet"
+  >("file");
   const [files, setFiles] = useState<File[]>([]);
   const [pastedCsv, setPastedCsv] = useState("");
   const [pastedFilename, setPastedFilename] = useState(
@@ -370,9 +371,35 @@ export default function UploadClientForm({
           </span>
           Manual Operation &amp; Steps Form
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("sheet");
+            setErrorMsg(null);
+          }}
+          className={`px-3.5 py-1.5 rounded-lg font-label-sm text-xs uppercase font-bold flex items-center gap-1.5 transition-colors ${
+            activeTab === "sheet"
+              ? "bg-secondary text-on-secondary"
+              : "text-outline hover:text-on-surface"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[16px]">
+            assignment
+          </span>
+          Operator Sheet (نموذج التشغيل)
+        </button>
       </div>
 
-      {activeTab === "manual" ? (
+      {activeTab === "sheet" ? (
+        <OperatorSheetForm
+          nextSuggestedOpId={suggestedId}
+          stoneOptions={stoneOptions}
+          wireOptions={wireOptions}
+          onSaved={(opId) => {
+            if (opId >= suggestedId) setSuggestedId(opId + 1);
+          }}
+        />
+      ) : activeTab === "manual" ? (
         <OperationDataForm
           key={prefillNonce}
           initialData={prefilledData ?? undefined}

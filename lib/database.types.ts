@@ -641,8 +641,12 @@ export type Database = {
       }
       operation_details: {
         Row: {
+          a1_length_end_m: number | null
           a1_length_m: number | null
+          a2_length_end_m: number | null
           a2_length_m: number | null
+          cabin_pulleys_condition: string | null
+          cut_straightness: string | null
           cutting_direction: string | null
           groove_set: number | null
           groove_use_no: number | null
@@ -650,14 +654,25 @@ export type Database = {
           operation_id: number
           operator_end: string | null
           operator_start: string | null
+          power_after: number | null
           power_before: number | null
+          roller_condition: string | null
+          roller_diameter_mm: number | null
+          spool_a1_condition: string | null
+          spool_a2_condition: string | null
+          tables_condition: string | null
           total_loops: number | null
+          wire_diameter_mm: number | null
           wire_on_spools_m: number | null
           wire_state: string | null
         }
         Insert: {
+          a1_length_end_m?: number | null
           a1_length_m?: number | null
+          a2_length_end_m?: number | null
           a2_length_m?: number | null
+          cabin_pulleys_condition?: string | null
+          cut_straightness?: string | null
           cutting_direction?: string | null
           groove_set?: number | null
           groove_use_no?: number | null
@@ -665,14 +680,25 @@ export type Database = {
           operation_id: number
           operator_end?: string | null
           operator_start?: string | null
+          power_after?: number | null
           power_before?: number | null
+          roller_condition?: string | null
+          roller_diameter_mm?: number | null
+          spool_a1_condition?: string | null
+          spool_a2_condition?: string | null
+          tables_condition?: string | null
           total_loops?: number | null
+          wire_diameter_mm?: number | null
           wire_on_spools_m?: number | null
           wire_state?: string | null
         }
         Update: {
+          a1_length_end_m?: number | null
           a1_length_m?: number | null
+          a2_length_end_m?: number | null
           a2_length_m?: number | null
+          cabin_pulleys_condition?: string | null
+          cut_straightness?: string | null
           cutting_direction?: string | null
           groove_set?: number | null
           groove_use_no?: number | null
@@ -680,8 +706,15 @@ export type Database = {
           operation_id?: number
           operator_end?: string | null
           operator_start?: string | null
+          power_after?: number | null
           power_before?: number | null
+          roller_condition?: string | null
+          roller_diameter_mm?: number | null
+          spool_a1_condition?: string | null
+          spool_a2_condition?: string | null
+          tables_condition?: string | null
           total_loops?: number | null
+          wire_diameter_mm?: number | null
           wire_on_spools_m?: number | null
           wire_state?: string | null
         }
@@ -723,6 +756,7 @@ export type Database = {
           b1_tension_n: number | null
           b2_tension_n: number | null
           back_length_m: number
+          cut_status: string | null
           feed_pos_mm: number
           feed_vel_mm_min: number
           for_length_m: number
@@ -735,6 +769,7 @@ export type Database = {
           recorded_avg_line_m: number | null
           recorded_cost_line_m: number | null
           recorded_cost_time_min: number | null
+          recorder_name: string | null
           step_no: number
           swing_angle_d: number | null
           swing_velo_d_min: number | null
@@ -745,6 +780,7 @@ export type Database = {
           b1_tension_n?: number | null
           b2_tension_n?: number | null
           back_length_m: number
+          cut_status?: string | null
           feed_pos_mm: number
           feed_vel_mm_min: number
           for_length_m: number
@@ -757,6 +793,7 @@ export type Database = {
           recorded_avg_line_m?: number | null
           recorded_cost_line_m?: number | null
           recorded_cost_time_min?: number | null
+          recorder_name?: string | null
           step_no: number
           swing_angle_d?: number | null
           swing_velo_d_min?: number | null
@@ -767,6 +804,7 @@ export type Database = {
           b1_tension_n?: number | null
           b2_tension_n?: number | null
           back_length_m?: number
+          cut_status?: string | null
           feed_pos_mm?: number
           feed_vel_mm_min?: number
           for_length_m?: number
@@ -779,6 +817,7 @@ export type Database = {
           recorded_avg_line_m?: number | null
           recorded_cost_line_m?: number | null
           recorded_cost_time_min?: number | null
+          recorder_name?: string | null
           step_no?: number
           swing_angle_d?: number | null
           swing_velo_d_min?: number | null
@@ -818,6 +857,7 @@ export type Database = {
         Row: {
           area_m2: number | null
           block_no: string | null
+          block_owner: string | null
           height_mm: number | null
           id: number
           length_mm: number | null
@@ -831,6 +871,7 @@ export type Database = {
         Insert: {
           area_m2?: number | null
           block_no?: string | null
+          block_owner?: string | null
           height_mm?: number | null
           id?: number
           length_mm?: number | null
@@ -844,6 +885,7 @@ export type Database = {
         Update: {
           area_m2?: number | null
           block_no?: string | null
+          block_owner?: string | null
           height_mm?: number | null
           id?: number
           length_mm?: number | null
