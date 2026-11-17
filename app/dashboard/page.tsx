@@ -3,6 +3,7 @@ import Link from "next/link";
 import ProductionKPIGrid from "./components/ProductionKPIGrid";
 import ActiveSawCards from "./components/ActiveSawCards";
 import DowntimeChart from "./components/DowntimeChart";
+import DashboardAnalyticsSuite from "./components/DashboardAnalyticsSuite";
 import OperationsTable from "./components/OperationsTable";
 import { createUserServerClient } from "@/lib/supabase/server";
 import {
@@ -41,6 +42,10 @@ export default async function DashboardPage({
     planRes,
     batchesRes,
     stonesRes,
+    stoneKpisRes,
+    operatorKpisRes,
+    costKpisRes,
+    grooveKpisRes,
   ] = await Promise.all([
     opsQuery,
     supabase
@@ -66,6 +71,19 @@ export default async function DashboardPage({
       .limit(1)
       .maybeSingle(),
     supabase.from("stones").select("name").order("name", { ascending: true }),
+    supabase
+      .from("stone_kpis")
+      .select("*")
+      .order("total_area_m2", { ascending: false }),
+    supabase
+      .from("operator_kpis")
+      .select("*")
+      .order("total_area_m2", { ascending: false }),
+    supabase.from("operation_cost_kpis").select("*"),
+    supabase
+      .from("roller_groove_kpis")
+      .select("*")
+      .order("groove_set", { ascending: true }),
   ]);
 
   const allOps = opsRes.data ?? [];
@@ -107,6 +125,12 @@ export default async function DashboardPage({
 
   const latestBatch = batchesRes.data;
   const stoneNames = (stonesRes.data ?? []).map((s) => s.name);
+  const filteredOpIdSet = new Set(
+    filteredOps.map((o) => o.operation_id).filter((id): id is number => id !== null)
+  );
+  const filteredCosts = (costKpisRes.data ?? []).filter(
+    (c) => c.operation_id !== null && filteredOpIdSet.has(c.operation_id)
+  );
 
   return (
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)]">
@@ -176,7 +200,17 @@ export default async function DashboardPage({
             downtimeGaps={gapsRes.data ?? []}
           />
 
-          {/* 4. OPERATIONS MASTER LOG TABLE */}
+          {/* 4. EXECUTIVE COSTING & FACTORY INTELLIGENCE SUITE */}
+          <DashboardAnalyticsSuite
+            stones={stoneKpisRes.data ?? []}
+            wires={wires}
+            dailyKpis={dailyRes.data ?? []}
+            operators={operatorKpisRes.data ?? []}
+            costs={filteredCosts}
+            grooves={grooveKpisRes.data ?? []}
+          />
+
+          {/* 5. OPERATIONS MASTER LOG TABLE */}
           <OperationsTable operations={filteredOps} stones={stoneNames} />
 
           {/* 5. QUICK CSV LOG INGEST BANNER */}
