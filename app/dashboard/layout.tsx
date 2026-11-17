@@ -57,7 +57,7 @@ export default async function DashboardLayout({
           machines={Array.from(uniqueMachines)}
         />
       </Suspense>
-      <div className="pl-[248px] pt-16 min-h-screen bg-surface">
+      <div className="lg:pl-[248px] pt-16 min-h-screen bg-surface">
         {children}
       </div>
     </div>

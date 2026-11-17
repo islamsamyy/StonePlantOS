@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { UserRole } from "@/lib/auth";
@@ -101,6 +102,13 @@ export default function Sidebar({
   dqScorePct?: number | null;
 }) {
   const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setMobileOpen((prev) => !prev);
+    window.addEventListener("wirecut:toggle-sidebar", handler);
+    return () => window.removeEventListener("wirecut:toggle-sidebar", handler);
+  }, []);
 
   const isItemActive = (href: string) => {
     if (href === "/dashboard") {
@@ -110,7 +118,19 @@ export default function Sidebar({
   };
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-[248px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none">
+    <>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 z-40 lg:hidden"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed left-0 top-0 h-screen w-[248px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none transition-transform duration-200 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        }`}
+      >
       {/* Top Header & Plant Badge */}
       <div className="flex flex-col shrink-0">
         <div className="h-16 px-space-md flex items-center justify-between gap-space-sm border-b border-outline-variant">
@@ -203,6 +223,7 @@ export default function Sidebar({
           </span>
         </div>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

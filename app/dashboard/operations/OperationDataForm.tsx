@@ -176,6 +176,17 @@ export default function OperationDataForm({
     return Number.isFinite(n) ? n : null;
   };
 
+  const syncSpoolsAndDirection = (nextA1: string, nextA2: string) => {
+    const n1 = toNumOrNull(nextA1);
+    const n2 = toNumOrNull(nextA2);
+    if (n1 !== null || n2 !== null) {
+      setWireOnSpoolsM(String(Math.round(((n1 ?? 0) + (n2 ?? 0)) * 100) / 100));
+    }
+    if (n1 !== null && n2 !== null && n1 !== n2 && !cuttingDirection) {
+      setCuttingDirection(n1 > n2 ? "From A1 to A2" : "From A2 to A1");
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -184,13 +195,20 @@ export default function OperationDataForm({
 
     try {
       const validStones = stones
-        .filter((s) => s.stone_name.trim().length > 0)
+        .filter(
+          (s) =>
+            s.stone_name.trim().length > 0 ||
+            s.length_cm.trim().length > 0 ||
+            s.width_cm.trim().length > 0 ||
+            s.height_cm.trim().length > 0 ||
+            s.slabs.trim().length > 0
+        )
         .map((s) => {
           const lCm = toNumOrNull(s.length_cm);
           const wCm = toNumOrNull(s.width_cm);
           const hCm = toNumOrNull(s.height_cm);
           return {
-            stone_name: s.stone_name.trim(),
+            stone_name: s.stone_name.trim() || "Unclassified",
             block_no: s.block_no.trim() || null,
             length_mm: lCm !== null ? Math.round(lCm * 10 * 100) / 100 : null,
             width_mm: wCm !== null ? Math.round(wCm * 10 * 100) / 100 : null,
@@ -198,6 +216,13 @@ export default function OperationDataForm({
             slabs: toNumOrNull(s.slabs),
           };
         });
+
+      const autoSlabsSum = validStones.reduce(
+        (acc, s) => acc + (s.slabs ?? 0),
+        0
+      );
+      const effectiveTotalLoops =
+        toNumOrNull(totalLoops) ?? (autoSlabsSum > 0 ? autoSlabsSum : null);
 
       const validSteps = steps
         .filter((st) => st.step_no.trim().length > 0)
@@ -242,7 +267,7 @@ export default function OperationDataForm({
           a2_length_m: toNumOrNull(a2LengthM),
           wire_on_spools_m: toNumOrNull(wireOnSpoolsM),
           power_before: toNumOrNull(powerBefore),
-          total_loops: toNumOrNull(totalLoops),
+          total_loops: effectiveTotalLoops,
           stones: validStones,
           steps: validSteps,
           machine_job: initialData?.machine_job ?? null,
@@ -500,7 +525,10 @@ export default function OperationDataForm({
             type="number"
             step="any"
             value={a1LengthM}
-            onChange={(e) => setA1LengthM(e.target.value)}
+            onChange={(e) => {
+              setA1LengthM(e.target.value);
+              syncSpoolsAndDirection(e.target.value, a2LengthM);
+            }}
             className="w-full h-8 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
           />
         </div>
@@ -512,7 +540,10 @@ export default function OperationDataForm({
             type="number"
             step="any"
             value={a2LengthM}
-            onChange={(e) => setA2LengthM(e.target.value)}
+            onChange={(e) => {
+              setA2LengthM(e.target.value);
+              syncSpoolsAndDirection(a1LengthM, e.target.value);
+            }}
             className="w-full h-8 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
           />
         </div>

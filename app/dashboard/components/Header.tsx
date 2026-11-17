@@ -114,9 +114,17 @@ export default function Header({
   const canUpload = ["admin", "supervisor", "operator"].includes(profile.role);
 
   return (
-    <header className="fixed top-0 left-[248px] right-0 h-16 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 px-space-lg flex items-center justify-between gap-space-md">
+    <header className="fixed top-0 left-0 lg:left-[248px] right-0 h-16 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 px-space-md lg:px-space-lg flex items-center justify-between gap-space-sm lg:gap-space-md">
       {/* Breadcrumb & Global Search */}
-      <div className="flex items-center gap-space-md min-w-0">
+      <div className="flex items-center gap-space-sm lg:gap-space-md min-w-0">
+        <button
+          type="button"
+          aria-label="Toggle navigation menu"
+          onClick={() => window.dispatchEvent(new CustomEvent("wirecut:toggle-sidebar"))}
+          className="lg:hidden w-8 h-8 rounded bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface shrink-0"
+        >
+          <span className="material-symbols-outlined text-[20px]">menu</span>
+        </button>
         <div className="flex items-center gap-2 shrink-0">
           <span className="font-label-sm text-label-sm uppercase text-outline">
             {currentMeta.section}
