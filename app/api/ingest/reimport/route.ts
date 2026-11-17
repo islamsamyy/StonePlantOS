@@ -59,11 +59,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let inferredCuttingDate = parsed.data.cuttingDate;
+    if (!inferredCuttingDate && batch.kind === "machine_log") {
+      const { data: existingOp } = await adminDb
+        .from("operations")
+        .select("started_at")
+        .eq("batch_id", batch.id)
+        .order("id", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (existingOp?.started_at) {
+        inferredCuttingDate = existingOp.started_at.slice(0, 10);
+      } else {
+        inferredCuttingDate = new Date().toISOString().slice(0, 10);
+      }
+    }
+
     const csvText = await blob.text();
     const report = await processSingleCsvText({
       filename: batch.filename,
       csvText,
-      cuttingDate: parsed.data.cuttingDate ?? new Date().toISOString().slice(0, 10),
+      cuttingDate: inferredCuttingDate,
       operationId: parsed.data.operationId,
       existingStoragePath: batch.storage_path,
     });

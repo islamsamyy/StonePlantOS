@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
 import {
   detectCsvKind,
@@ -129,6 +129,7 @@ export async function processSingleCsvText(params: {
 
     if (uploadError) {
       console.error("[ingest] Storage upload warning:", uploadError.message);
+      storagePath = null;
     }
   }
 
@@ -472,6 +473,12 @@ export async function POST(request: NextRequest) {
       reports,
     });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: 401 });
+    }
+    if (err instanceof ForbiddenError) {
+      return NextResponse.json({ error: err.message }, { status: 403 });
+    }
     const message =
       err instanceof Error ? err.message : "Unexpected ingestion error";
     console.error("[/api/ingest] Ingestion failure:", { message });

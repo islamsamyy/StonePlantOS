@@ -36,11 +36,15 @@ export async function GET(request: NextRequest) {
     }
 
     const text = await blob.text();
+    const safeFilename = (batch.filename || "download.csv").replace(
+      /[^a-zA-Z0-9._-]/g,
+      "_"
+    );
     return new NextResponse(text, {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${batch.filename}"`,
+        "Content-Disposition": `attachment; filename="${safeFilename}"`,
       },
     });
   } catch (err) {

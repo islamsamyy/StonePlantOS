@@ -45,13 +45,29 @@ export async function getCurrentProfile(): Promise<UserProfile | null> {
   };
 }
 
+export class AuthError extends Error {
+  status = 401;
+  constructor(message = "Authentication required or account deactivated.") {
+    super(message);
+    this.name = "AuthError";
+  }
+}
+
+export class ForbiddenError extends Error {
+  status = 403;
+  constructor(message = "Permission denied.") {
+    super(message);
+    this.name = "ForbiddenError";
+  }
+}
+
 export async function requireRole(allowedRoles: UserRole[]): Promise<UserProfile> {
   const profile = await getCurrentProfile();
   if (!profile || !profile.is_active) {
-    throw new Error("Authentication required or account deactivated.");
+    throw new AuthError("Authentication required or account deactivated.");
   }
   if (!allowedRoles.includes(profile.role)) {
-    throw new Error(
+    throw new ForbiddenError(
       `Permission denied: role "${profile.role}" is not in [${allowedRoles.join(", ")}].`
     );
   }

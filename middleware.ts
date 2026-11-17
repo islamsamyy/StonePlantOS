@@ -43,6 +43,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/auth") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/stitch") ||
+    pathname === "/api/health" ||
     pathname === "/favicon.ico";
 
   if (!user && !isPublicPath) {
