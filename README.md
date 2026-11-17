@@ -1,124 +1,111 @@
-# Wirecut (`wirecut-`) — Industrial Wire-Saw Operations & Costing Analytics Platform
+# WireCut OS — Marble Multi-Wire Saw ERP & Analytics System
 
-An enterprise-grade Next.js 16 and Supabase operations intelligence platform (`maadi`) designed for marble/stone wire-cut factories to ingest production logs, validate data quality, monitor active saws, and analyze costing, downtime, energy usage, and inventory.
+Production **Manufacturing Execution System (MES)**, **PLC Telemetry Historian**, and **Unit-Economics ERP** built for **Marbelila / Maadi Marble** multi-wire diamond saw operations (`MWS-01`).
 
----
-
-## 1. Executive Summary & Purpose
-`wirecut-` solves a common industrial bottleneck: production data trapped in fragmented Excel/CSV shift logs. Plant engineers and executives can upload raw logs into an audited ingestion pipeline, automatically flag anomalies, inspect live KPIs across active wire saws, and export verified operational reports—backed by SQL analytical views and full audit logging.
+Built with **Next.js 16 (App Router, React 19, TypeScript strict)** and **Supabase (PostgreSQL 15+, Row Level Security, Auth, Storage)**.
 
 ---
 
-## 2. System Architecture & Layers
+## Documentation Index
+
+| Document | Description |
+| :--- | :--- |
+| [**System Architecture & Technical Specification**](./docs/SYSTEM_ARCHITECTURE.md) | Deep-dive into business utility, 3-format CSV/PLC ingestion pipeline, 28-table schema, 12 SQL KPI views, 19 UI modules, API endpoints, and RBAC matrix. |
+| [**Senior Software Engineer System Audit**](./docs/SENIOR_ENGINEER_AUDIT.md) | Principal-level (15+ yrs) engineering audit covering architectural strengths, security & data-integrity findings, scalability review, and prioritized remediation roadmap. |
+| [**Production Operations & Security Runbook**](./PRODUCTION.md) | Deployment checklist, environment variables, database migrations, RLS matrix, Storage policies, security headers, and backup/recovery procedures. |
+
+---
+
+## Why WireCut OS Is Useful (Operational & Financial Value)
+
+Multi-wire diamond saw factories process high-value raw marble blocks where thin margins depend on wire wear, machine uptime, and cutting recipe accuracy. WireCut OS turns raw PLC exports and operator logbooks into actionable operational intelligence:
+
+- **Real-Time & Historical PLC Telemetry:** Parses native 3-block `log.CSV` files (28 sensor channels sampled every 5s, down-sampled to 60s buckets) with interactive zoom charts (`/dashboard/operations/[id]`).
+- **Diamond Wire & Roller Groove Lifecycle:** Tracks wire consumption ($m / m^2$) across `First use` and `Second use` spools and monitors wear across roller groove sets `1..6` (`wire_kpis`, `roller_groove_kpis`).
+- **Plan-vs-Actual Variance:** Joins PLC planned cutting time, max slices, and planned wire cost (`machine_jobs`) against actual execution (`plan_vs_actual`) to surface loop mismatches and feed anomalies.
+- **Automated Downtime & Utilization:** Computes inter-operation idle gaps via SQL window functions (`downtime_gaps`) and links root-cause tags (`downtime_reasons`).
+- **True Unit Economics ($\$/m^2$ & $\$/\text{slab}$):** Combines `cost_inputs` (wire, electricity kWh, labor, overhead) with authoritative slab area ($L \times W \times H \times 52$) in `operation_cost_kpis`, feeding customer `orders` and `order_allocations`.
+- **Zero-Trust Auditability:** Archives every raw CSV in private Supabase Storage (`raw-logs`), scores data hygiene (`data_quality_score`), and logs every database mutation in `audit_log`.
+
+---
+
+## Architecture Overview
 
 ```mermaid
-flowchart TB
-    subgraph L1["1. Presentation & Visualization Layer"]
-        Dash["/dashboard/* (Costing, Downtime, Energy, Inventory)"]
-        Comps["ActiveSawCards • AnalyticsCharts • DowntimeChart • ProductionKPIGrid • OperationsTable"]
-    end
-
-    subgraph L2["2. Ingestion, Validation & API Layer"]
-        Ingest["/api/ingest (upload, preview, reimport, download, delete)"]
-        OpsAPI["/api/operations/save & /api/export & /api/health"]
-        Parsers["papaparse (CSV) + xlsx (Excel) + zod Schema Validation"]
-    end
-
-    subgraph L3["3. Domain & Server Actions Layer"]
-        CostAct["dashboard/costing/actions.ts"]
-        Quality["Data Quality & Audit Trail Engine"]
-    end
-
-    subgraph L4["4. Persistence & Verification Layer"]
-        Supa["Supabase Postgres + SQL Analytical Views"]
-        Tests["Vitest (unit) • tsx (SQL views) • Playwright (E2E)"]
-    end
-
-    L1 --> L2 --> L3 --> L4
+flowchart LR
+    PLC["PLC log.CSV / Operator Logs"] --> Ingest["/api/ingest (TypeScript ETL)"]
+    Ingest --> Storage["Supabase Storage (raw-logs)"]
+    Ingest --> RPC["import_log_payload(jsonb)"]
+    RPC --> DB["28 Postgres Tables + audit_log_trigger()"]
+    DB --> Views["12 SQL KPI Views (security_invoker=true)"]
+    Views --> UI["Next.js 16 App Router (19 Dashboard Modules)"]
 ```
 
-| Layer | Responsibility | Key Components |
-| :--- | :--- | :--- |
-| **Presentation & BI Layer** | Interactive Recharts visualizations, KPI grids, saw status cards, and editable operations tables | `app/dashboard/components/{ActiveSawCards,AnalyticsCharts,DowntimeChart,OperationsTable,ProductionKPIGrid}.tsx` |
-| **Ingestion & Export API Layer** | Multi-format log ingestion (`CSV`/`XLSX`), dry-run preview, re-import, download, deletion, and export | `app/api/ingest/{route,preview,reimport,download,delete}/route.ts`, `app/api/export/route.ts`, `app/api/operations/save/route.ts` |
-| **Validation & Security Layer** | Strict runtime schema validation via `zod`, route protection via `middleware.ts`, and server-only service keys | `middleware.ts`, `lib/`, `app/login/page.tsx` |
-| **Data & SQL Views Layer** | Supabase Postgres tables, SQL analytical views, and seed scripts | `supabase/`, `scripts/seed-real-logs.ts`, `scripts/test-sql-views.ts` |
-| **Quality Assurance Layer** | Three-tier automated testing (unit, SQL view integrity, browser E2E) | `tests/`, `scripts/test-sql-views.ts`, `e2e/`, `playwright.config.ts` |
+### Core Engineering Principles
+1. **Zero Fake / Mock Data:** Every KPI card, chart, and table reads live Postgres rows and SQL views. Unknown or inapplicable values always render `"—"` via `fmt()`, never `0` or `NaN`.
+2. **All KPI Formulas Live in SQL Views:** Domain math lives exclusively in PostgreSQL views (`supabase/migrations/001_schema.sql` through `007_update_slab_factor_52.sql`), eliminating frontend/backend formula drift.
+3. **Immutable Raw Files & Atomic Ingestion:** Uploaded CSVs are archived in `raw-logs` (`upload_batches.storage_path`) and ingested atomically via `public.import_log_payload(jsonb)`.
+4. **Role-Based Row Level Security (RLS):** 5 roles (`admin`, `supervisor`, `operator`, `accountant`, `viewer`) enforced at both route/action boundaries (`requireRole()`) and Postgres RLS.
 
 ---
 
-## 3. Core Functionality & Modules
-- **Log Ingestion Pipeline (`/api/ingest/*`, `/dashboard/import-history`)**:
-  - Parse CSV (`papaparse`) and Excel (`xlsx`) shift logs.
-  - Preview records before commit (`/api/ingest/preview`), re-import batches (`/api/ingest/reimport`), download original files (`/api/ingest/download`), or roll back imports (`/api/ingest/delete`).
-- **Production & Costing Dashboards (`/dashboard/*`)**:
-  - **Costing (`/dashboard/costing`)**: Per-slab/per-cut unit economics, wire wear, and material yield analysis.
-  - **Downtime (`/dashboard/downtime`)**: Breakdown of planned vs. unplanned machine stoppages via `DowntimeChart`.
-  - **Energy (`/dashboard/energy`)**: Power consumption efficiency per machine and shift.
-  - **Inventory (`/dashboard/inventory`)**: Raw block and finished slab stock tracking.
-  - **Data Quality (`/dashboard/data-quality`)**: Surfaces missing fields, outliers, and validation warnings.
-  - **Audit Log (`/dashboard/audit-log`)**: Immutable trail of manual saves (`/api/operations/save`) and batch imports.
-- **Health & Monitoring (`/api/health`)**: Endpoint for uptime and database connectivity checks.
+## Dashboard Modules (19 Pages)
+
+- **Production:** `/dashboard` (Executive KPIs), `/dashboard/operations` & `/dashboard/operations/[id]` (Cut Tracking & Telemetry Zoom), `/dashboard/live-jobs`, `/dashboard/wires`, `/dashboard/stones`, `/dashboard/operators`
+- **Analytics:** `/dashboard/machine-health`, `/dashboard/energy`, `/dashboard/downtime`
+- **Data & ETL:** `/dashboard/upload` (Multi-file + CSV Paste + Auto-fill Preview), `/dashboard/import-history` (Download & Re-import), `/dashboard/data-quality`
+- **ERP:** `/dashboard/inventory`, `/dashboard/maintenance`, `/dashboard/costing`, `/dashboard/orders`
+- **Admin:** `/dashboard/users`, `/dashboard/audit-log`, `/dashboard/settings`
 
 ---
 
-## 4. Project Structure
-```text
-├── app/
-│   ├── api/
-│   │   ├── export/         # Export analytical datasets
-│   │   ├── health/         # Service health check
-│   │   ├── ingest/         # Upload, preview, reimport, download, delete
-│   │   └── operations/save/# Persist operational adjustments
-│   ├── dashboard/          # costing, downtime, energy, inventory, data-quality, import-history, audit-log
-│   └── login/              # Authenticated operator/manager login
-├── lib/                    # Supabase clients, parsers, validation schemas
-├── scripts/                # test-sql-views.ts, seed-real-logs.ts
-├── samples/                # Sample CSV/XLSX production logs
-├── supabase/               # Postgres migrations & SQL views
-├── tests/                  # Vitest unit/integration tests
-├── e2e/                    # Playwright E2E specs
-└── docs/                   # Technical & operational docs (see PRODUCTION.md)
-```
-
----
-
-## 5. Getting Started
+## Quick Start (Local Development)
 
 ### Prerequisites
-- Node.js 20+ and npm
-- Supabase project
+- Node.js 22 LTS recommended (Node.js 20+ supported)
+- Supabase project (`PostgreSQL 15+`, Auth, Storage)
 
-### Setup & Environment Variables
+### Environment Setup
+Copy `.env.example` to `.env.local` (never commit `.env.local`):
+
 ```bash
-git clone https://github.com/islamsamyy/wirecut-.git
-cd wirecut-
-npm install
 cp .env.example .env.local
 ```
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_your_key_here
-SUPABASE_SERVICE_ROLE_KEY=sb_secret_your_key_here
+Required variables in `.env.local`:
+```ini
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
+SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 ```
 
-### Scripts
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Start Next.js development server |
-| `npm run build` | Production build (`next build --webpack`) |
-| `npm run typecheck` | TypeScript strict check (`tsc --noEmit`) |
-| `npm run lint` | Run ESLint |
-| `npm test` | Run Vitest suite |
-| `npm run test:sql` | Verify SQL views (`tsx scripts/test-sql-views.ts`) |
-| `npm run test:e2e` | Run Playwright E2E tests |
-| `npm run seed:logs` | Seed realistic production log data |
+### Install & Run
+```bash
+npm install
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000). If no users exist yet in `public.profiles`, `/login` displays the **First Admin Bootstrap** form.
 
 ---
 
-## 6. Business Value & Growth Opportunities
-- **Immediate Cost Reduction**: Pinpointing high-downtime saws and energy spikes typically saves stone processing plants 10–20% in wasted electricity, diamond wire wear, and idle labor.
-- **Commercialization as Vertical SaaS**: Package `wirecut-` as a multi-tenant Manufacturing Execution & Costing SaaS for quarries and marble factories across MENA and Europe (subscription per active saw/plant).
-- **IoT / PLC Telemetry Upgrade**: Replace manual CSV/XLSX uploads with automated MQTT/OPC-UA edge connectors streaming live amperage, cutting speed, and spindle status directly into `/api/ingest`.
-- **Predictive Maintenance Alerts**: Use historical downtime and energy anomalies to trigger automated maintenance tickets before wire breakage or motor failure occurs.
+## Verification & Test Suite
+
+```bash
+# 1. Strict TypeScript check
+npm run typecheck
+
+# 2. ESLint check
+npm run lint
+
+# 3. Unit tests (clean.ts, ingest.ts, machine-log.ts, kpi.ts, env.ts — 26 tests)
+npm test
+
+# 4. Live Supabase SQL KPI View assertions
+npm run test:sql
+
+# 5. Playwright E2E smoke tests
+npm run test:e2e
+
+# 6. Production build
+npm run build
+```
