@@ -1,82 +1,81 @@
-# WireCut OS — Marble Multi-Wire Saw ERP & Analytics System
+# Wirecut — Industrial Operations & Costing Analytics Platform
 
-Production ERP, PLC telemetry ingestion, and unit economics platform built with **Next.js 16 (App Router, TypeScript strict)** and **Supabase (Postgres 15+, RLS, Auth, Storage)**.
+An enterprise-grade Next.js and Supabase operations intelligence platform for tracking wire-cut / stone-processing production logs, machine downtime, energy consumption, inventory, costing, and data quality.
 
-Designed for **Marbelila** multi-wire diamond saw operations (`MWS-01`).
+## Executive Summary & Purpose
+`wirecut-` (package `maadi`) transforms raw CSV/Excel production logs into actionable operational KPIs. It provides plant managers and engineers with an ingestion pipeline, automated data-quality validation, SQL-backed analytical views, and interactive dashboards for costing, downtime, energy, and inventory.
 
----
+## Core Functionality & Features
+- **Data Ingestion Pipeline (`/api/ingest`)**:
+  - Upload, preview (`/api/ingest/preview`), re-import (`/api/ingest/reimport`), download (`/api/ingest/download`), and delete (`/api/ingest/delete`) CSV/XLSX production logs using `papaparse` and `xlsx`, validated with `zod`.
+- **Operations Dashboards (`/dashboard`)**:
+  - **Costing (`/dashboard/costing`)**: Unit cost, material yield, and operational expense tracking.
+  - **Downtime (`/dashboard/downtime`)**: Machine stoppage analysis and root-cause breakdowns.
+  - **Energy (`/dashboard/energy`)**: Power consumption metrics per shift/machine.
+  - **Inventory (`/dashboard/inventory`)**: Stock levels and material movement.
+  - **Data Quality (`/dashboard/data-quality`)**: Validation anomalies and ingestion health.
+  - **Import History & Audit Log (`/dashboard/import-history`, `/dashboard/audit-log`)**: Full traceability of data imports and operational edits.
+- **Data Export (`/api/export`) & Health (`/api/health`)**: Exportable reports and service health checks.
 
-## 1. Architecture & Core Principles
+## Architecture & Tech Stack
+- **Framework**: Next.js 16 (`16.4.6`) App Router & React 19 (`19.3.0`)
+- **Language**: TypeScript 5
+- **Database & Auth**: Supabase (`@supabase/supabase-js`, `@supabase/ssr`)
+- **Data & Visualization**: `recharts`, `papaparse`, `xlsx`, `zod`, `lucide-react`
+- **Styling**: Tailwind CSS 4
+- **Testing**: Vitest (unit/integration), `tsx` (SQL view tests), Playwright (E2E)
 
-1. **Zero Fake / Mock Data**: Every KPI card, chart, table, and status badge reads live rows from Supabase Postgres tables and SQL views (`operation_kpis`, `wire_kpis`, `stone_kpis`, `operator_kpis`, `daily_kpis`, `downtime_gaps`, `machine_health_kpis`, `plan_vs_actual`, `data_quality_score`, `operation_steps_calc`, `operation_cost_kpis`, `roller_groove_kpis`). Unknown or inapplicable numbers always display `"—"`, never `0` or `NaN`.
-2. **All KPI Formulas Live in SQL Views**: Components and pages never re-implement domain formulas. All step calculations, slab area formulas, downtime gaps, wire consumption rates, and cost allocations are computed in Postgres views (`supabase/migrations/001_schema.sql` through `005_service_role_rpc_fix.sql`).
-3. **Immutable Raw Files & Atomic Ingestion**: Every uploaded CSV is archived in the private Supabase Storage bucket `raw-logs` (`upload_batches.storage_path`) and ingested atomically via the Postgres RPC `public.import_log_payload(jsonb)`. Stored batches can be re-parsed and re-imported at any time from `/dashboard/import-history`.
-4. **Role-Based Row Level Security (RLS) & Audit Trail**:
-   - Roles (`profiles.role`): `admin`, `supervisor`, `operator`, `accountant`, `viewer`.
-   - Every table enforces strict RLS policies per role, and all writes are recorded by `public.audit_log_trigger()` into `public.audit_log`.
+```mermaid
+flowchart LR
+    CSV[CSV / XLSX Logs] --> Ingest[/api/ingest]
+    Ingest --> Zod[Zod Validation]
+    Zod --> Supabase[(Supabase Postgres & SQL Views)]
+    Supabase --> Dashboard[Recharts Dashboards]
+    Supabase --> Export[/api/export]
+```
 
----
+## Project Structure
+```text
+├── app/
+│   ├── api/
+│   │   ├── export/       # Report export endpoints
+│   │   ├── health/       # Health check endpoint
+│   │   ├── ingest/       # File upload, preview, reimport, download, delete
+│   │   └── operations/   # Operational save endpoints
+│   ├── dashboard/        # Costing, downtime, energy, inventory, audit-log, data-quality
+│   └── login/            # Authentication
+├── lib/                  # Supabase clients, parsers, validators
+├── scripts/              # SQL view tests & log seeding (seed-real-logs.ts)
+├── supabase/             # Database schema & SQL views
+├── tests/                # Vitest unit/integration tests
+├── e2e/                  # Playwright end-to-end tests
+└── middleware.ts         # Auth & route protection
+```
 
-## 2. Quick Start (Local Development)
+## Getting Started
 
 ### Prerequisites
-- Node.js 20+ (Node.js 22 recommended)
-- Supabase project (connected to `grmxwrrdlsgwbonskiyf`)
+- Node.js 20+
+- npm
+- Supabase project
 
-### Environment Setup
-Copy `.env.example` to `.env.local` and fill in your credentials (never commit `.env.local`):
-
+### Installation
 ```bash
+git clone https://github.com/islamsamyy/wirecut-.git
+cd wirecut-
+npm install
 cp .env.example .env.local
 ```
 
-Required variables in `.env.local`:
-```ini
-NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
-SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
-```
-
-### Install & Run
-```bash
-npm install
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000). If no users exist yet in `public.profiles`, `/login` displays the **First Admin Bootstrap** form so you can create your initial administrator account immediately.
-
----
-
-## 3. Supported CSV Formats (`/api/ingest` & `/dashboard/upload`)
-
-WireCut OS auto-detects and ingests all three factory log formats:
-1. **Native Machine Log (`log.CSV`)**:
-   - 3-block CSV exported directly by the PLC (`Block A` header key-values, `Block B` 12-slot cutting recipe, `Block C` 5-second 28-channel telemetry).
-   - Requires a `cuttingDate` (`YYYY-MM-DD`, since the PLC file only stores time-of-day) and optional `operationId` (defaults to `max(id) + 1`).
-   - Down-samples 5-second telemetry into 60-second mean buckets (`telemetry` table) and populates `machine_jobs` and `operation_steps`. Does **not** create `operation_stones` rows (stone identity is not in the PLC log).
-2. **Flat Operations Log (`sample-operations-log.csv`)**:
-   - Operator logbook rows (`Operation ID`, start/end dates & times, wire serial, groove set, A1/A2 spool lengths, power meter reading, total loops, stone name, block number, dimensions, slab count).
-3. **Flat Steps Log (`sample-steps-log.csv`)**:
-   - Multi-step feed & wire speed recipes (`Operation ID`, `Steps`, `FeedPos`, `FeedVelocity`, `LineVelociy`, `ForLength`, `BackLength`, `A1/A2 Tension`, `CostTime`, `CostLine`, `AverageLineConsumption`).
-
----
-
-## 4. Verification & Test Suite
-
-```bash
-# 1. Strict TypeScript check
-npm run typecheck
-
-# 2. ESLint check
-npm run lint
-
-# 3. Unit tests (clean.ts, ingest.ts, machine-log.ts against /samples)
-npm test
-
-# 4. Live Supabase SQL KPI View assertions (110 completed ops + #111 running, 172 stone rows, 469+10 steps)
-npm run test:sql
-
-# 5. Production build
-npm run build
-```
-
-See [PRODUCTION.md](./PRODUCTION.md) for deployment, database migrations, RLS matrix, backup procedures, and operational runbooks.
+### Available Scripts
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start development server |
+| `npm run build` | Production build (`next build --webpack`) |
+| `npm run start` | Start production server |
+| `npm run typecheck` | Run TypeScript type checking (`tsc --noEmit`) |
+| `npm run lint` | Run ESLint |
+| `npm test` | Run Vitest suite |
+| `npm run test:sql` | Run SQL view verification (`tsx scripts/test-sql-views.ts`) |
+| `npm run test:e2e` | Run Playwright E2E tests |
+| `npm run seed:logs` | Seed sample production logs |
