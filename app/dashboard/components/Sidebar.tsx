@@ -143,9 +143,9 @@ export default function Sidebar({
           <Link
             href="/dashboard"
             onClick={onCloseMobile}
-            className="flex items-center gap-2.5 min-w-0"
+            className="flex items-center gap-3.5 min-w-0"
           >
-            <MaadiLogo size="sm" />
+            <MaadiLogo size="sm" className="shrink-0" />
             <div className="flex flex-col min-w-0">
               <span className="font-headline-sm text-[15px] font-semibold text-primary tracking-tight truncate leading-none">
                 WireCut OS
