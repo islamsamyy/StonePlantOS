@@ -4,6 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import type { OperationKpiRow } from "@/lib/kpi";
 import { fmt, fmtDate } from "@/lib/kpi";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 export default function OperationsTable({
   operations,
@@ -50,22 +53,23 @@ export default function OperationsTable({
   );
 
   return (
-    <section className="bg-surface-container rounded-lg p-space-md space-y-space-md border border-outline-variant/60">
+    <Card className="p-5 space-y-space-md">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-sm">
         <div className="flex flex-wrap items-center gap-space-sm flex-1 min-w-0">
           <div className="relative w-full sm:w-80">
-            <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px]">
+            <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[17px]" aria-hidden="true">
               filter_alt
             </span>
-            <input
+            <Input
               type="text"
+              aria-label="Filter operations"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
               placeholder="Filter Op #, Wire Serial, Stone, Block..."
-              className="w-full h-8 pl-8 pr-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:outline-none focus:border-secondary transition-colors"
+              className="pl-9"
             />
           </div>
 
@@ -76,7 +80,7 @@ export default function OperationsTable({
               setStoneFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-8 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md"
+            className="h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <option value="ALL">Stone: All Types ({stones.length})</option>
             {stones.map((s) => (
@@ -93,7 +97,7 @@ export default function OperationsTable({
               setStatusFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-8 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md"
+            className="h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
             <option value="ALL">Status: All ({operations.length})</option>
             <option value="RUNNING">Running</option>
@@ -102,26 +106,24 @@ export default function OperationsTable({
         </div>
 
         <div className="flex items-center gap-space-xs shrink-0">
-          <a
-            href="/api/export?dataset=operations"
-            className="h-8 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-secondary font-label-sm text-label-sm flex items-center gap-1 transition-colors"
-          >
-            <span className="material-symbols-outlined text-[15px]">download</span>
-            <span>EXPORT CSV</span>
-          </a>
-          <Link
-            href="/dashboard/operations"
-            className="h-8 px-3 rounded bg-secondary-container text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1 hover:bg-secondary transition-colors"
-          >
-            <span>FULL OPERATIONS VIEW</span>
-          </Link>
+          <Button variant="outline" size="sm" asChild>
+            <a href="/api/export?dataset=operations">
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+              <span>EXPORT CSV</span>
+            </a>
+          </Button>
+          <Button variant="default" size="sm" asChild>
+            <Link href="/dashboard/operations">
+              <span>FULL OPERATIONS VIEW</span>
+            </Link>
+          </Button>
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded border border-outline-variant">
+      <div className="overflow-x-auto rounded-lg border border-outline-variant">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-surface-container-low border-b border-outline-variant h-8 font-label-sm text-label-sm uppercase text-outline tracking-wider">
+            <tr className="bg-surface-container-low border-b border-outline-variant h-10 font-label-sm text-label-sm uppercase text-outline tracking-wider">
               <th className="px-3 py-1">OP ID</th>
               <th className="px-3 py-1">STATUS</th>
               <th className="px-3 py-1">STARTED / ENDED</th>
@@ -135,7 +137,7 @@ export default function OperationsTable({
               <th className="px-3 py-1 text-center">INSPECT</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-surface-container-high/60 font-mono text-[12px] text-on-surface">
+          <tbody className="divide-y divide-surface-container-high/60 font-mono text-[13px] text-on-surface">
             {pageRows.length === 0 ? (
               <tr>
                 <td colSpan={11} className="px-4 py-8 text-center text-outline font-sans">
@@ -213,33 +215,35 @@ export default function OperationsTable({
         </table>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-1 font-mono text-xs text-outline">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-1 font-mono text-[13px] text-outline">
         <div>
           SHOWING {(safePage - 1) * pageSize + (pageRows.length > 0 ? 1 : 0)} -{" "}
           {(safePage - 1) * pageSize + pageRows.length} OF {filteredRows.length} OPERATIONS
         </div>
-        <div className="flex items-center gap-1.5">
-          <button
+        <div className="flex items-center gap-2">
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             disabled={safePage <= 1}
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            className="px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface disabled:opacity-40"
           >
             Prev
-          </button>
-          <span className="px-2 text-on-surface">
+          </Button>
+          <span className="px-2 text-on-surface font-medium">
             Page {safePage} / {totalPages}
           </span>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             disabled={safePage >= totalPages}
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-            className="px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface disabled:opacity-40"
           >
             Next
-          </button>
+          </Button>
         </div>
       </div>
-    </section>
+    </Card>
   );
 }

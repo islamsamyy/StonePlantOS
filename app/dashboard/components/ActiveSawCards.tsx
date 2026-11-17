@@ -4,6 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import type { OperationKpiRow, PlanVsActualRow } from "@/lib/kpi";
 import { fmt, fmtDate } from "@/lib/kpi";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function ActiveSawCards({
   operations,
@@ -33,63 +36,50 @@ export default function ActiveSawCards({
   const completedCount = sorted.filter((o) => o.status === "completed").length;
 
   return (
-    <section className="space-y-space-sm">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-xs">
-        <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-[18px] text-secondary">
+    <section aria-label="Latest and Active Saw Runs" className="space-y-space-md">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
+        <div className="flex items-center gap-2.5">
+          <span className="material-symbols-outlined text-[20px] text-secondary" aria-hidden="true">
             precision_manufacturing
           </span>
-          <h2 className="font-headline-sm text-headline-sm text-on-surface tracking-tight uppercase">
-            Latest &amp; Active Saw Runs (`operation_kpis`)
+          <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight uppercase">
+            Latest &amp; Active Saw Runs
           </h2>
-          <span className="font-label-sm text-label-sm bg-surface-container-high px-2 py-0.5 rounded text-outline font-data-metric">
+          <Badge variant="outline" className="font-data-metric">
             {filtered.length} RUNS DISPLAYED
-          </span>
+          </Badge>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-surface-container-low p-1 rounded border border-outline-variant/60 font-label-sm text-label-sm">
-          <button
-            type="button"
-            onClick={() => setFilter("ALL")}
-            className={`px-2 py-0.5 rounded transition-colors ${
-              filter === "ALL"
-                ? "bg-secondary text-on-secondary font-semibold"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-          >
-            All ({sorted.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("RUNNING")}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded transition-colors ${
-              filter === "RUNNING"
-                ? "bg-amber-400 text-black font-semibold"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-            Running ({runningCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("COMPLETED")}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded transition-colors ${
-              filter === "COMPLETED"
-                ? "bg-tertiary text-black font-semibold"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
-            Completed ({completedCount})
-          </button>
-        </div>
+        <Tabs
+          value={filter}
+          onValueChange={(v) => setFilter(v as "ALL" | "RUNNING" | "COMPLETED")}
+        >
+          <TabsList aria-label="Filter saw runs by status">
+            <TabsTrigger value="ALL">
+              All ({sorted.length})
+            </TabsTrigger>
+            <TabsTrigger
+              value="RUNNING"
+              className="data-[state=active]:bg-amber-400 data-[state=active]:text-black"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 data-[state=active]:bg-black" aria-hidden="true" />
+              Running ({runningCount})
+            </TabsTrigger>
+            <TabsTrigger
+              value="COMPLETED"
+              className="data-[state=active]:bg-tertiary data-[state=active]:text-black"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-tertiary" aria-hidden="true" />
+              Completed ({completedCount})
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-surface-container rounded-lg p-6 text-center text-outline border border-outline-variant/60">
+        <Card className="p-8 text-center text-on-surface-variant font-body-md">
           No operations match the selected status filter.
-        </div>
+        </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-md">
           {filtered.map((op) => {

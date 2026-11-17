@@ -3,6 +3,15 @@
 import { useState } from "react";
 import type { DashboardSummary, DataQualityScoreRow } from "@/lib/kpi";
 import { fmt, fmtInt } from "@/lib/kpi";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface KPICardProps {
   label: string;
@@ -246,46 +255,56 @@ export default function ProductionKPIGrid({
   ];
 
   return (
-    <div className="space-y-space-md">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-[18px] text-secondary">
-            speed
-          </span>
-          <h2 className="font-headline-sm text-headline-sm text-on-surface tracking-tight uppercase">
-            Authoritative Production KPIs (Live SQL Views)
-          </h2>
-          <span className="font-label-sm text-label-sm bg-surface-container-high px-2 py-0.5 rounded text-outline">
-            {showAllKPIs ? "12 METRICS ACTIVE" : "4 PRIMARY METRICS"}
-          </span>
+    <TooltipProvider delayDuration={250}>
+      <div className="space-y-space-md">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="material-symbols-outlined text-[20px] text-secondary" aria-hidden="true">
+              speed
+            </span>
+            <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight uppercase">
+              Authoritative Production KPIs (Live SQL Views)
+            </h2>
+            <Badge variant="outline">
+              {showAllKPIs ? "12 METRICS ACTIVE" : "4 PRIMARY METRICS"}
+            </Badge>
+          </div>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowAllKPIs((prev) => !prev)}
+            aria-expanded={showAllKPIs}
+          >
+            <span className="material-symbols-outlined text-[15px] text-secondary" aria-hidden="true">
+              {showAllKPIs ? "compress" : "expand"}
+            </span>
+            <span>{showAllKPIs ? "SHOW 4 PRIMARY" : "EXPAND ALL 12 KPIS"}</span>
+          </Button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAllKPIs((prev) => !prev)}
-          className="px-2.5 py-1 rounded bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-sm text-label-sm flex items-center gap-1.5 transition-colors"
+        <section
+          aria-label="Primary Production KPIs"
+          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md"
         >
-          <span className="material-symbols-outlined text-[14px] text-secondary">
-            {showAllKPIs ? "compress" : "expand"}
-          </span>
-          <span>{showAllKPIs ? "SHOW 4 PRIMARY" : "EXPAND ALL 12 KPIS"}</span>
-        </button>
-      </div>
-
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
-        {primaryKpis.map((kpi, idx) => (
-          <KPICard key={kpi.label + idx} card={kpi} isPrimary />
-        ))}
-      </section>
-
-      {showAllKPIs && (
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md pt-1">
-          {secondaryKpis.map((kpi, idx) => (
-            <KPICard key={kpi.label + idx} card={kpi} isPrimary={false} />
+          {primaryKpis.map((kpi, idx) => (
+            <KPICard key={kpi.label + idx} card={kpi} isPrimary />
           ))}
         </section>
-      )}
-    </div>
+
+        {showAllKPIs && (
+          <section
+            aria-label="Secondary Production KPIs"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md pt-1"
+          >
+            {secondaryKpis.map((kpi, idx) => (
+              <KPICard key={kpi.label + idx} card={kpi} isPrimary={false} />
+            ))}
+          </section>
+        )}
+      </div>
+    </TooltipProvider>
   );
 }
 
@@ -296,30 +315,35 @@ function KPICard({
   card: KPICardProps;
   isPrimary: boolean;
 }) {
-  const badgeClasses =
+  const badgeVariant =
     card.badgeVariant === "success"
-      ? "bg-tertiary/10 text-tertiary border border-tertiary/20"
+      ? "success"
       : card.badgeVariant === "secondary"
-      ? "bg-secondary/10 text-secondary border border-secondary/20"
+      ? "secondary"
       : card.badgeVariant === "warning"
-      ? "bg-amber-400/10 text-amber-300 border border-amber-400/20"
-      : "bg-surface-container-highest text-on-surface-variant border border-outline-variant/60";
+      ? "warning"
+      : "outline";
 
   return (
-    <div
-      className={`bg-surface-container rounded-lg p-space-md flex flex-col justify-between relative overflow-hidden group hover:bg-surface-container-high transition-colors ${
+    <Card
+      className={`p-5 flex flex-col justify-between relative overflow-hidden group hover:bg-surface-container-high hover:border-secondary/50 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5 ${
         isPrimary
-          ? "border-t-2 border-t-secondary/40"
-          : "border border-outline-variant/40"
+          ? "border-t-2 border-t-secondary/60"
+          : "border-outline-variant/60"
       }`}
     >
-      <div className="flex items-start justify-between gap-space-sm mb-2">
+      <div className="flex items-start justify-between gap-space-sm mb-3">
         <div className="min-w-0">
-          <span className="font-label-sm text-label-sm uppercase text-outline tracking-wider block truncate">
-            {card.label}
-          </span>
-          <div className="font-data-display text-data-display text-on-surface mt-1 tracking-tight truncate">
-            <span className="font-mono text-secondary">{card.value}</span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="font-label-sm text-label-sm uppercase text-outline tracking-wider block truncate cursor-help">
+                {card.label}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{card.label}</TooltipContent>
+          </Tooltip>
+          <div className="font-data-display text-data-display text-on-surface mt-1.5 tracking-tight truncate">
+            <span className="font-mono font-semibold text-secondary">{card.value}</span>
             {card.unit && (
               <span className="font-headline-sm text-headline-sm text-outline font-normal ml-1.5">
                 {card.unit}
@@ -328,35 +352,40 @@ function KPICard({
           </div>
         </div>
 
-        <div
-          className={`px-2 py-0.5 rounded font-label-sm text-label-sm font-data-metric flex items-center gap-1 shrink-0 ${badgeClasses}`}
-        >
+        <Badge variant={badgeVariant} className="font-data-metric shrink-0">
           {card.badgeText}
-        </div>
+        </Badge>
       </div>
 
-      <div className="space-y-1.5 mt-2">
+      <div className="space-y-2 mt-2">
         <div className="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
           <span className="truncate">{card.subLabelLeft}</span>
-          <span className="font-data-metric text-on-surface shrink-0 ml-1">
+          <span className="font-data-metric text-on-surface font-medium shrink-0 ml-1">
             {card.subValueRight}
           </span>
         </div>
 
         {card.progressPercent !== undefined && (
-          <div className="w-full h-1.5 bg-surface-container-lowest rounded-full overflow-hidden flex">
+          <div
+            role="progressbar"
+            aria-valuenow={Math.round(Math.max(0, Math.min(100, card.progressPercent)))}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={card.label}
+            className="w-full h-2 bg-surface-container-lowest rounded-full overflow-hidden flex"
+          >
             <div
-              className={`h-full ${card.progressColor || "bg-secondary"} transition-all duration-300`}
+              className={`h-full ${card.progressColor || "bg-secondary"} transition-all duration-300 rounded-full`}
               style={{ width: `${Math.max(0, Math.min(100, card.progressPercent))}%` }}
             />
           </div>
         )}
       </div>
 
-      <div className="mt-2 pt-2 border-t border-outline-variant/40 flex items-center justify-between font-label-sm text-[10px] text-outline">
+      <div className="mt-3 pt-2.5 border-t border-outline-variant/50 flex items-center justify-between font-label-sm text-[11px] text-outline">
         <span className="truncate">{card.footerLeft}</span>
         <span className="shrink-0 ml-1">{card.footerRight}</span>
       </div>
-    </div>
+    </Card>
   );
 }

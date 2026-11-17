@@ -181,13 +181,13 @@ export default function Sidebar({
                       key={item.href}
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      className={`flex items-center gap-2 px-space-sm py-1.5 rounded transition-colors ${
+                      className={`flex items-center gap-2.5 px-space-sm py-2 rounded-lg transition-colors text-[13.5px] ${
                         active
-                          ? "bg-primary-container text-on-primary-container font-medium"
-                          : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface font-body-sm text-body-sm"
+                          ? "bg-primary-container text-on-primary-container font-semibold shadow-sm"
+                          : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
                       }`}
                     >
-                      <span className="material-symbols-outlined text-[16px] shrink-0">
+                      <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
                         {item.icon}
                       </span>
                       <span className="truncate">{item.label}</span>
