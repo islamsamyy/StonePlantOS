@@ -85,15 +85,16 @@ const operationFormSchema = z.object({
 export type OperationFormInput = z.infer<typeof operationFormSchema>;
 
 export async function saveOperationDataAction(rawInput: OperationFormInput) {
-  await requireRole(["admin", "supervisor", "operator"]);
+  try {
+    await requireRole(["admin", "supervisor", "operator"]);
 
-  const parsed = operationFormSchema.safeParse(rawInput);
-  if (!parsed.success) {
-    return {
-      ok: false as const,
-      error: parsed.error.issues[0]?.message ?? "Invalid operation data.",
-    };
-  }
+    const parsed = operationFormSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        ok: false as const,
+        error: parsed.error.issues[0]?.message ?? "Invalid operation data.",
+      };
+    }
 
   const data = parsed.data;
   const adminDb = createServiceRoleClient();
@@ -258,6 +259,12 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
     stones_inserted: stonesPayload.length,
     steps_upserted: stepsPayload.length,
   };
+  } catch (err) {
+    return {
+      ok: false as const,
+      error: err instanceof Error ? err.message : "Failed to save operation.",
+    };
+  }
 }
 
 export async function toggleOperationStatusAction(formData: FormData) {

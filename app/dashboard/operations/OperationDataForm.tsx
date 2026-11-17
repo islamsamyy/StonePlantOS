@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { saveOperationDataAction } from "./actions";
 
 export interface StoneFormRow {
   stone_name: string;
@@ -223,40 +222,52 @@ export default function OperationDataForm({
           machine_avg_line_m_min: st.machine_avg_line_m_min,
         }));
 
-      const res = await saveOperationDataAction({
-        operation_id: toNumOrNull(operationId),
-        machine_code: machineCode.trim() || "MWS-01",
-        started_at: startedAt,
-        ended_at: endedAt || null,
-        status,
-        wire_serial: wireSerial.trim() || null,
-        operator_start: operatorStart.trim() || null,
-        operator_end: operatorEnd.trim() || null,
-        groove_set: toNumOrNull(grooveSet),
-        groove_use_no: toNumOrNull(grooveUseNo),
-        wire_state: wireState || null,
-        cutting_direction: cuttingDirection || null,
-        a1_length_m: toNumOrNull(a1LengthM),
-        a2_length_m: toNumOrNull(a2LengthM),
-        wire_on_spools_m: toNumOrNull(wireOnSpoolsM),
-        power_before: toNumOrNull(powerBefore),
-        total_loops: toNumOrNull(totalLoops),
-        stones: validStones,
-        steps: validSteps,
-        machine_job: initialData?.machine_job ?? null,
-        telemetry: initialData?.telemetry ?? undefined,
-        checks: initialData?.checks ?? undefined,
-        raw_csv_text: initialData?.raw_csv_text ?? null,
-        raw_filename: initialData?.raw_filename ?? null,
+      const apiRes = await fetch("/api/operations/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          operation_id: toNumOrNull(operationId),
+          machine_code: machineCode.trim() || "MWS-01",
+          started_at: startedAt,
+          ended_at: endedAt || null,
+          status,
+          wire_serial: wireSerial.trim() || null,
+          operator_start: operatorStart.trim() || null,
+          operator_end: operatorEnd.trim() || null,
+          groove_set: toNumOrNull(grooveSet),
+          groove_use_no: toNumOrNull(grooveUseNo),
+          wire_state: wireState || null,
+          cutting_direction: cuttingDirection || null,
+          a1_length_m: toNumOrNull(a1LengthM),
+          a2_length_m: toNumOrNull(a2LengthM),
+          wire_on_spools_m: toNumOrNull(wireOnSpoolsM),
+          power_before: toNumOrNull(powerBefore),
+          total_loops: toNumOrNull(totalLoops),
+          stones: validStones,
+          steps: validSteps,
+          machine_job: initialData?.machine_job ?? null,
+          telemetry: initialData?.telemetry ?? undefined,
+          checks: initialData?.checks ?? undefined,
+          raw_csv_text: initialData?.raw_csv_text ?? null,
+          raw_filename: initialData?.raw_filename ?? null,
+        }),
       });
 
-      if (!res.ok) {
-        setErrorMsg(res.error);
+      const res = (await apiRes.json()) as {
+        ok?: boolean;
+        error?: string;
+        operation_id?: number;
+        stones_inserted?: number;
+        steps_upserted?: number;
+      };
+
+      if (!apiRes.ok || !res.ok || !res.operation_id) {
+        setErrorMsg(res.error ?? "Failed to save operation.");
       } else {
         setSavedResult({
           operation_id: res.operation_id,
-          stones_inserted: res.stones_inserted,
-          steps_upserted: res.steps_upserted,
+          stones_inserted: res.stones_inserted ?? 0,
+          steps_upserted: res.steps_upserted ?? 0,
         });
         router.refresh();
         if (onSaved) onSaved(res.operation_id);
