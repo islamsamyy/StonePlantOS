@@ -19,8 +19,7 @@
 5. [Database Schema, Migrations & SQL Views](#5-database-schema-migrations--sql-views)
 6. [Dashboard Modules & API Routes](#6-dashboard-modules--api-routes)
 7. [Access Control, Security & Operations](#7-access-control-security--operations)
-8. [System Audit & Known Issues](#8-system-audit--known-issues)
-9. [Local Setup & Verification](#9-local-setup--verification)
+8. [Local Setup & Verification](#8-local-setup--verification)
 
 ---
 
@@ -173,7 +172,7 @@ flowchart TB
 
 | Endpoint | Method | Roles Allowed | Purpose |
 | :--- | :--- | :--- | :--- |
-| `/api/health` | `GET` | *(See Audit #2)* | Checks DB connectivity on `settings` (`id = 1`) and returns latency in ms. |
+| `/api/health` | `GET` | Health check | Checks DB connectivity on `settings` (`id = 1`) and returns latency in ms. |
 | `/api/ingest` | `POST` | `admin`, `supervisor`, `operator` | Ingests CSV files or pasted CSV text (20 req/min/actor limit). |
 | `/api/ingest/preview` | `POST` | `admin`, `supervisor`, `operator` | Dry-run parse for previewing and auto-filling operation forms. |
 | `/api/ingest/reimport` | `POST` | `admin`, `supervisor`, `operator` | Re-runs `processSingleCsvText()` on an archived file from `raw-logs`. |
@@ -203,34 +202,7 @@ flowchart TB
 
 ---
 
-## 8. System Audit & Known Issues
-
-Reviewed against the live codebase (`npm run typecheck`, `npm run lint`, and `vitest` 26/26 tests all passing).
-
-### What Is Solid
-- **SQL-first design:** Putting all 12 KPI views in Postgres with `security_invoker = true` and `import_log_payload(jsonb)` keeps calculations consistent across the UI, exports, and scripts.
-- **Practical ETL:** Handling Arabic-Indic digits, European decimal commas, unit suffixes, Excel dates, and 5s-to-60s telemetry down-sampling without crashing batches on partial errors fits real factory data well.
-- **Strict null handling:** Rendering `"—"` instead of `0` or `NaN` prevents bad floor decisions when sensor data is missing.
-
-### Issues Found & Recommended Fixes
-
-#### High Priority
-1. **CI `working-directory` mismatch (`.github/workflows/ci.yml#L15`):** The workflow sets `working-directory: maadi` and `cache-dependency-path: maadi/package-lock.json`, but `maadi/` is already the repository root. GitHub Actions will fail on `npm ci` and cache lookup until `working-directory` is removed and the cache path is updated to `package-lock.json`.
-2. **`/api/health` blocked by auth middleware (`middleware.ts#L41-L46`):** `/api/health` is not listed in `isPublicPath`, so unauthenticated uptime probes get a `307` redirect to `/login` instead of `200 OK`. Add `pathname === "/api/health"` to `isPublicPath`.
-3. **Batch delete vs. raw-file immutability (`app/api/ingest/delete/route.ts#L25-L35`):** `DELETE /api/ingest/delete` permanently removes files from `raw-logs` and deletes `operations` by `batch_id`, which conflicts with the immutability policy in `PRODUCTION.md` and can cascade-delete shared `operation_id`s if a later batch updated the same operation. Switch to a soft-archive (`voided`) flag on `upload_batches` or guard shared operations before deleting.
-4. **Re-import date fallback (`app/api/ingest/reimport/route.ts#L66`):** Re-importing a native PLC `log.CSV` without `cuttingDate` falls back to today's date (`new Date().toISOString().slice(0, 10)`), shifting historical cuts and telemetry to today. Infer the fallback date from the existing operation's `started_at`.
-
-#### Medium & Low Priority
-5. **In-memory rate limiter (`app/api/ingest/route.ts#L18-L34`):** `rateLimitBuckets` is an unpruned in-memory `Map`, which won't share state across serverless instances. Move to Redis or a Supabase table if scaling horizontally.
-6. **Silent storage upload warning (`app/api/ingest/route.ts#L123-L132`):** If uploading to `raw-logs` fails, ingestion continues and writes a `storage_path` that will 404 on download/re-import. Fail fast or store `null` when upload fails.
-7. **In-memory dashboard filtering (`app/dashboard/page.tsx#L36-L88`):** Fetches full views before filtering by machine, date range, and search query in Node. Push filters and pagination into Supabase queries once operations grow past ~1,000 rows.
-8. **Blanket HTTP `400` on auth errors (`app/api/ingest/route.ts#L474-L479`):** `requireRole()` throws generic `Error`s caught as `400`. Use typed `AuthError` (`401`) and `ForbiddenError` (`403`) classes in `lib/auth.ts`.
-9. **Next.js 16 & Node warnings:** `next build` warns that `middleware.ts` is deprecated in favor of `proxy.ts`, and `@supabase/supabase-js` warns on Node 20. Standardize on Node 22 LTS and migrate to `proxy.ts`.
-10. **Header sanitization & E2E coverage:** Sanitize `batch.filename` in `Content-Disposition` (`app/api/ingest/download/route.ts#L43`), and expand `e2e/smoke.spec.ts` beyond `/login` redirects to cover CSV upload and RBAC routes.
-
----
-
-## 9. Local Setup & Verification
+## 8. Local Setup & Verification
 
 ### Environment
 - **Node.js 22 LTS** recommended (Node 20+ supported) and a **Supabase** project.
