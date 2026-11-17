@@ -19,7 +19,13 @@ const ALLOWED_DATASETS = new Set([
 
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(["admin", "supervisor", "operator", "accountant", "viewer"]);
+    const actor = await requireRole([
+      "admin",
+      "supervisor",
+      "operator",
+      "accountant",
+      "viewer",
+    ]);
     const dataset = request.nextUrl.searchParams.get("dataset") ?? "operations";
     if (!ALLOWED_DATASETS.has(dataset)) {
       return NextResponse.json(
@@ -28,15 +34,69 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    if (
+      (dataset === "costing" || dataset === "orders") &&
+      !["admin", "supervisor", "accountant"].includes(actor.role)
+    ) {
+      return NextResponse.json(
+        { error: "Permission denied for financial/order dataset export." },
+        { status: 403 }
+      );
+    }
+
+    if (
+      dataset === "audit_log" &&
+      !["admin", "supervisor"].includes(actor.role)
+    ) {
+      return NextResponse.json(
+        { error: "Permission denied for audit log export." },
+        { status: 403 }
+      );
+    }
+
     const supabase = await createUserServerClient();
     let rows: Record<string, unknown>[] = [];
 
     switch (dataset) {
       case "operations": {
-        const { data } = await supabase
+        const sp = request.nextUrl.searchParams;
+        let qOps = supabase
           .from("operation_kpis")
           .select("*")
           .order("operation_id", { ascending: false });
+
+        const status = sp.get("status");
+        if (status && status !== "all") qOps = qOps.eq("status", status);
+
+        const stone = sp.get("stone");
+        if (stone && stone !== "all") qOps = qOps.ilike("stone_names", `%${stone}%`);
+
+        const wire = sp.get("wire");
+        if (wire && wire !== "all") qOps = qOps.eq("wire_serial", wire);
+
+        const groove = sp.get("groove");
+        if (groove && groove !== "all" && Number.isFinite(Number(groove))) {
+          qOps = qOps.eq("groove_set", Number(groove));
+        }
+
+        const machine = sp.get("machine");
+        if (machine && machine !== "all") qOps = qOps.eq("machine_code", machine);
+
+        const q = sp.get("q")?.trim().replace(/[,()*%]/g, "");
+        if (q) {
+          const asNum = Number(q.replace(/^#/, ""));
+          if (Number.isFinite(asNum) && asNum > 0) {
+            qOps = qOps.or(
+              `operation_id.eq.${asNum},wire_serial.ilike.%${q}%,stone_names.ilike.%${q}%,block_nos.ilike.%${q}%`
+            );
+          } else {
+            qOps = qOps.or(
+              `wire_serial.ilike.%${q}%,stone_names.ilike.%${q}%,block_nos.ilike.%${q}%,operator_start.ilike.%${q}%`
+            );
+          }
+        }
+
+        const { data } = await qOps;
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }

@@ -62,6 +62,9 @@ async function main() {
     "004_advisor_hardening.sql",
     "005_service_role_rpc_fix.sql",
     "006_machine_log_kpi_visibility.sql",
+    "007_update_slab_factor_52.sql",
+    "008_architecture_hardening.sql",
+    "009_order_rpc_and_batch_lineage.sql",
   ];
   const files = filterArg ? allFiles.filter((f) => f.includes(filterArg)) : allFiles;
 

@@ -46,11 +46,22 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
     query = query.eq("action", params.action);
   }
   if (params.q && params.q.trim()) {
-    const q = params.q.trim();
-    query = query.or(
-      `row_id.ilike.%${q}%,table_name.ilike.%${q}%,actor_role.ilike.%${q}%`
-    );
+    const q = params.q.trim().replace(/[,()*%]/g, "");
+    if (q) {
+      query = query.or(
+        `row_id.ilike.%${q}%,table_name.ilike.%${q}%,actor_role.ilike.%${q}%`
+      );
+    }
   }
+
+  const buildPageHref = (targetPage: number) => {
+    const sp = new URLSearchParams();
+    if (params.table) sp.set("table", params.table);
+    if (params.action) sp.set("action", params.action);
+    if (params.q) sp.set("q", params.q);
+    sp.set("page", String(targetPage));
+    return `/dashboard/audit-log?${sp.toString()}`;
+  };
 
   const { data: rows, count } = await query.range(from, to);
   const logs = rows ?? [];
@@ -254,7 +265,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
           <div className="flex items-center gap-2">
             {page > 1 && (
               <Link
-                href={`/dashboard/audit-log?page=${page - 1}`}
+                href={buildPageHref(page - 1)}
                 className="px-3 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
               >
                 ← Prev
@@ -262,7 +273,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
             )}
             {page < totalPages && (
               <Link
-                href={`/dashboard/audit-log?page=${page + 1}`}
+                href={buildPageHref(page + 1)}
                 className="px-3 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
               >
                 Next →

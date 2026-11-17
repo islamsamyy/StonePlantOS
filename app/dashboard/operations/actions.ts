@@ -86,7 +86,7 @@ export type OperationFormInput = z.infer<typeof operationFormSchema>;
 
 export async function saveOperationDataAction(rawInput: OperationFormInput) {
   try {
-    await requireRole(["admin", "supervisor", "operator"]);
+    const actor = await requireRole(["admin", "supervisor", "operator"]);
 
     const parsed = operationFormSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -101,13 +101,20 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
 
   let targetOpId = data.operation_id ?? null;
   if (!targetOpId) {
-    const { data: maxOpRow } = await adminDb
-      .from("operations")
-      .select("id")
-      .order("id", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    targetOpId = (maxOpRow?.id ?? 0) + 1;
+    const { data: nextIdData, error: nextIdErr } = await adminDb.rpc(
+      "next_operation_id"
+    );
+    if (!nextIdErr && typeof nextIdData === "number" && nextIdData > 0) {
+      targetOpId = nextIdData;
+    } else {
+      const { data: maxOpRow } = await adminDb
+        .from("operations")
+        .select("id")
+        .order("id", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      targetOpId = (maxOpRow?.id ?? 0) + 1;
+    }
   }
 
   const normalizeTs = (ts: string | null | undefined) => {
@@ -187,6 +194,8 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
     kind: isMachineLogOrigin ? "machine_log" : "operations",
     filename,
     storage_path: storagePath,
+    actor_id: actor.id,
+    actor_role: actor.role,
     rows_read: 1 + stonesPayload.length + stepsPayload.length + telemetryRows.length,
     rows_accepted: 1 + stonesPayload.length + stepsPayload.length + telemetryRows.length,
     rows_rejected: 0,
@@ -278,7 +287,18 @@ export async function toggleOperationStatusAction(formData: FormData) {
     status: nextStatus,
   };
   if (nextStatus === "completed") {
-    updatePayload.ended_at = new Date().toISOString().slice(0, 19);
+    updatePayload.ended_at = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Africa/Cairo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    })
+      .format(new Date())
+      .replace(" ", "T");
   }
   await adminDb.from("operations").update(updatePayload).eq("id", opId);
   revalidatePath("/dashboard", "layout");

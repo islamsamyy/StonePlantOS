@@ -1,0 +1,135 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import type { UserProfile } from "@/lib/auth";
+import Sidebar from "./Sidebar";
+import Header from "./Header";
+
+const STORAGE_KEY = "wirecut:sidebar-open";
+
+export default function DashboardShell({
+  profile,
+  openAlerts,
+  machines,
+  machineCount,
+  totalOperations,
+  dqScorePct,
+  children,
+}: {
+  profile: UserProfile;
+  openAlerts: number;
+  machines: string[];
+  machineCount: number;
+  totalOperations: number;
+  dqScorePct: number | null;
+  children: ReactNode;
+}) {
+  const [desktopOpen, setDesktopOpen] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved === "false") {
+        // Defer state sync after mount to avoid hydration mismatch
+        queueMicrotask(() => setDesktopOpen(false));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        if (window.innerWidth < 1024) {
+          setMobileOpen((prev) => !prev);
+        } else {
+          setDesktopOpen((prev) => {
+            const next = !prev;
+            try {
+              window.localStorage.setItem(STORAGE_KEY, String(next));
+            } catch {
+              // Ignore
+            }
+            return next;
+          });
+        }
+      } else if (e.key === "Escape") {
+        setMobileOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const handleToggleSidebar = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileOpen((prev) => !prev);
+      return;
+    }
+    setDesktopOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, String(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
+
+  const handleCloseSidebar = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileOpen(false);
+      return;
+    }
+    setDesktopOpen(false);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, "false");
+    } catch {
+      // Ignore
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-surface text-on-surface">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-secondary focus:text-on-secondary focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
+      <Sidebar
+        userRole={profile.role}
+        machineCount={machineCount}
+        totalOperations={totalOperations}
+        dqScorePct={dqScorePct}
+        desktopOpen={desktopOpen}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
+        onCollapse={handleCloseSidebar}
+      />
+
+      <Header
+        profile={profile}
+        openAlerts={openAlerts}
+        machines={machines}
+        desktopSidebarOpen={desktopOpen}
+        mobileSidebarOpen={mobileOpen}
+        onToggleSidebar={handleToggleSidebar}
+      />
+
+      <div
+        id="main-content"
+        tabIndex={-1}
+        className={`pt-16 min-h-screen bg-surface focus:outline-none transition-[padding-left] duration-200 ease-out ${
+          desktopOpen ? "lg:pl-[252px]" : "lg:pl-0"
+        }`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

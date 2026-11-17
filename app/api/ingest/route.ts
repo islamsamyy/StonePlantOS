@@ -15,22 +15,21 @@ const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB per file
 const MAX_ROW_COUNT = 200_000;
 const TELEMETRY_BATCH_SIZE = 500;
 
-// In-memory sliding window rate limiter (20 upload requests per minute per actor)
-const rateLimitBuckets = new Map<string, number[]>();
+async function checkRateLimit(actorId: string): Promise<boolean> {
+  try {
+    const adminDb = createServiceRoleClient();
+    const oneMinuteAgo = new Date(Date.now() - 60_000).toISOString();
+    const { count, error } = await adminDb
+      .from("upload_batches")
+      .select("id", { count: "exact", head: true })
+      .eq("uploaded_by", actorId)
+      .gte("created_at", oneMinuteAgo);
 
-function checkRateLimit(actorId: string): boolean {
-  const now = Date.now();
-  const windowMs = 60_000;
-  const timestamps = (rateLimitBuckets.get(actorId) ?? []).filter(
-    (t) => now - t < windowMs
-  );
-  if (timestamps.length >= 20) {
-    rateLimitBuckets.set(actorId, timestamps);
-    return false;
+    if (error) return true;
+    return (count ?? 0) < 20;
+  } catch {
+    return true;
   }
-  timestamps.push(now);
-  rateLimitBuckets.set(actorId, timestamps);
-  return true;
 }
 
 function isBinaryOrGarbage(text: string): boolean {
@@ -90,6 +89,8 @@ export async function processSingleCsvText(params: {
   swapNoteDateLabels?: boolean;
   dimensionsInCm?: boolean;
   existingStoragePath?: string | null;
+  actorId?: string | null;
+  actorRole?: string | null;
 }): Promise<FileIngestReport> {
   const { filename, csvText } = params;
 
@@ -142,15 +143,67 @@ export async function processSingleCsvText(params: {
   const bucketSeconds = settingsRow?.telemetry_sampling_sec ?? 60;
 
   if (kind === "operations") {
+    const { data: dbStones } = await adminDb
+      .from("stones")
+      .select("name, aliases");
+    const extraAliases: Record<string, string> = {};
+    for (const st of dbStones ?? []) {
+      extraAliases[st.name.toLowerCase()] = st.name;
+      for (const al of st.aliases ?? []) {
+        extraAliases[al.toLowerCase()] = st.name;
+      }
+    }
+
     const parsed = parseOperationsCsv(csvText, {
       swapNoteDateLabels: params.swapNoteDateLabels,
       dimensionsInCm: params.dimensionsInCm,
+      extraAliases,
     });
+
+    // Cross-batch validation: check block_no against existing operations in Postgres
+    const uploadedBlocks = Array.from(
+      new Set(
+        parsed.operations.flatMap((op) =>
+          op.stones.map((s) => s.block_no).filter((b): b is string => Boolean(b))
+        )
+      )
+    );
+    if (uploadedBlocks.length > 0) {
+      const { data: existingBlocks } = await adminDb
+        .from("operation_stones")
+        .select("block_no, operation_id")
+        .in("block_no", uploadedBlocks);
+
+      const existingMap = new Map<string, number>();
+      for (const eb of existingBlocks ?? []) {
+        if (eb.block_no && !existingMap.has(eb.block_no)) {
+          existingMap.set(eb.block_no, eb.operation_id);
+        }
+      }
+      for (const op of parsed.operations) {
+        for (const st of op.stones) {
+          if (st.block_no) {
+            const prevOpId = existingMap.get(st.block_no);
+            if (prevOpId && prevOpId !== op.id) {
+              parsed.checks.push({
+                operation_id: op.id,
+                severity: "Check",
+                field: "block_no",
+                value: st.block_no,
+                message: `Cross-batch duplicate: Block ${st.block_no} already exists on operation #${prevOpId}.`,
+              });
+            }
+          }
+        }
+      }
+    }
 
     const payload = {
       kind: "operations",
       filename,
       storage_path: storagePath,
+      actor_id: params.actorId ?? null,
+      actor_role: params.actorRole ?? null,
       rows_read: parsed.rows_read,
       rows_accepted: parsed.rows_accepted,
       rows_rejected: parsed.rows_rejected,
@@ -197,6 +250,8 @@ export async function processSingleCsvText(params: {
       kind: "steps",
       filename,
       storage_path: storagePath,
+      actor_id: params.actorId ?? null,
+      actor_role: params.actorRole ?? null,
       rows_read: parsed.rows_read,
       rows_accepted: parsed.rows_accepted,
       rows_rejected: parsed.rows_rejected,
@@ -246,13 +301,20 @@ export async function processSingleCsvText(params: {
 
   let targetOpId = params.operationId;
   if (!targetOpId) {
-    const { data: maxOpRow } = await adminDb
-      .from("operations")
-      .select("id")
-      .order("id", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    targetOpId = (maxOpRow?.id ?? 0) + 1;
+    const { data: nextIdData, error: nextIdErr } = await adminDb.rpc(
+      "next_operation_id"
+    );
+    if (!nextIdErr && typeof nextIdData === "number" && nextIdData > 0) {
+      targetOpId = nextIdData;
+    } else {
+      const { data: maxOpRow } = await adminDb
+        .from("operations")
+        .select("id")
+        .order("id", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      targetOpId = (maxOpRow?.id ?? 0) + 1;
+    }
   }
 
   const parsed = parseMachineLogCsv(csvText, {
@@ -270,6 +332,8 @@ export async function processSingleCsvText(params: {
     kind: "machine_log",
     filename,
     storage_path: storagePath,
+    actor_id: params.actorId ?? null,
+    actor_role: params.actorRole ?? null,
     rows_read: parsed.rows_read,
     rows_accepted: parsed.rows_accepted,
     rows_rejected: parsed.rows_rejected,
@@ -336,7 +400,7 @@ export async function POST(request: NextRequest) {
   try {
     const actor = await requireRole(["admin", "supervisor", "operator"]);
 
-    if (!checkRateLimit(actor.id)) {
+    if (!(await checkRateLimit(actor.id))) {
       return NextResponse.json(
         { error: "Rate limit exceeded (max 20 uploads per minute). Please wait." },
         { status: 429 }
@@ -388,6 +452,8 @@ export async function POST(request: NextRequest) {
         operationId: optionsParsed.data.operationId,
         swapNoteDateLabels: optionsParsed.data.swapNoteDateLabels,
         dimensionsInCm: optionsParsed.data.dimensionsInCm,
+        actorId: actor.id,
+        actorRole: actor.role,
       });
       reports.push(report);
     } else if (contentType.includes("multipart/form-data")) {
@@ -439,6 +505,8 @@ export async function POST(request: NextRequest) {
           operationId: optionsParsed.data.operationId,
           swapNoteDateLabels: optionsParsed.data.swapNoteDateLabels,
           dimensionsInCm: optionsParsed.data.dimensionsInCm,
+          actorId: actor.id,
+          actorRole: actor.role,
         });
         reports.push(report);
       }
@@ -456,6 +524,8 @@ export async function POST(request: NextRequest) {
           operationId: optionsParsed.data.operationId,
           swapNoteDateLabels: optionsParsed.data.swapNoteDateLabels,
           dimensionsInCm: optionsParsed.data.dimensionsInCm,
+          actorId: actor.id,
+          actorRole: actor.role,
         });
         reports.push(report);
       }

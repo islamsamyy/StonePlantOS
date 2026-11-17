@@ -128,5 +128,17 @@ describe("ingest.ts — Operations & Steps CSV Parsers (AGENTS22.md §3.2 & §3.
     expect(fields.has("step_2.feed_pos_mm")).toBe(true);
     expect(fields.has("step_2.back_length_m")).toBe(true);
   });
+
+  it("scales all dimensions in a stone row consistently without inflating thin blocks", () => {
+    const csv = `Operation ID,Start Date,Start Time,End Date,End Time,Stone Name,Length,Width,Height,No. of Slabs
+12,15/03/2026,08:00,15/03/2026,18:00,Volax,2600,1600,450,40`;
+
+    const res = parseOperationsCsv(csv);
+    expect(res.operations).toHaveLength(1);
+    const stone = res.operations[0].stones[0];
+    expect(stone.length_mm).toBe(2600);
+    expect(stone.width_mm).toBe(1600);
+    expect(stone.height_mm).toBe(450);
+  });
 });
 

@@ -91,43 +91,19 @@ export async function createOrderWithLineAction(formData: FormData) {
   }
 
   const supabase = await createUserServerClient();
-  const { data: order, error: ordErr } = await supabase
-    .from("orders")
-    .insert({
-      order_number: parsed.data.orderNumber,
-      customer_id: parsed.data.customerId,
-      due_date: parsed.data.dueDate || null,
-      status: "confirmed",
-    })
-    .select("id")
-    .single();
-
-  if (ordErr || !order) {
-    throw new Error(ordErr?.message ?? "Failed to create order");
-  }
-
-  let stoneName = "Marble Slab";
-  if (parsed.data.stoneId) {
-    const { data: stoneRow } = await supabase
-      .from("stones")
-      .select("name")
-      .eq("id", parsed.data.stoneId)
-      .maybeSingle();
-    if (stoneRow?.name) {
-      stoneName = stoneRow.name;
-    }
-  }
-
-  const { error: lineErr } = await supabase.from("order_lines").insert({
-    order_id: order.id,
-    stone_id: parsed.data.stoneId,
-    stone_name: stoneName,
-    thickness_mm: parsed.data.thicknessMm,
-    required_area_m2: parsed.data.requestedAreaM2,
-    unit_price_per_m2: parsed.data.unitPriceUsd,
+  const { error: rpcErr } = await supabase.rpc("create_order_with_line", {
+    p_order_number: parsed.data.orderNumber,
+    p_customer_id: parsed.data.customerId,
+    p_due_date: parsed.data.dueDate || null,
+    p_stone_id: parsed.data.stoneId,
+    p_thickness_mm: parsed.data.thicknessMm,
+    p_requested_area_m2: parsed.data.requestedAreaM2,
+    p_unit_price_per_m2: parsed.data.unitPriceUsd,
   });
 
-  if (lineErr) throw new Error(lineErr.message);
+  if (rpcErr) {
+    throw new Error(rpcErr.message);
+  }
   revalidatePath("/dashboard/orders");
 }
 

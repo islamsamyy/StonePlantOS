@@ -76,6 +76,14 @@ export async function toggleUserActiveAction(formData: FormData) {
     throw new Error(error.message);
   }
 
+  const { error: banErr } = await adminDb.auth.admin.updateUserById(
+    parsed.data.userId,
+    { ban_duration: parsed.data.isActive ? "none" : "876000h" }
+  );
+  if (banErr) {
+    throw new Error(banErr.message);
+  }
+
   revalidatePath("/dashboard/users");
 }
 

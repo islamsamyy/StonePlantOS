@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { computeRangeStartIso, fmt, fmtDate, fmtInt } from "@/lib/kpi";
+import NewOperationDrawer from "./NewOperationDrawer";
 
 export const metadata = {
   title: "Operations & Cut Tracking | WireCut OS",
@@ -27,22 +29,31 @@ export default async function OperationsPage({
   searchParams,
 }: OperationsPageProps) {
   const params = await searchParams;
-  const supabase = await createUserServerClient();
+  const [profile, supabase] = await Promise.all([
+    getCurrentProfile(),
+    createUserServerClient(),
+  ]);
+  const canCreateOp =
+    profile?.role === "admin" ||
+    profile?.role === "supervisor" ||
+    profile?.role === "operator";
 
   const page = Math.max(1, Number(params.page ?? 1) || 1);
   const pageSize = 20;
 
-  // Fetch filter dropdown options + latest operation date
+  // Fetch filter dropdown options + latest operation date/id
   const [stonesRes, wiresRes, latestOpRes] = await Promise.all([
     supabase.from("stones").select("name").order("name", { ascending: true }),
     supabase.from("wires").select("serial").order("serial", { ascending: true }),
     supabase
       .from("operation_kpis")
-      .select("started_at")
-      .order("started_at", { ascending: false })
+      .select("operation_id, started_at")
+      .order("operation_id", { ascending: false })
       .limit(1)
       .maybeSingle(),
   ]);
+
+  const nextSuggestedOpId = (latestOpRes.data?.operation_id ?? 0) + 1;
 
   const cutoffDate = computeRangeStartIso(
     params.range,
@@ -79,16 +90,18 @@ export default async function OperationsPage({
     query = query.gte("started_at", `${cutoffDate}T00:00:00`);
   }
   if (params.q && params.q.trim()) {
-    const q = params.q.trim();
-    const asNum = Number(q.replace(/^#/, ""));
-    if (Number.isFinite(asNum) && asNum > 0) {
-      query = query.or(
-        `operation_id.eq.${asNum},wire_serial.ilike.%${q}%,stone_names.ilike.%${q}%,block_nos.ilike.%${q}%`
-      );
-    } else {
-      query = query.or(
-        `wire_serial.ilike.%${q}%,stone_names.ilike.%${q}%,block_nos.ilike.%${q}%,operator_start.ilike.%${q}%`
-      );
+    const q = params.q.trim().replace(/[,()*%]/g, "");
+    if (q) {
+      const asNum = Number(q.replace(/^#/, ""));
+      if (Number.isFinite(asNum) && asNum > 0) {
+        query = query.or(
+          `operation_id.eq.${asNum},wire_serial.ilike.%${q}%,stone_names.ilike.%${q}%,block_nos.ilike.%${q}%`
+        );
+      } else {
+        query = query.or(
+          `wire_serial.ilike.%${q}%,stone_names.ilike.%${q}%,block_nos.ilike.%${q}%,operator_start.ilike.%${q}%`
+        );
+      }
     }
   }
 
@@ -130,6 +143,17 @@ export default async function OperationsPage({
     return `/dashboard/operations?${sp.toString()}`;
   };
 
+  const buildExportHref = () => {
+    const sp = new URLSearchParams({ dataset: "operations" });
+    if (params.q) sp.set("q", params.q);
+    if (params.stone) sp.set("stone", params.stone);
+    if (params.wire) sp.set("wire", params.wire);
+    if (params.status) sp.set("status", params.status);
+    if (params.groove) sp.set("groove", params.groove);
+    if (params.machine) sp.set("machine", params.machine);
+    return `/api/export?${sp.toString()}`;
+  };
+
   const pageAreaSum = operations.reduce((a, r) => a + (r.area_m2 ?? 0), 0);
   const pageHoursSum = operations.reduce((a, r) => a + (r.hours ?? 0), 0);
 
@@ -146,10 +170,10 @@ export default async function OperationsPage({
           <div>
             <div className="flex items-center gap-space-sm flex-wrap">
               <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                Operations &amp; Cut Tracking (`operation_kpis`)
+                Operations &amp; Cut Tracking
               </h1>
-              <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-                {totalCount} MATCHING OPERATIONS
+              <span className="px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary text-[11px] font-semibold">
+                {totalCount} matching operations
               </span>
             </div>
             <p className="font-body-sm text-body-sm text-outline mt-0.5">
@@ -158,21 +182,28 @@ export default async function OperationsPage({
           </div>
         </div>
 
-        <div className="flex items-center gap-space-sm">
+        <div className="flex flex-wrap items-center gap-space-sm">
           <a
-            href="/api/export?dataset=operations"
-            className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 transition-colors border border-outline-variant"
+            href={buildExportHref()}
+            className="h-9 px-3 rounded bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-medium flex items-center gap-1.5 transition-colors border border-outline-variant"
           >
-            <span className="material-symbols-outlined text-[16px]">download</span>
-            Export CSV
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+            Export Filtered CSV
           </a>
           <Link
             href="/dashboard/upload"
-            className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
+            className="h-9 px-3 rounded bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-medium flex items-center gap-1.5 transition-colors border border-outline-variant"
           >
-            <span className="material-symbols-outlined text-[16px]">upload_file</span>
-            Import Log
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">upload_file</span>
+            Import CSV
           </Link>
+          {canCreateOp && (
+            <NewOperationDrawer
+              nextSuggestedOpId={nextSuggestedOpId}
+              stoneOptions={(stonesRes.data ?? []).map((s) => s.name)}
+              wireOptions={(wiresRes.data ?? []).map((w) => w.serial)}
+            />
+          )}
         </div>
       </div>
 
@@ -180,13 +211,15 @@ export default async function OperationsPage({
       <form
         method="GET"
         action="/dashboard/operations"
+        aria-label="Filter operations"
         className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-space-sm items-end"
       >
         <div>
-          <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
+          <label htmlFor="ops-filter-q" className="block text-[11px] font-medium text-outline mb-1">
             Search Op / Block / Wire
           </label>
           <input
+            id="ops-filter-q"
             type="text"
             name="q"
             defaultValue={params.q ?? ""}
@@ -196,10 +229,11 @@ export default async function OperationsPage({
         </div>
 
         <div>
-          <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
+          <label htmlFor="ops-filter-stone" className="block text-[11px] font-medium text-outline mb-1">
             Stone Type
           </label>
           <select
+            id="ops-filter-stone"
             name="stone"
             defaultValue={params.stone ?? "all"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
@@ -214,10 +248,11 @@ export default async function OperationsPage({
         </div>
 
         <div>
-          <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
+          <label htmlFor="ops-filter-wire" className="block text-[11px] font-medium text-outline mb-1">
             Wire Serial
           </label>
           <select
+            id="ops-filter-wire"
             name="wire"
             defaultValue={params.wire ?? "all"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm font-mono"
@@ -232,10 +267,11 @@ export default async function OperationsPage({
         </div>
 
         <div>
-          <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
+          <label htmlFor="ops-filter-status" className="block text-[11px] font-medium text-outline mb-1">
             Status
           </label>
           <select
+            id="ops-filter-status"
             name="status"
             defaultValue={params.status ?? "all"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
@@ -247,10 +283,11 @@ export default async function OperationsPage({
         </div>
 
         <div>
-          <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
+          <label htmlFor="ops-filter-groove" className="block text-[11px] font-medium text-outline mb-1">
             Groove Set (1–6)
           </label>
           <select
+            id="ops-filter-groove"
             name="groove"
             defaultValue={params.groove ?? "all"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
@@ -265,10 +302,11 @@ export default async function OperationsPage({
         </div>
 
         <div>
-          <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
+          <label htmlFor="ops-filter-sort" className="block text-[11px] font-medium text-outline mb-1">
             Sort By
           </label>
           <select
+            id="ops-filter-sort"
             name="sort"
             defaultValue={params.sort ?? "id_desc"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
@@ -306,8 +344,8 @@ export default async function OperationsPage({
             Page Σ Hours:{" "}
             <strong className="text-on-surface">{fmt(pageHoursSum, 2, "h")}</strong>
           </div>
-          <div className="font-mono text-xs text-outline">
-            All formulas read directly from <code className="text-primary">public.operation_kpis</code>
+          <div className="text-xs text-outline">
+            Live production &amp; cutting ledger
           </div>
         </div>
 

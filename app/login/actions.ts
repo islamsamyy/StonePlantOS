@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { createServiceRoleClient } from "@/lib/db";
 import { createUserServerClient } from "@/lib/supabase/server";
 
 const authSchema = z.object({
@@ -32,7 +33,11 @@ export async function signInAction(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
-  redirect(nextPath.startsWith("/") ? nextPath : "/dashboard");
+  const safeNext =
+    nextPath.startsWith("/") && !nextPath.startsWith("//")
+      ? nextPath
+      : "/dashboard";
+  redirect(safeNext);
 }
 
 export async function signUpAction(formData: FormData) {
@@ -43,6 +48,22 @@ export async function signUpAction(formData: FormData) {
   const parsed = authSchema.safeParse({ email, password, fullName });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  // Only allow self-registration for First-Admin Bootstrap when profiles is empty
+  const adminDb = createServiceRoleClient();
+  const { count, error: countErr } = await adminDb
+    .from("profiles")
+    .select("id", { count: "exact", head: true });
+
+  if (countErr) {
+    return { error: "Unable to verify registration eligibility." };
+  }
+  if ((count ?? 0) > 0) {
+    return {
+      error:
+        "Public registration is disabled. Please ask an administrator to create your account.",
+    };
   }
 
   const supabase = await createUserServerClient();

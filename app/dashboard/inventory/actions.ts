@@ -99,24 +99,6 @@ export async function recordInventoryMovementAction(formData: FormData) {
 
   const supabase = await createUserServerClient();
 
-  const { data: item, error: itemErr } = await supabase
-    .from("inventory_items")
-    .select("qty_on_hand")
-    .eq("id", parsed.data.itemId)
-    .single();
-
-  if (itemErr || !item) {
-    throw new Error(itemErr?.message ?? "Inventory item not found");
-  }
-
-  const currentQty = item.qty_on_hand ?? 0;
-  const nextQty =
-    parsed.data.movementType === "receive"
-      ? currentQty + parsed.data.qty
-      : parsed.data.movementType === "issue"
-      ? Math.max(0, currentQty - parsed.data.qty)
-      : parsed.data.qty;
-
   const { error: movErr } = await supabase.from("inventory_movements").insert({
     item_id: parsed.data.itemId,
     movement_type: parsed.data.movementType,
@@ -128,18 +110,6 @@ export async function recordInventoryMovementAction(formData: FormData) {
 
   if (movErr) {
     throw new Error(movErr.message);
-  }
-
-  const { error: updErr } = await supabase
-    .from("inventory_items")
-    .update({
-      qty_on_hand: nextQty,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", parsed.data.itemId);
-
-  if (updErr) {
-    throw new Error(updErr.message);
   }
 
   revalidatePath("/dashboard/inventory");

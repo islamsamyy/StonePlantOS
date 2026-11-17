@@ -961,6 +961,7 @@ export type Database = {
         Row: {
           batch_id: string | null
           created_at: string
+          created_batch_id: string | null
           ended_at: string | null
           id: number
           machine_code: string
@@ -971,6 +972,7 @@ export type Database = {
         Insert: {
           batch_id?: string | null
           created_at?: string
+          created_batch_id?: string | null
           ended_at?: string | null
           id: number
           machine_code?: string
@@ -981,6 +983,7 @@ export type Database = {
         Update: {
           batch_id?: string | null
           created_at?: string
+          created_batch_id?: string | null
           ended_at?: string | null
           id?: number
           machine_code?: string
@@ -1917,8 +1920,21 @@ export type Database = {
       }
     }
     Functions: {
+      create_order_with_line: {
+        Args: {
+          p_customer_id: number
+          p_due_date: string | null
+          p_order_number: string
+          p_requested_area_m2: number
+          p_stone_id: number | null
+          p_thickness_mm: number
+          p_unit_price_per_m2: number
+        }
+        Returns: number
+      }
       get_my_role: { Args: never; Returns: string }
       import_log_payload: { Args: { p_payload: Json }; Returns: Json }
+      next_operation_id: { Args: never; Returns: number }
     }
     Enums: {
       [_ in never]: never

@@ -44,10 +44,16 @@ export default function Header({
   profile,
   openAlerts = 0,
   machines = [],
+  desktopSidebarOpen = true,
+  mobileSidebarOpen = false,
+  onToggleSidebar,
 }: {
   profile: UserProfile;
   openAlerts?: number;
   machines?: string[];
+  desktopSidebarOpen?: boolean;
+  mobileSidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -114,37 +120,46 @@ export default function Header({
   const canUpload = ["admin", "supervisor", "operator"].includes(profile.role);
 
   return (
-    <header className="fixed top-0 left-0 lg:left-[248px] right-0 h-16 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 px-space-md lg:px-space-lg flex items-center justify-between gap-space-sm lg:gap-space-md">
-      {/* Breadcrumb & Global Search */}
+    <header
+      className={`fixed top-0 left-0 right-0 h-16 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 px-space-md lg:px-space-lg flex items-center justify-between gap-space-sm lg:gap-space-md transition-[left] duration-200 ease-out ${
+        desktopSidebarOpen ? "lg:left-[252px]" : "lg:left-0"
+      }`}
+    >
+      {/* Sidebar Toggle, Breadcrumb & Global Search */}
       <div className="flex items-center gap-space-sm lg:gap-space-md min-w-0">
         <button
           type="button"
-          aria-label="Toggle navigation menu"
-          onClick={() => window.dispatchEvent(new CustomEvent("wirecut:toggle-sidebar"))}
-          className="lg:hidden w-8 h-8 rounded bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface shrink-0"
+          aria-label="Toggle side menu"
+          aria-expanded={desktopSidebarOpen || mobileSidebarOpen}
+          title="Toggle side menu (Ctrl+B)"
+          onClick={onToggleSidebar}
+          className="w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-secondary/60 hover:bg-surface-container-high flex items-center justify-center text-on-surface shrink-0 transition-colors cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[20px]">menu</span>
+          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+            {desktopSidebarOpen ? "menu_open" : "menu"}
+          </span>
         </button>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="font-label-sm text-label-sm uppercase text-outline">
+        <div className="flex items-center gap-2 shrink-0 min-w-0">
+          <span className="hidden sm:inline text-[11px] font-semibold uppercase tracking-wider text-outline">
             {currentMeta.section}
           </span>
-          <span className="text-outline text-xs">/</span>
-          <span className="font-headline-sm text-headline-sm text-on-surface truncate">
+          <span className="hidden sm:inline text-outline text-xs" aria-hidden="true">/</span>
+          <span className="font-headline-sm text-headline-sm font-semibold text-on-surface truncate">
             {currentMeta.title}
           </span>
         </div>
 
-        <form onSubmit={handleSearchSubmit} className="relative w-64 lg:w-80">
-          <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px]">
+        <form onSubmit={handleSearchSubmit} role="search" className="hidden md:block relative w-56 xl:w-72">
+          <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px]" aria-hidden="true">
             search
           </span>
           <input
             type="text"
+            aria-label="Search operations by ID, wire serial, or stone"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search Op ID, Wire Serial, Stone..."
-            className="w-full h-8 pl-8 pr-12 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:outline-none focus:border-secondary transition-colors"
+            className="w-full h-9 pl-8 pr-12 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:border-secondary transition-colors"
           />
           <button
             type="submit"
@@ -162,7 +177,7 @@ export default function Header({
           aria-label="Date range filter"
           value={currentRange}
           onChange={(e) => updateUrlParam("range", e.target.value)}
-          className="bg-surface-container-lowest border border-outline-variant rounded px-2 h-8 text-on-surface font-label-md text-label-md focus:outline-none focus:border-secondary"
+          className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 h-9 text-on-surface text-xs focus:border-secondary"
         >
           <option value="all">All Dates</option>
           <option value="7d">Last 7 Days</option>
@@ -176,7 +191,7 @@ export default function Header({
           aria-label="Machine filter"
           value={currentMachine}
           onChange={(e) => updateUrlParam("machine", e.target.value)}
-          className="bg-surface-container-lowest border border-outline-variant rounded px-2 h-8 text-on-surface font-label-md text-label-md focus:outline-none focus:border-secondary"
+          className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 h-9 text-on-surface text-xs focus:border-secondary"
         >
           <option value="all">All Saws</option>
           {machines.map((m) => (
@@ -190,20 +205,20 @@ export default function Header({
         {canUpload && (
           <Link
             href="/dashboard/upload"
-            className="h-8 px-space-sm bg-secondary text-on-secondary rounded font-label-sm text-label-sm uppercase tracking-wider flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors font-semibold"
+            className="h-9 px-3 bg-secondary text-on-secondary rounded text-xs flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors font-semibold"
           >
-            <span className="material-symbols-outlined text-[16px]">cloud_upload</span>
-            <span className="hidden xl:inline">IMPORT MACHINE LOG</span>
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">cloud_upload</span>
+            <span className="hidden xl:inline">Import Log</span>
           </Link>
         )}
 
         {/* Data Quality Notifications Link */}
         <Link
           href="/dashboard/data-quality"
-          aria-label="Open Data Quality Checks"
-          className="relative w-8 h-8 rounded bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"
+          aria-label={`Open Data Quality Checks${openAlerts > 0 ? ` (${openAlerts} open)` : ""}`}
+          className="relative w-9 h-9 rounded bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"
         >
-          <span className="material-symbols-outlined text-[18px]">notifications</span>
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
           {openAlerts > 0 && (
             <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-error text-on-error rounded-full text-[9px] font-bold font-data-metric flex items-center justify-center">
               {openAlerts > 99 ? "99+" : openAlerts}

@@ -100,73 +100,65 @@ export default function DowntimeChart({
   );
 
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
+    <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       {/* Left: Daily Production Area & Rate Trend */}
-      <div className="lg:col-span-8 bg-surface-container rounded-lg p-space-md flex flex-col justify-between border border-outline-variant/60">
+      <div className="lg:col-span-8 bg-surface-container rounded-xl p-6 flex flex-col justify-between border border-outline-variant/60">
         <div>
-          <div className="flex items-center justify-between border-b border-outline-variant/60 pb-space-sm mb-space-sm">
+          <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3 mb-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-secondary">
+                <span className="material-symbols-outlined text-[20px] text-secondary" aria-hidden="true">
                   analytics
                 </span>
-                <h3 className="font-headline-sm text-headline-sm text-on-surface uppercase tracking-tight">
-                  Daily Production Area &amp; Cutting Rate (`daily_kpis`)
+                <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
+                  Daily Output &amp; Cutting Rate
                 </h3>
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                Daily sawn area (m²) and output rate (m²/h) from completed operations
+                Daily sawn area (m²) and output rate (m²/h) across completed cuts
               </p>
             </div>
-            <span className="font-mono text-xs text-outline">
-              {chronological.length} Active Production Days
+            <span className="text-xs font-medium text-outline">
+              {chronological.length} active days
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-            <div className="bg-surface-container-lowest/80 rounded p-2 border border-outline-variant/40">
-              <span className="font-label-sm text-[10px] text-outline uppercase block">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+            <div className="bg-surface-container-lowest/80 rounded-lg p-3 border border-outline-variant/40">
+              <span className="text-[11px] font-medium text-outline block">
                 Mean Output Rate
               </span>
-              <span className="font-data-metric text-headline-sm text-secondary font-mono">
+              <span className="text-xl font-bold text-secondary font-mono tabular-nums">
                 {fmt(avgRate, 2)}
               </span>
-              <span className="font-label-sm text-[10px] text-outline ml-1">
-                m²/h
-              </span>
+              <span className="text-xs text-outline ml-1">m²/h</span>
             </div>
-            <div className="bg-surface-container-lowest/80 rounded p-2 border border-outline-variant/40">
-              <span className="font-label-sm text-[10px] text-outline uppercase block">
+            <div className="bg-surface-container-lowest/80 rounded-lg p-3 border border-outline-variant/40">
+              <span className="text-[11px] font-medium text-outline block">
                 Peak Daily Rate
               </span>
-              <span className="font-data-metric text-headline-sm text-tertiary font-mono">
+              <span className="text-xl font-bold text-tertiary font-mono tabular-nums">
                 {fmt(peakRate, 2)}
               </span>
-              <span className="font-label-sm text-[10px] text-outline ml-1">
-                m²/h
-              </span>
+              <span className="text-xs text-outline ml-1">m²/h</span>
             </div>
-            <div className="bg-surface-container-lowest/80 rounded p-2 border border-outline-variant/40">
-              <span className="font-label-sm text-[10px] text-outline uppercase block">
+            <div className="bg-surface-container-lowest/80 rounded-lg p-3 border border-outline-variant/40">
+              <span className="text-[11px] font-medium text-outline block">
                 Window Area
               </span>
-              <span className="font-data-metric text-headline-sm text-primary font-mono">
+              <span className="text-xl font-bold text-primary font-mono tabular-nums">
                 {fmt(totalArea, 1)}
               </span>
-              <span className="font-label-sm text-[10px] text-outline ml-1">
-                m²
-              </span>
+              <span className="text-xs text-outline ml-1">m²</span>
             </div>
-            <div className="bg-surface-container-lowest/80 rounded p-2 border border-outline-variant/40">
-              <span className="font-label-sm text-[10px] text-outline uppercase block">
+            <div className="bg-surface-container-lowest/80 rounded-lg p-3 border border-outline-variant/40">
+              <span className="text-[11px] font-medium text-outline block">
                 Window Hours
               </span>
-              <span className="font-data-metric text-headline-sm text-on-surface font-mono">
+              <span className="text-xl font-bold text-on-surface font-mono tabular-nums">
                 {fmt(totalHours, 1)}
               </span>
-              <span className="font-label-sm text-[10px] text-outline ml-1">
-                h
-              </span>
+              <span className="text-xs text-outline ml-1">h</span>
             </div>
           </div>
 
@@ -229,16 +221,20 @@ export default function DowntimeChart({
                     <circle
                       cx={pt.x}
                       cy={pt.y}
-                      r="3"
+                      r="3.5"
                       fill="#4cd7f6"
                       stroke="#10131d"
                       strokeWidth="1.5"
-                    />
+                    >
+                      <title>
+                        {`${pt.d.cut_date ?? "—"}: ${fmt(pt.d.total_area_m2, 1)} m² · ${fmt(pt.d.rate_m2_h, 2)} m²/h`}
+                      </title>
+                    </circle>
                     <text
                       x={pt.x}
                       y={chartHeight - 6}
                       fill="#869397"
-                      fontSize="8"
+                      fontSize="8.5"
                       fontFamily="JetBrains Mono"
                       textAnchor="middle"
                     >
@@ -251,7 +247,7 @@ export default function DowntimeChart({
           </div>
         </div>
 
-        <div className="pt-2 mt-2 border-t border-outline-variant/40 flex items-center justify-between text-xs font-label-sm text-outline">
+        <div className="pt-3 mt-3 border-t border-outline-variant/40 flex items-center justify-between text-xs text-outline">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-1 bg-secondary rounded-full" />
@@ -262,23 +258,23 @@ export default function DowntimeChart({
               Cutting Rate (m²/h)
             </span>
           </div>
-          <span className="text-tertiary font-mono">VIEW: public.daily_kpis</span>
+          <span className="text-tertiary font-medium">Last 14 active days</span>
         </div>
       </div>
 
-      {/* Right: Downtime Breakdown from downtime_gaps */}
-      <div className="lg:col-span-4 bg-surface-container rounded-lg p-space-md flex flex-col justify-between border border-outline-variant/60 space-y-space-sm">
+      {/* Right: Downtime Breakdown */}
+      <div className="lg:col-span-4 bg-surface-container rounded-xl p-6 flex flex-col justify-between border border-outline-variant/60 space-y-4">
         <div>
-          <div className="flex items-center justify-between border-b border-outline-variant/60 pb-space-sm mb-space-sm">
+          <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3 mb-4">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[18px] text-amber-400">
-                warning
+              <span className="material-symbols-outlined text-[20px] text-amber-400" aria-hidden="true">
+                pause_circle
               </span>
-              <h3 className="font-headline-sm text-headline-sm text-on-surface uppercase tracking-tight">
-                Downtime Gaps (`downtime_gaps`)
+              <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
+                Idle &amp; Downtime
               </h3>
             </div>
-            <span className="px-2 py-0.5 rounded bg-amber-400/10 text-amber-300 font-label-sm text-label-sm font-data-metric border border-amber-400/30">
+            <span className="px-2.5 py-0.5 rounded-md bg-amber-400/10 text-amber-300 text-xs font-semibold font-mono tabular-nums border border-amber-400/30">
               {fmt(totalDowntimeH, 1, "h")}
             </span>
           </div>

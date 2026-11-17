@@ -182,7 +182,11 @@ function findHeaderKey(
  */
 export function parseOperationsCsv(
   csvText: string,
-  options?: { swapNoteDateLabels?: boolean; dimensionsInCm?: boolean }
+  options?: {
+    swapNoteDateLabels?: boolean;
+    dimensionsInCm?: boolean;
+    extraAliases?: Record<string, string>;
+  }
 ): OperationsIngestResult {
   const parsed = Papa.parse<Record<string, unknown>>(csvText.replace(/^\uFEFF/, ""), {
     header: true,
@@ -359,7 +363,10 @@ export function parseOperationsCsv(
 
     // Parse stone line
     const rawStone = kStoneName ? row[kStoneName] : null;
-    const { canonical: stoneName, wasUnknown } = cleanStoneName(rawStone);
+    const { canonical: stoneName, wasUnknown } = cleanStoneName(
+      rawStone,
+      options?.extraAliases
+    );
     if (stoneName) {
       if (wasUnknown && !unknownStonesReported.has(stoneName)) {
         unknownStonesReported.add(stoneName);
@@ -383,21 +390,21 @@ export function parseOperationsCsv(
         Boolean(kWid && kWid.toLowerCase().includes("cm")) ||
         Boolean(kHei && kHei.toLowerCase().includes("cm"));
 
-      const detectScale = (v: number | null): number => {
-        if (v === null || v <= 0) return 1;
+      const presentDims = [rawL, rawW, rawH].filter(
+        (v): v is number => v !== null && v > 0
+      );
+      const rowScale = (() => {
+        if (presentDims.length === 0) return 1;
         if (isExplicitCm) return 10;
-        if (v < 10) return 1000;
-        if (v < 500) return 10;
-        return 1;
-      };
+        const maxDim = Math.max(...presentDims);
+        if (maxDim < 10) return 1000; // meters
+        if (maxDim < 500) return 10; // centimeters
+        return 1; // millimeters
+      })();
 
-      const scaleL = detectScale(rawL);
-      const scaleW = detectScale(rawW);
-      const scaleH = detectScale(rawH);
-
-      const length_mm = rawL !== null ? Math.round(rawL * scaleL * 100) / 100 : null;
-      const width_mm = rawW !== null ? Math.round(rawW * scaleW * 100) / 100 : null;
-      const height_mm = rawH !== null ? Math.round(rawH * scaleH * 100) / 100 : null;
+      const length_mm = rawL !== null ? Math.round(rawL * rowScale * 100) / 100 : null;
+      const width_mm = rawW !== null ? Math.round(rawW * rowScale * 100) / 100 : null;
+      const height_mm = rawH !== null ? Math.round(rawH * rowScale * 100) / 100 : null;
 
       if (
         length_mm === null ||

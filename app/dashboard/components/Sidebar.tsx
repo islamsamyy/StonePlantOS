@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { UserRole } from "@/lib/auth";
@@ -60,9 +59,14 @@ const NAV_SECTIONS: NavSection[] = [
         label: "Costing",
         href: "/dashboard/costing",
         icon: "request_quote",
-        roles: ["admin", "accountant", "supervisor", "viewer"],
+        roles: ["admin", "accountant", "supervisor"],
       },
-      { label: "Orders & Customers", href: "/dashboard/orders", icon: "receipt_long" },
+      {
+        label: "Orders & Customers",
+        href: "/dashboard/orders",
+        icon: "receipt_long",
+        roles: ["admin", "accountant", "supervisor"],
+      },
     ],
   },
   {
@@ -95,20 +99,21 @@ export default function Sidebar({
   machineCount = 1,
   totalOperations = 0,
   dqScorePct = null,
+  desktopOpen = true,
+  mobileOpen = false,
+  onCloseMobile,
+  onCollapse,
 }: {
   userRole?: UserRole;
   machineCount?: number;
   totalOperations?: number;
   dqScorePct?: number | null;
+  desktopOpen?: boolean;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+  onCollapse?: () => void;
 }) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    const handler = () => setMobileOpen((prev) => !prev);
-    window.addEventListener("wirecut:toggle-sidebar", handler);
-    return () => window.removeEventListener("wirecut:toggle-sidebar", handler);
-  }, []);
 
   const isItemActive = (href: string) => {
     if (href === "/dashboard") {
@@ -121,30 +126,47 @@ export default function Sidebar({
     <>
       {mobileOpen && (
         <div
-          className="fixed inset-0 bg-black/60 z-40 lg:hidden"
-          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
+          onClick={onCloseMobile}
           aria-hidden="true"
         />
       )}
       <aside
-        className={`fixed left-0 top-0 h-screen w-[248px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none transition-transform duration-200 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-        }`}
+        aria-label="Primary Navigation"
+        className={`fixed left-0 top-0 h-screen w-[252px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none transition-transform duration-200 ease-out ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        } ${desktopOpen ? "lg:translate-x-0" : "lg:-translate-x-full"}`}
       >
       {/* Top Header & Plant Badge */}
       <div className="flex flex-col shrink-0">
         <div className="h-16 px-space-md flex items-center justify-between gap-space-sm border-b border-outline-variant">
-          <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
+          <Link
+            href="/dashboard"
+            onClick={onCloseMobile}
+            className="flex items-center gap-2.5 min-w-0"
+          >
             <MaadiLogo size="sm" />
             <div className="flex flex-col min-w-0">
               <span className="font-headline-sm text-[15px] font-semibold text-primary tracking-tight truncate leading-none">
                 WireCut OS
               </span>
-              <span className="font-label-sm text-[10px] tracking-wider uppercase text-outline leading-tight truncate mt-0.5">
-                MULTI-WIRE ERP
+              <span className="text-[11px] font-medium text-outline leading-tight truncate mt-0.5">
+                Multi-Wire Saw ERP
               </span>
             </div>
           </Link>
+
+          <button
+            type="button"
+            onClick={onCollapse}
+            aria-label="Close side menu"
+            title="Close side menu (Ctrl+B)"
+            className="w-8 h-8 rounded-lg bg-surface-container/70 hover:bg-surface-container-high border border-outline-variant/60 text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              chevron_left
+            </span>
+          </button>
         </div>
 
         <div className="px-space-md py-1.5 bg-surface-container-lowest/60 border-b border-outline-variant/60 flex items-center justify-between">
@@ -170,7 +192,7 @@ export default function Sidebar({
 
           return (
             <div key={group.section} className="space-y-0.5">
-              <div className="px-space-xs py-1 font-label-sm text-label-sm uppercase text-outline">
+              <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-outline/80">
                 {group.section}
               </div>
               <nav className="space-y-0.5">
@@ -180,8 +202,9 @@ export default function Sidebar({
                     <Link
                       key={item.href}
                       href={item.href}
+                      onClick={onCloseMobile}
                       aria-current={active ? "page" : undefined}
-                      className={`flex items-center gap-2.5 px-space-sm py-2 rounded-lg transition-colors text-[13.5px] ${
+                      className={`flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg transition-colors text-[13.5px] ${
                         active
                           ? "bg-primary-container text-on-primary-container font-semibold shadow-sm"
                           : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
@@ -200,26 +223,26 @@ export default function Sidebar({
         })}
       </div>
 
-      {/* Bottom Live DB Status */}
+      {/* Bottom Live Plant Status */}
       <div className="p-space-sm border-t border-outline-variant bg-surface-container-lowest/80 space-y-1.5 shrink-0">
-        <div className="flex items-center justify-between px-1.5 py-1 rounded bg-tertiary-container/10 border border-tertiary/30">
+        <div className="flex items-center justify-between px-2 py-1 rounded bg-tertiary-container/10 border border-tertiary/30">
           <div className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
-            <span className="font-label-sm text-[10px] text-tertiary uppercase">
-              SUPABASE LIVE
+            <span className="w-1.5 h-1.5 rounded-full bg-tertiary" aria-hidden="true" />
+            <span className="text-[11px] font-medium text-tertiary">
+              System Online
             </span>
           </div>
-          <span className="font-label-sm text-[10px] text-on-surface-variant font-data-metric">
-            {machineCount} {machineCount === 1 ? "SAW" : "SAWS"}
+          <span className="font-mono text-[11px] text-on-surface-variant">
+            {machineCount} {machineCount === 1 ? "Saw" : "Saws"}
           </span>
         </div>
-        <div className="flex items-center justify-between px-1.5 font-label-sm text-[10px] text-outline">
+        <div className="flex items-center justify-between px-2 text-[11px] text-outline">
           <span className="flex items-center gap-1">
-            <span className="material-symbols-outlined text-[12px]">database</span>
-            {totalOperations} OPS
+            <span className="material-symbols-outlined text-[13px]" aria-hidden="true">precision_manufacturing</span>
+            {totalOperations} Ops
           </span>
-          <span className="font-data-metric text-on-surface-variant">
-            DQ: {dqScorePct !== null ? `${dqScorePct.toFixed(1)}%` : "—"}
+          <span className="font-mono text-on-surface-variant">
+            Quality: {dqScorePct !== null ? `${dqScorePct.toFixed(1)}%` : "—"}
           </span>
         </div>
       </div>

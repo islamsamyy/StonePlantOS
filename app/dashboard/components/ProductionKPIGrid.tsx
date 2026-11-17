@@ -15,6 +15,8 @@ import {
 
 interface KPICardProps {
   label: string;
+  icon: string;
+  formulaHint: string;
   value: string;
   unit?: string;
   badgeText: string;
@@ -36,237 +38,222 @@ export default function ProductionKPIGrid({
   dqScore: DataQualityScoreRow | null;
   wireCount: number;
 }) {
-  const [showAllKPIs, setShowAllKPIs] = useState(true);
+  const [showAllKPIs, setShowAllKPIs] = useState(false);
 
   const primaryKpis: KPICardProps[] = [
     {
-      label: "TOTAL SAWN AREA (COMPLETED)",
+      label: "Total Sawn Area",
+      icon: "layers",
+      formulaHint: "Sum of sawn marble area across completed and active cuts: L(m) × W(m) × H(m) × 52",
       value: fmt(summary.totalAreaM2, 2),
       unit: summary.totalAreaM2 !== null ? "m²" : undefined,
-      badgeText: `${summary.completedOperations} OPS`,
+      badgeText: `${summary.completedOperations} Completed`,
       badgeVariant: "secondary",
-      subLabelLeft: "Avg Area per Operation",
+      subLabelLeft: "Avg area per cut",
       subValueRight: `${fmt(summary.avgAreaPerOpM2, 2)} m²`,
-      progressPercent: summary.utilizationPct ?? 0,
-      progressColor: "bg-secondary",
       footerLeft: (
         <span>
-          Completed:{" "}
-          <strong className="text-on-surface font-data-metric">
-            {summary.completedOperations}
-          </strong>
-        </span>
-      ),
-      footerRight: (
-        <span>
-          Running:{" "}
-          <strong className="text-tertiary font-data-metric">
+          Active runs:{" "}
+          <strong className="text-tertiary font-mono tabular-nums">
             {summary.runningOperations}
           </strong>
         </span>
       ),
+      footerRight: <span>{fmtInt(summary.totalSlabs)} total slabs</span>,
     },
     {
-      label: "OUTPUT CUTTING RATE",
+      label: "Cutting Output Rate",
+      icon: "speed",
+      formulaHint: "Total sawn area divided by total machine cutting hours (Σ Area ÷ Σ Hours)",
       value: fmt(summary.outputRateM2H, 2),
       unit: summary.outputRateM2H !== null ? "m²/h" : undefined,
-      badgeText: "AREA ÷ HOURS",
+      badgeText: "Live Speed",
       badgeVariant: "success",
-      subLabelLeft: "Total Cutting Hours",
+      subLabelLeft: "Total cutting time",
       subValueRight: `${fmt(summary.totalHours, 1)} h`,
-      progressPercent:
-        summary.outputRateM2H !== null
-          ? Math.min(100, (summary.outputRateM2H / 25) * 100)
-          : 0,
-      progressColor: "bg-tertiary",
       footerLeft: (
         <span>
-          Avg Cycle:{" "}
-          <strong className="text-on-surface font-data-metric">
+          Avg cycle:{" "}
+          <strong className="text-on-surface font-mono tabular-nums">
             {fmt(summary.avgCycleTimeH, 1)} h
           </strong>
         </span>
       ),
-      footerRight: <span>Formula: Σ Area ÷ Σ H</span>,
+      footerRight: <span>Per operating hour</span>,
     },
     {
-      label: "WIRE CONSUMPTION RATE",
+      label: "Wire Consumption",
+      icon: "cable",
+      formulaHint: "Total diamond wire meters consumed divided by sawn area (m/m²)",
       value: fmt(summary.wirePerM2, 2),
       unit: summary.wirePerM2 !== null ? "m/m²" : undefined,
-      badgeText: summary.wirePerM2 !== null ? "STEPS LOG" : "NEEDS STEPS",
+      badgeText: summary.wirePerM2 !== null ? `${wireCount} Wires` : "Needs Steps",
       badgeVariant: summary.wirePerM2 !== null ? "success" : "neutral",
-      subLabelLeft: "Total Wire Consumed",
+      subLabelLeft: "Total wire used",
       subValueRight: `${fmt(summary.totalWireUsedM, 0)} m`,
-      progressPercent:
-        summary.wirePerM2 !== null
-          ? Math.min(100, (summary.wirePerM2 / 15) * 100)
-          : 0,
-      progressColor: "bg-primary",
       footerLeft: (
         <span>
-          Avg Wire Yield:{" "}
-          <strong className="text-tertiary font-data-metric">
+          Avg spool yield:{" "}
+          <strong className="text-tertiary font-mono tabular-nums">
             {fmt(summary.avgAreaPerWireM2, 1)} m²
           </strong>
         </span>
       ),
-      footerRight: <span>{wireCount} Wires Tracked</span>,
+      footerRight: <span>Diamond wire wear</span>,
     },
     {
-      label: "CALENDAR UTILIZATION",
+      label: "Machine Utilization",
+      icon: "schedule",
+      formulaHint: "Active cutting hours as a percentage of total calendar span between first and last cut",
       value: fmt(summary.utilizationPct, 1),
       unit: summary.utilizationPct !== null ? "%" : undefined,
-      badgeText: "Σ H ÷ SPAN",
+      badgeText: "Uptime",
       badgeVariant: "secondary",
-      subLabelLeft: "Avg Downtime Gap",
+      subLabelLeft: "Avg gap between cuts",
       subValueRight: `${fmt(summary.avgDowntimeH, 1)} h`,
       progressPercent: summary.utilizationPct ?? 0,
       progressColor: "bg-secondary",
       footerLeft: (
         <span>
-          Total Downtime:{" "}
-          <strong className="text-on-surface font-data-metric">
+          Total idle gaps:{" "}
+          <strong className="text-on-surface font-mono tabular-nums">
             {fmt(summary.totalDowntimeH, 1)} h
           </strong>
         </span>
       ),
-      footerRight: <span>Non-negative gaps</span>,
+      footerRight: <span>Across calendar span</span>,
     },
   ];
 
   const secondaryKpis: KPICardProps[] = [
     {
-      label: "AVERAGE CYCLE TIME",
+      label: "Average Cycle Time",
+      icon: "timer",
+      formulaHint: "Mean cutting duration per operation (Σ Hours ÷ Operations)",
       value: fmt(summary.avgCycleTimeH, 2),
       unit: summary.avgCycleTimeH !== null ? "h" : undefined,
-      badgeText: "Σ H ÷ OPS",
+      badgeText: `${summary.completedOperations} Runs`,
       badgeVariant: "secondary",
-      subLabelLeft: "Total Runtime",
+      subLabelLeft: "Total runtime",
       subValueRight: `${fmt(summary.totalHours, 1)} h`,
-      progressPercent:
-        summary.avgCycleTimeH !== null
-          ? Math.min(100, (summary.avgCycleTimeH / 30) * 100)
-          : 0,
-      progressColor: "bg-tertiary",
-      footerLeft: <span>Completed Ops Only</span>,
-      footerRight: <span>{summary.completedOperations} Runs</span>,
+      footerLeft: <span>Per cut average</span>,
+      footerRight: <span>Completed runs</span>,
     },
     {
-      label: "TOTAL SLABS PRODUCED",
+      label: "Total Slabs Produced",
+      icon: "view_module",
+      formulaHint: "Total marble slabs cut across all operations (Slab factor: 52)",
       value: fmtInt(summary.totalSlabs),
       unit: summary.totalSlabs !== null ? "slabs" : undefined,
-      badgeText: "Σ SLABS",
+      badgeText: "Production",
       badgeVariant: "success",
-      subLabelLeft: "Loop Mismatch Ops",
+      subLabelLeft: "Loop mismatches",
       subValueRight: String(summary.loopMismatchCount),
-      progressPercent: 100,
-      progressColor: "bg-secondary",
-      footerLeft: <span>Factor: 53 (Settings)</span>,
+      footerLeft: <span>Slab factor: 52</span>,
       footerRight: (
         <span className={summary.loopMismatchCount > 0 ? "text-amber-300" : "text-tertiary"}>
-          {summary.loopMismatchCount} Note Mismatches
+          {summary.loopMismatchCount} note mismatches
         </span>
       ),
     },
     {
-      label: "AVG AREA PER OPERATION",
+      label: "Avg Area per Cut",
+      icon: "crop_square",
+      formulaHint: "Mean sawn marble area per operation",
       value: fmt(summary.avgAreaPerOpM2, 2),
       unit: summary.avgAreaPerOpM2 !== null ? "m²" : undefined,
-      badgeText: "AREA ÷ OPS",
+      badgeText: "Block Yield",
       badgeVariant: "secondary",
-      subLabelLeft: "Total Area",
+      subLabelLeft: "Total area",
       subValueRight: `${fmt(summary.totalAreaM2, 1)} m²`,
-      progressPercent: 85,
-      progressColor: "bg-primary",
-      footerLeft: <span>L×W×H×53 / 10⁹</span>,
-      footerRight: <span>True mm scale</span>,
+      footerLeft: <span>Standardized mm scale</span>,
+      footerRight: <span>Per operation</span>,
     },
     {
-      label: "AVG WIRE LIFE YIELD",
+      label: "Avg Wire Life Yield",
+      icon: "donut_large",
+      formulaHint: "Average cumulative area sawn per diamond wire spool",
       value: fmt(summary.avgAreaPerWireM2, 2),
       unit: summary.avgAreaPerWireM2 !== null ? "m²/wire" : undefined,
-      badgeText: `${wireCount} WIRES`,
+      badgeText: `${wireCount} Spools`,
       badgeVariant: "success",
-      subLabelLeft: "Active Diamond Wires",
+      subLabelLeft: "Tracked spools",
       subValueRight: String(wireCount),
-      progressPercent: 80,
-      progressColor: "bg-tertiary",
-      footerLeft: <span>Mean of wire yields</span>,
-      footerRight: <span>SQL view: wire_kpis</span>,
+      footerLeft: <span>Mean spool yield</span>,
+      footerRight: <span>Lifetime output</span>,
     },
     {
-      label: "TOTAL WIRE CONSUMED",
+      label: "Total Wire Consumed",
+      icon: "straighten",
+      formulaHint: "Cumulative diamond wire meters consumed across all cutting steps",
       value: fmt(summary.totalWireUsedM, 1),
       unit: summary.totalWireUsedM !== null ? "m" : undefined,
-      badgeText: "Σ COSTLINE",
+      badgeText: "Step Log",
       badgeVariant: "neutral",
-      subLabelLeft: "Reversal Overhead",
-      subValueRight: "0.2 min (12s)",
-      progressPercent: 75,
-      progressColor: "bg-secondary",
-      footerLeft: <span>CostTime × AvgLine</span>,
-      footerRight: <span>SQL view: operation_steps_calc</span>,
+      subLabelLeft: "Reversal overhead",
+      subValueRight: "0.2 min",
+      footerLeft: <span>Integrated step usage</span>,
+      footerRight: <span>All operations</span>,
     },
     {
-      label: "ENERGY INTENSITY",
+      label: "Energy Intensity",
+      icon: "bolt",
+      formulaHint: "Electricity consumed per square meter cut: (Next Meter − Current Meter) ÷ Area",
       value: fmt(summary.energyPerM2Kwh, 2),
       unit: summary.energyPerM2Kwh !== null ? "kWh/m²" : undefined,
-      badgeText: summary.energyPerM2Kwh !== null ? "METER DELTA" : "NO METER DIFF",
+      badgeText: summary.energyPerM2Kwh !== null ? "Metered" : "No Meter Diff",
       badgeVariant: summary.energyPerM2Kwh !== null ? "success" : "neutral",
-      subLabelLeft: "Formula",
-      subValueRight: "(Next − Curr) ÷ Area",
-      progressPercent:
-        summary.energyPerM2Kwh !== null
-          ? Math.min(100, (summary.energyPerM2Kwh / 15) * 100)
-          : 0,
-      progressColor: "bg-tertiary",
-      footerLeft: <span>Positive deltas only</span>,
-      footerRight: <span>Meter resets flagged</span>,
+      subLabelLeft: "Measurement",
+      subValueRight: "Positive meter deltas",
+      footerLeft: <span>Per m² sawn</span>,
+      footerRight: <span>Resets excluded</span>,
     },
     {
-      label: "TOTAL DOWNTIME GAPS",
+      label: "Total Downtime Gaps",
+      icon: "pause_circle",
+      formulaHint: "Sum of idle hours between consecutive operations on each machine",
       value: fmt(summary.totalDowntimeH, 1),
       unit: summary.totalDowntimeH !== null ? "h" : undefined,
-      badgeText: `AVG ${fmt(summary.avgDowntimeH, 1)}h`,
+      badgeText: `Avg ${fmt(summary.avgDowntimeH, 1)}h`,
       badgeVariant: "warning",
-      subLabelLeft: "Mean Gap Between Ops",
+      subLabelLeft: "Mean gap duration",
       subValueRight: `${fmt(summary.avgDowntimeH, 2)} h`,
-      progressPercent: 60,
-      progressColor: "bg-amber-400",
-      footerLeft: <span>start − prev_end</span>,
-      footerRight: <span>SQL view: downtime_gaps</span>,
+      footerLeft: <span>Inter-cut idle time</span>,
+      footerRight: <span>Per machine</span>,
     },
     {
-      label: "DATA QUALITY SCORE",
+      label: "Data Quality Score",
+      icon: "verified",
+      formulaHint: "Validation pass rate: 1 − (3 × Open Errors + Open Checks) ÷ (3 × Operations)",
       value: fmt(dqScore?.score_pct, 1),
       unit: dqScore?.score_pct !== null && dqScore?.score_pct !== undefined ? "%" : undefined,
-      badgeText: `${dqScore?.open_checks ?? 0} OPEN CHECKS`,
-      badgeVariant:
-        (dqScore?.open_errors ?? 0) > 0
-          ? "warning"
-          : "secondary",
-      subLabelLeft: "Open Errors / Checks",
-      subValueRight: `${dqScore?.open_errors ?? 0} Err / ${dqScore?.open_checks ?? 0} Chk`,
+      badgeText: `${dqScore?.open_checks ?? 0} Open`,
+      badgeVariant: (dqScore?.open_errors ?? 0) > 0 ? "warning" : "secondary",
+      subLabelLeft: "Open errors / checks",
+      subValueRight: `${dqScore?.open_errors ?? 0} Err · ${dqScore?.open_checks ?? 0} Chk`,
       progressPercent: dqScore?.score_pct ?? 0,
       progressColor: "bg-secondary",
-      footerLeft: <span>1 − (3E + C)/(3×Ops)</span>,
-      footerRight: <span>{dqScore?.open_infos ?? 0} Info Notices</span>,
+      footerLeft: <span>Automated log checks</span>,
+      footerRight: <span>{dqScore?.open_infos ?? 0} info notices</span>,
     },
   ];
 
   return (
-    <TooltipProvider delayDuration={250}>
-      <div className="space-y-space-md">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+    <TooltipProvider delayDuration={200}>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-[20px] text-secondary" aria-hidden="true">
-              speed
+            <span
+              className="material-symbols-outlined text-[22px] text-secondary"
+              aria-hidden="true"
+            >
+              analytics
             </span>
-            <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight uppercase">
-              Authoritative Production KPIs (Live SQL Views)
+            <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
+              Production Overview
             </h2>
-            <Badge variant="outline">
-              {showAllKPIs ? "12 METRICS ACTIVE" : "4 PRIMARY METRICS"}
+            <Badge variant="outline" className="text-[11px] font-medium">
+              {showAllKPIs ? "12 metrics" : "4 key metrics"}
             </Badge>
           </div>
 
@@ -276,30 +263,34 @@ export default function ProductionKPIGrid({
             size="sm"
             onClick={() => setShowAllKPIs((prev) => !prev)}
             aria-expanded={showAllKPIs}
+            className="h-9 px-3.5 text-xs font-medium"
           >
-            <span className="material-symbols-outlined text-[15px] text-secondary" aria-hidden="true">
-              {showAllKPIs ? "compress" : "expand"}
+            <span
+              className="material-symbols-outlined text-[16px] text-secondary"
+              aria-hidden="true"
+            >
+              {showAllKPIs ? "unfold_less" : "unfold_more"}
             </span>
-            <span>{showAllKPIs ? "SHOW 4 PRIMARY" : "EXPAND ALL 12 KPIS"}</span>
+            <span>{showAllKPIs ? "Hide Extra Metrics" : "Show 8 More Metrics"}</span>
           </Button>
         </div>
 
         <section
           aria-label="Primary Production KPIs"
-          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md"
+          className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-5"
         >
-          {primaryKpis.map((kpi, idx) => (
-            <KPICard key={kpi.label + idx} card={kpi} isPrimary />
+          {primaryKpis.map((kpi) => (
+            <KPICard key={kpi.label} card={kpi} isPrimary />
           ))}
         </section>
 
         {showAllKPIs && (
           <section
-            aria-label="Secondary Production KPIs"
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md pt-1"
+            aria-label="Additional Production KPIs"
+            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-1"
           >
-            {secondaryKpis.map((kpi, idx) => (
-              <KPICard key={kpi.label + idx} card={kpi} isPrimary={false} />
+            {secondaryKpis.map((kpi) => (
+              <KPICard key={kpi.label} card={kpi} isPrimary={false} />
             ))}
           </section>
         )}
@@ -326,41 +317,75 @@ function KPICard({
 
   return (
     <Card
-      className={`p-5 flex flex-col justify-between relative overflow-hidden group hover:bg-surface-container-high hover:border-secondary/50 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5 ${
+      className={`flex flex-col justify-between relative overflow-hidden transition-all duration-200 hover:bg-surface-container-high hover:border-secondary/50 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5 ${
         isPrimary
-          ? "border-t-2 border-t-secondary/60"
-          : "border-outline-variant/60"
+          ? "p-6 min-h-[178px] border-t-2 border-t-secondary/70"
+          : "p-5 min-h-[148px] border-outline-variant/60"
       }`}
     >
-      <div className="flex items-start justify-between gap-space-sm mb-3">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <div
+            className={`rounded-lg bg-surface-container-high/80 border border-outline-variant/50 flex items-center justify-center shrink-0 text-secondary ${
+              isPrimary ? "w-8 h-8" : "w-7 h-7"
+            }`}
+          >
+            <span
+              className={`material-symbols-outlined ${isPrimary ? "text-[18px]" : "text-[16px]"}`}
+              aria-hidden="true"
+            >
+              {card.icon}
+            </span>
+          </div>
+          <span className="text-[13px] font-medium text-on-surface-variant leading-snug">
+            {card.label}
+          </span>
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="font-label-sm text-label-sm uppercase text-outline tracking-wider block truncate cursor-help">
-                {card.label}
-              </span>
+              <button
+                type="button"
+                aria-label={`Formula for ${card.label}`}
+                className="text-outline/70 hover:text-secondary transition-colors shrink-0"
+              >
+                <span className="material-symbols-outlined text-[15px]">info</span>
+              </button>
             </TooltipTrigger>
-            <TooltipContent>{card.label}</TooltipContent>
+            <TooltipContent className="max-w-xs text-xs leading-relaxed">
+              {card.formulaHint}
+            </TooltipContent>
           </Tooltip>
-          <div className="font-data-display text-data-display text-on-surface mt-1.5 tracking-tight truncate">
-            <span className="font-mono font-semibold text-secondary">{card.value}</span>
-            {card.unit && (
-              <span className="font-headline-sm text-headline-sm text-outline font-normal ml-1.5">
-                {card.unit}
-              </span>
-            )}
-          </div>
         </div>
 
-        <Badge variant={badgeVariant} className="font-data-metric shrink-0">
+        <Badge variant={badgeVariant} className="shrink-0 text-[11px] font-medium">
           {card.badgeText}
         </Badge>
       </div>
 
-      <div className="space-y-2 mt-2">
-        <div className="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
-          <span className="truncate">{card.subLabelLeft}</span>
-          <span className="font-data-metric text-on-surface font-medium shrink-0 ml-1">
+      <div className="my-3">
+        <div className="flex items-baseline gap-2">
+          <span
+            className={`font-mono font-bold tabular-nums tracking-tight text-secondary leading-none ${
+              isPrimary ? "text-[38px] sm:text-[42px]" : "text-[28px] sm:text-[32px]"
+            }`}
+          >
+            {card.value}
+          </span>
+          {card.unit && (
+            <span
+              className={`font-sans text-on-surface-variant font-medium ${
+                isPrimary ? "text-base" : "text-sm"
+              }`}
+            >
+              {card.unit}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between text-[13px] text-on-surface-variant">
+          <span>{card.subLabelLeft}</span>
+          <span className="font-mono tabular-nums text-on-surface font-medium ml-2">
             {card.subValueRight}
           </span>
         </div>
@@ -380,11 +405,11 @@ function KPICard({
             />
           </div>
         )}
-      </div>
 
-      <div className="mt-3 pt-2.5 border-t border-outline-variant/50 flex items-center justify-between font-label-sm text-[11px] text-outline">
-        <span className="truncate">{card.footerLeft}</span>
-        <span className="shrink-0 ml-1">{card.footerRight}</span>
+        <div className="pt-2.5 border-t border-outline-variant/40 flex items-center justify-between text-[12px] text-outline">
+          <span className="truncate">{card.footerLeft}</span>
+          <span className="shrink-0 ml-2">{card.footerRight}</span>
+        </div>
       </div>
     </Card>
   );

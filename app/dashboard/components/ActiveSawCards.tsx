@@ -39,14 +39,14 @@ export default function ActiveSawCards({
     <section aria-label="Latest and Active Saw Runs" className="space-y-space-md">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
         <div className="flex items-center gap-2.5">
-          <span className="material-symbols-outlined text-[20px] text-secondary" aria-hidden="true">
+          <span className="material-symbols-outlined text-[22px] text-secondary" aria-hidden="true">
             precision_manufacturing
           </span>
-          <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight uppercase">
+          <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
             Latest &amp; Active Saw Runs
           </h2>
-          <Badge variant="outline" className="font-data-metric">
-            {filtered.length} RUNS DISPLAYED
+          <Badge variant="outline" className="text-[11px] font-medium">
+            {filtered.length} shown
           </Badge>
         </div>
 
@@ -155,10 +155,10 @@ export default function ActiveSawCards({
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-label-sm text-label-sm text-outline uppercase">
-                      {isRunning ? "PLAN PROGRESS" : "CUT DURATION"}
+                    <span className="text-xs font-medium text-outline">
+                      {isRunning ? "Plan Progress" : "Cut Duration"}
                     </span>
-                    <span className="font-data-metric text-headline-sm font-mono text-secondary">
+                    <span className="text-base font-semibold font-mono tabular-nums text-secondary">
                       {isRunning
                         ? `${fmt(plan?.planned_hours, 1, "h plan")}`
                         : fmt(op.hours, 2, "h")}
@@ -175,30 +175,30 @@ export default function ActiveSawCards({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1 bg-surface-container-low rounded p-2 text-center border border-outline-variant/40 font-mono">
+                <div className="grid grid-cols-3 gap-1 bg-surface-container-low rounded-lg p-2.5 text-center border border-outline-variant/40 font-mono">
                   <div>
-                    <span className="font-label-sm text-[10px] text-outline uppercase block">
-                      RATE
+                    <span className="font-sans text-[11px] text-outline block">
+                      Rate
                     </span>
-                    <span className="text-data-metric text-on-surface">
+                    <span className="text-sm font-semibold tabular-nums text-on-surface">
                       {fmt(op.rate_m2_h, 2)}
                     </span>
                     <span className="text-[10px] text-outline block">m²/h</span>
                   </div>
                   <div className="border-x border-outline-variant/40 px-1">
-                    <span className="font-label-sm text-[10px] text-outline uppercase block">
-                      WIRE USE
+                    <span className="font-sans text-[11px] text-outline block">
+                      Wire Use
                     </span>
-                    <span className="text-data-metric text-tertiary">
+                    <span className="text-sm font-semibold tabular-nums text-tertiary">
                       {fmt(op.line_m, 0)}
                     </span>
                     <span className="text-[10px] text-outline block">m</span>
                   </div>
                   <div>
-                    <span className="font-label-sm text-[10px] text-outline uppercase block">
-                      CONSUMPTION
+                    <span className="font-sans text-[11px] text-outline block">
+                      Wear
                     </span>
-                    <span className="text-data-metric text-secondary">
+                    <span className="text-sm font-semibold tabular-nums text-secondary">
                       {fmt(op.line_per_m2 ?? plan?.planned_line_cost_avg_m_m2, 2)}
                     </span>
                     <span className="text-[10px] text-outline block">m/m²</span>

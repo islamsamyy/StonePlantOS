@@ -27,7 +27,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     await adminDb.from("data_checks").delete().eq("batch_id", batchId);
-    await adminDb.from("operations").delete().eq("batch_id", batchId);
+    await adminDb.from("operations").delete().eq("created_batch_id", batchId);
 
     const { error: delErr } = await adminDb
       .from("upload_batches")

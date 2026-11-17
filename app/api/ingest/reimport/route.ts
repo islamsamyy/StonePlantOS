@@ -16,7 +16,7 @@ const reimportSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    await requireRole(["admin", "supervisor", "operator"]);
+    const actor = await requireRole(["admin", "supervisor", "operator"]);
     const body = await request.json();
     const parsed = reimportSchema.safeParse(body);
 
@@ -82,6 +82,8 @@ export async function POST(request: NextRequest) {
       cuttingDate: inferredCuttingDate,
       operationId: parsed.data.operationId,
       existingStoragePath: batch.storage_path,
+      actorId: actor.id,
+      actorRole: actor.role,
     });
 
     revalidatePath("/dashboard", "layout");

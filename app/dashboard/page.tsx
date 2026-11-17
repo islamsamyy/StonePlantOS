@@ -23,6 +23,15 @@ export default async function DashboardPage({
   const params = await searchParams;
   const supabase = await createUserServerClient();
 
+  let opsQuery = supabase
+    .from("operation_kpis")
+    .select("*")
+    .order("operation_id", { ascending: false });
+
+  if (params.machine && params.machine !== "all") {
+    opsQuery = opsQuery.eq("machine_code", params.machine);
+  }
+
   const [
     opsRes,
     wiresRes,
@@ -33,10 +42,7 @@ export default async function DashboardPage({
     batchesRes,
     stonesRes,
   ] = await Promise.all([
-    supabase
-      .from("operation_kpis")
-      .select("*")
-      .order("operation_id", { ascending: false }),
+    opsQuery,
     supabase
       .from("wire_kpis")
       .select("*")
@@ -44,13 +50,15 @@ export default async function DashboardPage({
     supabase
       .from("daily_kpis")
       .select("*")
-      .order("cut_date", { ascending: false }),
+      .order("cut_date", { ascending: false })
+      .limit(365),
     supabase
       .from("downtime_gaps")
       .select("*")
-      .order("operation_id", { ascending: false }),
+      .order("operation_id", { ascending: false })
+      .limit(500),
     supabase.from("data_quality_score").select("*").maybeSingle(),
-    supabase.from("plan_vs_actual").select("*"),
+    supabase.from("plan_vs_actual").select("*").limit(500),
     supabase
       .from("upload_batches")
       .select("filename, kind, rows_read, checks_raised, created_at")
@@ -104,49 +112,50 @@ export default async function DashboardPage({
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)]">
       <div className="w-full max-w-[1440px] mx-auto p-margin-lg">
         <div className="flex flex-col w-full space-y-space-md">
-          {/* TOP STATUS BANNER: Real Upload Batch & Database Status */}
-          <div className="w-full bg-surface-container-low rounded-lg p-space-sm flex flex-wrap items-center justify-between gap-space-sm border border-outline-variant/60">
-            <div className="flex items-center gap-space-md min-w-0">
+          {/* TOP STATUS BANNER: Plant Status & Latest Import */}
+          <div className="w-full bg-surface-container-low rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border border-outline-variant/60">
+            <div className="flex items-center gap-4 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="relative flex h-2 w-2">
+                <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-tertiary" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-tertiary" />
                 </span>
-                <span className="font-label-sm text-label-sm uppercase text-tertiary tracking-wider font-semibold font-mono">
-                  SUPABASE POSTGRES CONNECTED
+                <span className="text-xs font-semibold text-tertiary">
+                  Plant Online
                 </span>
               </div>
-              <div className="h-3 w-px bg-outline-variant hidden sm:block" />
+              <div className="h-3.5 w-px bg-outline-variant hidden sm:block" />
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="material-symbols-outlined text-[15px] text-secondary">
-                  database
+                <span className="material-symbols-outlined text-[16px] text-secondary">
+                  upload_file
                 </span>
-                <span className="font-body-sm text-body-sm text-on-surface-variant truncate">
-                  Latest Batch:{" "}
-                  <span className="font-data-metric text-on-surface font-mono">
+                <span className="text-[13px] text-on-surface-variant truncate">
+                  Latest Upload:{" "}
+                  <span className="font-mono text-on-surface font-medium">
                     {latestBatch?.filename ?? "—"}
                   </span>{" "}
-                  ({latestBatch?.rows_read ?? 0} rows read,{" "}
-                  {latestBatch?.checks_raised ?? 0} checks raised)
+                  <span className="text-outline">
+                    ({latestBatch?.rows_read ?? 0} rows · {latestBatch?.checks_raised ?? 0} checks)
+                  </span>
                 </span>
               </div>
             </div>
-            <div className="flex items-center gap-space-xs font-label-sm text-label-sm text-outline font-mono">
+            <div className="flex items-center gap-3 text-xs text-outline">
               <span>
-                OPERATIONS:{" "}
-                <span className="font-data-metric text-on-surface">
+                Operations:{" "}
+                <strong className="font-mono tabular-nums text-on-surface">
                   {filteredOps.length}
-                </span>
+                </strong>
               </span>
-              <span className="mx-1">•</span>
+              <span className="text-outline-variant">•</span>
               <span>
-                DQ SCORE:{" "}
-                <span className="font-data-metric text-secondary">
+                Data Quality:{" "}
+                <strong className="font-mono tabular-nums text-secondary">
                   {dqRes.data?.score_pct !== null &&
                   dqRes.data?.score_pct !== undefined
                     ? `${dqRes.data.score_pct.toFixed(1)}%`
                     : "—"}
-                </span>
+                </strong>
               </span>
             </div>
           </div>
@@ -181,17 +190,15 @@ export default async function DashboardPage({
                 </div>
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="font-headline-sm text-headline-sm text-on-surface">
+                    <span className="font-headline-sm text-headline-sm text-on-surface font-semibold">
                       Multi-Format Machine Log Ingestor
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-tertiary/10 text-tertiary font-label-sm text-[10px] font-semibold border border-tertiary/20 font-mono">
-                      ATOMIC RPC
+                    <span className="px-2 py-0.5 rounded-full bg-tertiary/10 text-tertiary text-[11px] font-medium border border-tertiary/20">
+                      Auto-Validated
                     </span>
                   </div>
                   <p className="font-body-sm text-body-sm text-on-surface-variant">
-                    Supports Native Machine Logs (`log.CSV`), Flat Operations Logs,
-                    and Recipe Steps Logs with automatic Storage archival and
-                    validation checks.
+                    Upload Native Machine Logs (log.CSV), Operator Cut Logs, or Recipe Step sheets with automatic archiving and quality checks.
                   </p>
                 </div>
               </div>

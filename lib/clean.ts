@@ -184,14 +184,17 @@ const STONE_ALIAS_LOOKUP: Record<string, string> = {
   "sinai pearl": "Sinai Pearl",
 };
 
-export function cleanStoneName(raw: unknown): {
+export function cleanStoneName(
+  raw: unknown,
+  extraAliases?: Record<string, string>
+): {
   canonical: string | null;
   wasUnknown: boolean;
 } {
   const text = cleanText(raw);
   if (!text) return { canonical: null, wasUnknown: false };
   const key = text.toLowerCase();
-  const mapped = STONE_ALIAS_LOOKUP[key];
+  const mapped = extraAliases?.[key] ?? STONE_ALIAS_LOOKUP[key];
   if (mapped) {
     return { canonical: mapped, wasUnknown: false };
   }

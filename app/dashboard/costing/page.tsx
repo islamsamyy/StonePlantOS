@@ -191,7 +191,7 @@ export default async function CostingPage() {
               type="number"
               step="0.01"
               name="wirePricePerM"
-              defaultValue={globalInputs?.wire_price_per_m ?? 4.18}
+              defaultValue={globalInputs?.wire_price_per_m ?? 18.5}
               disabled={!canManage}
               className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
             />
@@ -204,7 +204,7 @@ export default async function CostingPage() {
               type="number"
               step="0.001"
               name="electricityPricePerKwh"
-              defaultValue={globalInputs?.electricity_price_per_kwh ?? 0.082}
+              defaultValue={globalInputs?.electricity_price_per_kwh ?? 0.14}
               disabled={!canManage}
               className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
             />
@@ -217,7 +217,7 @@ export default async function CostingPage() {
               type="number"
               step="0.1"
               name="labourRatePerH"
-              defaultValue={globalInputs?.labour_rate_per_h ?? 18.0}
+              defaultValue={globalInputs?.labour_rate_per_h ?? 32.0}
               disabled={!canManage}
               className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
             />
@@ -230,7 +230,7 @@ export default async function CostingPage() {
               type="number"
               step="0.1"
               name="depreciationPerH"
-              defaultValue={globalInputs?.depreciation_per_h ?? 12.5}
+              defaultValue={globalInputs?.depreciation_per_h ?? 45.0}
               disabled={!canManage}
               className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
             />
@@ -243,7 +243,7 @@ export default async function CostingPage() {
               type="number"
               step="0.1"
               name="sellingPricePerM2"
-              defaultValue={globalInputs?.selling_price_per_m2 ?? 45.0}
+              defaultValue={globalInputs?.selling_price_per_m2 ?? 68.0}
               disabled={!canManage}
               className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
             />

@@ -109,12 +109,12 @@ export default function OperationsTable({
           <Button variant="outline" size="sm" asChild>
             <a href="/api/export?dataset=operations">
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
-              <span>EXPORT CSV</span>
+              <span>Export CSV</span>
             </a>
           </Button>
           <Button variant="default" size="sm" asChild>
             <Link href="/dashboard/operations">
-              <span>FULL OPERATIONS VIEW</span>
+              <span>All Operations</span>
             </Link>
           </Button>
         </div>
@@ -123,18 +123,18 @@ export default function OperationsTable({
       <div className="overflow-x-auto rounded-lg border border-outline-variant">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-surface-container-low border-b border-outline-variant h-10 font-label-sm text-label-sm uppercase text-outline tracking-wider">
-              <th className="px-3 py-1">OP ID</th>
-              <th className="px-3 py-1">STATUS</th>
-              <th className="px-3 py-1">STARTED / ENDED</th>
-              <th className="px-3 py-1">STONE(S) / BLOCK(S)</th>
-              <th className="px-3 py-1">WIRE SERIAL</th>
-              <th className="px-3 py-1 text-right">HOURS</th>
-              <th className="px-3 py-1 text-right">AREA (M²)</th>
-              <th className="px-3 py-1 text-right">RATE (M²/H)</th>
-              <th className="px-3 py-1 text-right">WIRE (M/M²)</th>
-              <th className="px-3 py-1 text-right">DOWNTIME (H)</th>
-              <th className="px-3 py-1 text-center">INSPECT</th>
+            <tr className="bg-surface-container-low border-b border-outline-variant h-11 text-[11px] font-semibold uppercase text-outline tracking-wider">
+              <th className="px-3 py-2">Op #</th>
+              <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Started / Ended</th>
+              <th className="px-3 py-2">Stone(s) &amp; Block(s)</th>
+              <th className="px-3 py-2">Wire Serial</th>
+              <th className="px-3 py-2 text-right">Hours</th>
+              <th className="px-3 py-2 text-right">Area (m²)</th>
+              <th className="px-3 py-2 text-right">Rate (m²/h)</th>
+              <th className="px-3 py-2 text-right">Wire (m/m²)</th>
+              <th className="px-3 py-2 text-right">Downtime (h)</th>
+              <th className="px-3 py-2 text-center">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-surface-container-high/60 font-mono text-[13px] text-on-surface">
@@ -215,10 +215,10 @@ export default function OperationsTable({
         </table>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-1 font-mono text-[13px] text-outline">
-        <div>
-          SHOWING {(safePage - 1) * pageSize + (pageRows.length > 0 ? 1 : 0)} -{" "}
-          {(safePage - 1) * pageSize + pageRows.length} OF {filteredRows.length} OPERATIONS
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-1 text-[13px] text-outline">
+        <div className="font-mono tabular-nums">
+          Showing {(safePage - 1) * pageSize + (pageRows.length > 0 ? 1 : 0)}–
+          {(safePage - 1) * pageSize + pageRows.length} of {filteredRows.length} operations
         </div>
         <div className="flex items-center gap-2">
           <Button

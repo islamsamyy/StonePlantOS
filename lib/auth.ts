@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createUserServerClient } from "@/lib/supabase/server";
 
 export type UserRole = "admin" | "supervisor" | "operator" | "accountant" | "viewer";
@@ -10,7 +11,7 @@ export interface UserProfile {
   is_active: boolean;
 }
 
-export async function getCurrentProfile(): Promise<UserProfile | null> {
+export const getCurrentProfile = cache(async (): Promise<UserProfile | null> => {
   const supabase = await createUserServerClient();
   const {
     data: { user },
@@ -27,13 +28,7 @@ export async function getCurrentProfile(): Promise<UserProfile | null> {
     .single();
 
   if (!profile) {
-    return {
-      id: user.id,
-      email: user.email ?? "user@wirecut.local",
-      full_name: (user.user_metadata?.full_name as string | undefined) ?? null,
-      role: "viewer",
-      is_active: true,
-    };
+    return null;
   }
 
   return {
@@ -43,7 +38,7 @@ export async function getCurrentProfile(): Promise<UserProfile | null> {
     role: (profile.role as UserRole) || "viewer",
     is_active: profile.is_active,
   };
-}
+});
 
 export class AuthError extends Error {
   status = 401;

@@ -84,6 +84,12 @@ describe("clean.ts — normalization & cleaning rules (AGENTS22.md §4)", () => 
       canonical: "New Mystery Marble",
       wasUnknown: true,
     });
+    expect(
+      cleanStoneName("Custom Quarry X", { "custom quarry x": "Volax" })
+    ).toEqual({
+      canonical: "Volax",
+      wasUnknown: false,
+    });
   });
 
   it("parses dates in DD/MM/YYYY, ISO, and Excel serial numbers", () => {
