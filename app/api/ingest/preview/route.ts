@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { gunzipSync } from "node:zlib";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
@@ -37,8 +38,14 @@ export async function POST(request: NextRequest) {
       const targetFile = file ?? files[0] ?? null;
 
       if (targetFile) {
-        filename = targetFile.name;
-        csvText = await targetFile.text();
+        if (targetFile.name.toLowerCase().endsWith(".gz")) {
+          filename = targetFile.name.slice(0, -3);
+          const buf = Buffer.from(await targetFile.arrayBuffer());
+          csvText = gunzipSync(buf).toString("utf-8");
+        } else {
+          filename = targetFile.name;
+          csvText = await targetFile.text();
+        }
       } else if (typeof formData.get("pastedCsv") === "string") {
         csvText = String(formData.get("pastedCsv"));
       }

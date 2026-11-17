@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { gunzipSync } from "node:zlib";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
@@ -497,9 +498,17 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        const csvText = await file.text();
+        let fileName = file.name;
+        let csvText: string;
+        if (fileName.toLowerCase().endsWith(".gz")) {
+          fileName = fileName.slice(0, -3);
+          const buf = Buffer.from(await file.arrayBuffer());
+          csvText = gunzipSync(buf).toString("utf-8");
+        } else {
+          csvText = await file.text();
+        }
         const report = await processSingleCsvText({
-          filename: file.name,
+          filename: fileName,
           csvText,
           cuttingDate: optionsParsed.data.cuttingDate,
           operationId: optionsParsed.data.operationId,

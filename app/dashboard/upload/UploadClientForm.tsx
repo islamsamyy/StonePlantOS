@@ -33,6 +33,35 @@ interface FileIngestReport {
   issues: FileIngestIssue[];
 }
 
+async function compressFileIfLarge(file: File): Promise<File> {
+  if (file.size <= 3 * 1024 * 1024 || typeof CompressionStream === "undefined") {
+    return file;
+  }
+  const stream = file.stream().pipeThrough(new CompressionStream("gzip"));
+  const compressedBlob = await new Response(stream).blob();
+  return new File([compressedBlob], `${file.name}.gz`, {
+    type: "application/gzip",
+    lastModified: file.lastModified,
+  });
+}
+
+async function parseJsonResponse(res: Response): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    if (res.status === 413) {
+      return {
+        error:
+          "File exceeds the 4.5 MB server upload limit. Please try again or split the CSV.",
+      };
+    }
+    return {
+      error: text.slice(0, 200) || `Server returned HTTP ${res.status}`,
+    };
+  }
+}
+
 export default function UploadClientForm({
   nextSuggestedOpId,
   stoneOptions = [],
@@ -105,7 +134,7 @@ export default function UploadClientForm({
         rawCsvText = await files[0].text();
         filename = files[0].name;
         const formData = new FormData();
-        formData.append("file", files[0]);
+        formData.append("file", await compressFileIfLarge(files[0]));
         formData.append("cuttingDate", cuttingDate);
         if (operationId.trim()) {
           formData.append("operationId", operationId.trim());
@@ -116,9 +145,9 @@ export default function UploadClientForm({
         });
       }
 
-      const json = await res.json();
+      const json = await parseJsonResponse(res);
       if (!res.ok) {
-        setErrorMsg(json.error ?? "Machine Log strict validation failed.");
+        setErrorMsg((json.error as string) ?? "Machine Log strict validation failed.");
         return;
       }
 
@@ -207,7 +236,7 @@ export default function UploadClientForm({
         telemetry: pv.telemetry,
         checks: pv.checks,
         raw_csv_text: rawCsvText,
-        raw_filename: json.filename ?? filename,
+        raw_filename: (json.filename as string | undefined) ?? filename,
       });
       setPrefillNonce((n) => n + 1);
       setActiveTab("manual");
@@ -249,7 +278,7 @@ export default function UploadClientForm({
       } else {
         const formData = new FormData();
         for (const f of files) {
-          formData.append("files", f);
+          formData.append("files", await compressFileIfLarge(f));
         }
         if (cuttingDate) {
           formData.append("cuttingDate", cuttingDate);
@@ -263,11 +292,11 @@ export default function UploadClientForm({
         });
       }
 
-      const json = await res.json();
+      const json = await parseJsonResponse(res);
       if (!res.ok) {
-        setErrorMsg(json.error ?? "Failed to ingest CSV data.");
+        setErrorMsg((json.error as string) ?? "Failed to ingest CSV data.");
       } else {
-        const returnedReports: FileIngestReport[] = json.reports ?? [];
+        const returnedReports: FileIngestReport[] = (json.reports as FileIngestReport[]) ?? [];
         setReports(returnedReports);
         const maxCreatedId = returnedReports.reduce((max, r) => {
           const rid = r.operation_id ?? 0;
