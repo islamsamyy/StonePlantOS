@@ -3,6 +3,7 @@ import { createUserServerClient } from "@/lib/supabase/server";
 import { fmtInt, fmtDate } from "@/lib/kpi";
 import UploadClientForm from "./UploadClientForm";
 import { RemoveBatchButton } from "./RemoveBatchButton";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -40,41 +41,33 @@ export default async function UploadPage() {
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)] text-on-surface">
       <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
         {/* Top Action Breadcrumb & Pipeline Bar */}
-        <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-          <div className="flex items-center gap-space-md min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-              <span className="material-symbols-outlined text-[24px]">
-                upload_file
-              </span>
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-space-sm flex-wrap">
-                <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                  ETL Pipeline &amp; CSV Log Ingestor
-                </h1>
-                <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase flex items-center gap-1.5 font-mono font-bold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
-                  ATOMIC IMPORT_LOG_PAYLOAD RPC
-                </span>
-              </div>
-              <p className="font-body-sm text-body-sm text-outline mt-0.5">
-                Upload Native Machine Log (<code className="font-mono">log.CSV</code>), Operations Log, or Recipe Steps Log. Enforces all cleaning and validation rules from AGENTS22.md §3 &amp; §4.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-space-sm">
+        <PageHeroBanner
+          icon="upload_file"
+          sectionTag="DATA ETL"
+          title="ETL Pipeline & CSV Log Ingestor"
+          badge={
+            <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase flex items-center gap-1.5 font-mono font-bold">
+              <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
+              ATOMIC IMPORT_LOG_PAYLOAD RPC
+            </span>
+          }
+          description={
+            <>
+              Upload Native Machine Log (<code className="font-mono">log.CSV</code>), Operations Log, or Recipe Steps Log. Enforces all cleaning and validation rules from AGENTS22.md §3 &amp; §4.
+            </>
+          }
+          actions={
             <Link
               href="/dashboard/import-history"
-              className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/40 transition-colors"
+              className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/60 transition-colors"
             >
               <span className="material-symbols-outlined text-[16px]">
                 history
               </span>
               Full Import History
             </Link>
-          </div>
-        </div>
+          }
+        />
 
         {/* Interactive Client Upload Form */}
         <UploadClientForm

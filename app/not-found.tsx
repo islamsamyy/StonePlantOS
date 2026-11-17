@@ -1,9 +1,13 @@
 import Link from "next/link";
 import MaadiLogo from "@/app/components/MaadiLogo";
+import ThemeToggle from "@/app/components/ThemeToggle";
 
 export default function NotFound() {
   return (
     <div className="min-h-screen bg-surface text-on-surface flex flex-col items-center justify-center p-6 select-none">
+      <div className="fixed top-4 right-4">
+        <ThemeToggle variant="pill" />
+      </div>
       <div className="max-w-md w-full bg-surface-container-low border border-outline-variant rounded-xl p-8 text-center space-y-6 shadow-2xl">
         <div className="flex justify-center">
           <MaadiLogo size="lg" />

@@ -16,6 +16,7 @@ import {
   StoneSpeedChart,
   WireEfficiencyChart,
 } from "./AnalyticsCharts";
+import MaadiLogo from "@/app/components/MaadiLogo";
 
 export default function DashboardAnalyticsSuite({
   stones,
@@ -96,13 +97,14 @@ export default function DashboardAnalyticsSuite({
       {/* 1. Financial & Costing Summary Strip */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="material-symbols-outlined text-secondary text-[18px]">
               request_quote
             </span>
             <h2 className="font-headline-sm text-sm uppercase tracking-wider font-semibold text-on-surface">
               Financial &amp; Costing Snapshot (`operation_cost_kpis`)
             </h2>
+            <MaadiLogo variant="section" sectionLabel="COSTING" className="hidden sm:inline-flex" />
           </div>
           <Link
             href="/dashboard/costing"
@@ -170,13 +172,14 @@ export default function DashboardAnalyticsSuite({
       {/* 2. Tabbed Factory Intelligence Suite */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/40 pb-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="material-symbols-outlined text-secondary text-[18px]">
               analytics
             </span>
             <h2 className="font-headline-sm text-sm uppercase tracking-wider font-semibold text-on-surface">
               Factory Performance &amp; Yield Analytics
             </h2>
+            <MaadiLogo variant="section" sectionLabel="INTELLIGENCE" className="hidden sm:inline-flex" />
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 bg-surface-container-low p-1 rounded-lg border border-outline-variant/50 font-label-sm text-xs">
@@ -295,7 +298,7 @@ export default function DashboardAnalyticsSuite({
                       <div className="text-right">
                         <span
                           className={`font-bold ${
-                            nearEnd ? "text-amber-300" : "text-tertiary"
+                            nearEnd ? "text-warning" : "text-tertiary"
                           }`}
                         >
                           Ø {fmt(est, 2, "mm")}
@@ -403,7 +406,7 @@ export default function DashboardAnalyticsSuite({
                         </span>
                         <span
                           className={
-                            pct >= 85 ? "text-amber-300 font-bold" : "text-outline"
+                            pct >= 85 ? "text-warning font-bold" : "text-outline"
                           }
                         >
                           {uses} / {max} uses ({pct.toFixed(0)}%)

@@ -7,6 +7,7 @@ import { fmt, fmtDate } from "@/lib/kpi";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { SectionHeader } from "./PageHeroBanner";
 
 export default function OperationsTable({
   operations,
@@ -54,6 +55,11 @@ export default function OperationsTable({
 
   return (
     <Card className="p-5 space-y-space-md">
+      <SectionHeader
+        icon="table_chart"
+        title="Operations Master Log"
+        brandTag="CUT LEDGER"
+      />
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-sm">
         <div className="flex flex-wrap items-center gap-space-sm flex-1 min-w-0">
           <div className="relative w-full sm:w-80">
@@ -160,7 +166,7 @@ export default function OperationsTable({
                     </td>
                     <td className="px-3 py-2 font-sans">
                       {isRunning ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-400/10 text-amber-300 text-[10px] font-bold border border-amber-400/30 uppercase">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning-container text-warning text-[10px] font-bold border border-warning/35 uppercase">
                           RUNNING
                         </span>
                       ) : (

@@ -5,6 +5,7 @@ import {
   updateFactorySettingsAction,
   updateRollerGrooveAction,
 } from "./actions";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -40,28 +41,21 @@ export default async function SettingsPage() {
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Header Banner */}
-      <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-        <div className="flex items-center gap-space-md min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">
-              settings
-            </span>
-          </div>
-          <div>
-            <div className="flex items-center gap-space-sm flex-wrap">
-              <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                Factory Settings &amp; KPI Calibration
-              </h1>
-              <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-outline font-label-sm text-[10px] tracking-wider uppercase font-bold">
-                SYSTEM CONFIG (settings &amp; roller_grooves)
-              </span>
-            </div>
-            <p className="font-body-sm text-body-sm text-outline mt-0.5">
-              Authoritative parameters from AGENTS22.md §5: <code className="font-mono">slab_factor</code>, <code className="font-mono">reversal_overhead_min</code>, <code className="font-mono">telemetry_sampling_sec</code>, and guide roller groove usage sets 1–6.
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeroBanner
+        icon="settings"
+        sectionTag="ADMIN CONFIG"
+        title="Factory Settings & KPI Calibration"
+        badge={
+          <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-outline font-label-sm text-[10px] tracking-wider uppercase font-bold">
+            SYSTEM CONFIG (settings &amp; roller_grooves)
+          </span>
+        }
+        description={
+          <>
+            Authoritative parameters from AGENTS22.md §5: <code className="font-mono">slab_factor</code>, <code className="font-mono">reversal_overhead_min</code>, <code className="font-mono">telemetry_sampling_sec</code>, and guide roller groove usage sets 1–6.
+          </>
+        }
+      />
 
       {/* Settings Form */}
       <form

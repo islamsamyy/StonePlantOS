@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate, type OperationKpiRow } from "@/lib/kpi";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -57,49 +58,43 @@ export default async function EnergyAnalyticsPage() {
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)] text-on-surface">
       <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
         {/* Header Banner */}
-        <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-          <div className="flex items-center gap-space-md min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-              <span className="material-symbols-outlined text-[24px]">
-                bolt
-              </span>
-            </div>
-            <div>
-              <div className="flex items-center gap-space-sm flex-wrap">
-                <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                  Energy &amp; Power Meter Analytics
-                </h1>
-                <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-                  {opsWithMeter.length} METERED OPERATIONS
+        <PageHeroBanner
+          icon="bolt"
+          sectionTag="ANALYTICS"
+          title="Energy & Power Meter Analytics"
+          badge={
+            <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
+              {opsWithMeter.length} METERED OPERATIONS
+            </span>
+          }
+          description={
+            <>
+              Cumulative <code className="font-mono">power_before</code> diffs (<code className="font-mono">LEAD(power_before) - power_before</code>), kWh per m², and Rule 5 meter-reset detection from <code className="font-mono">operation_kpis</code>.
+            </>
+          }
+          actions={
+            <>
+              <a
+                href="/api/export?dataset=operations"
+                className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/60 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[15px]">
+                  file_download
                 </span>
-              </div>
-              <p className="font-body-sm text-body-sm text-outline mt-0.5">
-                Cumulative <code className="font-mono">power_before</code> diffs (<code className="font-mono">LEAD(power_before) - power_before</code>), kWh per m², and Rule 5 meter-reset detection from <code className="font-mono">operation_kpis</code>.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-space-sm">
-            <a
-              href="/api/export?dataset=operations"
-              className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/40 transition-colors"
-            >
-              <span className="material-symbols-outlined text-[15px]">
-                file_download
-              </span>
-              Export Operations Energy CSV
-            </a>
-            <Link
-              href="/dashboard/costing"
-              className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
-            >
-              <span className="material-symbols-outlined text-[15px]">
-                payments
-              </span>
-              Tariff Rate (${fmt(tariffPerKwh, 3)}/kWh)
-            </Link>
-          </div>
-        </div>
+                Export Operations Energy CSV
+              </a>
+              <Link
+                href="/dashboard/costing"
+                className="px-space-sm py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
+              >
+                <span className="material-symbols-outlined text-[15px]">
+                  payments
+                </span>
+                Tariff Rate (${fmt(tariffPerKwh, 3)}/kWh)
+              </Link>
+            </>
+          }
+        />
 
         {/* KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">

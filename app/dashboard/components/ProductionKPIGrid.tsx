@@ -6,6 +6,7 @@ import { fmt, fmtInt } from "@/lib/kpi";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SectionHeader } from "./PageHeroBanner";
 import {
   Tooltip,
   TooltipContent,
@@ -151,7 +152,7 @@ export default function ProductionKPIGrid({
       subValueRight: String(summary.loopMismatchCount),
       footerLeft: <span>Slab factor: 52</span>,
       footerRight: (
-        <span className={summary.loopMismatchCount > 0 ? "text-amber-300" : "text-tertiary"}>
+        <span className={summary.loopMismatchCount > 0 ? "text-warning" : "text-tertiary"}>
           {summary.loopMismatchCount} note mismatches
         </span>
       ),
@@ -241,39 +242,34 @@ export default function ProductionKPIGrid({
   return (
     <TooltipProvider delayDuration={200}>
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="material-symbols-outlined text-[22px] text-secondary"
-              aria-hidden="true"
-            >
-              analytics
-            </span>
-            <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
-              Production Overview
-            </h2>
+        <SectionHeader
+          icon="analytics"
+          title="Production Overview"
+          brandTag="PLANT TELEMETRY"
+          badge={
             <Badge variant="outline" className="text-[11px] font-medium">
               {showAllKPIs ? "12 metrics" : "4 key metrics"}
             </Badge>
-          </div>
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => setShowAllKPIs((prev) => !prev)}
-            aria-expanded={showAllKPIs}
-            className="h-9 px-3.5 text-xs font-medium"
-          >
-            <span
-              className="material-symbols-outlined text-[16px] text-secondary"
-              aria-hidden="true"
+          }
+          rightSlot={
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowAllKPIs((prev) => !prev)}
+              aria-expanded={showAllKPIs}
+              className="h-9 px-3.5 text-xs font-medium"
             >
-              {showAllKPIs ? "unfold_less" : "unfold_more"}
-            </span>
-            <span>{showAllKPIs ? "Hide Extra Metrics" : "Show 8 More Metrics"}</span>
-          </Button>
-        </div>
+              <span
+                className="material-symbols-outlined text-[16px] text-secondary"
+                aria-hidden="true"
+              >
+                {showAllKPIs ? "unfold_less" : "unfold_more"}
+              </span>
+              <span>{showAllKPIs ? "Hide Extra Metrics" : "Show 8 More Metrics"}</span>
+            </Button>
+          }
+        />
 
         <section
           aria-label="Primary Production KPIs"

@@ -8,6 +8,7 @@ import {
   type PlanVsActualRow,
   type OperationStepCalcRow,
 } from "@/lib/kpi";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -102,46 +103,38 @@ export default async function LiveJobsPage() {
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Ribbon Header */}
-      <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-        <div className="flex items-center gap-space-md min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">timelapse</span>
-          </div>
-          <div>
-            <div className="flex items-center gap-space-sm flex-wrap">
-              <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                Live Saw Operations &amp; Running Jobs
-              </h1>
-              <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
-                {runningJobs.length} ACTIVE CUT{runningJobs.length === 1 ? "" : "S"} IN PROGRESS
+      <PageHeroBanner
+        icon="timelapse"
+        sectionTag="PRODUCTION"
+        title="Live Saw Operations & Running Jobs"
+        badge={
+          <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
+            {runningJobs.length} ACTIVE CUT{runningJobs.length === 1 ? "" : "S"} IN PROGRESS
+          </span>
+        }
+        description="Real-time multi-wire diamond saw feed positions, downfeed telemetry, recipe step execution, and live cut supervision."
+        actions={
+          <>
+            <Link
+              href="/dashboard/upload"
+              className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high font-mono text-[11px] text-on-surface-variant flex items-center gap-1.5 border border-outline-variant/60 transition-colors"
+            >
+              <span className="material-symbols-outlined text-secondary text-[16px]">
+                upload_file
               </span>
-            </div>
-            <p className="font-body-sm text-body-sm text-outline mt-0.5">
-              Real-time multi-wire diamond saw feed positions, downfeed telemetry, recipe step execution, and live cut supervision.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-space-sm">
-          <Link
-            href="/dashboard/upload"
-            className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high font-mono text-[11px] text-on-surface-variant flex items-center gap-1.5 border border-outline-variant/40 transition-colors"
-          >
-            <span className="material-symbols-outlined text-secondary text-[16px]">
-              upload_file
-            </span>
-            <span>Upload Native Log.CSV</span>
-          </Link>
-          <Link
-            href="/dashboard/operations"
-            className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
-          >
-            <span className="material-symbols-outlined text-[16px]">view_timeline</span>
-            Operations History
-          </Link>
-        </div>
-      </div>
+              <span>Upload Native Log.CSV</span>
+            </Link>
+            <Link
+              href="/dashboard/operations"
+              className="px-space-sm py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
+            >
+              <span className="material-symbols-outlined text-[16px]">view_timeline</span>
+              Operations History
+            </Link>
+          </>
+        }
+      />
 
       {/* Active Jobs Grid */}
       {runningJobs.length === 0 ? (

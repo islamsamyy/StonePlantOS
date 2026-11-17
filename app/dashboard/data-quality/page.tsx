@@ -6,6 +6,7 @@ import {
   updateCheckStatusAction,
   bulkResolveChecksAction,
 } from "./actions";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -67,74 +68,64 @@ export default async function DataQualityPage({
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Header Banner */}
-      <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-        <div className="flex items-center gap-space-md min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">
-              verified
-            </span>
-          </div>
-          <div>
-            <div className="flex items-center gap-space-sm flex-wrap">
-              <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                Data Quality &amp; Integrity Hub
-              </h1>
-              <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
-                INTEGRITY SCORE: {fmt(scoreRow?.score_pct, 2)}%
-              </span>
-            </div>
-            <p className="font-body-sm text-body-sm text-outline mt-0.5">
-              Automated validation against AGENTS22.md §4 rules: never silently fix data; track Open → Confirmed / Fixed / Ignored.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-space-sm flex-wrap">
-          <a
-            href="/api/export?dataset=data_checks"
-            className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/40 transition-colors"
-          >
-            <span className="material-symbols-outlined text-[15px]">
-              file_download
-            </span>
-            Export Checks CSV
-          </a>
-
-          {canResolve && (
-            <form
-              action={bulkResolveChecksAction}
-              className="flex items-center gap-1.5 font-mono text-xs"
+      <PageHeroBanner
+        icon="verified"
+        sectionTag="DATA QUALITY"
+        title="Data Quality & Integrity Hub"
+        badge={
+          <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
+            INTEGRITY SCORE: {fmt(scoreRow?.score_pct, 2)}%
+          </span>
+        }
+        description="Automated validation against AGENTS22.md §4 rules: never silently fix data; track Open → Confirmed / Fixed / Ignored."
+        actions={
+          <>
+            <a
+              href="/api/export?dataset=data_checks"
+              className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/60 transition-colors"
             >
-              <select
-                name="severity"
-                defaultValue="ALL"
-                className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-on-surface"
+              <span className="material-symbols-outlined text-[15px]">
+                file_download
+              </span>
+              Export Checks CSV
+            </a>
+
+            {canResolve && (
+              <form
+                action={bulkResolveChecksAction}
+                className="flex items-center gap-1.5 font-mono text-xs"
               >
-                <option value="ALL">All Open Checks</option>
-                <option value="Check">Severity: Check</option>
-                <option value="Info">Severity: Info</option>
-                <option value="Error">Severity: Error</option>
-              </select>
-              <select
-                name="status"
-                defaultValue="Confirmed"
-                className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-on-surface"
-              >
-                <option value="Confirmed">Mark Confirmed</option>
-                <option value="Fixed">Mark Fixed</option>
-                <option value="Ignored">Mark Ignored</option>
-              </select>
-              <button
-                type="submit"
-                className="px-3 py-1 rounded bg-secondary text-on-secondary font-bold uppercase hover:bg-secondary-fixed transition-colors"
-              >
-                Bulk Apply
-              </button>
-            </form>
-          )}
-        </div>
-      </div>
+                <select
+                  name="severity"
+                  defaultValue="ALL"
+                  className="bg-surface-container border border-outline-variant rounded-lg px-2 py-1 text-on-surface"
+                >
+                  <option value="ALL">All Open Checks</option>
+                  <option value="Check">Severity: Check</option>
+                  <option value="Info">Severity: Info</option>
+                  <option value="Error">Severity: Error</option>
+                </select>
+                <select
+                  name="status"
+                  defaultValue="Confirmed"
+                  className="bg-surface-container border border-outline-variant rounded-lg px-2 py-1 text-on-surface"
+                >
+                  <option value="Confirmed">Mark Confirmed</option>
+                  <option value="Fixed">Mark Fixed</option>
+                  <option value="Ignored">Mark Ignored</option>
+                </select>
+                <button
+                  type="submit"
+                  className="px-3 py-1 rounded-lg bg-secondary text-on-secondary font-bold uppercase hover:bg-secondary-fixed transition-colors cursor-pointer"
+                >
+                  Bulk Apply
+                </button>
+              </form>
+            )}
+          </>
+        }
+      />
 
       {/* KPI Blocks */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">

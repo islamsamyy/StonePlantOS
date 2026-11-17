@@ -2,6 +2,7 @@
 
 import type { DailyKpiRow, DowntimeGapRow } from "@/lib/kpi";
 import { fmt } from "@/lib/kpi";
+import MaadiLogo from "@/app/components/MaadiLogo";
 
 export default function DowntimeChart({
   dailyKpis,
@@ -118,8 +119,11 @@ export default function DowntimeChart({
                 Daily sawn area (m²) and output rate (m²/h) across completed cuts
               </p>
             </div>
-            <span className="text-xs font-medium text-outline">
-              {chronological.length} active days
+            <span className="flex items-center gap-2">
+              <MaadiLogo variant="section" sectionLabel="TREND" className="hidden sm:inline-flex" />
+              <span className="text-xs font-medium text-outline">
+                {chronological.length} active days
+              </span>
             </span>
           </div>
 
@@ -181,14 +185,14 @@ export default function DowntimeChart({
                         y1={y}
                         x2={chartWidth - padR}
                         y2={y}
-                        stroke="#3d494c"
+                        stroke="var(--outline-variant)"
                         strokeDasharray="2 3"
-                        strokeOpacity="0.6"
+                        strokeOpacity="0.65"
                       />
                       <text
                         x={padL - 6}
                         y={y + 3}
-                        fill="#869397"
+                        fill="var(--outline)"
                         fontSize="9"
                         fontFamily="JetBrains Mono"
                         textAnchor="end"
@@ -203,7 +207,7 @@ export default function DowntimeChart({
                   <path
                     d={areaLinePath}
                     fill="none"
-                    stroke="#4cd7f6"
+                    stroke="var(--secondary)"
                     strokeWidth="2"
                   />
                 )}
@@ -211,7 +215,7 @@ export default function DowntimeChart({
                   <path
                     d={rateLinePath}
                     fill="none"
-                    stroke="#6ffbbe"
+                    stroke="var(--tertiary)"
                     strokeWidth="2"
                   />
                 )}
@@ -222,8 +226,8 @@ export default function DowntimeChart({
                       cx={pt.x}
                       cy={pt.y}
                       r="3.5"
-                      fill="#4cd7f6"
-                      stroke="#10131d"
+                      fill="var(--secondary)"
+                      stroke="var(--surface-container-lowest)"
                       strokeWidth="1.5"
                     >
                       <title>
@@ -233,7 +237,7 @@ export default function DowntimeChart({
                     <text
                       x={pt.x}
                       y={chartHeight - 6}
-                      fill="#869397"
+                      fill="var(--outline)"
                       fontSize="8.5"
                       fontFamily="JetBrains Mono"
                       textAnchor="middle"
@@ -267,14 +271,14 @@ export default function DowntimeChart({
         <div>
           <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3 mb-4">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[20px] text-amber-400" aria-hidden="true">
+              <span className="material-symbols-outlined text-[20px] text-warning" aria-hidden="true">
                 pause_circle
               </span>
               <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
                 Idle &amp; Downtime
               </h3>
             </div>
-            <span className="px-2.5 py-0.5 rounded-md bg-amber-400/10 text-amber-300 text-xs font-semibold font-mono tabular-nums border border-amber-400/30">
+            <span className="px-2.5 py-0.5 rounded-md bg-warning-container text-warning text-xs font-semibold font-mono tabular-nums border border-warning/35">
               {fmt(totalDowntimeH, 1, "h")}
             </span>
           </div>

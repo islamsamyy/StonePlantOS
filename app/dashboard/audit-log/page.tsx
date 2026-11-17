@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmtDate } from "@/lib/kpi";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -86,36 +87,26 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
 
   return (
     <main className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
-      <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-        <div className="flex items-center gap-space-md min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">
-              policy
-            </span>
-          </div>
-          <div>
-            <div className="flex items-center gap-space-sm flex-wrap">
-              <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                Audit Log &amp; Change Trail (`audit_log`)
-              </h1>
-              <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-                {totalCount} EVENTS
-              </span>
-            </div>
-            <p className="font-body-sm text-body-sm text-outline mt-0.5">
-              Automatic Postgres trigger ledger tracking every INSERT, UPDATE, and DELETE with actor role and before/after JSON snapshots.
-            </p>
-          </div>
-        </div>
-
-        <a
-          href="/api/export?dataset=audit_log"
-          className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 transition-colors border border-outline-variant"
-        >
-          <span className="material-symbols-outlined text-[16px]">download</span>
-          Export CSV
-        </a>
-      </div>
+      <PageHeroBanner
+        icon="policy"
+        sectionTag="ADMIN AUDIT"
+        title="Audit Log & Change Trail (audit_log)"
+        badge={
+          <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
+            {totalCount} EVENTS
+          </span>
+        }
+        description="Automatic Postgres trigger ledger tracking every INSERT, UPDATE, and DELETE with actor role and before/after JSON snapshots."
+        actions={
+          <a
+            href="/api/export?dataset=audit_log"
+            className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 transition-colors border border-outline-variant"
+          >
+            <span className="material-symbols-outlined text-[16px]">download</span>
+            Export CSV
+          </a>
+        }
+      />
 
       {/* Filters */}
       <form
@@ -216,7 +207,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
                           log.action === "DELETE"
                             ? "bg-error/15 text-error"
                             : log.action === "UPDATE"
-                              ? "bg-amber-400/15 text-amber-300"
+                              ? "bg-warning-container text-warning"
                               : "bg-tertiary/15 text-tertiary"
                         }`}
                       >

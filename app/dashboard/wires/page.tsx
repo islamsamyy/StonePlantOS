@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate, type WireKpiRow } from "@/lib/kpi";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -82,47 +83,43 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)]">
       <div className="flex flex-col w-full p-space-lg space-y-space-md max-w-[1720px] mx-auto text-on-surface">
         {/* Header Banner */}
-        <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-          <div className="flex items-center gap-space-md min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-              <span className="material-symbols-outlined text-[24px]">cable</span>
-            </div>
-            <div>
-              <div className="flex items-center gap-space-sm flex-wrap">
-                <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                  Diamond Wire Management &amp; Wear Ledger
-                </h1>
-                <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-                  {allWires.length} REGISTERED WIRE SERIALS
+        <PageHeroBanner
+          icon="cable"
+          sectionTag="PRODUCTION"
+          title="Diamond Wire Management & Wear Ledger"
+          badge={
+            <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
+              {allWires.length} REGISTERED WIRE SERIALS
+            </span>
+          }
+          description={
+            <>
+              Live telemetry from <code className="font-mono">wire_kpis</code> SQL view: cumulative area cut, cutting hours, estimated bead diameter, and m/m² wear rate.
+            </>
+          }
+          actions={
+            <>
+              <a
+                href="/api/export?dataset=wires"
+                className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/60 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[15px]">
+                  file_download
                 </span>
-              </div>
-              <p className="font-body-sm text-body-sm text-outline mt-0.5">
-                Live telemetry from <code className="font-mono">wire_kpis</code> SQL view: cumulative area cut, cutting hours, estimated bead diameter, and m/m² wear rate.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-space-sm">
-            <a
-              href="/api/export?dataset=wires"
-              className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/40 transition-colors"
-            >
-              <span className="material-symbols-outlined text-[15px]">
-                file_download
-              </span>
-              Export Wires CSV
-            </a>
-            <Link
-              href="/dashboard/inventory"
-              className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
-            >
-              <span className="material-symbols-outlined text-[15px]">
-                inventory_2
-              </span>
-              Wire Inventory
-            </Link>
-          </div>
-        </div>
+                Export Wires CSV
+              </a>
+              <Link
+                href="/dashboard/inventory"
+                className="px-space-sm py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
+              >
+                <span className="material-symbols-outlined text-[15px]">
+                  inventory_2
+                </span>
+                Wire Inventory
+              </Link>
+            </>
+          }
+        />
 
         {/* TOP KPI CARDS */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-sm font-mono">

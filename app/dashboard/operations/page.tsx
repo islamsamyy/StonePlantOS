@@ -3,6 +3,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { computeRangeStartIso, fmt, fmtDate, fmtInt } from "@/lib/kpi";
 import NewOperationDrawer from "./NewOperationDrawer";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const metadata = {
   title: "Operations & Cut Tracking | WireCut OS",
@@ -160,52 +161,42 @@ export default async function OperationsPage({
   return (
     <main className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Header Banner */}
-      <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-        <div className="flex items-center gap-space-md min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">
-              precision_manufacturing
-            </span>
-          </div>
-          <div>
-            <div className="flex items-center gap-space-sm flex-wrap">
-              <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                Operations &amp; Cut Tracking
-              </h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary text-[11px] font-semibold">
-                {totalCount} matching operations
-              </span>
-            </div>
-            <p className="font-body-sm text-body-sm text-outline mt-0.5">
-              Server-side database filtering &amp; pagination across all cutting runs, stone blocks, diamond wires, and recipe steps.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-space-sm">
-          <a
-            href={buildExportHref()}
-            className="h-9 px-3 rounded bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-medium flex items-center gap-1.5 transition-colors border border-outline-variant"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
-            Export Filtered CSV
-          </a>
-          <Link
-            href="/dashboard/upload"
-            className="h-9 px-3 rounded bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-medium flex items-center gap-1.5 transition-colors border border-outline-variant"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">upload_file</span>
-            Import CSV
-          </Link>
-          {canCreateOp && (
-            <NewOperationDrawer
-              nextSuggestedOpId={nextSuggestedOpId}
-              stoneOptions={(stonesRes.data ?? []).map((s) => s.name)}
-              wireOptions={(wiresRes.data ?? []).map((w) => w.serial)}
-            />
-          )}
-        </div>
-      </div>
+      <PageHeroBanner
+        icon="precision_manufacturing"
+        sectionTag="PRODUCTION"
+        title="Operations & Cut Tracking"
+        badge={
+          <span className="px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary text-[11px] font-semibold">
+            {totalCount} matching operations
+          </span>
+        }
+        description="Server-side database filtering & pagination across all cutting runs, stone blocks, diamond wires, and recipe steps."
+        actions={
+          <>
+            <a
+              href={buildExportHref()}
+              className="h-9 px-3 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-medium flex items-center gap-1.5 transition-colors border border-outline-variant"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+              Export Filtered CSV
+            </a>
+            <Link
+              href="/dashboard/upload"
+              className="h-9 px-3 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-medium flex items-center gap-1.5 transition-colors border border-outline-variant"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">upload_file</span>
+              Import CSV
+            </Link>
+            {canCreateOp && (
+              <NewOperationDrawer
+                nextSuggestedOpId={nextSuggestedOpId}
+                stoneOptions={(stonesRes.data ?? []).map((s) => s.name)}
+                wireOptions={(wiresRes.data ?? []).map((w) => w.serial)}
+              />
+            )}
+          </>
+        }
+      />
 
       {/* Server-Side Filter Form */}
       <form
@@ -397,7 +388,7 @@ export default async function OperationsPage({
                       </td>
                       <td className="px-3 py-2.5 font-sans">
                         {isRunning ? (
-                          <span className="px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 text-[10px] font-bold uppercase border border-amber-400/30">
+                          <span className="px-2 py-0.5 rounded bg-warning-container text-warning text-[10px] font-bold uppercase border border-warning/30">
                             RUNNING
                           </span>
                         ) : (
@@ -450,7 +441,7 @@ export default async function OperationsPage({
                         {openIssues > 0 ? (
                           <Link
                             href={`/dashboard/operations/${opId}`}
-                            className="px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 text-[10px] font-bold"
+                            className="px-2 py-0.5 rounded bg-warning-container text-warning text-[10px] font-bold border border-warning/30"
                           >
                             {openIssues} Open
                           </Link>

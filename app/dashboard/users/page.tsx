@@ -5,6 +5,7 @@ import {
   toggleUserActiveAction,
   createOrInviteUserAction,
 } from "./actions";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const metadata = {
   title: "Users, Roles & Security Audit Log | WireCut OS",
@@ -43,26 +44,17 @@ export default async function UsersPage() {
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Header Banner */}
-      <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-        <div className="flex items-center gap-space-md min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">manage_accounts</span>
-          </div>
-          <div>
-            <div className="flex items-center gap-space-sm flex-wrap">
-              <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                Users, Role-Based Access &amp; Audit Log
-              </h1>
-              <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-                LIVE SUPABASE AUTH &amp; RLS
-              </span>
-            </div>
-            <p className="font-body-sm text-body-sm text-outline mt-0.5">
-              Roles enforced in Postgres RLS: admin · supervisor · operator · accountant · viewer.
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeroBanner
+        icon="manage_accounts"
+        sectionTag="ADMIN"
+        title="Users, Role-Based Access & Audit Log"
+        badge={
+          <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
+            LIVE SUPABASE AUTH &amp; RLS
+          </span>
+        }
+        description="Roles enforced in Postgres RLS: admin · supervisor · operator · accountant · viewer."
+      />
 
       {/* Admin Invite / Create User Form */}
       {isAdmin && (

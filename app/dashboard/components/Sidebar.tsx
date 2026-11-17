@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { UserRole } from "@/lib/auth";
 import MaadiLogo from "@/app/components/MaadiLogo";
+import ThemeToggle from "@/app/components/ThemeToggle";
 
 interface NavItem {
   label: string;
@@ -126,14 +127,14 @@ export default function Sidebar({
     <>
       {mobileOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
+          className="fixed inset-0 bg-black/55 backdrop-blur-xs z-40 lg:hidden"
           onClick={onCloseMobile}
           aria-hidden="true"
         />
       )}
       <aside
         aria-label="Primary Navigation"
-        className={`fixed left-0 top-0 h-screen w-[252px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none transition-transform duration-200 ease-out ${
+        className={`fixed left-0 top-0 h-screen w-[252px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none transition-transform duration-200 ease-out shadow-sm ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         } ${desktopOpen ? "lg:translate-x-0" : "lg:-translate-x-full"}`}
       >
@@ -143,7 +144,7 @@ export default function Sidebar({
           <Link
             href="/dashboard"
             onClick={onCloseMobile}
-            className="flex items-center gap-3.5 min-w-0"
+            className="flex items-center gap-3 min-w-0"
           >
             <MaadiLogo size="sm" className="shrink-0" />
             <div className="flex flex-col min-w-0">
@@ -169,14 +170,14 @@ export default function Sidebar({
           </button>
         </div>
 
-        <div className="px-space-md py-1.5 bg-surface-container-lowest/60 border-b border-outline-variant/60 flex items-center justify-between">
+        <div className="px-space-md py-1.5 bg-surface-container-lowest/70 border-b border-outline-variant/60 flex items-center justify-between">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse shrink-0" />
             <span className="font-label-sm text-[10px] uppercase text-on-surface-variant truncate">
               Marbelila Plant
             </span>
           </div>
-          <span className="font-label-sm text-[10px] uppercase text-secondary font-data-metric">
+          <span className="font-label-sm text-[10px] uppercase text-secondary font-data-metric font-semibold">
             {userRole}
           </span>
         </div>
@@ -192,7 +193,7 @@ export default function Sidebar({
 
           return (
             <div key={group.section} className="space-y-0.5">
-              <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-outline/80">
+              <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-outline/85">
                 {group.section}
               </div>
               <nav className="space-y-0.5">
@@ -204,12 +205,18 @@ export default function Sidebar({
                       href={item.href}
                       onClick={onCloseMobile}
                       aria-current={active ? "page" : undefined}
-                      className={`flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg transition-colors text-[13.5px] ${
+                      className={`relative flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg transition-all text-[13.5px] ${
                         active
                           ? "bg-primary-container text-on-primary-container font-semibold shadow-sm"
                           : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
                       }`}
                     >
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-on-primary-container/80"
+                        />
+                      )}
                       <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
                         {item.icon}
                       </span>
@@ -223,9 +230,9 @@ export default function Sidebar({
         })}
       </div>
 
-      {/* Bottom Live Plant Status */}
-      <div className="p-space-sm border-t border-outline-variant bg-surface-container-lowest/80 space-y-1.5 shrink-0">
-        <div className="flex items-center justify-between px-2 py-1 rounded bg-tertiary-container/10 border border-tertiary/30">
+      {/* Bottom Live Plant Status & Theme Switcher */}
+      <div className="p-space-sm border-t border-outline-variant bg-surface-container-lowest/80 space-y-2 shrink-0">
+        <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-tertiary-container/15 border border-tertiary/30">
           <div className="flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-tertiary" aria-hidden="true" />
             <span className="text-[11px] font-medium text-tertiary">
@@ -245,6 +252,7 @@ export default function Sidebar({
             Quality: {dqScorePct !== null ? `${dqScorePct.toFixed(1)}%` : "—"}
           </span>
         </div>
+        <ThemeToggle variant="pill" className="w-full justify-center" />
       </div>
       </aside>
     </>

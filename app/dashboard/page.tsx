@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import MaadiLogo from "@/app/components/MaadiLogo";
 import ProductionKPIGrid from "./components/ProductionKPIGrid";
 import ActiveSawCards from "./components/ActiveSawCards";
 import DowntimeChart from "./components/DowntimeChart";
@@ -137,8 +138,13 @@ export default async function DashboardPage({
       <div className="w-full max-w-[1440px] mx-auto p-margin-lg">
         <div className="flex flex-col w-full space-y-space-md">
           {/* TOP STATUS BANNER: Plant Status & Latest Import */}
-          <div className="w-full bg-surface-container-low rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border border-outline-variant/60">
-            <div className="flex items-center gap-4 min-w-0">
+          <div className="relative overflow-hidden w-full bg-surface-container-low rounded-xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 border border-outline-variant/70 shadow-xs">
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-secondary via-primary to-tertiary opacity-70"
+            />
+            <div className="flex items-center gap-3.5 min-w-0 flex-wrap">
+              <MaadiLogo variant="section" sectionLabel="PLANT COMMAND" />
               <div className="flex items-center gap-2">
                 <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75" />
@@ -214,22 +220,23 @@ export default async function DashboardPage({
           <OperationsTable operations={filteredOps} stones={stoneNames} />
 
           {/* 5. QUICK CSV LOG INGEST BANNER */}
-          <section className="bg-surface-container-lowest rounded-lg border border-outline-variant/60 p-space-md">
+          <section className="relative overflow-hidden bg-surface-container-low rounded-xl border border-outline-variant/70 p-space-md shadow-xs">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-space-md">
               <div className="flex items-start gap-space-md">
-                <div className="w-10 h-10 rounded bg-primary/10 border border-primary/30 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center shrink-0">
                   <span className="material-symbols-outlined text-secondary text-[22px]">
                     terminal
                   </span>
                 </div>
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-headline-sm text-headline-sm text-on-surface font-semibold">
                       Multi-Format Machine Log Ingestor
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-tertiary/10 text-tertiary text-[11px] font-medium border border-tertiary/20">
                       Auto-Validated
                     </span>
+                    <MaadiLogo variant="section" sectionLabel="ETL PIPELINE" className="hidden sm:inline-flex" />
                   </div>
                   <p className="font-body-sm text-body-sm text-on-surface-variant">
                     Upload Native Machine Logs (log.CSV), Operator Cut Logs, or Recipe Step sheets with automatic archiving and quality checks.
@@ -239,9 +246,9 @@ export default async function DashboardPage({
               <div className="flex items-center gap-space-md self-end md:self-center shrink-0">
                 <Link
                   href="/dashboard/upload"
-                  className="h-9 px-space-md bg-surface-container-high border border-outline-variant text-on-surface hover:border-secondary rounded font-label-sm text-label-sm uppercase flex items-center gap-2 transition-colors font-semibold"
+                  className="h-9 px-space-md bg-secondary text-on-secondary hover:bg-secondary-fixed rounded-lg font-label-sm text-label-sm uppercase flex items-center gap-2 transition-colors font-semibold shadow-xs"
                 >
-                  <span className="material-symbols-outlined text-[16px] text-secondary">
+                  <span className="material-symbols-outlined text-[16px]">
                     upload_file
                   </span>
                   <span>UPLOAD LOG FILES</span>

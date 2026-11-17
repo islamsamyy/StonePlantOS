@@ -6,6 +6,7 @@ import {
   updateAlertRuleAction,
   createAlertWorkOrderAction,
 } from "./actions";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -81,42 +82,34 @@ export default async function MachineHealthPage() {
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)]">
       <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full text-on-surface">
         {/* Header Banner */}
-        <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-          <div className="flex items-center gap-space-md min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-              <span className="material-symbols-outlined text-[24px]">
-                monitor_heart
-              </span>
-            </div>
-            <div>
-              <div className="flex items-center gap-space-sm flex-wrap">
-                <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                  Machine Health &amp; Telemetry Diagnostics
-                </h1>
-                <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
-                  {healthRows.length} TELEMETRY-ENABLED OPERATION
-                  {healthRows.length === 1 ? "" : "S"}
-                </span>
-              </div>
-              <p className="font-body-sm text-body-sm text-outline mt-0.5">
-                Live calculations from <code className="font-mono">machine_health_kpis</code> SQL view: Main 1–4 motor torque, bearing temperatures, tension deviation, and dancer amplitude.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-space-sm">
+        <PageHeroBanner
+          icon="monitor_heart"
+          sectionTag="ANALYTICS"
+          title="Machine Health & Telemetry Diagnostics"
+          badge={
+            <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
+              {healthRows.length} TELEMETRY-ENABLED OPERATION
+              {healthRows.length === 1 ? "" : "S"}
+            </span>
+          }
+          description={
+            <>
+              Live calculations from <code className="font-mono">machine_health_kpis</code> SQL view: Main 1–4 motor torque, bearing temperatures, tension deviation, and dancer amplitude.
+            </>
+          }
+          actions={
             <Link
               href="/dashboard/maintenance"
-              className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
+              className="px-space-sm py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
             >
               <span className="material-symbols-outlined text-[16px]">
                 build
               </span>
               Work Orders ({recentWorkOrders.length})
             </Link>
-          </div>
-        </div>
+          }
+        />
 
         {/* Top-Level Telemetry KPIs */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">

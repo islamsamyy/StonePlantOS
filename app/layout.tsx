@@ -1,11 +1,27 @@
 /* eslint-disable @next/next/no-page-custom-font */
 import type { Metadata } from "next";
 import "./globals.css";
+import { ThemeProvider } from "./components/ThemeProvider";
 
 export const metadata: Metadata = {
   title: "Maadi Marble | WireCut OS - Multi-Wire Saw ERP",
   description: "Maadi Marble Real-time Operations & Multi-Wire Production ERP System",
 };
+
+const THEME_INIT_SCRIPT = `
+(function() {
+  try {
+    var saved = localStorage.getItem('wirecut:theme');
+    var mode = (saved === 'light' || saved === 'dark')
+      ? saved
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    var root = document.documentElement;
+    root.classList.remove('dark', 'light');
+    root.classList.add(mode);
+    root.setAttribute('data-theme', mode);
+  } catch (e) {}
+})();
+`;
 
 export default function RootLayout({
   children,
@@ -16,8 +32,10 @@ export default function RootLayout({
     <html
       lang="en"
       className="dark h-full antialiased"
+      suppressHydrationWarning
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <link
           rel="preconnect"
           href="https://fonts.googleapis.com"
@@ -33,7 +51,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-surface text-on-surface antialiased">
-        {children}
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

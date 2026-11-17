@@ -7,6 +7,7 @@ import { fmt, fmtDate } from "@/lib/kpi";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SectionHeader } from "./PageHeroBanner";
 
 export default function ActiveSawCards({
   operations,
@@ -37,44 +38,42 @@ export default function ActiveSawCards({
 
   return (
     <section aria-label="Latest and Active Saw Runs" className="space-y-space-md">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
-        <div className="flex items-center gap-2.5">
-          <span className="material-symbols-outlined text-[22px] text-secondary" aria-hidden="true">
-            precision_manufacturing
-          </span>
-          <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
-            Latest &amp; Active Saw Runs
-          </h2>
+      <SectionHeader
+        icon="precision_manufacturing"
+        title="Latest & Active Saw Runs"
+        brandTag="LIVE GANG"
+        badge={
           <Badge variant="outline" className="text-[11px] font-medium">
             {filtered.length} shown
           </Badge>
-        </div>
-
-        <Tabs
-          value={filter}
-          onValueChange={(v) => setFilter(v as "ALL" | "RUNNING" | "COMPLETED")}
-        >
-          <TabsList aria-label="Filter saw runs by status">
-            <TabsTrigger value="ALL">
-              All ({sorted.length})
-            </TabsTrigger>
-            <TabsTrigger
-              value="RUNNING"
-              className="data-[state=active]:bg-amber-400 data-[state=active]:text-black"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 data-[state=active]:bg-black" aria-hidden="true" />
-              Running ({runningCount})
-            </TabsTrigger>
-            <TabsTrigger
-              value="COMPLETED"
-              className="data-[state=active]:bg-tertiary data-[state=active]:text-black"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-tertiary" aria-hidden="true" />
-              Completed ({completedCount})
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
+        }
+        rightSlot={
+          <Tabs
+            value={filter}
+            onValueChange={(v) => setFilter(v as "ALL" | "RUNNING" | "COMPLETED")}
+          >
+            <TabsList aria-label="Filter saw runs by status">
+              <TabsTrigger value="ALL">
+                All ({sorted.length})
+              </TabsTrigger>
+              <TabsTrigger
+                value="RUNNING"
+                className="data-[state=active]:bg-amber-500 data-[state=active]:text-white"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 data-[state=active]:bg-white" aria-hidden="true" />
+                Running ({runningCount})
+              </TabsTrigger>
+              <TabsTrigger
+                value="COMPLETED"
+                className="data-[state=active]:bg-tertiary data-[state=active]:text-on-tertiary"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-tertiary" aria-hidden="true" />
+                Completed ({completedCount})
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        }
+      />
 
       {filtered.length === 0 ? (
         <Card className="p-8 text-center text-on-surface-variant font-body-md">
@@ -115,8 +114,8 @@ export default function ActiveSawCards({
                   </div>
 
                   {isRunning ? (
-                    <span className="px-2 py-0.5 rounded bg-amber-400/10 text-amber-300 font-label-sm text-label-sm flex items-center gap-1.5 border border-amber-400/30">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                    <span className="px-2 py-0.5 rounded bg-warning-container text-warning font-label-sm text-label-sm flex items-center gap-1.5 border border-warning/35 font-semibold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                       RUNNING
                     </span>
                   ) : (

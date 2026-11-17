@@ -7,6 +7,7 @@ import {
   createWorkOrderAction,
   updateWorkOrderStatusAction,
 } from "./actions";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -57,47 +58,43 @@ export default async function MaintenancePage() {
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Header Banner */}
-      <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-        <div className="flex items-center gap-space-md min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">build</span>
-          </div>
-          <div>
-            <div className="flex items-center gap-space-sm flex-wrap">
-              <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                Preventive Maintenance &amp; Work Orders
-              </h1>
-              <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-[10px] tracking-wider uppercase font-bold">
-                {openOrders.length} OPEN WORK ORDERS • {tasks.length} SCHEDULES
+      <PageHeroBanner
+        icon="build"
+        sectionTag="ERP MAINTENANCE"
+        title="Preventive Maintenance & Work Orders"
+        badge={
+          <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-[10px] tracking-wider uppercase font-bold">
+            {openOrders.length} OPEN WORK ORDERS • {tasks.length} SCHEDULES
+          </span>
+        }
+        description={
+          <>
+            Preventive schedules (<code className="font-mono">maintenance_tasks</code>) and active repair backlog (<code className="font-mono">work_orders</code>) linked to telemetry alert rules.
+          </>
+        }
+        actions={
+          <>
+            <a
+              href="/api/export?dataset=work_orders"
+              className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/60 transition-colors"
+            >
+              <span className="material-symbols-outlined text-[15px]">
+                file_download
               </span>
-            </div>
-            <p className="font-body-sm text-body-sm text-outline mt-0.5">
-              Preventive schedules (<code className="font-mono">maintenance_tasks</code>) and active repair backlog (<code className="font-mono">work_orders</code>) linked to telemetry alert rules.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-space-sm">
-          <a
-            href="/api/export?dataset=work_orders"
-            className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/40 transition-colors"
-          >
-            <span className="material-symbols-outlined text-[15px]">
-              file_download
-            </span>
-            Export Work Orders CSV
-          </a>
-          <Link
-            href="/dashboard/machine-health"
-            className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
-          >
-            <span className="material-symbols-outlined text-[15px]">
-              monitor_heart
-            </span>
-            Telemetry Alert Rules
-          </Link>
-        </div>
-      </div>
+              Export Work Orders CSV
+            </a>
+            <Link
+              href="/dashboard/machine-health"
+              className="px-space-sm py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
+            >
+              <span className="material-symbols-outlined text-[15px]">
+                monitor_heart
+              </span>
+              Telemetry Alert Rules
+            </Link>
+          </>
+        }
+      />
 
       {/* KPI Blocks */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">

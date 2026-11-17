@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { signInAction, signUpAction, resetPasswordAction } from "./actions";
 import MaadiLogo from "@/app/components/MaadiLogo";
+import ThemeToggle from "@/app/components/ThemeToggle";
 
 export default function LoginForm({ nextPath }: { nextPath: string }) {
   const [mode, setMode] = useState<"signin" | "signup" | "reset">("signin");
@@ -33,8 +34,17 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
   };
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface flex flex-col justify-center items-center p-6">
-      <div className="w-full max-w-md bg-surface-container border border-outline-variant rounded-lg p-6 shadow-xl space-y-6">
+    <div className="relative min-h-screen bg-surface text-on-surface flex flex-col justify-center items-center p-6 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.04] bg-[radial-gradient(#4cd7f6_1px,transparent_1px)] [background-size:24px_24px]"
+      />
+
+      <div className="fixed top-4 right-4 z-20">
+        <ThemeToggle variant="pill" />
+      </div>
+
+      <div className="relative z-10 w-full max-w-md bg-surface-container border border-outline-variant rounded-2xl p-6 sm:p-7 shadow-xl space-y-6">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center gap-3 pb-5 border-b border-outline-variant">
           <MaadiLogo size="lg" />
@@ -49,7 +59,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
         </div>
 
         {/* Mode Tabs */}
-        <div className="grid grid-cols-3 gap-1 bg-surface-container-lowest p-1 rounded border border-outline-variant">
+        <div className="grid grid-cols-3 gap-1 bg-surface-container-low p-1 rounded-lg border border-outline-variant">
           <button
             type="button"
             onClick={() => {
@@ -57,9 +67,9 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
               setError(null);
               setMessage(null);
             }}
-            className={`py-1.5 rounded font-label-sm text-label-sm uppercase transition-colors ${
+            className={`py-1.5 rounded-md font-label-sm text-label-sm uppercase transition-colors cursor-pointer ${
               mode === "signin"
-                ? "bg-primary-container text-on-primary-container font-semibold"
+                ? "bg-primary-container text-on-primary-container font-semibold shadow-xs"
                 : "text-outline hover:text-on-surface"
             }`}
           >
@@ -72,13 +82,13 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
               setError(null);
               setMessage(null);
             }}
-            className={`py-1.5 rounded font-label-sm text-label-sm uppercase transition-colors ${
+            className={`py-1.5 rounded-md font-label-sm text-label-sm uppercase transition-colors cursor-pointer ${
               mode === "signup"
-                ? "bg-primary-container text-on-primary-container font-semibold"
+                ? "bg-primary-container text-on-primary-container font-semibold shadow-xs"
                 : "text-outline hover:text-on-surface"
             }`}
           >
-            First Setup / Register
+            First Setup
           </button>
           <button
             type="button"
@@ -87,25 +97,25 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
               setError(null);
               setMessage(null);
             }}
-            className={`py-1.5 rounded font-label-sm text-label-sm uppercase transition-colors ${
+            className={`py-1.5 rounded-md font-label-sm text-label-sm uppercase transition-colors cursor-pointer ${
               mode === "reset"
-                ? "bg-primary-container text-on-primary-container font-semibold"
+                ? "bg-primary-container text-on-primary-container font-semibold shadow-xs"
                 : "text-outline hover:text-on-surface"
             }`}
           >
-            Reset Password
+            Reset Pass
           </button>
         </div>
 
         {error && (
-          <div className="p-3 rounded bg-error-container/20 border border-error text-error font-body-sm text-body-sm flex items-center gap-2">
+          <div className="p-3 rounded-lg bg-error-container/25 border border-error text-error font-body-sm text-body-sm flex items-center gap-2">
             <span className="material-symbols-outlined text-[18px]">error</span>
             <span>{error}</span>
           </div>
         )}
 
         {message && (
-          <div className="p-3 rounded bg-tertiary-container/20 border border-tertiary text-tertiary font-body-sm text-body-sm flex items-center gap-2">
+          <div className="p-3 rounded-lg bg-tertiary-container/25 border border-tertiary text-tertiary font-body-sm text-body-sm flex items-center gap-2">
             <span className="material-symbols-outlined text-[18px]">check_circle</span>
             <span>{message}</span>
           </div>
@@ -124,7 +134,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
                 name="fullName"
                 required
                 placeholder="Plant Manager / Engineer"
-                className="w-full h-10 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md focus:outline-none focus:border-secondary"
+                className="w-full h-10 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md focus:outline-none focus:border-secondary"
               />
             </div>
           )}
@@ -138,7 +148,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
               name="email"
               required
               placeholder="engineer@marbelila.com"
-              className="w-full h-10 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md focus:outline-none focus:border-secondary"
+              className="w-full h-10 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md focus:outline-none focus:border-secondary"
             />
           </div>
 
@@ -153,7 +163,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
                 required
                 minLength={6}
                 placeholder="••••••••"
-                className="w-full h-10 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md focus:outline-none focus:border-secondary"
+                className="w-full h-10 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md focus:outline-none focus:border-secondary"
               />
             </div>
           )}
@@ -161,7 +171,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
           <button
             type="submit"
             disabled={isPending}
-            className="w-full h-10 bg-secondary text-on-secondary rounded font-label-md text-label-md uppercase tracking-wider font-semibold hover:bg-secondary-fixed transition-colors disabled:opacity-50"
+            className="w-full h-10 bg-secondary text-on-secondary rounded-lg font-label-md text-label-md uppercase tracking-wider font-semibold hover:bg-secondary-fixed transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
           >
             {isPending
               ? "AUTHENTICATING..."
@@ -176,7 +186,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
         <div className="pt-3 border-t border-outline-variant/60 text-xs text-outline space-y-1">
           <p>
             <strong>Role-Based Access Control (RLS):</strong> First registered account is automatically promoted to{" "}
-            <code className="text-primary">admin</code>.
+            <code className="text-primary font-semibold">admin</code>.
           </p>
           <p>
             Roles: <code className="text-on-surface-variant">admin</code> ·{" "}
@@ -190,4 +200,3 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
     </div>
   );
 }
-

@@ -3,6 +3,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtDate, type OperationCostKpiRow } from "@/lib/kpi";
 import { updateGlobalCostInputsAction } from "./actions";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -65,40 +66,32 @@ export default async function CostingPage() {
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Header Banner */}
-      <div className="bg-surface-container-low rounded-xl p-space-md flex flex-wrap items-center justify-between gap-space-md border border-outline-variant/60">
-        <div className="flex items-center gap-space-md min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-secondary">
-            <span className="material-symbols-outlined text-[24px]">
-              request_quote
-            </span>
-          </div>
-          <div>
-            <div className="flex items-center gap-space-sm flex-wrap">
-              <h1 className="font-headline-md text-headline-md text-on-surface tracking-tight font-semibold">
-                Costing &amp; Gross Margin Engine
-              </h1>
-              <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-                {completedCostOps.length} COSTED OPERATIONS
-              </span>
-            </div>
-            <p className="font-body-sm text-body-sm text-outline mt-0.5">
-              Live cost allocation per cut operation and per m² from <code className="font-mono">operation_cost_kpis</code> SQL view and <code className="font-mono">cost_inputs</code> table.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-space-sm">
+      <PageHeroBanner
+        icon="request_quote"
+        sectionTag="ERP COSTING"
+        title="Costing & Gross Margin Engine"
+        badge={
+          <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
+            {completedCostOps.length} COSTED OPERATIONS
+          </span>
+        }
+        description={
+          <>
+            Live cost allocation per cut operation and per m² from <code className="font-mono">operation_cost_kpis</code> SQL view and <code className="font-mono">cost_inputs</code> table.
+          </>
+        }
+        actions={
           <a
             href="/api/export?dataset=costing"
-            className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/40 transition-colors"
+            className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/60 transition-colors"
           >
             <span className="material-symbols-outlined text-[15px]">
               file_download
             </span>
             Export Costing CSV
           </a>
-        </div>
-      </div>
+        }
+      />
 
       {/* KPI Blocks */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">

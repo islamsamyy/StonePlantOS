@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { UserProfile } from "@/lib/auth";
 import { signOutAction } from "@/app/login/actions";
+import MaadiLogo from "@/app/components/MaadiLogo";
+import ThemeToggle from "@/app/components/ThemeToggle";
 
 const ROUTE_META: Record<string, { section: string; title: string }> = {
   "/dashboard": { section: "PRODUCTION", title: "Multi-Wire Production Dashboard" },
@@ -24,6 +26,7 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   "/dashboard/costing": { section: "ERP", title: "Wire Cutting Cost Analysis" },
   "/dashboard/orders": { section: "ERP", title: "Customer Orders & Slab Allocations" },
   "/dashboard/users": { section: "ADMIN", title: "User Access & Shift Roles" },
+  "/dashboard/audit-log": { section: "ADMIN", title: "Security & Audit Log" },
   "/dashboard/settings": { section: "ADMIN", title: "Plant & Saw Configuration" },
 };
 
@@ -57,9 +60,8 @@ export default function Header({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Read URL search via useSyncExternalStore to avoid Next.js dev-mode
-  // NavigationPromisesContext from conditionally suspending with use()
   const rawSearch = useSyncExternalStore(
     subscribeToSearch,
     getSearchSnapshot,
@@ -73,6 +75,10 @@ export default function Header({
 
   const currentRange = localRange ?? searchParams.get("range") ?? "all";
   const currentMachine = localMachine ?? searchParams.get("machine") ?? "all";
+  const hasActiveFilters =
+    currentRange !== "all" ||
+    currentMachine !== "all" ||
+    Boolean(searchParams.get("q"));
 
   const currentMeta = ROUTE_META[pathname] || {
     section: "PRODUCTION",
@@ -87,6 +93,25 @@ export default function Header({
     }
   }, [currentMeta.title]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === "/" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !(e.target instanceof HTMLInputElement) &&
+        !(e.target instanceof HTMLTextAreaElement) &&
+        !(e.target instanceof HTMLSelectElement)
+      ) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const updateUrlParam = (key: string, value: string) => {
     const params = new URLSearchParams(
       typeof window !== "undefined" ? window.location.search : ""
@@ -99,6 +124,13 @@ export default function Header({
     if (key === "range") setLocalRange(value);
     if (key === "machine") setLocalMachine(value);
     router.push(`${pathname}?${params.toString()}`);
+  };
+
+  const handleResetFilters = () => {
+    setLocalRange("all");
+    setLocalMachine("all");
+    setQuery("");
+    router.push(pathname);
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -121,11 +153,11 @@ export default function Header({
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 h-16 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 px-space-md lg:px-space-lg flex items-center justify-between gap-space-sm lg:gap-space-md transition-[left] duration-200 ease-out ${
+      className={`fixed top-0 left-0 right-0 h-16 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 px-space-md lg:px-space-lg flex items-center justify-between gap-space-sm lg:gap-space-md transition-[left] duration-200 ease-out shadow-xs ${
         desktopSidebarOpen ? "lg:left-[252px]" : "lg:left-0"
       }`}
     >
-      {/* Sidebar Toggle, Breadcrumb & Global Search */}
+      {/* Sidebar Toggle, Brand Mark (when collapsed/mobile), Breadcrumb & Global Search */}
       <div className="flex items-center gap-space-sm lg:gap-space-md min-w-0">
         <button
           type="button"
@@ -139,6 +171,15 @@ export default function Header({
             {desktopSidebarOpen ? "menu_open" : "menu"}
           </span>
         </button>
+
+        <Link
+          href="/dashboard"
+          className={`shrink-0 ${desktopSidebarOpen ? "lg:hidden" : "inline-flex"}`}
+          aria-label="Maadi Marble Dashboard Home"
+        >
+          <MaadiLogo size="xs" />
+        </Link>
+
         <div className="flex items-center gap-2 shrink-0 min-w-0">
           <span className="hidden sm:inline text-[11px] font-semibold uppercase tracking-wider text-outline">
             {currentMeta.section}
@@ -154,30 +195,53 @@ export default function Header({
             search
           </span>
           <input
+            ref={searchInputRef}
             type="text"
             aria-label="Search operations by ID, wire serial, or stone"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Op ID, Wire Serial, Stone..."
-            className="w-full h-9 pl-8 pr-12 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:border-secondary transition-colors"
+            placeholder="Search Op ID, Wire, Stone... (/)"
+            className="w-full h-9 pl-8 pr-16 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:border-secondary transition-colors"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="absolute right-10 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface flex items-center justify-center"
+            >
+              <span className="material-symbols-outlined text-[14px]">close</span>
+            </button>
+          )}
           <button
             type="submit"
-            className="absolute right-2 top-1/2 -translate-y-1/2 font-data-metric text-[10px] text-outline bg-surface-container border border-outline-variant px-1.5 py-0.5 rounded hover:text-on-surface"
+            className="absolute right-2 top-1/2 -translate-y-1/2 font-data-metric text-[10px] text-outline bg-surface-container border border-outline-variant px-1.5 py-0.5 rounded hover:text-on-surface cursor-pointer"
           >
             GO
           </button>
         </form>
       </div>
 
-      {/* Action Controls & User Profile */}
+      {/* Action Controls, Theme Toggle & User Profile */}
       <div className="flex items-center gap-space-sm shrink-0">
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            title="Clear active URL filters"
+            className="hidden xl:inline-flex h-8 px-2.5 rounded-lg bg-secondary/10 border border-secondary/30 text-secondary text-[11px] font-medium items-center gap-1 hover:bg-secondary/20 transition-colors cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[14px]">filter_alt_off</span>
+            <span>Reset</span>
+          </button>
+        )}
+
         {/* Date Range Filter (URL-driven) */}
         <select
           aria-label="Date range filter"
           value={currentRange}
           onChange={(e) => updateUrlParam("range", e.target.value)}
-          className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 h-9 text-on-surface text-xs focus:border-secondary"
+          className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 h-9 text-on-surface text-xs focus:border-secondary cursor-pointer"
         >
           <option value="all">All Dates</option>
           <option value="7d">Last 7 Days</option>
@@ -191,7 +255,7 @@ export default function Header({
           aria-label="Machine filter"
           value={currentMachine}
           onChange={(e) => updateUrlParam("machine", e.target.value)}
-          className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 h-9 text-on-surface text-xs focus:border-secondary"
+          className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 h-9 text-on-surface text-xs focus:border-secondary cursor-pointer"
         >
           <option value="all">All Saws</option>
           {machines.map((m) => (
@@ -205,18 +269,21 @@ export default function Header({
         {canUpload && (
           <Link
             href="/dashboard/upload"
-            className="h-9 px-3 bg-secondary text-on-secondary rounded text-xs flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors font-semibold"
+            className="h-9 px-3 bg-secondary text-on-secondary rounded-lg text-xs flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors font-semibold shadow-xs"
           >
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">cloud_upload</span>
             <span className="hidden xl:inline">Import Log</span>
           </Link>
         )}
 
+        {/* Light / Dark Mode Toggle */}
+        <ThemeToggle />
+
         {/* Data Quality Notifications Link */}
         <Link
           href="/dashboard/data-quality"
           aria-label={`Open Data Quality Checks${openAlerts > 0 ? ` (${openAlerts} open)` : ""}`}
-          className="relative w-9 h-9 rounded bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"
+          className="relative w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:border-secondary/60 transition-colors"
         >
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
           {openAlerts > 0 && (
@@ -243,7 +310,7 @@ export default function Header({
             <button
               type="submit"
               title="Sign Out"
-              className="h-8 px-2 rounded bg-surface-container-lowest border border-outline-variant flex items-center gap-1 text-on-surface-variant hover:text-error hover:border-error transition-colors font-label-sm text-[10px] uppercase"
+              className="h-9 px-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center gap-1 text-on-surface-variant hover:text-error hover:border-error transition-colors font-label-sm text-[10px] uppercase cursor-pointer"
             >
               <span className="material-symbols-outlined text-[16px]">logout</span>
               <span className="hidden xl:inline">Sign Out</span>

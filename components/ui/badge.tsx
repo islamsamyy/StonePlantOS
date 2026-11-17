@@ -14,7 +14,7 @@ const badgeVariants = cva(
         success:
           "border-tertiary/30 bg-tertiary/15 text-tertiary",
         warning:
-          "border-amber-400/35 bg-amber-400/15 text-amber-300",
+          "border-warning/35 bg-warning-container text-warning",
         destructive:
           "border-error/40 bg-error-container/50 text-error",
         outline:

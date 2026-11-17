@@ -724,7 +724,7 @@ export default function UploadClientForm({
                             iss.severity === "Error"
                               ? "bg-error/15 text-error"
                               : iss.severity === "Check"
-                                ? "bg-amber-400/15 text-amber-300"
+                                ? "bg-warning-container text-warning"
                                 : "bg-secondary/15 text-secondary"
                           }`}
                         >

@@ -189,7 +189,7 @@ export default async function OperationDetailPage({
           <span
             className={`px-2 py-0.5 rounded-full font-label-sm text-[10px] uppercase font-bold flex items-center gap-1 ${
               op.status === "running"
-                ? "bg-amber-400/15 text-amber-300"
+                ? "bg-warning-container text-warning border border-warning/30"
                 : "bg-tertiary/15 text-tertiary"
             }`}
           >
@@ -383,7 +383,7 @@ export default async function OperationDetailPage({
               <span
                 className={
                   plan.reversal_needed
-                    ? "text-amber-300 font-bold"
+                    ? "text-warning font-bold"
                     : "text-tertiary font-bold"
                 }
               >
