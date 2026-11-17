@@ -117,6 +117,173 @@ export default function OperatorSheetForm({
     return Number.isFinite(n) ? n : null;
   };
 
+  const handlePrint = () => {
+    const esc = (s: string) =>
+      s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const opLabel = savedId
+      ? `#${savedId}`
+      : operationId.trim()
+        ? `#${operationId.trim()}`
+        : `Auto (#${nextSuggestedOpId})`;
+
+    const activeBlocks = blocks.filter(
+      (b) =>
+        b.stone_name.trim() ||
+        b.block_no.trim() ||
+        b.length_cm.trim() ||
+        b.width_cm.trim() ||
+        b.height_cm.trim()
+    );
+
+    const activeSteps = steps.filter(
+      (st) => st.feed_pos_mm.trim() || st.feed_vel_mm_min.trim()
+    );
+
+    const html = `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<title>تسجيل عملية قطع واحدة - ${esc(opLabel)}</title>
+<style>
+  @page { size: A4; margin: 10mm; }
+  body { font-family: Arial, Tahoma, sans-serif; color: #111; font-size: 11px; margin: 0; }
+  .hdr { background: #1e293b; color: #fff; padding: 8px 12px; text-align: center; border-radius: 4px; margin-bottom: 8px; }
+  .hdr h1 { margin: 0; font-size: 15px; }
+  .hdr p { margin: 2px 0 0; font-size: 10px; opacity: 0.85; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  th, td { border: 1px solid #334155; padding: 4px 6px; text-align: center; }
+  th { background: #f1f5f9; font-weight: 700; font-size: 10px; }
+  .sec-title { background: #e2e8f0; font-weight: 700; padding: 4px 8px; border: 1px solid #334155; border-bottom: none; font-size: 11px; }
+  .notes { border: 1px solid #334155; padding: 6px 8px; min-height: 28px; margin-bottom: 8px; text-align: right; }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <h1>تسجيل عملية قطع واحدة - مكينة السلك 1 (Maadi Marble / WireCut OS)</h1>
+    <p>Operation ${esc(opLabel)} • Date: ${esc(cutDate)}</p>
+  </div>
+
+  <table>
+    <tr>
+      <th>التاريخ / Date</th><td>${esc(cutDate)}</td>
+      <th>رقم العملية / Op ID</th><td><strong>${esc(opLabel)}</strong></td>
+      <th>اسم المشغل / Operator</th><td>${esc(operatorName || "—")}</td>
+    </tr>
+  </table>
+
+  <div class="sec-title">1. السلك (Wire) &amp; 2. الرولر (Roller)</div>
+  <table>
+    <tr>
+      <th>كود السلك</th><td>${esc(wireSerial || "—")}</td>
+      <th>قطر السلك (mm)</th><td>${esc(wireDiameterMm || "—")}</td>
+      <th>طول A1 (m)</th><td>${esc(a1StartM || "—")}</td>
+      <th>طول A2 (m)</th><td>${esc(a2StartM || "—")}</td>
+    </tr>
+    <tr>
+      <th>قطر البكره (mm)</th><td>${esc(rollerDiameterMm || "—")}</td>
+      <th>مجموعة الجرووف</th><td>${esc(grooveSet ? `#${grooveSet}` : "—")}</td>
+      <th>عدد اللوبات</th><td>${esc(totalLoops || "—")}</td>
+      <th>اتجاه القطع</th><td>${esc(cuttingDirection)}</td>
+    </tr>
+  </table>
+
+  <div class="sec-title">3. البلوك (Blocks)</div>
+  <table>
+    <tr>
+      <th>#</th><th>اسم بلوك</th><th>رقم بلوك</th><th>طول (cm)</th><th>عرض (cm)</th><th>ارتفاع (cm)</th><th>شرائح</th><th>Block Owner</th>
+    </tr>
+    ${
+      activeBlocks.length === 0
+        ? `<tr><td colspan="8">—</td></tr>`
+        : activeBlocks
+            .map(
+              (b, i) => `<tr>
+                <td>${i + 1}</td>
+                <td>${esc(b.stone_name || "—")}</td>
+                <td>${esc(b.block_no || "—")}</td>
+                <td>${esc(b.length_cm || "—")}</td>
+                <td>${esc(b.width_cm || "—")}</td>
+                <td>${esc(b.height_cm || "—")}</td>
+                <td>${esc(b.slabs || "—")}</td>
+                <td>${esc(b.block_owner || "—")}</td>
+              </tr>`
+            )
+            .join("")
+    }
+  </table>
+
+  <div class="sec-title">4. الفحص قبل القطع وملاحظات المشغل</div>
+  <table>
+    <tr>
+      <th>حالة البكر A1</th><td>${esc(spoolA1Cond)}</td>
+      <th>حالة البكر A2</th><td>${esc(spoolA2Cond)}</td>
+    </tr>
+  </table>
+  <div class="notes"><strong>ملاحظات المشغل:</strong> ${esc(notes || "—")}</div>
+
+  <div class="sec-title">5. خطوات القطع ونتيجة العملية (Cutting Steps)</div>
+  <table>
+    <tr>
+      <th>#</th><th>عمق القطع (mm)</th><th>سرعة السلك (m/s)</th><th>معدل التغذية</th><th>ذهاب (m)</th><th>رجوع (m)</th><th>حالة القطع</th><th>المسجل</th>
+    </tr>
+    ${
+      activeSteps.length === 0
+        ? `<tr><td colspan="8">—</td></tr>`
+        : activeSteps
+            .map(
+              (st) => `<tr>
+                <td>${st.step_no}</td>
+                <td>${esc(st.feed_pos_mm || "—")}</td>
+                <td>${esc(st.line_vel_m_s || "—")}</td>
+                <td>${esc(st.feed_vel_mm_min || "—")}</td>
+                <td>${esc(st.for_length_m || "—")}</td>
+                <td>${esc(st.back_length_m || "—")}</td>
+                <td>${esc(st.cut_status || "—")}</td>
+                <td>${esc(st.recorder_name || operatorName || "—")}</td>
+              </tr>`
+            )
+            .join("")
+    }
+  </table>
+
+  <div class="sec-title">6. القراءات والحالة بعد القطع (Readings &amp; Post-Cut Checklist)</div>
+  <table>
+    <tr>
+      <th>وقت البداية</th><td>${esc(startTime || "—")}</td>
+      <th>وقت النهاية</th><td>${esc(endTime || "—")}</td>
+      <th>القدرة بداية (kWh)</th><td>${esc(powerBefore || "—")}</td>
+      <th>القدرة نهاية (kWh)</th><td>${esc(powerAfter || "—")}</td>
+    </tr>
+    <tr>
+      <th>نهاية طول A1 (m)</th><td>${esc(a1EndM || "—")}</td>
+      <th>نهاية طول A2 (m)</th><td>${esc(a2EndM || "—")}</td>
+      <th>حالة الطاولات</th><td>${esc(tablesCondition)}</td>
+      <th>استقامة القطع</th><td>${esc(cutStraightness)}</td>
+    </tr>
+    <tr>
+      <th>حالة البكر في الكبينه</th><td colspan="3">${esc(cabinPulleysCondition)}</td>
+      <th>حالة الرولر</th><td colspan="3">${esc(rollerCondition)}</td>
+    </tr>
+  </table>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`;
+
+    const win = window.open("", "_blank", "width=960,height=1100");
+    if (!win) {
+      setErrorMsg("Please allow pop-ups in your browser to print the sheet.");
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -945,7 +1112,15 @@ export default function OperatorSheetForm({
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={handlePrint}
+          className="px-4 py-2.5 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label-sm text-label-sm uppercase font-bold flex items-center gap-2 hover:border-secondary transition-colors"
+        >
+          <span className="material-symbols-outlined text-[18px]">print</span>
+          Print Sheet (طباعة النموذج)
+        </button>
         <button
           type="submit"
           disabled={submitting}
