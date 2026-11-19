@@ -286,8 +286,8 @@ export function cleanTime(raw: unknown): string | null {
   const text = cleanText(raw);
   if (!text) return null;
 
-  // Excel fraction as string "0.556" or scientific notation "5.787037037037037E-5"
-  if (/^(?:0?\.\d+|\d+(?:\.\d+)?e-\d+)$/i.test(text)) {
+  // Excel fraction as string "0", "0.556", or scientific notation "5.787037037037037E-5"
+  if (/^(?:0|0?\.\d+|\d+(?:\.\d+)?e-\d+)$/i.test(text)) {
     const frac = Number(text);
     if (Number.isFinite(frac) && frac >= 0 && frac < 1) {
       const totalSec = Math.round(frac * 86400);

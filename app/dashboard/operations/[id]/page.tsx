@@ -54,6 +54,8 @@ export default async function OperationDetailPage({
     checksRes,
     stoneOptsRes,
     wireOptsRes,
+    detailsRes,
+    machineJobRes,
   ] = await Promise.all([
     supabase
       .from("operation_kpis")
@@ -87,6 +89,16 @@ export default async function OperationDetailPage({
       .order("id", { ascending: true }),
     supabase.from("stones").select("name").order("name", { ascending: true }),
     supabase.from("wires").select("serial").order("serial", { ascending: true }),
+    supabase
+      .from("operation_details")
+      .select("a1_length_end_m, a2_length_end_m")
+      .eq("operation_id", opId)
+      .maybeSingle(),
+    supabase
+      .from("machine_jobs")
+      .select("start_pos_mm, end_pos_mm")
+      .eq("operation_id", opId)
+      .maybeSingle(),
   ]);
 
   const op = kpiRes.data;
@@ -94,10 +106,35 @@ export default async function OperationDetailPage({
     notFound();
   }
 
+  const batchRes = op.batch_id
+    ? await supabase
+        .from("upload_batches")
+        .select("id, filename, storage_path, kind")
+        .eq("id", op.batch_id)
+        .maybeSingle()
+    : { data: null };
+
   const stones = stonesRes.data ?? [];
   const steps = stepsRes.data ?? [];
   const plan = planRes.data;
   const checks = checksRes.data ?? [];
+  const detailsEnd = detailsRes.data;
+  const machineJob = machineJobRes.data;
+  const batchInfo = batchRes.data;
+
+  const startPosMm = machineJob?.start_pos_mm ?? steps[0]?.feed_pos_mm ?? 0;
+  const endPosMm =
+    machineJob?.end_pos_mm ?? steps[steps.length - 1]?.feed_pos_mm ?? null;
+  const initA1 = op.a1_length_m ?? plan?.line_length_a1_m ?? null;
+  const initA2 = op.a2_length_m ?? plan?.line_length_a2_m ?? null;
+  const endA1 = detailsEnd?.a1_length_end_m ?? null;
+  const endA2 = detailsEnd?.a2_length_end_m ?? null;
+  const spoolWireDeltaM =
+    initA1 !== null && endA1 !== null
+      ? Math.abs(initA1 - endA1)
+      : initA2 !== null && endA2 !== null
+      ? Math.abs(endA2 - initA2)
+      : null;
 
   const telemetryBuckets: TelemetryBucketClient[] = (telemRes.data ?? []).map(
     (t) => ({
@@ -319,7 +356,7 @@ export default async function OperationDetailPage({
       {/* Native Machine Log Plan-vs-Actual Card (if present in machine_jobs) */}
       {plan && (
         <div className="bg-surface-container rounded-xl p-space-md border border-secondary/40 space-y-space-sm">
-          <div className="flex items-center justify-between border-b border-outline-variant/40 pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/40 pb-2">
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-secondary text-[18px]">
                 compare_arrows
@@ -328,21 +365,29 @@ export default async function OperationDetailPage({
                 Native Machine Log Plan vs Actual (`plan_vs_actual`)
               </h3>
             </div>
-            <span className="font-mono text-xs text-secondary">
-              Cutting Start: {plan.cutting_start_time ?? "—"} • Cut Window:{" "}
-              {steps[0]?.feed_pos_mm ?? 0} →{" "}
-              {steps[steps.length - 1]?.feed_pos_mm ?? "—"} mm
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-xs text-secondary">
+                Cutting Start: {plan.cutting_start_time ?? "—"} • Cut Window:{" "}
+                {startPosMm} → {endPosMm ?? "—"} mm
+              </span>
+              {batchInfo?.storage_path && (
+                <a
+                  href={`/api/ingest/download?batchId=${batchInfo.id}`}
+                  className="px-2.5 py-1 rounded bg-secondary text-on-secondary font-mono text-[11px] font-bold uppercase hover:opacity-90"
+                >
+                  Download Cleaned CSV
+                </a>
+              )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-space-sm font-mono text-xs">
+          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-space-sm font-mono text-xs">
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
                 Cut Depth Window
               </span>
               <span className="text-on-surface font-bold">
-                {steps[0]?.feed_pos_mm ?? 0} →{" "}
-                {steps[steps.length - 1]?.feed_pos_mm ?? "—"} mm
+                {startPosMm} → {endPosMm ?? "—"} mm
               </span>
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
@@ -350,8 +395,23 @@ export default async function OperationDetailPage({
                 Initial Spools (A1 / A2)
               </span>
               <span className="text-secondary font-bold">
-                {fmt(plan.line_length_a1_m, 1, "m")} /{" "}
-                {fmt(plan.line_length_a2_m, 1, "m")}
+                {fmt(initA1, 1, "m")} / {fmt(initA2, 1, "m")}
+              </span>
+            </div>
+            <div className="bg-surface-container-low p-2.5 rounded">
+              <span className="text-outline text-[10px] block uppercase">
+                Final Spools (A1 / A2)
+              </span>
+              <span className="text-on-surface font-bold">
+                {fmt(endA1, 1, "m")} / {fmt(endA2, 1, "m")}
+              </span>
+            </div>
+            <div className="bg-surface-container-low p-2.5 rounded">
+              <span className="text-outline text-[10px] block uppercase">
+                Spool Wire Delta
+              </span>
+              <span className="text-tertiary font-bold">
+                {fmt(spoolWireDeltaM, 2, "m")}
               </span>
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">

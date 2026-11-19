@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
+import { normalizeCleanedCsvFilename } from "@/lib/machine-log";
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,9 +37,8 @@ export async function GET(request: NextRequest) {
     }
 
     const text = await blob.text();
-    const safeFilename = (batch.filename || "download.csv").replace(
-      /[^a-zA-Z0-9._-]/g,
-      "_"
+    const safeFilename = normalizeCleanedCsvFilename(
+      batch.filename || "download.csv"
     );
     return new NextResponse(text, {
       status: 200,

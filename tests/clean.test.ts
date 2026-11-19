@@ -109,6 +109,7 @@ describe("clean.ts — normalization & cleaning rules (AGENTS22.md §4)", () => 
     expect(cleanTime("0.96944444444444444")).toBe("23:16:00");
     expect(cleanTime("5.787037037037037E-5")).toBe("00:00:05");
     expect(cleanTime("3.3689999999978702E-2")).toBe("00:48:31");
+    expect(cleanTime("0")).toBe("00:00:00");
   });
 
   it("converts .xlsx ZIP buffer with sharedStrings and sparse cell refs into CSV", () => {

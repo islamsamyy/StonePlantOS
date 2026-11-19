@@ -5,6 +5,9 @@ import {
   isMachineLog,
   cleanMachineLogCsv,
   parseMachineLogCsv,
+  normalizeCleanedCsvFilename,
+  buildMachineLogDetailsUpsert,
+  buildExtendedDetailsPatch,
 } from "../lib/machine-log";
 
 const machineCsvPath = path.resolve(__dirname, "../samples/log.CSV");
@@ -162,6 +165,82 @@ Line Length B2,0m,,,`;
     expect(parsed.header.line_length_a2_end_m).toBeCloseTo(9894.79, 2);
     expect(parsed.header.line_length_b1_end_m).toBe(0);
     expect(parsed.header.line_length_b2_end_m).toBe(0);
+  });
+
+  it("ignores column-A annotations, strips trailing empty/annotation cells from telemetry headers, and parses midnight '0' timestamps", () => {
+    const snippetWithTrailingHeaderPad = `Cutting Start Time,0:00:00,,,right info
+Time Need,1h,0m,0s,
+Line Cost,500m,,,
+Line Cost Avg,2.0m/m2,,,
+Start Position,0mm,,,
+End Position,100mm,,,
+Line Length A1,5000m,,,
+Line Length A2,5000m,,,
+right info,,,,
+Step,Feed Position mm,Feed Velocity mm/min,Line m/s,Forword Length m,Backword Length m,Tension A1 N,Tension A2 N,Tension B1 N,Tension B2 N,Swing Angle d,Swing Velo d/min,Time Cost Step min,Line Cost Step m,Line Cost Avg m/min
+1,0,1.4,22,1550,1540,180,180,0,0,0,0,0,0,0
+2,100,1.4,22,1550,1540,180,180,0,0,0,0,60,500,8.33
+Time,Feed abs Position,Feed Cutting Position,,,right info
+0,152.64,0,,,
+0.00005787037037037,152.68,0.04,,,
+false info,,,,
+Cutting End Time,01:00:00,,,`;
+
+    const res = parseMachineLogCsv(snippetWithTrailingHeaderPad, {
+      operationId: 120,
+      cuttingDate: "2026-11-18",
+      strict: true,
+    });
+    expect(res.raw_telemetry_rows).toBe(2);
+    const channelKeys = Object.keys(res.telemetry[0].channels);
+    expect(channelKeys).toEqual(["Feed abs Position", "Feed Cutting Position"]);
+  });
+
+  it("normalizes .xlsx filenames to .csv, builds operation_details upsert payload, and preserves omitted extended details", () => {
+    expect(normalizeCleanedCsvFilename("1970010168.xlsx")).toBe("1970010168.csv");
+    expect(normalizeCleanedCsvFilename("tarin.XLSX")).toBe("tarin.csv");
+    expect(normalizeCleanedCsvFilename("log.CSV")).toBe("log.CSV");
+
+    const parsed = parseMachineLogCsv(
+      `Cutting Start Time,21:14:54
+Time Need,1h,0m,0s
+Line Length A1,18572.3m
+Line Length A2,9563.7m
+Step,Feed Position mm,Feed Velocity mm/min,Line m/s,Forword Length m,Backword Length m,Tension A1 N,Tension A2 N,Tension B1 N,Tension B2 N,Swing Angle d,Swing Velo d/min,Time Cost Step min,Line Cost Step m,Line Cost Avg m/min
+1,0,1.4,22,1550,1540,180,180,0,0,0,0,0,0,0
+Time,Feed abs Position
+21:14:56,152.64
+Cutting End Time,23:16:00
+Line Length A1,18241.3m
+Line Length A2,9894.8m`,
+      { operationId: 118, cuttingDate: "2026-11-18", strict: true }
+    );
+
+    const upsertRow = buildMachineLogDetailsUpsert(parsed.operation_id, parsed.header);
+    expect(upsertRow).toEqual({
+      operation_id: 118,
+      a1_length_m: 18572.3,
+      a2_length_m: 9563.7,
+      wire_on_spools_m: 28136,
+      a1_length_end_m: 18241.3,
+      a2_length_end_m: 9894.8,
+    });
+
+    // Omitted extended fields must not be overwritten with null
+    const patchWhenOmitted = buildExtendedDetailsPatch(
+      { operation_id: 118, machine_job: { line_length_a1_end_m: 18241.3, line_length_a2_end_m: 9894.8 } },
+      { a1_length_end_m: undefined, a2_length_end_m: undefined, notes: undefined }
+    );
+    expect(patchWhenOmitted).toEqual({
+      a1_length_end_m: 18241.3,
+      a2_length_end_m: 9894.8,
+    });
+
+    const patchWhenEmptyEdit = buildExtendedDetailsPatch(
+      { operation_id: 118 },
+      { a1_length_end_m: undefined, a2_length_end_m: undefined, notes: undefined }
+    );
+    expect(patchWhenEmptyEdit).toEqual({});
   });
 
   it("rejects non-machine-log CSVs and throws when cuttingDate is invalid", () => {

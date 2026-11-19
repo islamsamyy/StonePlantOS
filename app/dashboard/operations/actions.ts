@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
+import { buildExtendedDetailsPatch } from "@/lib/machine-log";
 import type { Json } from "@/lib/database.types";
 
 const stoneInputSchema = z.object({
@@ -276,24 +277,17 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
     }
   }
 
-  // Persist Operator Paper Sheet extended fields (migration 010)
-  await adminDb
-    .from("operation_details")
-    .update({
-      notes: data.notes ?? null,
-      wire_diameter_mm: data.wire_diameter_mm ?? null,
-      roller_diameter_mm: data.roller_diameter_mm ?? null,
-      spool_a1_condition: data.spool_a1_condition ?? null,
-      spool_a2_condition: data.spool_a2_condition ?? null,
-      power_after: data.power_after ?? null,
-      a1_length_end_m: data.a1_length_end_m ?? null,
-      a2_length_end_m: data.a2_length_end_m ?? null,
-      tables_condition: data.tables_condition ?? null,
-      cut_straightness: data.cut_straightness ?? null,
-      cabin_pulleys_condition: data.cabin_pulleys_condition ?? null,
-      roller_condition: data.roller_condition ?? null,
-    })
-    .eq("operation_id", targetOpId);
+  // Persist Operator Paper Sheet extended fields without overwriting omitted fields to null
+  const extendedPatch = buildExtendedDetailsPatch(
+    (rawInput ?? {}) as Record<string, unknown>,
+    data as unknown as Record<string, unknown>
+  );
+  if (Object.keys(extendedPatch).length > 0) {
+    await adminDb
+      .from("operation_details")
+      .update(extendedPatch)
+      .eq("operation_id", targetOpId);
+  }
 
   for (const s of data.stones ?? []) {
     if (s.block_owner && s.block_no) {

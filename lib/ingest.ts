@@ -139,9 +139,9 @@ export function convertOperatorNotesToCsv(text: string): string {
     "Total Loops (from note)",
     "Stone Name",
     "Block No.",
-    "Length (cm)",
-    "Width (cm)",
-    "Height (cm)",
+    "Length",
+    "Width",
+    "Height",
     "No. of Slabs",
   ];
 
@@ -255,8 +255,9 @@ export function convertOperatorNotesToCsv(text: string): string {
       s1Loops ?? "",
     ]);
 
+    const effectiveStone2Name = stone2Name || stone1Name;
     const hasStone2 =
-      Boolean(stone2Name) &&
+      Boolean(effectiveStone2Name) &&
       ((s2L !== null && s2L > 0) ||
         (s2W !== null && s2W > 0) ||
         (s2H !== null && s2H > 0) ||
@@ -280,7 +281,7 @@ export function convertOperatorNotesToCsv(text: string): string {
         a2Len,
         powerBefore,
         totalLoops,
-        stone2Name,
+        effectiveStone2Name,
         stone2Block,
         s2L ?? "",
         s2W ?? "",
@@ -394,7 +395,8 @@ export function parseOperationsCsv(
     extraAliases?: Record<string, string>;
   }
 ): OperationsIngestResult {
-  const normalizedInput = isOperatorNotesText(csvText)
+  const wasOperatorNotes = isOperatorNotesText(csvText);
+  const normalizedInput = wasOperatorNotes
     ? convertOperatorNotesToCsv(csvText)
     : csvText;
   const parsed = Papa.parse<Record<string, unknown>>(
@@ -484,7 +486,7 @@ export function parseOperationsCsv(
     const rawET = kEndTime ? row[kEndTime] : null;
 
     if (
-      options?.swapNoteDateLabels ||
+      (!wasOperatorNotes && options?.swapNoteDateLabels) ||
       (cleanTime(rawST) === null &&
         cleanDate(rawST) !== null &&
         cleanTime(rawED) !== null)

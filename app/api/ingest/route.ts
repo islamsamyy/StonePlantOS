@@ -9,7 +9,12 @@ import {
   parseOperationsCsv,
   parseStepsCsv,
 } from "@/lib/ingest";
-import { cleanMachineLogCsv, parseMachineLogCsv } from "@/lib/machine-log";
+import {
+  cleanMachineLogCsv,
+  parseMachineLogCsv,
+  normalizeCleanedCsvFilename,
+  buildMachineLogDetailsUpsert,
+} from "@/lib/machine-log";
 import { isXlsxBuffer, xlsxBufferToCsv } from "@/lib/xlsx-reader";
 import type { Json } from "@/lib/database.types";
 
@@ -122,10 +127,10 @@ export async function processSingleCsvText(params: {
     kind === "machine_log" ? cleanMachineLogCsv(csvText) : csvText;
 
   // Save cleaned file to private Storage bucket "raw-logs" unless re-running from existing path
+  const normalizedFilename = normalizeCleanedCsvFilename(filename);
   let storagePath = params.existingStoragePath ?? null;
   if (!storagePath) {
-    const safeName = filename.replace(/\.xlsx$/i, ".csv").replace(/[^a-zA-Z0-9._-]/g, "_");
-    storagePath = `${new Date().toISOString().slice(0, 10)}/${Date.now()}_${safeName}`;
+    storagePath = `${new Date().toISOString().slice(0, 10)}/${Date.now()}_${normalizedFilename}`;
     const { error: uploadError } = await adminDb.storage
       .from("raw-logs")
       .upload(storagePath, Buffer.from(textToStore, "utf8"), {
@@ -382,16 +387,21 @@ export async function processSingleCsvText(params: {
   }
 
   if (
+    parsed.header.line_length_a1_m !== null ||
+    parsed.header.line_length_a2_m !== null ||
     parsed.header.line_length_a1_end_m !== null ||
     parsed.header.line_length_a2_end_m !== null
   ) {
-    await adminDb
+    const detailsUpsert = buildMachineLogDetailsUpsert(
+      parsed.operation_id,
+      parsed.header
+    );
+    const { error: detailsErr } = await adminDb
       .from("operation_details")
-      .update({
-        a1_length_end_m: parsed.header.line_length_a1_end_m ?? null,
-        a2_length_end_m: parsed.header.line_length_a2_end_m ?? null,
-      })
-      .eq("operation_id", parsed.operation_id);
+      .upsert(detailsUpsert, { onConflict: "operation_id" });
+    if (detailsErr) {
+      console.error("[ingest] operation_details upsert error:", detailsErr.message);
+    }
   }
 
   const resObj = (rpcRes ?? {}) as Record<string, unknown>;

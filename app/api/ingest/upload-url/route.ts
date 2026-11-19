@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
+import { normalizeCleanedCsvFilename } from "@/lib/machine-log";
 
 const reqSchema = z.object({
   filename: z.string().trim().min(1).max(255),
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const safeName = parsed.data.filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const safeName = normalizeCleanedCsvFilename(parsed.data.filename);
     const storagePath = `${new Date().toISOString().slice(0, 10)}/${Date.now()}_${safeName}`;
 
     const adminDb = createServiceRoleClient();

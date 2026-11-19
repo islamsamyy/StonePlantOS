@@ -214,6 +214,8 @@ export default function UploadClientForm({
 
       const a1Len = pv.header.line_length_a1_m;
       const a2Len = pv.header.line_length_a2_m;
+      const a1EndLen = pv.header.line_length_a1_end_m;
+      const a2EndLen = pv.header.line_length_a2_end_m;
       const spoolsSum =
         a1Len != null || a2Len != null
           ? Number(a1Len ?? 0) + Number(a2Len ?? 0)
@@ -234,6 +236,8 @@ export default function UploadClientForm({
         cutting_direction: "",
         a1_length_m: a1Len != null ? String(a1Len) : "",
         a2_length_m: a2Len != null ? String(a2Len) : "",
+        a1_length_end_m: a1EndLen != null ? String(a1EndLen) : undefined,
+        a2_length_end_m: a2EndLen != null ? String(a2EndLen) : undefined,
         wire_on_spools_m: spoolsSum != null ? String(spoolsSum) : "",
         power_before: "",
         total_loops: "",

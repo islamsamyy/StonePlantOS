@@ -161,8 +161,13 @@ export default async function LiveJobsPage() {
             const anomalyCount = openChecksByOp.get(opId) ?? 0;
 
             const plannedMin = pva?.planned_minutes ?? null;
-            const currentPosMm = ch["Current_Position"] ?? null;
-            const targetHeightMm = pva?.marble_height_mm ?? null;
+            const currentPosMm =
+              ch["Feed Cutting Position"] ?? ch["Current_Position"] ?? null;
+            const stepMaxFeedPos =
+              steps.length > 0
+                ? steps[steps.length - 1]?.feed_pos_mm ?? null
+                : null;
+            const targetHeightMm = pva?.marble_height_mm ?? stepMaxFeedPos;
 
             const progressPct =
               pva?.time_pct ??
@@ -200,7 +205,7 @@ export default async function LiveJobsPage() {
                         )}
                       </div>
                       <div className="font-body-sm text-on-surface-variant mt-0.5 font-mono text-[12px]">
-                        Cutting #{pva?.cutting_number ?? "—"} • Started{" "}
+                        Cut Start {pva?.cutting_start_time ?? "—"} • Started{" "}
                         {fmtDate(job.started_at)}
                       </div>
                     </div>
@@ -217,7 +222,9 @@ export default async function LiveJobsPage() {
                         {fmtInt(targetHeightMm, "mm")}
                       </span>
                       <span className="text-secondary font-bold">
-                        PLANNED AREA: {fmt(pva?.planned_area_m2, 2, "m²")}
+                        {pva?.planned_area_m2 != null
+                          ? `PLANNED AREA: ${fmt(pva.planned_area_m2, 2, "m²")}`
+                          : `PLANNED WIRE: ${fmt(pva?.planned_line_cost_m, 1, "m")}`}
                       </span>
                     </div>
                     <div className="w-full bg-surface-container-lowest h-2 rounded-full overflow-hidden">
@@ -239,16 +246,18 @@ export default async function LiveJobsPage() {
                         view_in_ar
                       </span>
                       <span className="font-bold text-on-surface">
-                        {fmtInt(pva?.marble_length_mm)}×
-                        {fmtInt(pva?.marble_width_mm)}×{fmtInt(targetHeightMm)} mm
+                        {pva?.marble_length_mm != null
+                          ? `${fmtInt(pva.marble_length_mm)}×${fmtInt(pva.marble_width_mm)}×${fmtInt(targetHeightMm)} mm`
+                          : `Cut Window: 0 → ${fmtInt(targetHeightMm, "mm")}`}
                       </span>
                       <span className="text-outline truncate">
                         ({job.stone_names || "Stone Unassigned in Native Log"})
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
-                      <span className="px-1.5 py-0.5 rounded bg-surface-container-highest text-error font-bold">
-                        Hardness: {fmtInt(pva?.marble_hardness)}
+                      <span className="px-1.5 py-0.5 rounded bg-surface-container-highest text-secondary font-bold">
+                        Spools: {fmt(pva?.line_length_a1_m, 0, "m")} /{" "}
+                        {fmt(pva?.line_length_a2_m, 0, "m")}
                       </span>
                       <span className="text-tertiary font-bold">
                         {activeStep

@@ -49,6 +49,8 @@ export interface OperationFormInitialData {
   cutting_direction: "" | "From A1 to A2" | "From A2 to A1";
   a1_length_m: string;
   a2_length_m: string;
+  a1_length_end_m?: string;
+  a2_length_end_m?: string;
   wire_on_spools_m: string;
   power_before: string;
   total_loops: string;
@@ -266,6 +268,12 @@ export default function OperationDataForm({
           cutting_direction: cuttingDirection || null,
           a1_length_m: toNumOrNull(a1LengthM),
           a2_length_m: toNumOrNull(a2LengthM),
+          ...(initialData?.a1_length_end_m !== undefined
+            ? { a1_length_end_m: toNumOrNull(initialData.a1_length_end_m) }
+            : {}),
+          ...(initialData?.a2_length_end_m !== undefined
+            ? { a2_length_end_m: toNumOrNull(initialData.a2_length_end_m) }
+            : {}),
           wire_on_spools_m: toNumOrNull(wireOnSpoolsM),
           power_before: toNumOrNull(powerBefore),
           total_loops: effectiveTotalLoops,

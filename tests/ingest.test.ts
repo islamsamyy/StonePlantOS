@@ -240,6 +240,36 @@ end time: 9:49 PM`;
     expect(op83?.stones[0].width_mm).toBe(1550);
     expect(op83?.stones[0].height_mm).toBe(1730);
     expect(op83?.stones[0].slabs).toBe(80);
+
+    // Passing swapNoteDateLabels: true must not double-swap already-normalized operator notes
+    const resWithSwapFlag = parseOperationsCsv(notesText, {
+      swapNoteDateLabels: true,
+    });
+    expect(resWithSwapFlag.operations).toHaveLength(2);
+    expect(resWithSwapFlag.operations[0].started_at).toBe("2026-09-17T10:32:00");
+
+    // Fallback stone 2 name when stone name 2 is null, and preserve mm dims >= 500 without x10
+    const noteWithNullStone2NameAndMmDims = `process id :999
+Wire serial number:BL60LF26080508DEB
+stone name 1: Daino
+stone one number :1001
+stone name 2: null
+stone two number :1002
+stone 1 dim (length, width, height) in mm :(2580, 1700, 1650)
+number of loops stone 1 : 80
+stone 2 dim (length, width, height) in mm :(255, 45, 171)
+number of loops stone 2: 20
+total loops : 100
+start date:17/9/2026
+start time:18/9/2026
+end date: 10:32 AM
+end time: 1:17 AM`;
+    const res999 = parseOperationsCsv(noteWithNullStone2NameAndMmDims);
+    expect(res999.operations).toHaveLength(1);
+    expect(res999.operations[0].stones).toHaveLength(2);
+    expect(res999.operations[0].stones[0].length_mm).toBe(2580);
+    expect(res999.operations[0].stones[1].stone_name).toBe("Daino");
+    expect(res999.operations[0].stones[1].length_mm).toBe(2550);
   });
 });
 

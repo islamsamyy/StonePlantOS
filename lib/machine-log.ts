@@ -117,7 +117,9 @@ const IGNORED_MACHINE_LOG_KEYS = new Set([
 
 function isIgnoredMachineLogKey(keyLower: string): boolean {
   return (
-    IGNORED_MACHINE_LOG_KEYS.has(keyLower) || /^column\d+$/i.test(keyLower)
+    IGNORED_MACHINE_LOG_KEYS.has(keyLower) ||
+    /^column\d+$/i.test(keyLower) ||
+    isAnnotationCell(keyLower)
   );
 }
 
@@ -626,7 +628,7 @@ export function parseMachineLogCsv(
   const footerMap = new Map<string, string>();
 
   if (telemHeaderIdx !== -1) {
-    const rawHeaderCells = grid[telemHeaderIdx] ?? [];
+    const rawHeaderCells = trimTrailingEmpty(grid[telemHeaderIdx] ?? []);
     const channelNames: string[] = [];
     const seenNames = new Map<string, number>();
 
@@ -875,5 +877,111 @@ export function parseMachineLogCsv(
     checks,
     cleaned_csv: cleanMachineLogCsv(csvText),
   };
+}
+
+/**
+ * Ensures files converted to CSV text (such as `.xlsx` uploads) always carry a `.csv` extension.
+ */
+export function normalizeCleanedCsvFilename(filename: string): string {
+  const trimmed = (filename || "download.csv").trim();
+  const converted = trimmed.replace(/\.xlsx$/i, ".csv");
+  return converted.replace(/[^a-zA-Z0-9._-]/g, "_");
+}
+
+/**
+ * Builds the `operation_details` upsert row for a native machine log so both initial
+ * and footer spool lengths are persisted even when no `operation_details` row exists yet.
+ */
+export function buildMachineLogDetailsUpsert(
+  operationId: number,
+  header: MachineHeaderJob
+): {
+  operation_id: number;
+  a1_length_m: number | null;
+  a2_length_m: number | null;
+  wire_on_spools_m: number | null;
+  a1_length_end_m: number | null;
+  a2_length_end_m: number | null;
+} {
+  const a1 = header.line_length_a1_m ?? null;
+  const a2 = header.line_length_a2_m ?? null;
+  const spoolsSum =
+    a1 !== null || a2 !== null
+      ? Math.round(((a1 ?? 0) + (a2 ?? 0)) * 10000) / 10000
+      : null;
+  return {
+    operation_id: operationId,
+    a1_length_m: a1,
+    a2_length_m: a2,
+    wire_on_spools_m: spoolsSum,
+    a1_length_end_m: header.line_length_a1_end_m ?? null,
+    a2_length_end_m: header.line_length_a2_end_m ?? null,
+  };
+}
+
+const EXTENDED_DETAIL_KEYS = [
+  "notes",
+  "wire_diameter_mm",
+  "roller_diameter_mm",
+  "spool_a1_condition",
+  "spool_a2_condition",
+  "power_after",
+  "a1_length_end_m",
+  "a2_length_end_m",
+  "tables_condition",
+  "cut_straightness",
+  "cabin_pulleys_condition",
+  "roller_condition",
+] as const;
+
+export interface ExtendedOperationDetailsPatch {
+  notes?: string | null;
+  wire_diameter_mm?: number | null;
+  roller_diameter_mm?: number | null;
+  spool_a1_condition?: string | null;
+  spool_a2_condition?: string | null;
+  power_after?: number | null;
+  a1_length_end_m?: number | null;
+  a2_length_end_m?: number | null;
+  tables_condition?: string | null;
+  cut_straightness?: string | null;
+  cabin_pulleys_condition?: string | null;
+  roller_condition?: string | null;
+}
+
+/**
+ * Builds a partial `operation_details` update object containing only fields explicitly provided
+ * in `rawInput` (plus `machine_job.line_length_a1_end_m` / `line_length_a2_end_m` fallback),
+ * preventing partial form edits from wiping existing extended columns to `null`.
+ */
+export function buildExtendedDetailsPatch(
+  rawInput: Record<string, unknown>,
+  parsedData: Record<string, unknown>
+): ExtendedOperationDetailsPatch {
+  const patch: Record<string, unknown> = {};
+  for (const key of EXTENDED_DETAIL_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(rawInput, key) && rawInput[key] !== undefined) {
+      patch[key] = parsedData[key] ?? null;
+    }
+  }
+  const mj =
+    rawInput.machine_job && typeof rawInput.machine_job === "object"
+      ? (rawInput.machine_job as Record<string, unknown>)
+      : null;
+  if (mj) {
+    if (
+      patch.a1_length_end_m === undefined &&
+      typeof mj.line_length_a1_end_m === "number"
+    ) {
+      patch.a1_length_end_m = mj.line_length_a1_end_m;
+    }
+    if (
+      patch.a2_length_end_m === undefined &&
+      typeof mj.line_length_a2_end_m === "number"
+    ) {
+      patch.a2_length_end_m = mj.line_length_a2_end_m;
+    }
+  }
+  return patch as ExtendedOperationDetailsPatch;
 }
 
