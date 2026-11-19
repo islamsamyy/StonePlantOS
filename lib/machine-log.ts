@@ -29,6 +29,10 @@ export interface MachineHeaderJob {
   line_length_a2_m: number | null;
   line_length_b1_m: number;
   line_length_b2_m: number;
+  line_length_a1_end_m?: number | null;
+  line_length_a2_end_m?: number | null;
+  line_length_b1_end_m?: number | null;
+  line_length_b2_end_m?: number | null;
   planned_area_m2: number | null;
 }
 
@@ -71,31 +75,64 @@ export interface MachineLogParseResult {
   steps: MachineStepRow[];
   telemetry: TelemetryBucketRow[];
   checks: ValidationCheck[];
+  cleaned_csv: string;
 }
 
-const ALLOWED_HEADER_KEYS = new Set([
-  "cutting number",
+const KEPT_HEADER_KEYS = new Set([
   "cutting start time",
-  "cutting end time",
   "time need",
-  "acc time",
-  "jerk time",
-  "extra cycle",
-  "max slices",
   "line cost",
   "line cost avg",
-  "web length",
   "start position",
   "end position",
   "line length a1",
   "line length a2",
   "line length b1",
   "line length b2",
+]);
+
+const ALLOWED_FOOTER_KEYS = new Set([
+  "cutting end time",
+  "line length a1",
+  "line length a2",
+  "line length b1",
+  "line length b2",
+]);
+
+const IGNORED_MACHINE_LOG_KEYS = new Set([
+  "cutting number",
   "marble length",
   "marble width",
   "marble height",
   "marble hardness",
+  "acc time",
+  "jerk time",
+  "extra cycle",
+  "max slices",
+  "web length",
+  "primary recipe",
+  "cutting start",
+  "cutting end",
 ]);
+
+function isIgnoredMachineLogKey(keyLower: string): boolean {
+  return (
+    IGNORED_MACHINE_LOG_KEYS.has(keyLower) || /^column\d+$/i.test(keyLower)
+  );
+}
+
+function isAnnotationCell(val: string | null | undefined): boolean {
+  if (!val) return false;
+  return /^(right info|false info)$/i.test(val.trim());
+}
+
+function trimTrailingEmpty(cells: string[]): string[] {
+  const copy = cells.map((c) => (isAnnotationCell(c) ? "" : c.trim()));
+  while (copy.length > 0 && copy[copy.length - 1] === "") {
+    copy.pop();
+  }
+  return copy;
+}
 
 export function isMachineLog(csvText: string): boolean {
   const nonEmptyLines = csvText
@@ -111,15 +148,187 @@ export function isMachineLog(csvText: string): boolean {
     return true;
   }
 
-  // Also detect header-trimmed machine logs starting with "Cutting Start Time,..." + "Step,Feed Position..."
-  const hasStartTime = nonEmptyLines.some((l) =>
-    l.toLowerCase().startsWith("cutting start time,")
-  );
+  // Detect machine logs (including those starting with Column1,Column2... or Cutting Start Time)
+  const hasMachineHeaderKey = nonEmptyLines.some((l) => {
+    const lower = l.toLowerCase();
+    return (
+      lower.startsWith("cutting start time,") ||
+      lower.startsWith("cutting number,")
+    );
+  });
   const hasStepRow = nonEmptyLines.some((l) => {
     const lower = l.toLowerCase();
     return lower.startsWith("step,") && lower.includes("feed position");
   });
-  return hasStartTime && hasStepRow;
+  return hasMachineHeaderKey && hasStepRow;
+}
+
+/**
+ * Strips all uncalibrated/false PLC header rows, section divider markers, and manual
+ * `right info` / `false info` annotations, producing the canonical `1970010168` CSV structure.
+ */
+export function cleanMachineLogCsv(csvText: string): string {
+  const parsed = Papa.parse<string[]>(csvText.replace(/^\uFEFF/, ""), {
+    header: false,
+    skipEmptyLines: false,
+  });
+  const grid = parsed.data;
+
+  let stepHeaderIdx = -1;
+  let telemHeaderIdx = -1;
+  for (let i = 0; i < grid.length; i++) {
+    const firstCell = cleanText(grid[i]?.[0])?.toLowerCase();
+    if (firstCell === "step" && stepHeaderIdx === -1) {
+      stepHeaderIdx = i;
+    } else if (
+      firstCell === "time" &&
+      stepHeaderIdx !== -1 &&
+      i > stepHeaderIdx &&
+      telemHeaderIdx === -1
+    ) {
+      telemHeaderIdx = i;
+      break;
+    }
+  }
+
+  if (stepHeaderIdx === -1) {
+    return csvText;
+  }
+
+  const headerRowsByKey = new Map<string, string[]>();
+  const canonicalLabels: Record<string, string> = {
+    "cutting start time": "Cutting Start Time",
+    "time need": "Time Need",
+    "line cost": "Line Cost",
+    "line cost avg": "Line Cost Avg",
+    "start position": "Start Position",
+    "end position": "End Position",
+    "line length a1": "Line Length A1",
+    "line length a2": "Line Length A2",
+    "line length b1": "Line Length B1",
+    "line length b2": "Line Length B2",
+    "cutting end time": "Cutting End Time",
+  };
+
+  for (let i = 0; i < stepHeaderIdx; i++) {
+    const row = grid[i] ?? [];
+    const key = cleanText(row[0]);
+    if (!key) continue;
+    const keyLower = key.toLowerCase();
+    if (!KEPT_HEADER_KEYS.has(keyLower)) continue;
+
+    const vals = row
+      .slice(1)
+      .map((c) => cleanText(c))
+      .filter((c): c is string => c !== null && !isAnnotationCell(c));
+
+    if (keyLower === "cutting start time" && vals[0]) {
+      vals[0] = cleanTime(vals[0]) ?? vals[0];
+    }
+    headerRowsByKey.set(keyLower, [
+      canonicalLabels[keyLower] ?? key,
+      ...vals,
+    ]);
+  }
+
+  const outLines: string[] = [];
+  const pushRow = (cells: string[]) => {
+    outLines.push(Papa.unparse([cells], { newline: "\n" }).trim());
+  };
+
+  const group1Keys = [
+    "cutting start time",
+    "time need",
+    "line cost",
+    "line cost avg",
+    "start position",
+    "end position",
+  ];
+  for (const k of group1Keys) {
+    const r = headerRowsByKey.get(k);
+    if (r) pushRow(r);
+  }
+
+  const group2Keys = [
+    "line length a1",
+    "line length a2",
+    "line length b1",
+    "line length b2",
+  ];
+  const hasGroup2 = group2Keys.some((k) => headerRowsByKey.has(k));
+  if (hasGroup2) {
+    outLines.push("");
+    for (const k of group2Keys) {
+      const r = headerRowsByKey.get(k);
+      if (r) pushRow(r);
+    }
+  }
+
+  // Step Recipe table
+  outLines.push("");
+  pushRow(trimTrailingEmpty(grid[stepHeaderIdx] ?? []));
+  const stepEndIdx = telemHeaderIdx !== -1 ? telemHeaderIdx : grid.length;
+  for (let i = stepHeaderIdx + 1; i < stepEndIdx; i++) {
+    const row = grid[i] ?? [];
+    const stepNo = cleanInteger(row[0]);
+    if (stepNo === null || stepNo <= 0) continue;
+    pushRow(trimTrailingEmpty(row));
+  }
+
+  // Telemetry table & Footer
+  if (telemHeaderIdx !== -1) {
+    outLines.push("");
+    pushRow(trimTrailingEmpty(grid[telemHeaderIdx] ?? []));
+
+    const footerRowsByKey = new Map<string, string[]>();
+
+    for (let r = telemHeaderIdx + 1; r < grid.length; r++) {
+      const row = grid[r];
+      if (!row || row.length === 0) continue;
+      const rawFirst = cleanText(row[0]);
+      if (!rawFirst) continue;
+
+      const timeStr = cleanTime(rawFirst);
+      if (timeStr) {
+        const cleanedTelemRow = trimTrailingEmpty(row);
+        cleanedTelemRow[0] = timeStr;
+        pushRow(cleanedTelemRow);
+      } else {
+        const keyLower = rawFirst.toLowerCase();
+        if (ALLOWED_FOOTER_KEYS.has(keyLower)) {
+          const vals = row
+            .slice(1)
+            .map((c) => cleanText(c))
+            .filter((c): c is string => c !== null && !isAnnotationCell(c));
+          if (keyLower === "cutting end time" && vals[0]) {
+            vals[0] = cleanTime(vals[0]) ?? vals[0];
+          }
+          footerRowsByKey.set(keyLower, [
+            canonicalLabels[keyLower] ?? rawFirst,
+            ...vals,
+          ]);
+        }
+      }
+    }
+
+    const footerOrder = [
+      "cutting end time",
+      "line length a1",
+      "line length a2",
+      "line length b1",
+      "line length b2",
+    ];
+    const hasFooter = footerOrder.some((k) => footerRowsByKey.has(k));
+    if (hasFooter) {
+      outLines.push("");
+      for (const k of footerOrder) {
+        const r = footerRowsByKey.get(k);
+        if (r) pushRow(r);
+      }
+    }
+  }
+
+  return outLines.join("\n");
 }
 
 /**
@@ -218,7 +427,12 @@ export function parseMachineLogCsv(
     const key = cleanText(row[0]);
     if (!key) continue;
     const keyLower = key.toLowerCase();
-    if (strict && !ALLOWED_HEADER_KEYS.has(keyLower)) {
+    if (isIgnoredMachineLogKey(keyLower)) {
+      rowsRead++;
+      rowsRejected++;
+      continue;
+    }
+    if (strict && !KEPT_HEADER_KEYS.has(keyLower) && !ALLOWED_FOOTER_KEYS.has(keyLower)) {
       throw new Error(
         `Denied: Unexpected header key "${key}" is not allowed in strict machine log mode.`
       );
@@ -228,7 +442,7 @@ export function parseMachineLogCsv(
     const vals = row
       .slice(1)
       .map((c) => cleanText(c))
-      .filter((c): c is string => c !== null);
+      .filter((c): c is string => c !== null && !isAnnotationCell(c));
     kvMap.set(keyLower, vals);
   }
 
@@ -244,12 +458,7 @@ export function parseMachineLogCsv(
     return vals[0];
   };
 
-  const cuttingNumber = getSingleText("cutting number");
   const cuttingStartTime = cleanTime(getSingleText("cutting start time")) ?? "00:00:00";
-  const marbleLengthMm = getSingleNum("marble length");
-  const marbleWidthMm = getSingleNum("marble width");
-  const marbleHeightMm = getSingleNum("marble height");
-  const marbleHardness = getSingleNum("marble hardness");
 
   // Time Need has 3 cells: e.g. ["21h", "28m", "0s"] -> 1288 minutes
   const timeNeedCells = kvMap.get("time need") ?? [];
@@ -266,13 +475,8 @@ export function parseMachineLogCsv(
     plannedMinutes = Math.round(totalMin * 1000) / 1000;
   }
 
-  const accTimeS = getSingleNum("acc time");
-  const jerkTimeS = getSingleNum("jerk time");
-  const extraCycle = cleanInteger(getSingleText("extra cycle"));
-  const maxSlices = cleanInteger(getSingleText("max slices"));
   const plannedLineCostM = getSingleNum("line cost");
   const plannedLineCostAvg = getSingleNum("line cost avg");
-  const webLengthM = getSingleNum("web length");
   const startPosMm = getSingleNum("start position");
   const endPosMm = getSingleNum("end position");
   const lineLengthA1 = getSingleNum("line length a1");
@@ -280,46 +484,33 @@ export function parseMachineLogCsv(
   const lineLengthB1 = getSingleNum("line length b1") ?? 0;
   const lineLengthB2 = getSingleNum("line length b2") ?? 0;
 
-  const plannedAreaM2 =
-    marbleLengthMm !== null && marbleWidthMm !== null && maxSlices !== null
-      ? Math.round((marbleLengthMm / 1000) * (marbleWidthMm / 1000) * maxSlices * 1000) /
-        1000
-      : null;
-
   const header: MachineHeaderJob = {
-    cutting_number: cuttingNumber,
+    cutting_number: null,
     cutting_start_time: cuttingStartTime,
-    marble_length_mm: marbleLengthMm,
-    marble_width_mm: marbleWidthMm,
-    marble_height_mm: marbleHeightMm,
-    marble_hardness: marbleHardness,
+    marble_length_mm: null,
+    marble_width_mm: null,
+    marble_height_mm: null,
+    marble_hardness: null,
     planned_minutes: plannedMinutes,
-    acc_time_s: accTimeS,
-    jerk_time_s: jerkTimeS,
-    extra_cycle: extraCycle,
-    max_slices: maxSlices,
+    acc_time_s: null,
+    jerk_time_s: null,
+    extra_cycle: null,
+    max_slices: null,
     planned_line_cost_m: plannedLineCostM,
     planned_line_cost_avg_m_m2: plannedLineCostAvg,
-    web_length_m: webLengthM,
+    web_length_m: null,
     start_pos_mm: startPosMm,
     end_pos_mm: endPosMm,
     line_length_a1_m: lineLengthA1,
     line_length_a2_m: lineLengthA2,
     line_length_b1_m: lineLengthB1,
     line_length_b2_m: lineLengthB2,
-    planned_area_m2: plannedAreaM2,
+    line_length_a1_end_m: null,
+    line_length_a2_end_m: null,
+    line_length_b1_end_m: null,
+    line_length_b2_end_m: null,
+    planned_area_m2: null,
   };
-
-  // Check Cutting Number starting with 1970 (PLC clock not set -> Info)
-  if (cuttingNumber && cuttingNumber.startsWith("1970")) {
-    checks.push({
-      operation_id: opId,
-      severity: "Info",
-      field: "cutting_number",
-      value: cuttingNumber,
-      message: "Cutting Number starts with 1970 (PLC clock was not set).",
-    });
-  }
 
   // Check planned wire > larger spool (Reversal needed -> Check)
   const largerSpoolM = Math.max(lineLengthA1 ?? 0, lineLengthA2 ?? 0);
@@ -488,8 +679,15 @@ export function parseMachineLogCsv(
       if (!timeStr) {
         // Check if this is a footer metadata key (e.g. Cutting End Time, Line Length A1)
         const keyLower = rawFirst.toLowerCase();
-        if (ALLOWED_HEADER_KEYS.has(keyLower)) {
-          const valText = cleanText(row[1]);
+        if (isIgnoredMachineLogKey(keyLower)) {
+          continue;
+        }
+        if (ALLOWED_FOOTER_KEYS.has(keyLower) || KEPT_HEADER_KEYS.has(keyLower)) {
+          const valCells = row
+            .slice(1)
+            .map((c) => cleanText(c))
+            .filter((c): c is string => c !== null && !isAnnotationCell(c));
+          const valText = valCells[0] ?? null;
           if (valText !== null) {
             footerMap.set(keyLower, valText);
           }
@@ -608,6 +806,19 @@ export function parseMachineLogCsv(
     }
   }
 
+  header.line_length_a1_end_m = footerMap.has("line length a1")
+    ? cleanNumber(footerMap.get("line length a1"))
+    : null;
+  header.line_length_a2_end_m = footerMap.has("line length a2")
+    ? cleanNumber(footerMap.get("line length a2"))
+    : null;
+  header.line_length_b1_end_m = footerMap.has("line length b1")
+    ? cleanNumber(footerMap.get("line length b1"))
+    : null;
+  header.line_length_b2_end_m = footerMap.has("line length b2")
+    ? cleanNumber(footerMap.get("line length b2"))
+    : null;
+
   // Determine operation status & ended_at:
   // If footer "Cutting End Time" is present, the cut completed (handle midnight rollover if end < start).
   let status: "running" | "completed" = "completed";
@@ -662,6 +873,7 @@ export function parseMachineLogCsv(
     steps,
     telemetry,
     checks,
+    cleaned_csv: cleanMachineLogCsv(csvText),
   };
 }
 

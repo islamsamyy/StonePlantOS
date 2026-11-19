@@ -1,12 +1,16 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { isMachineLog, parseMachineLogCsv } from "../lib/machine-log";
+import {
+  isMachineLog,
+  cleanMachineLogCsv,
+  parseMachineLogCsv,
+} from "../lib/machine-log";
 
 const machineCsvPath = path.resolve(__dirname, "../samples/log.CSV");
 
-describe("machine-log.ts — Native Machine Log Parser (AGENTS22.md §3.1)", () => {
-  it("parses samples/log.CSV and matches all AGENTS22.md §3.1 expected figures", () => {
+describe("machine-log.ts — Native Machine Log Parser & Cleaner (1970010168 format)", () => {
+  it("parses samples/log.CSV, strips false PLC header fields, and produces cleaned_csv", () => {
     const raw = fs.readFileSync(machineCsvPath, "utf8");
     expect(isMachineLog(raw)).toBe(true);
 
@@ -19,17 +23,26 @@ describe("machine-log.ts — Native Machine Log Parser (AGENTS22.md §3.1)", () 
     expect(res.kind).toBe("machine_log");
     expect(res.operation_id).toBe(111);
 
-    // Header checks (AGENTS22.md §3.1)
-    expect(res.header.cutting_number).toBe("1970010115");
+    // Stripped false PLC fields are null
+    expect(res.header.cutting_number).toBeNull();
+    expect(res.header.marble_length_mm).toBeNull();
+    expect(res.header.marble_width_mm).toBeNull();
+    expect(res.header.marble_height_mm).toBeNull();
+    expect(res.header.marble_hardness).toBeNull();
+    expect(res.header.acc_time_s).toBeNull();
+    expect(res.header.jerk_time_s).toBeNull();
+    expect(res.header.extra_cycle).toBeNull();
+    expect(res.header.max_slices).toBeNull();
+    expect(res.header.web_length_m).toBeNull();
+    expect(res.header.planned_area_m2).toBeNull();
+
+    // Kept verified PLC header fields
     expect(res.header.cutting_start_time).toBe("13:21:37");
-    expect(res.header.marble_length_mm).toBe(2500);
-    expect(res.header.marble_width_mm).toBe(2000);
-    expect(res.header.marble_height_mm).toBe(2000);
     expect(res.header.planned_minutes).toBe(1288); // 21h 28m 0s
-    expect(res.header.max_slices).toBe(645);
     expect(res.header.planned_line_cost_m).toBeCloseTo(12647.17, 2);
     expect(res.header.planned_line_cost_avg_m_m2).toBeCloseTo(3.921603, 5);
-    expect(res.header.planned_area_m2).toBeCloseTo(3225, 2); // 2.5 * 2.0 * 645 = 3225 m2
+    expect(res.header.start_pos_mm).toBe(0);
+    expect(res.header.end_pos_mm).toBe(2120);
 
     // 10 rows total (step 1 at pos 0 + 9 active cutting steps); sum = 12,647.17 m & 1,288 min
     expect(res.steps.length).toBe(10);
@@ -52,12 +65,103 @@ describe("machine-log.ts — Native Machine Log Parser (AGENTS22.md §3.1)", () 
     expect(res.telemetry.length).toBe(3);
     expect(res.status).toBe("running");
 
-    // Verify checks raised: 1970 clock Info, reversal needed Check, duplicate telemetry columns Check, running status Info
+    // Cleaned CSV has false info fields stripped
+    expect(res.cleaned_csv).toContain("Cutting Start Time,13:21:37");
+    expect(res.cleaned_csv).not.toContain("Cutting Number");
+    expect(res.cleaned_csv).not.toContain("Marble Length");
+    expect(res.cleaned_csv).not.toContain("Max Slices");
+    expect(res.cleaned_csv).not.toContain("Web Length");
+
+    // Verify checks raised: reversal needed Check, duplicate telemetry columns Check, running status Info
     const fieldsChecked = new Set(res.checks.map((c) => c.field));
-    expect(fieldsChecked.has("cutting_number")).toBe(true);
     expect(fieldsChecked.has("planned_line_cost_m")).toBe(true);
     expect(fieldsChecked.has("telemetry_columns")).toBe(true);
     expect(fieldsChecked.has("status")).toBe(true);
+  });
+
+  it("cleans annotated tarin-style PLC logs into the exact 1970010168 output format and captures footer spool lengths", () => {
+    const tarinAnnotated = `Column1,Column2,Column3,Column4,Column5
+,,,,
+Cutting Number,1970010169,,,false info
+Cutting Start Time,0.88534722222222217,,,right info
+Marble Length,2500mm,,,false info
+Marble Width,2000mm,,,false info
+Marble Height,2000mm,,,false info
+Marble Hardness,10,,,right info
+Time Need,20h,13m,0s,false info
+Acc Time,5s,,,false info
+Jerk Time,1s,,,false info
+Extra Cycle,300,,,false info
+Max Slices,645,,,false info
+Line Cost,13104.44m,,,right info
+Line Cost Avg,4.063393m/m2,,,right info
+Web Length,7120.468m,,,false info
+Start Position,0mm,,,right info
+End Position,2130mm,,,right info
+,,,,
+Line Length A1,18572.3066928536m,,,
+Line Length A2,9563.77744981647m,,,
+Line Length B1,0m,,,
+Line Length B2,0m,,,
+,,,,
+primary recipe,,,,
+Step,Feed Position mm,Feed Velocity mm/min,Line m/s,Forword Length m,Backword Length m,Tension A1 N,Tension A2 N,Tension B1 N,Tension B2 N,Swing Angle d,Swing Velo d/min,Time Cost Step min,Line Cost Step m,Line Cost Avg m/min
+1,0,1.4,22,1550,1540,180,180,0,0,0,0,0,0,0
+2,100,1.4,22,1550,1540,180,180,0,0,0,0,71.42857,499.1936,6.98871
+11,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+cutting start,,,,
+Time,Feed abs Position,Feed Cutting Position,Feed Velocity,Line Velocity
+0.88537037037037036,152.644819,0,0,0
+0.88542824074074078,152.678509,0.03369,1.4,-4.9456
+cutting end,,,,
+Cutting End Time,0.96944444444444444,,right info,
+Line Length A1,18241.2928950712m,,right info,
+Line Length A2,9894.79124759883m,,right info,
+Line Length B1,0m,,,
+Line Length B2,0m,,,`;
+
+    expect(isMachineLog(tarinAnnotated)).toBe(true);
+    const cleaned = cleanMachineLogCsv(tarinAnnotated);
+
+    expect(cleaned).not.toContain("Column1");
+    expect(cleaned).not.toContain("false info");
+    expect(cleaned).not.toContain("right info");
+    expect(cleaned).not.toContain("Cutting Number");
+    expect(cleaned).not.toContain("Marble Length");
+    expect(cleaned).not.toContain("Marble Hardness");
+    expect(cleaned).not.toContain("Acc Time");
+    expect(cleaned).not.toContain("Max Slices");
+    expect(cleaned).not.toContain("Web Length");
+    expect(cleaned).not.toContain("primary recipe");
+    expect(cleaned).not.toContain("cutting start");
+    expect(cleaned).not.toContain("cutting end");
+
+    // Verify normalized HH:MM:SS timestamps and kept sections
+    expect(cleaned).toContain("Cutting Start Time,21:14:54");
+    expect(cleaned).toContain("Time Need,20h,13m,0s");
+    expect(cleaned).toContain("Line Cost,13104.44m");
+    expect(cleaned).toContain("Start Position,0mm");
+    expect(cleaned).toContain("End Position,2130mm");
+    expect(cleaned).toContain("Line Length A1,18572.3066928536m");
+    expect(cleaned).toContain("21:14:56,152.644819,0,0,0");
+    expect(cleaned).toContain("Cutting End Time,23:16:00");
+    expect(cleaned).toContain("Line Length A1,18241.2928950712m");
+    expect(cleaned).toContain("Line Length A2,9894.79124759883m");
+
+    const parsed = parseMachineLogCsv(tarinAnnotated, {
+      operationId: 115,
+      cuttingDate: "2026-11-18",
+      strict: true,
+    });
+    expect(parsed.status).toBe("completed");
+    expect(parsed.started_at).toBe("2026-11-18T21:14:56");
+    expect(parsed.ended_at).toBe("2026-11-18T23:16:00");
+    expect(parsed.header.line_length_a1_m).toBeCloseTo(18572.31, 2);
+    expect(parsed.header.line_length_a2_m).toBeCloseTo(9563.78, 2);
+    expect(parsed.header.line_length_a1_end_m).toBeCloseTo(18241.29, 2);
+    expect(parsed.header.line_length_a2_end_m).toBeCloseTo(9894.79, 2);
+    expect(parsed.header.line_length_b1_end_m).toBe(0);
+    expect(parsed.header.line_length_b2_end_m).toBe(0);
   });
 
   it("rejects non-machine-log CSVs and throws when cuttingDate is invalid", () => {
