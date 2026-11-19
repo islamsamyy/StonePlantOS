@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
 import { isMachineLog, parseMachineLogCsv } from "@/lib/machine-log";
+import { isXlsxBuffer, xlsxBufferToCsv } from "@/lib/xlsx-reader";
 
 const previewOptionsSchema = z.object({
   cuttingDate: z
@@ -50,7 +51,10 @@ export async function POST(request: NextRequest) {
             { status: 400 }
           );
         }
-        csvText = await blob.text();
+        const blobBytes = new Uint8Array(await blob.arrayBuffer());
+        csvText = isXlsxBuffer(blobBytes)
+          ? xlsxBufferToCsv(blobBytes)
+          : Buffer.from(blobBytes).toString("utf-8");
       } else {
         csvText = typeof body?.pastedCsv === "string" ? body.pastedCsv : "";
       }
@@ -61,14 +65,18 @@ export async function POST(request: NextRequest) {
       const targetFile = file ?? files[0] ?? null;
 
       if (targetFile) {
+        let rawBuf: Buffer;
         if (targetFile.name.toLowerCase().endsWith(".gz")) {
           filename = targetFile.name.slice(0, -3);
-          const buf = Buffer.from(await targetFile.arrayBuffer());
-          csvText = gunzipSync(buf).toString("utf-8");
+          rawBuf = gunzipSync(Buffer.from(await targetFile.arrayBuffer()));
         } else {
           filename = targetFile.name;
-          csvText = await targetFile.text();
+          rawBuf = Buffer.from(await targetFile.arrayBuffer());
         }
+        const rawBytes = new Uint8Array(rawBuf);
+        csvText = isXlsxBuffer(rawBytes)
+          ? xlsxBufferToCsv(rawBytes)
+          : rawBuf.toString("utf-8");
       } else if (typeof formData.get("pastedCsv") === "string") {
         csvText = String(formData.get("pastedCsv"));
       }
@@ -132,6 +140,15 @@ export async function POST(request: NextRequest) {
       bucketSeconds: settingsRow?.telemetry_sampling_sec ?? 60,
       strict: true,
     });
+
+    if (storagePath && parsed.cleaned_csv) {
+      await adminDb.storage
+        .from("raw-logs")
+        .upload(storagePath, Buffer.from(parsed.cleaned_csv, "utf8"), {
+          contentType: "text/csv",
+          upsert: true,
+        });
+    }
 
     return NextResponse.json({
       ok: true,

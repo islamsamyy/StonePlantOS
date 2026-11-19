@@ -31,7 +31,23 @@ interface FileIngestReport {
   steps_upserted: number;
   telemetry_points: number;
   checks_raised: number;
+  cleaned_csv?: string | null;
   issues: FileIngestIssue[];
+}
+
+function downloadCleanedCsvFile(csvText: string, originalFilename: string) {
+  const baseName = originalFilename
+    .replace(/\.(csv|xlsx|txt|gz)$/i, "")
+    .replace(/[^a-zA-Z0-9._-]/g, "_");
+  const blob = new Blob([csvText], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${baseName}-cleaned.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 async function compressFileIfLarge(file: File): Promise<File> {
@@ -187,6 +203,7 @@ export default function UploadClientForm({
         header: Record<string, unknown>;
         steps: Array<Record<string, unknown>>;
         telemetry: Array<{ ts: string; channels: Record<string, number> }>;
+        cleaned_csv?: string;
         checks: Array<{
           severity: string;
           field: string;
@@ -220,26 +237,7 @@ export default function UploadClientForm({
         wire_on_spools_m: spoolsSum != null ? String(spoolsSum) : "",
         power_before: "",
         total_loops: "",
-        stones: [
-          {
-            stone_name: "",
-            block_no: String(pv.header.cutting_number ?? ""),
-            length_cm:
-              pv.header.marble_length_mm != null
-                ? String(Number(pv.header.marble_length_mm) / 10)
-                : "",
-            width_cm:
-              pv.header.marble_width_mm != null
-                ? String(Number(pv.header.marble_width_mm) / 10)
-                : "",
-            height_cm:
-              pv.header.marble_height_mm != null
-                ? String(Number(pv.header.marble_height_mm) / 10)
-                : "",
-            slabs:
-              pv.header.max_slices != null ? String(pv.header.max_slices) : "",
-          },
-        ],
+        stones: [],
         steps: pv.steps.map((st) => ({
           step_no: String(st.step_no ?? ""),
           feed_pos_mm: String(st.feed_pos_mm ?? 0),
@@ -263,7 +261,7 @@ export default function UploadClientForm({
         machine_job: pv.header,
         telemetry: pv.telemetry,
         checks: pv.checks,
-        raw_csv_text: uploadedStoragePath ? null : rawCsvText,
+        raw_csv_text: pv.cleaned_csv ?? (uploadedStoragePath ? null : rawCsvText),
         raw_storage_path: uploadedStoragePath,
         raw_filename: (json.filename as string | undefined) ?? filename,
       });
@@ -464,7 +462,7 @@ export default function UploadClientForm({
             <label className="block border-2 border-dashed border-outline-variant hover:border-secondary rounded-xl p-6 text-center cursor-pointer bg-surface-container-lowest transition-colors">
               <input
                 type="file"
-                accept=".csv,text/csv,text/plain"
+                accept=".csv,.xlsx,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 multiple
                 onChange={(e) => handleFileChange(e.target.files)}
                 className="hidden"
@@ -708,6 +706,23 @@ export default function UploadClientForm({
                     </span>
                   </div>
                 </div>
+
+                {rep.cleaned_csv && (
+                  <div className="flex items-center justify-between bg-secondary/10 border border-secondary/30 px-3 py-2 rounded">
+                    <span className="text-secondary text-[11px] font-semibold">
+                      Cleaned Machine Log Output Ready (False PLC header rows stripped)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadCleanedCsvFile(rep.cleaned_csv!, rep.filename)
+                      }
+                      className="px-3 py-1 rounded bg-secondary text-on-secondary font-bold text-[11px] uppercase hover:opacity-90"
+                    >
+                      Download Cleaned CSV
+                    </button>
+                  </div>
+                )}
 
                 {rep.issues && rep.issues.length > 0 && (
                   <div className="border-t border-outline-variant/30 pt-2 space-y-1">

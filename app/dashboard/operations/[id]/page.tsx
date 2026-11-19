@@ -329,27 +329,29 @@ export default async function OperationDetailPage({
               </h3>
             </div>
             <span className="font-mono text-xs text-secondary">
-              Cutting Number: {plan.cutting_number ?? "—"} • Max Slices:{" "}
-              {plan.max_slices ?? "—"}
+              Cutting Start: {plan.cutting_start_time ?? "—"} • Cut Window:{" "}
+              {steps[0]?.feed_pos_mm ?? 0} →{" "}
+              {steps[steps.length - 1]?.feed_pos_mm ?? "—"} mm
             </span>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-6 gap-space-sm font-mono text-xs">
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Block Size (Header)
+                Cut Depth Window
               </span>
               <span className="text-on-surface font-bold">
-                {plan.marble_length_mm ?? "—"}×{plan.marble_width_mm ?? "—"}×
-                {plan.marble_height_mm ?? "—"} mm
+                {steps[0]?.feed_pos_mm ?? 0} →{" "}
+                {steps[steps.length - 1]?.feed_pos_mm ?? "—"} mm
               </span>
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Planned Area (Max Slices)
+                Initial Spools (A1 / A2)
               </span>
               <span className="text-secondary font-bold">
-                {fmt(plan.planned_area_m2, 2, "m²")}
+                {fmt(plan.line_length_a1_m, 1, "m")} /{" "}
+                {fmt(plan.line_length_a2_m, 1, "m")}
               </span>
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">

@@ -342,16 +342,42 @@ export default function OperationDataForm({
 
       {initialData?.machine_job && (
         <div className="p-3 rounded-lg bg-secondary/10 border border-secondary/40 font-mono text-xs flex flex-wrap items-center justify-between gap-2">
-          <div className="text-secondary font-semibold">
-            Auto-Filled from Strict Machine Log ({initialData.raw_filename ?? "log.CSV"}):{" "}
-            <span className="text-on-surface">
-              {initialData.steps.length} active steps •{" "}
-              {initialData.telemetry?.length ?? 0} telemetry buckets (60s)
-            </span>
+          <div>
+            <div className="text-secondary font-semibold">
+              Auto-Filled from Cleaned Machine Log ({initialData.raw_filename ?? "log.CSV"}):{" "}
+              <span className="text-on-surface">
+                {initialData.steps.length} active steps •{" "}
+                {initialData.telemetry?.length ?? 0} telemetry buckets (60s)
+              </span>
+            </div>
+            <div className="text-outline text-[11px]">
+              False PLC block defaults stripped. Add Wire Serial, Operator, Groove Set &amp; Actual Stone Blocks below before applying.
+            </div>
           </div>
-          <div className="text-outline text-[11px]">
-            Add Wire Serial, Operator, Groove Set &amp; Stone Blocks below before applying.
-          </div>
+          {initialData.raw_csv_text && (
+            <button
+              type="button"
+              onClick={() => {
+                const base = (initialData.raw_filename ?? "machine-log")
+                  .replace(/\.(csv|xlsx|txt|gz)$/i, "")
+                  .replace(/[^a-zA-Z0-9._-]/g, "_");
+                const blob = new Blob([initialData.raw_csv_text!], {
+                  type: "text/csv;charset=utf-8",
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `${base}-cleaned.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+              }}
+              className="px-3 py-1.5 rounded bg-secondary text-on-secondary font-bold text-[11px] uppercase hover:opacity-90"
+            >
+              Download Cleaned CSV
+            </button>
+          )}
         </div>
       )}
 

@@ -9,7 +9,8 @@ import {
   parseOperationsCsv,
   parseStepsCsv,
 } from "@/lib/ingest";
-import { parseMachineLogCsv } from "@/lib/machine-log";
+import { cleanMachineLogCsv, parseMachineLogCsv } from "@/lib/machine-log";
+import { isXlsxBuffer, xlsxBufferToCsv } from "@/lib/xlsx-reader";
 import type { Json } from "@/lib/database.types";
 
 const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB per file
@@ -73,6 +74,7 @@ export interface FileIngestReport {
   steps_upserted: number;
   telemetry_points: number;
   checks_raised: number;
+  cleaned_csv?: string | null;
   issues: Array<{
     operation_id: number | null;
     severity: string;
@@ -116,15 +118,17 @@ export async function processSingleCsvText(params: {
   }
 
   const adminDb = createServiceRoleClient();
+  const textToStore =
+    kind === "machine_log" ? cleanMachineLogCsv(csvText) : csvText;
 
-  // Save original file to private Storage bucket "raw-logs" unless re-running from existing path
+  // Save cleaned file to private Storage bucket "raw-logs" unless re-running from existing path
   let storagePath = params.existingStoragePath ?? null;
   if (!storagePath) {
-    const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const safeName = filename.replace(/\.xlsx$/i, ".csv").replace(/[^a-zA-Z0-9._-]/g, "_");
     storagePath = `${new Date().toISOString().slice(0, 10)}/${Date.now()}_${safeName}`;
     const { error: uploadError } = await adminDb.storage
       .from("raw-logs")
-      .upload(storagePath, Buffer.from(csvText, "utf8"), {
+      .upload(storagePath, Buffer.from(textToStore, "utf8"), {
         contentType: "text/csv",
         upsert: true,
       });
@@ -377,6 +381,19 @@ export async function processSingleCsvText(params: {
     }
   }
 
+  if (
+    parsed.header.line_length_a1_end_m !== null ||
+    parsed.header.line_length_a2_end_m !== null
+  ) {
+    await adminDb
+      .from("operation_details")
+      .update({
+        a1_length_end_m: parsed.header.line_length_a1_end_m ?? null,
+        a2_length_end_m: parsed.header.line_length_a2_end_m ?? null,
+      })
+      .eq("operation_id", parsed.operation_id);
+  }
+
   const resObj = (rpcRes ?? {}) as Record<string, unknown>;
   return {
     filename,
@@ -393,6 +410,7 @@ export async function processSingleCsvText(params: {
     steps_upserted: parsed.steps.length,
     telemetry_points: parsed.telemetry.length,
     checks_raised: parsed.checks.length,
+    cleaned_csv: parsed.cleaned_csv,
     issues: parsed.checks,
   };
 }
@@ -499,14 +517,17 @@ export async function POST(request: NextRequest) {
         }
 
         let fileName = file.name;
-        let csvText: string;
+        let rawBuf: Buffer;
         if (fileName.toLowerCase().endsWith(".gz")) {
           fileName = fileName.slice(0, -3);
-          const buf = Buffer.from(await file.arrayBuffer());
-          csvText = gunzipSync(buf).toString("utf-8");
+          rawBuf = gunzipSync(Buffer.from(await file.arrayBuffer()));
         } else {
-          csvText = await file.text();
+          rawBuf = Buffer.from(await file.arrayBuffer());
         }
+        const rawBytes = new Uint8Array(rawBuf);
+        const csvText = isXlsxBuffer(rawBytes)
+          ? xlsxBufferToCsv(rawBytes)
+          : rawBuf.toString("utf-8");
         const report = await processSingleCsvText({
           filename: fileName,
           csvText,
