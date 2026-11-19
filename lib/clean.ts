@@ -286,14 +286,16 @@ export function cleanTime(raw: unknown): string | null {
   const text = cleanText(raw);
   if (!text) return null;
 
-  // Excel fraction as string "0.556"
-  if (/^0\.\d+$/.test(text)) {
+  // Excel fraction as string "0.556" or scientific notation "5.787037037037037E-5"
+  if (/^(?:0?\.\d+|\d+(?:\.\d+)?e-\d+)$/i.test(text)) {
     const frac = Number(text);
-    const totalSec = Math.round(frac * 86400);
-    const hh = Math.floor(totalSec / 3600) % 24;
-    const mm = Math.floor((totalSec % 3600) / 60);
-    const ss = totalSec % 60;
-    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+    if (Number.isFinite(frac) && frac >= 0 && frac < 1) {
+      const totalSec = Math.round(frac * 86400);
+      const hh = Math.floor(totalSec / 3600) % 24;
+      const mm = Math.floor((totalSec % 3600) / 60);
+      const ss = totalSec % 60;
+      return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+    }
   }
 
   const timeMatch = text.match(
