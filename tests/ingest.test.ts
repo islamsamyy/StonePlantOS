@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   detectCsvKind,
+  isOperatorNotesText,
+  convertOperatorNotesToCsv,
   parseOperationsCsv,
   parseStepsCsv,
 } from "../lib/ingest";
@@ -139,6 +141,105 @@ describe("ingest.ts — Operations & Steps CSV Parsers (AGENTS22.md §3.2 & §3.
     expect(stone.length_mm).toBe(2600);
     expect(stone.width_mm).toBe(1600);
     expect(stone.height_mm).toBe(450);
+  });
+
+  it("auto-detects and parses read_me.txt operator process notes (process id :75..110) with swapped date/time labels and cm dimensions", () => {
+    const notesText = `process id :75 
+Wire serial number:BL60LF26080508DEB
+operator begins the cutting process:Wang
+operator ending the cutting process:Li
+grooves set used :5 
+grooes set using num :2
+stone name 1: Spanish Emprador
+stone one number :27413
+stone name 2: Spanish Emprador
+stone two number :null
+stone 1 dim (length, width, height) in mm :(258, 170, 165)
+number of loops stone 1 : 86
+stone 2 dim (length, width, height) in mm :(255, 45, 171)
+number of loops stone 2: 22
+total loops : 108
+A1 length before the cutting:300
+A2 length before the cutting :18700
+cutting direction : From A2 to A1
+Wire state : first use
+consumed power before the cutting :78404
+start date:17/9/2026
+start time:18/9/2026
+end date: 10:32 AM
+end time: 1:17 AM
+=============================================================
+process id :83 
+Wire serial number:BL60LF26080509DEB
+operator begins the cutting process:WANG
+operator ending the cutting process:YANG
+grooves set used :2 
+grooes set using num :3
+stone name 1: VOLKS
+stone one number :27709
+stone 1 dim (length, width, height) in mm :(302, 155, 173)
+number of loops stone 1 : 80
+total loops :80
+A1 length before the cutting:580
+A2 length before the cutting :15640
+cutting direction : From A2 to A1
+Wire state : second use
+consumed power before the cutting : 86110
+start date:26/9/2026
+start time:26/9/2026
+end date: 10:17 AM
+end time: 9:49 PM`;
+
+    expect(isOperatorNotesText(notesText)).toBe(true);
+    expect(detectCsvKind(notesText)).toBe("operations");
+
+    const convertedCsv = convertOperatorNotesToCsv(notesText);
+    expect(convertedCsv).toContain("Operation ID,Start Date,Start Time");
+
+    const res = parseOperationsCsv(notesText);
+    expect(res.operations).toHaveLength(2);
+
+    const op75 = res.operations.find((o) => o.id === 75);
+    expect(op75).toBeDefined();
+    expect(op75?.started_at).toBe("2026-09-17T10:32:00");
+    expect(op75?.ended_at).toBe("2026-09-18T01:17:00");
+    expect(op75?.wire_serial).toBe("BL60LF26080508DEB");
+    expect(op75?.details.operator_start).toBe("Wang");
+    expect(op75?.details.operator_end).toBe("Li");
+    expect(op75?.details.groove_set).toBe(5);
+    expect(op75?.details.groove_use_no).toBe(2);
+    expect(op75?.details.a1_length_m).toBe(300);
+    expect(op75?.details.a2_length_m).toBe(18700);
+    expect(op75?.details.cutting_direction).toBe("From A2 to A1");
+    expect(op75?.details.wire_state).toBe("First use");
+    expect(op75?.details.power_before).toBe(78404);
+    expect(op75?.details.total_loops).toBe(108);
+    expect(op75?.stones).toHaveLength(2);
+    expect(op75?.stones[0]).toEqual({
+      stone_name: "Spanish Emprador",
+      block_no: "27413",
+      length_mm: 2580,
+      width_mm: 1700,
+      height_mm: 1650,
+      slabs: 86,
+    });
+    expect(op75?.stones[1]).toEqual({
+      stone_name: "Spanish Emprador",
+      block_no: null,
+      length_mm: 2550,
+      width_mm: 450,
+      height_mm: 1710,
+      slabs: 22,
+    });
+
+    const op83 = res.operations.find((o) => o.id === 83);
+    expect(op83).toBeDefined();
+    expect(op83?.stones).toHaveLength(1);
+    expect(op83?.stones[0].stone_name).toBe("Volax");
+    expect(op83?.stones[0].length_mm).toBe(3020);
+    expect(op83?.stones[0].width_mm).toBe(1550);
+    expect(op83?.stones[0].height_mm).toBe(1730);
+    expect(op83?.stones[0].slabs).toBe(80);
   });
 });
 

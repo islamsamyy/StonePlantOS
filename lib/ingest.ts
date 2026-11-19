@@ -91,11 +91,217 @@ export interface StepsIngestResult {
 export type CsvLogKind = "machine_log" | "operations" | "steps" | "unknown";
 
 /**
- * Auto-detects which of the 3 CSV formats was uploaded (AGENTS22.md §3)
+ * Detects whether text is in the `read_me.txt` key-value operator notes format (`process id :75 ...`).
+ */
+export function isOperatorNotesText(text: string): boolean {
+  if (!text) return false;
+  return (
+    /process\s*id\s*:\s*\d+/i.test(text) &&
+    /wire\s*serial\s*number\s*:/i.test(text)
+  );
+}
+
+function parseDimTuple(raw: string | undefined): [number | null, number | null, number | null] {
+  if (!raw) return [null, null, null];
+  const parenMatch = raw.match(/\(([^)]+)\)/);
+  const target = parenMatch ? parenMatch[1] : raw;
+  const parts = target.split(",").map((p) => cleanNumber(p.trim()));
+  return [parts[0] ?? null, parts[1] ?? null, parts[2] ?? null];
+}
+
+/**
+ * Converts `read_me.txt` multi-record key-value operator notes (`process id :75 ... ===`)
+ * into the canonical flat Operations CSV format.
+ */
+export function convertOperatorNotesToCsv(text: string): string {
+  const blocks = text
+    .replace(/^\uFEFF/, "")
+    .split(/={4,}|\r?\n(?=\s*process\s*id\s*:)/i)
+    .map((b) => b.trim())
+    .filter((b) => /process\s*id\s*:/i.test(b));
+
+  const headers = [
+    "Operation ID",
+    "Start Date",
+    "Start Time",
+    "End Date",
+    "End Time",
+    "Wire Serial",
+    "Operator (Start)",
+    "Operator (End)",
+    "Groove Set (1-6)",
+    "Groove Set Use No.",
+    "Wire State",
+    "Cutting Direction",
+    "A1 Length Before (m)",
+    "A2 Length Before (m)",
+    "Power Before Cutting (reading)",
+    "Total Loops (from note)",
+    "Stone Name",
+    "Block No.",
+    "Length (cm)",
+    "Width (cm)",
+    "Height (cm)",
+    "No. of Slabs",
+  ];
+
+  const rows: Array<Array<string | number>> = [];
+
+  for (const block of blocks) {
+    const kv = new Map<string, string>();
+    for (const rawLine of block.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || /^=+$/.test(line)) continue;
+      // For lines with "in mm :(258, 170, 165)", split on the first ":"
+      const colonIdx = line.indexOf(":");
+      if (colonIdx === -1) continue;
+      const key = line
+        .slice(0, colonIdx)
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+      const val = line.slice(colonIdx + 1).trim();
+      kv.set(key, val);
+    }
+
+    const findVal = (prefixCandidates: string[]): string | undefined => {
+      for (const cand of prefixCandidates) {
+        for (const [k, v] of kv.entries()) {
+          if (k === cand || k.startsWith(cand)) {
+            return v;
+          }
+        }
+      }
+      return undefined;
+    };
+
+    const opId = cleanInteger(findVal(["process id", "operation id"]));
+    if (!opId) continue;
+
+    const wireSerial = cleanText(findVal(["wire serial number", "wire serial"])) ?? "";
+    const opStart =
+      cleanText(findVal(["operator begins", "operator start"])) ?? "";
+    const opEnd =
+      cleanText(findVal(["operator ending", "operator end"])) ?? "";
+    const grooveSet =
+      cleanText(findVal(["grooves set used", "groove set used"])) ?? "";
+    const grooveUse =
+      cleanText(
+        findVal([
+          "grooes set using num",
+          "grooves set using num",
+          "groove set using num",
+        ])
+      ) ?? "";
+    const a1Len =
+      cleanText(findVal(["a1 length before"])) ?? "";
+    const a2Len =
+      cleanText(findVal(["a2 length before"])) ?? "";
+    const direction =
+      cleanText(findVal(["cutting direction"])) ?? "";
+    const wireState = cleanText(findVal(["wire state"])) ?? "";
+    const powerBefore =
+      cleanText(findVal(["consumed power before", "power before"])) ?? "";
+    const totalLoops = cleanText(findVal(["total loops"])) ?? "";
+
+    const rawStartDate = cleanText(findVal(["start date"])) ?? "";
+    let rawStartTime = cleanText(findVal(["start time"])) ?? "";
+    let rawEndDate = cleanText(findVal(["end date"])) ?? "";
+    const rawEndTime = cleanText(findVal(["end time"])) ?? "";
+
+    // Auto-fix swapped "start time" (holds end date) and "end date" (holds start time)
+    if (
+      cleanTime(rawStartTime) === null &&
+      cleanDate(rawStartTime) !== null &&
+      cleanTime(rawEndDate) !== null
+    ) {
+      const tmp = rawStartTime;
+      rawStartTime = rawEndDate;
+      rawEndDate = tmp;
+    }
+
+    const stone1Name = cleanText(findVal(["stone name 1"])) ?? "";
+    const stone1Block = cleanText(findVal(["stone one number", "stone 1 number"])) ?? "";
+    const [s1L, s1W, s1H] = parseDimTuple(findVal(["stone 1 dim"]));
+    const s1Loops = cleanInteger(findVal(["number of loops stone 1"]));
+
+    const stone2Name = cleanText(findVal(["stone name 2"])) ?? "";
+    const stone2Block = cleanText(findVal(["stone two number", "stone 2 number"])) ?? "";
+    const [s2L, s2W, s2H] = parseDimTuple(findVal(["stone 2 dim"]));
+    const s2Loops = cleanInteger(findVal(["number of loops stone 2"]));
+
+    rows.push([
+      opId,
+      rawStartDate,
+      rawStartTime,
+      rawEndDate,
+      rawEndTime,
+      wireSerial,
+      opStart,
+      opEnd,
+      grooveSet,
+      grooveUse,
+      wireState,
+      direction,
+      a1Len,
+      a2Len,
+      powerBefore,
+      totalLoops,
+      stone1Name,
+      stone1Block,
+      s1L ?? "",
+      s1W ?? "",
+      s1H ?? "",
+      s1Loops ?? "",
+    ]);
+
+    const hasStone2 =
+      Boolean(stone2Name) &&
+      ((s2L !== null && s2L > 0) ||
+        (s2W !== null && s2W > 0) ||
+        (s2H !== null && s2H > 0) ||
+        (s2Loops !== null && s2Loops > 0));
+
+    if (hasStone2) {
+      rows.push([
+        opId,
+        rawStartDate,
+        rawStartTime,
+        rawEndDate,
+        rawEndTime,
+        wireSerial,
+        opStart,
+        opEnd,
+        grooveSet,
+        grooveUse,
+        wireState,
+        direction,
+        a1Len,
+        a2Len,
+        powerBefore,
+        totalLoops,
+        stone2Name,
+        stone2Block,
+        s2L ?? "",
+        s2W ?? "",
+        s2H ?? "",
+        s2Loops ?? "",
+      ]);
+    }
+  }
+
+  return Papa.unparse({ fields: headers, data: rows }, { newline: "\n" });
+}
+
+/**
+ * Auto-detects which of the CSV/text formats was uploaded (AGENTS22.md §3)
  */
 export function detectCsvKind(csvText: string): CsvLogKind {
   if (isMachineLog(csvText)) {
     return "machine_log";
+  }
+  if (isOperatorNotesText(csvText)) {
+    return "operations";
   }
 
   const lines = csvText
@@ -188,10 +394,16 @@ export function parseOperationsCsv(
     extraAliases?: Record<string, string>;
   }
 ): OperationsIngestResult {
-  const parsed = Papa.parse<Record<string, unknown>>(csvText.replace(/^\uFEFF/, ""), {
-    header: true,
-    skipEmptyLines: true,
-  });
+  const normalizedInput = isOperatorNotesText(csvText)
+    ? convertOperatorNotesToCsv(csvText)
+    : csvText;
+  const parsed = Papa.parse<Record<string, unknown>>(
+    normalizedInput.replace(/^\uFEFF/, ""),
+    {
+      header: true,
+      skipEmptyLines: true,
+    }
+  );
 
   const rows = parsed.data;
   const headers = parsed.meta.fields ?? [];
@@ -271,7 +483,12 @@ export function parseOperationsCsv(
     let rawED = kEndDate ? row[kEndDate] : null;
     const rawET = kEndTime ? row[kEndTime] : null;
 
-    if (options?.swapNoteDateLabels) {
+    if (
+      options?.swapNoteDateLabels ||
+      (cleanTime(rawST) === null &&
+        cleanDate(rawST) !== null &&
+        cleanTime(rawED) !== null)
+    ) {
       // AGENTS22.md §3.2: "start time" holds END DATE and "end date" holds START TIME
       const tmp = rawST;
       rawST = rawED;
