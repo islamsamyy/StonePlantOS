@@ -1,15 +1,21 @@
 "use client";
 
-import type { DailyKpiRow, DowntimeGapRow } from "@/lib/kpi";
-import { fmt } from "@/lib/kpi";
+import type {
+  DailyKpiRow,
+  DashboardSummary,
+  DowntimeGapRow,
+} from "@/lib/kpi";
+import { classifyInterOpGap, fmt } from "@/lib/kpi";
 import MaadiLogo from "@/app/components/MaadiLogo";
 
 export default function DowntimeChart({
   dailyKpis,
   downtimeGaps,
+  summary,
 }: {
   dailyKpis: DailyKpiRow[];
   downtimeGaps: DowntimeGapRow[];
+  summary?: DashboardSummary;
 }) {
   // Take up to 14 chronological days for the trend chart
   const chronological = [...dailyKpis]
@@ -42,7 +48,14 @@ export default function DowntimeChart({
 
   const catMap = new Map<string, { hours: number; count: number }>();
   for (const g of validGaps) {
-    const cat = g.category || "Unclassified";
+    const rawCat = g.category || "Unclassified";
+    const gapKind = classifyInterOpGap(g.gap_hours, g.category);
+    const cat =
+      rawCat === "Unclassified"
+        ? gapKind === "holiday"
+          ? "Holiday / Off-Shift (≥24h)"
+          : "Machine Rest / Turnaround (<24h)"
+        : rawCat;
     const cur = catMap.get(cat) ?? { hours: 0, count: 0 };
     cur.hours += g.gap_hours ?? 0;
     cur.count += 1;
@@ -275,13 +288,51 @@ export default function DowntimeChart({
                 pause_circle
               </span>
               <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
-                Idle &amp; Downtime
+                Stops, Machine Rest &amp; Holidays
               </h3>
             </div>
             <span className="px-2.5 py-0.5 rounded-md bg-warning-container text-warning text-xs font-semibold font-mono tabular-nums border border-warning/35">
               {fmt(totalDowntimeH, 1, "h")}
             </span>
           </div>
+
+          {summary && (
+            <div className="grid grid-cols-3 gap-2 mb-4 font-mono text-xs">
+              <div className="bg-surface-container-lowest/80 rounded-lg p-2.5 border border-outline-variant/40">
+                <span className="text-[10px] font-sans text-outline block">
+                  In-Op Stops (0 Vel)
+                </span>
+                <span className="text-sm font-bold text-warning block mt-0.5">
+                  {fmt(summary.inOpStopHours, 1, "h")}
+                </span>
+                <span className="text-[10px] text-outline">
+                  {summary.inOpStopCount} stops in cuts
+                </span>
+              </div>
+              <div className="bg-surface-container-lowest/80 rounded-lg p-2.5 border border-outline-variant/40">
+                <span className="text-[10px] font-sans text-outline block">
+                  Machine Rest (&lt;24h)
+                </span>
+                <span className="text-sm font-bold text-secondary block mt-0.5">
+                  {fmt(summary.machineRestDowntimeH, 1, "h")}
+                </span>
+                <span className="text-[10px] text-outline">
+                  {summary.machineRestGapCount} changeovers
+                </span>
+              </div>
+              <div className="bg-surface-container-lowest/80 rounded-lg p-2.5 border border-outline-variant/40">
+                <span className="text-[10px] font-sans text-outline block">
+                  Holidays (≥24h)
+                </span>
+                <span className="text-sm font-bold text-primary block mt-0.5">
+                  {fmt(summary.holidayDowntimeH, 1, "h")}
+                </span>
+                <span className="text-[10px] text-outline">
+                  {summary.holidayGapCount} off-shift
+                </span>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2.5">
             {categories.length === 0 ? (

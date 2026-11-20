@@ -14,6 +14,8 @@ import {
   parseMachineLogCsv,
   normalizeCleanedCsvFilename,
   buildMachineLogDetailsUpsert,
+  type InOperationStopEvent,
+  type RecipeComparisonSummary,
 } from "@/lib/machine-log";
 import { isXlsxBuffer, xlsxBufferToCsv } from "@/lib/xlsx-reader";
 import type { Json } from "@/lib/database.types";
@@ -80,6 +82,11 @@ export interface FileIngestReport {
   telemetry_points: number;
   checks_raised: number;
   cleaned_csv?: string | null;
+  active_cutting_minutes?: number;
+  in_operation_stop_minutes?: number;
+  retraction_minutes?: number;
+  in_operation_stops?: InOperationStopEvent[];
+  recipe_comparison?: RecipeComparisonSummary;
   issues: Array<{
     operation_id: number | null;
     severity: string;
@@ -421,6 +428,11 @@ export async function processSingleCsvText(params: {
     telemetry_points: parsed.telemetry.length,
     checks_raised: parsed.checks.length,
     cleaned_csv: parsed.cleaned_csv,
+    active_cutting_minutes: parsed.active_cutting_minutes,
+    in_operation_stop_minutes: parsed.in_operation_stop_minutes,
+    retraction_minutes: parsed.retraction_minutes,
+    in_operation_stops: parsed.in_operation_stops,
+    recipe_comparison: parsed.recipe_comparison,
     issues: parsed.checks,
   };
 }

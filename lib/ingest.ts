@@ -6,6 +6,7 @@ import {
   cleanNumber,
   cleanInteger,
   cleanText,
+  cleanOperatorName,
   cleanWireSerial,
   cleanWireState,
   cleanDirection,
@@ -180,9 +181,9 @@ export function convertOperatorNotesToCsv(text: string): string {
 
     const wireSerial = cleanText(findVal(["wire serial number", "wire serial"])) ?? "";
     const opStart =
-      cleanText(findVal(["operator begins", "operator start"])) ?? "";
+      cleanOperatorName(findVal(["operator begins", "operator start"])) ?? "";
     const opEnd =
-      cleanText(findVal(["operator ending", "operator end"])) ?? "";
+      cleanOperatorName(findVal(["operator ending", "operator end"])) ?? "";
     const grooveSet =
       cleanText(findVal(["grooves set used", "groove set used"])) ?? "";
     const grooveUse =
@@ -563,8 +564,8 @@ export function parseOperationsCsv(
         status: "completed",
         wire_serial: kWire ? cleanWireSerial(row[kWire]) : null,
         details: {
-          operator_start: kOpStart ? cleanText(row[kOpStart]) : null,
-          operator_end: kOpEnd ? cleanText(row[kOpEnd]) : null,
+          operator_start: kOpStart ? cleanOperatorName(row[kOpStart]) : null,
+          operator_end: kOpEnd ? cleanOperatorName(row[kOpEnd]) : null,
           groove_set: kGrooveSet ? cleanInteger(row[kGrooveSet]) : null,
           groove_use_no: kGrooveUse ? cleanInteger(row[kGrooveUse]) : null,
           wire_state: kWireState ? cleanWireState(row[kWireState]) : null,
@@ -669,6 +670,8 @@ export function parseOperationsCsv(
   const prevWireSpools = new Map<string, { opId: number; a1: number; a2: number }>();
   const seenBlocks = new Map<string, number>();
   let prevPower: { opId: number; reading: number } | null = null;
+  let prevOpWindow: { opId: number; startedAt: string; endedAt: string } | null =
+    null;
 
   for (const op of operations) {
     const startYear = Number(op.started_at.slice(0, 4));
@@ -685,14 +688,34 @@ export function parseOperationsCsv(
 
     const durationH =
       (Date.parse(`${op.ended_at}Z`) - Date.parse(`${op.started_at}Z`)) / 3600000;
-    if (durationH > 120) {
+    if (durationH > 30) {
       checks.push({
         operation_id: op.id,
         severity: "Check",
         field: "duration_hours",
         value: durationH.toFixed(2),
-        message: `Operation duration (${durationH.toFixed(1)} h) exceeds 120 hours.`,
+        message:
+          durationH > 120
+            ? `Operation duration (${durationH.toFixed(1)} h) exceeds 120 hours.`
+            : `Operation duration (${durationH.toFixed(1)} h) exceeds 30 hours — verify start/end dates against paper sheets.`,
       });
+    }
+
+    if (prevOpWindow && op.started_at < prevOpWindow.endedAt) {
+      checks.push({
+        operation_id: op.id,
+        severity: "Check",
+        field: "operation_overlap",
+        value: `${op.started_at} < OP #${prevOpWindow.opId} end ${prevOpWindow.endedAt}`,
+        message: `Operation #${op.id} start (${op.started_at}) overlaps previous operation #${prevOpWindow.opId} end (${prevOpWindow.endedAt}).`,
+      });
+    }
+    if (!prevOpWindow || op.ended_at > prevOpWindow.endedAt) {
+      prevOpWindow = {
+        opId: op.id,
+        startedAt: op.started_at,
+        endedAt: op.ended_at,
+      };
     }
 
     if (!op.wire_serial) {
@@ -715,9 +738,21 @@ export function parseOperationsCsv(
       });
     }
 
-    // Rule 3: Cutting direction vs A1/A2
+    // Rule 3: Cutting direction vs A1/A2 + outlier spool length (>35,000 m, e.g. 10x typo)
     const { cutting_direction, a1_length_m, a2_length_m, power_before, total_loops } =
       op.details;
+    if (
+      (a1_length_m !== null && a1_length_m > 35000) ||
+      (a2_length_m !== null && a2_length_m > 35000)
+    ) {
+      checks.push({
+        operation_id: op.id,
+        severity: "Check",
+        field: "spool_length_outlier",
+        value: `A1: ${a1_length_m ?? "—"} m, A2: ${a2_length_m ?? "—"} m`,
+        message: `Spool length exceeds 35,000 m (10× normal spool capacity) — likely an extra-digit typo.`,
+      });
+    }
     if (cutting_direction && a1_length_m !== null && a2_length_m !== null) {
       if (cutting_direction === "From A1 to A2" && a2_length_m > a1_length_m) {
         checks.push({

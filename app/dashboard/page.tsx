@@ -10,8 +10,10 @@ import { createUserServerClient } from "@/lib/supabase/server";
 import {
   computeRangeStartIso,
   summarizeOperations,
+  type OperationInOpStopSummary,
   type PlanVsActualRow,
 } from "@/lib/kpi";
+import { analyzeTelemetryStops } from "@/lib/machine-log";
 
 export const metadata: Metadata = {
   title: "Multi-Wire Production Dashboard",
@@ -47,6 +49,7 @@ export default async function DashboardPage({
     operatorKpisRes,
     costKpisRes,
     grooveKpisRes,
+    telemRes,
   ] = await Promise.all([
     opsQuery,
     supabase
@@ -85,7 +88,35 @@ export default async function DashboardPage({
       .from("roller_groove_kpis")
       .select("*")
       .order("groove_set", { ascending: true }),
+    supabase
+      .from("telemetry")
+      .select("operation_id, ts, channels")
+      .order("operation_id", { ascending: true })
+      .order("ts", { ascending: true })
+      .limit(10000),
   ]);
+
+  const telemByOp = new Map<
+    number,
+    Array<{ ts: string; channels: Record<string, number> }>
+  >();
+  for (const row of telemRes.data ?? []) {
+    const list = telemByOp.get(row.operation_id) ?? [];
+    list.push({
+      ts: row.ts,
+      channels: (row.channels ?? {}) as Record<string, number>,
+    });
+    telemByOp.set(row.operation_id, list);
+  }
+  const inOpStopsByOp: Record<number, OperationInOpStopSummary> = {};
+  for (const [opId, pts] of telemByOp.entries()) {
+    const analysis = analyzeTelemetryStops(pts);
+    inOpStopsByOp[opId] = {
+      in_operation_stop_minutes: analysis.in_operation_stop_minutes,
+      active_cutting_minutes: analysis.active_cutting_minutes,
+      stop_count: analysis.in_operation_stops.length,
+    };
+  }
 
   const allOps = opsRes.data ?? [];
   const latestStartIso = allOps[0]?.started_at ?? null;
@@ -115,7 +146,7 @@ export default async function DashboardPage({
   });
 
   const wires = wiresRes.data ?? [];
-  const summary = summarizeOperations(filteredOps, wires);
+  const summary = summarizeOperations(filteredOps, wires, inOpStopsByOp);
 
   const planMap: Record<number, PlanVsActualRow> = {};
   for (const p of planRes.data ?? []) {
@@ -204,6 +235,7 @@ export default async function DashboardPage({
           <DowntimeChart
             dailyKpis={dailyRes.data ?? []}
             downtimeGaps={gapsRes.data ?? []}
+            summary={summary}
           />
 
           {/* 4. EXECUTIVE COSTING & FACTORY INTELLIGENCE SUITE */}

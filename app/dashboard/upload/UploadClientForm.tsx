@@ -8,12 +8,22 @@ import OperationDataForm, {
 } from "../operations/OperationDataForm";
 import OperatorSheetForm from "./OperatorSheetForm";
 
+import type { RecipeComparisonSummary } from "@/lib/machine-log";
+
 interface FileIngestIssue {
   operation_id: number | null;
   severity: string;
   field: string;
   value: string | null;
   message: string;
+}
+
+interface FileIngestStopEvent {
+  stop_no: number;
+  stopped_at: string;
+  resumed_at: string;
+  duration_min: number;
+  feed_pos_mm: number | null;
 }
 
 interface FileIngestReport {
@@ -32,6 +42,11 @@ interface FileIngestReport {
   telemetry_points: number;
   checks_raised: number;
   cleaned_csv?: string | null;
+  active_cutting_minutes?: number;
+  in_operation_stop_minutes?: number;
+  retraction_minutes?: number;
+  in_operation_stops?: FileIngestStopEvent[];
+  recipe_comparison?: RecipeComparisonSummary;
   issues: FileIngestIssue[];
 }
 
@@ -712,19 +727,183 @@ export default function UploadClientForm({
                 </div>
 
                 {rep.cleaned_csv && (
-                  <div className="flex items-center justify-between bg-secondary/10 border border-secondary/30 px-3 py-2 rounded">
-                    <span className="text-secondary text-[11px] font-semibold">
-                      Cleaned Machine Log Output Ready (False PLC header rows stripped)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        downloadCleanedCsvFile(rep.cleaned_csv!, rep.filename)
-                      }
-                      className="px-3 py-1 rounded bg-secondary text-on-secondary font-bold text-[11px] uppercase hover:opacity-90"
-                    >
-                      Download Cleaned CSV
-                    </button>
+                  <div className="bg-secondary/10 border border-secondary/30 px-3 py-2.5 rounded space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-secondary text-[11px] font-semibold">
+                        Cleaned Machine Log Ready (1 Row/Min Telemetry • False PLC Headers Stripped • In-Operation Stops Included)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadCleanedCsvFile(rep.cleaned_csv!, rep.filename)
+                        }
+                        className="px-3 py-1 rounded bg-secondary text-on-secondary font-bold text-[11px] uppercase hover:opacity-90"
+                      >
+                        Download Cleaned CSV (1-Min)
+                      </button>
+                    </div>
+                    {(typeof rep.active_cutting_minutes === "number" ||
+                      typeof rep.in_operation_stop_minutes === "number") && (
+                      <div className="flex flex-wrap items-center gap-4 text-[11px] text-on-surface-variant pt-1 border-t border-secondary/20">
+                        <span>
+                          Active Cutting:{" "}
+                          <strong className="text-tertiary">
+                            {rep.active_cutting_minutes ?? 0} min
+                          </strong>
+                        </span>
+                        <span>
+                          In-Operation Stops (Speed = 0):{" "}
+                          <strong className="text-warning">
+                            {rep.in_operation_stop_minutes ?? 0} min (
+                            {rep.in_operation_stops?.length ?? 0} stops)
+                          </strong>
+                        </span>
+                        {(rep.retraction_minutes ?? 0) > 0 && (
+                          <span>
+                            Retraction:{" "}
+                            <strong className="text-on-surface">
+                              {rep.retraction_minutes} min
+                            </strong>
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {rep.in_operation_stops && rep.in_operation_stops.length > 0 && (
+                      <div className="overflow-x-auto rounded bg-surface-container-lowest border border-outline-variant/40 mt-1">
+                        <table className="w-full text-left border-collapse text-[11px]">
+                          <thead>
+                            <tr className="bg-surface-container-low text-outline uppercase">
+                              <th className="px-2.5 py-1">Stop #</th>
+                              <th className="px-2.5 py-1">Stopped At (وقف امتى)</th>
+                              <th className="px-2.5 py-1">Resumed At (بدأ امتى)</th>
+                              <th className="px-2.5 py-1 text-right">Duration</th>
+                              <th className="px-2.5 py-1 text-right">Cut Depth</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-surface-container-high/40">
+                            {rep.in_operation_stops.map((st) => (
+                              <tr key={st.stop_no}>
+                                <td className="px-2.5 py-1 text-secondary font-bold">
+                                  #{st.stop_no}
+                                </td>
+                                <td className="px-2.5 py-1 text-warning font-semibold">
+                                  {st.stopped_at}
+                                </td>
+                                <td className="px-2.5 py-1 text-tertiary font-semibold">
+                                  {st.resumed_at}
+                                </td>
+                                <td className="px-2.5 py-1 text-right text-on-surface font-bold">
+                                  {st.duration_min} min
+                                </td>
+                                <td className="px-2.5 py-1 text-right text-outline">
+                                  {st.feed_pos_mm !== null
+                                    ? `${st.feed_pos_mm} mm`
+                                    : "—"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    {rep.recipe_comparison &&
+                      rep.recipe_comparison.steps.length > 0 && (
+                        <div className="space-y-1.5 pt-2 border-t border-secondary/20">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="font-bold text-on-surface">
+                              Planned vs. Actual Recipe Verification (مقارنة الـ Recipe المخطط بالفعلي)
+                            </span>
+                            <span className="text-tertiary font-bold">
+                              Adherence:{" "}
+                              {rep.recipe_comparison.adherence_pct ?? 100}% (
+                              {rep.recipe_comparison.steps_matched}/
+                              {rep.recipe_comparison.active_steps_planned}{" "}
+                              matched •{" "}
+                              {rep.recipe_comparison.steps_deviated} deviated)
+                            </span>
+                          </div>
+                          <div className="overflow-x-auto rounded bg-surface-container-lowest border border-outline-variant/40">
+                            <table className="w-full text-left border-collapse text-[11px]">
+                              <thead>
+                                <tr className="bg-surface-container-low text-outline uppercase">
+                                  <th className="px-2 py-1">Step</th>
+                                  <th className="px-2 py-1">Planned Depth</th>
+                                  <th className="px-2 py-1">Actual Cut Pos</th>
+                                  <th className="px-2 py-1">Actual Abs Pos</th>
+                                  <th className="px-2 py-1">Plan → Actual Feed Vel</th>
+                                  <th className="px-2 py-1">Plan → Actual Time</th>
+                                  <th className="px-2 py-1">Status</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-surface-container-high/40">
+                                {rep.recipe_comparison.steps.map((rs) => (
+                                  <tr key={rs.step_no}>
+                                    <td className="px-2 py-1 text-secondary font-bold">
+                                      #{rs.step_no}
+                                    </td>
+                                    <td className="px-2 py-1 text-on-surface">
+                                      {rs.status === "baseline"
+                                        ? `${rs.planned_end_pos_mm} mm`
+                                        : `${rs.planned_start_pos_mm} → ${rs.planned_end_pos_mm} mm`}
+                                    </td>
+                                    <td className="px-2 py-1 text-on-surface-variant">
+                                      {rs.actual_cut_start_mm !== null &&
+                                      rs.actual_cut_end_mm !== null
+                                        ? rs.status === "baseline"
+                                          ? `${rs.actual_cut_start_mm} mm`
+                                          : `${rs.actual_cut_start_mm} → ${rs.actual_cut_end_mm} mm`
+                                        : "—"}
+                                    </td>
+                                    <td className="px-2 py-1 text-outline">
+                                      {rs.actual_abs_start_mm !== null &&
+                                      rs.actual_abs_end_mm !== null
+                                        ? rs.status === "baseline"
+                                          ? `${rs.actual_abs_start_mm} mm`
+                                          : `${rs.actual_abs_start_mm} → ${rs.actual_abs_end_mm} mm`
+                                        : "—"}
+                                    </td>
+                                    <td className="px-2 py-1">
+                                      {rs.planned_feed_vel_mm_min} →{" "}
+                                      <strong
+                                        className={
+                                          rs.status === "deviated"
+                                            ? "text-warning"
+                                            : "text-tertiary"
+                                        }
+                                      >
+                                        {rs.actual_feed_vel_mm_min ?? "—"}
+                                      </strong>{" "}
+                                      mm/min
+                                    </td>
+                                    <td className="px-2 py-1">
+                                      {rs.planned_time_min}m →{" "}
+                                      <strong className="text-on-surface">
+                                        {rs.actual_active_time_min ?? "—"}m
+                                      </strong>
+                                      {(rs.actual_stop_time_min ?? 0) > 0
+                                        ? ` (+${rs.actual_stop_time_min}m stop)`
+                                        : ""}
+                                    </td>
+                                    <td className="px-2 py-1 uppercase font-bold">
+                                      <span
+                                        className={
+                                          rs.status === "matched"
+                                            ? "text-tertiary"
+                                            : rs.status === "deviated"
+                                              ? "text-warning"
+                                              : "text-outline"
+                                        }
+                                      >
+                                        {rs.status}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
                   </div>
                 )}
 

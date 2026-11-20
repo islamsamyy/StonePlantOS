@@ -70,6 +70,41 @@ export function computeRangeStartIso(
   return cutoff.toISOString().slice(0, 10);
 }
 
+export const HOLIDAY_GAP_THRESHOLD_HOURS = 24;
+
+/**
+ * Differentiates inter-operation gaps (`downtime_before_h`) into:
+ * - `"overlap"`: negative gap (`< 0`, timestamp data check)
+ * - `"holiday"`: extended off-shift / weekend / holiday stop (`>= 24h` or explicitly categorized as Holiday / Off-Shift)
+ * - `"machine_rest"`: normal machine rest, block loading, wire dressing, or setup turnaround between consecutive cuts (`0 .. <24h`)
+ * - `"unknown"`: null / first operation
+ */
+export function classifyInterOpGap(
+  gapHours: number | null | undefined,
+  category?: string | null
+): "overlap" | "machine_rest" | "holiday" | "unknown" {
+  if (gapHours === null || gapHours === undefined || !Number.isFinite(gapHours)) {
+    return "unknown";
+  }
+  if (gapHours < 0) return "overlap";
+  const catLower = (category ?? "").toLowerCase();
+  if (
+    catLower.includes("holiday") ||
+    catLower.includes("off-shift") ||
+    catLower.includes("اجاز") ||
+    gapHours >= HOLIDAY_GAP_THRESHOLD_HOURS
+  ) {
+    return "holiday";
+  }
+  return "machine_rest";
+}
+
+export interface OperationInOpStopSummary {
+  in_operation_stop_minutes: number;
+  active_cutting_minutes: number;
+  stop_count: number;
+}
+
 export interface DashboardSummary {
   completedOperations: number;
   runningOperations: number;
@@ -82,6 +117,21 @@ export interface DashboardSummary {
   totalDowntimeH: number | null;
   avgDowntimeH: number | null;
   utilizationPct: number | null;
+  // Differentiated Stop & Downtime KPIs:
+  // 1) In-Operation Stops (توقف أثناء العملية لما السرعة بتكون صفر في الشيت)
+  inOpStopHours: number | null;
+  inOpStopCount: number;
+  activeCuttingHours: number | null;
+  inOpCuttingEfficiencyPct: number | null;
+  netActiveOutputRateM2H: number | null;
+  // 2) Inter-Operation Machine Rest / Setup vs Holiday / Off-Shift (وقت راحة المكنة أو إجازة بين العمليات)
+  machineRestDowntimeH: number | null;
+  avgMachineRestH: number | null;
+  machineRestGapCount: number;
+  holidayDowntimeH: number | null;
+  avgHolidayH: number | null;
+  holidayGapCount: number;
+  workingUtilizationPct: number | null;
   totalWireUsedM: number | null;
   wirePerM2: number | null;
   avgAreaPerWireM2: number | null;
@@ -91,11 +141,13 @@ export interface DashboardSummary {
 
 /**
  * Summarizes period-level KPIs from `operation_kpis` and `wire_kpis` SQL view rows
- * (AGENTS22.md §6).
+ * (AGENTS22.md §6), differentiating In-Operation Stops (velocity = 0 during operation)
+ * from Inter-Operation Machine Rest (<24h) and Holiday/Off-Shift Downtime (>=24h).
  */
 export function summarizeOperations(
   ops: OperationKpiRow[],
-  wires: WireKpiRow[]
+  wires: WireKpiRow[],
+  inOpStopsByOp?: Record<number, OperationInOpStopSummary>
 ): DashboardSummary {
   const completed = ops.filter((o) => o.status === "completed");
   const running = ops.filter((o) => o.status === "running");
@@ -110,6 +162,16 @@ export function summarizeOperations(
   let hasHours = false;
   let sumDowntime = 0;
   let downtimeCount = 0;
+
+  let sumMachineRestH = 0;
+  let machineRestGapCount = 0;
+  let sumHolidayH = 0;
+  let holidayGapCount = 0;
+
+  let sumInOpStopH = 0;
+  let hasInOpStop = false;
+  let inOpStopCount = 0;
+
   let sumWireM = 0;
   let sumAreaWithWire = 0;
   let sumPowerKwh = 0;
@@ -134,9 +196,41 @@ export function summarizeOperations(
       sumHours += op.hours;
       hasHours = true;
     }
+
+    // In-Operation Stop Time (from telemetry 0-velocity analysis, or step calc vs actual duration overrun)
+    const opId = op.operation_id;
+    const telemStop = opId != null ? inOpStopsByOp?.[opId] : undefined;
+    if (telemStop) {
+      sumInOpStopH += telemStop.in_operation_stop_minutes / 60;
+      inOpStopCount += telemStop.stop_count;
+      hasInOpStop = true;
+    } else if (
+      op.hours !== null &&
+      op.hours > 0 &&
+      op.calc_time_min !== null &&
+      op.calc_time_min > 0
+    ) {
+      const calcH = op.calc_time_min / 60;
+      if (op.hours > calcH + 0.08) {
+        sumInOpStopH += op.hours - calcH;
+        inOpStopCount += 1;
+        hasInOpStop = true;
+      } else {
+        hasInOpStop = true;
+      }
+    }
+
     if (op.downtime_before_h !== null && op.downtime_before_h >= 0) {
       sumDowntime += op.downtime_before_h;
       downtimeCount++;
+      const gapKind = classifyInterOpGap(op.downtime_before_h);
+      if (gapKind === "holiday") {
+        sumHolidayH += op.downtime_before_h;
+        holidayGapCount++;
+      } else if (gapKind === "machine_rest") {
+        sumMachineRestH += op.downtime_before_h;
+        machineRestGapCount++;
+      }
     }
     if (op.line_m !== null && op.line_m > 0) {
       sumWireM += op.line_m;
@@ -172,6 +266,25 @@ export function summarizeOperations(
       ? (maxEndMs - minStartMs) / 3600000
       : null;
 
+  const workingSpanH =
+    calendarSpanH !== null
+      ? Math.max(sumHours, calendarSpanH - sumHolidayH)
+      : null;
+
+  const activeCuttingHours = hasHours
+    ? Math.max(0, sumHours - sumInOpStopH)
+    : null;
+
+  const inOpCuttingEfficiencyPct =
+    hasHours && sumHours > 0 && activeCuttingHours !== null
+      ? Math.min(100, (activeCuttingHours / sumHours) * 100)
+      : null;
+
+  const netActiveOutputRateM2H =
+    hasArea && activeCuttingHours !== null && activeCuttingHours > 0
+      ? sumArea / activeCuttingHours
+      : null;
+
   const activeWires = wires.filter(
     (w) => (w.operations_count ?? 0) > 0 && (w.total_area_m2 ?? 0) > 0
   );
@@ -200,6 +313,22 @@ export function summarizeOperations(
     utilizationPct:
       hasHours && calendarSpanH && calendarSpanH > 0
         ? Math.min(100, (sumHours / calendarSpanH) * 100)
+        : null,
+    inOpStopHours: hasInOpStop ? sumInOpStopH : null,
+    inOpStopCount,
+    activeCuttingHours,
+    inOpCuttingEfficiencyPct,
+    netActiveOutputRateM2H,
+    machineRestDowntimeH: machineRestGapCount > 0 ? sumMachineRestH : null,
+    avgMachineRestH:
+      machineRestGapCount > 0 ? sumMachineRestH / machineRestGapCount : null,
+    machineRestGapCount,
+    holidayDowntimeH: holidayGapCount > 0 ? sumHolidayH : null,
+    avgHolidayH: holidayGapCount > 0 ? sumHolidayH / holidayGapCount : null,
+    holidayGapCount,
+    workingUtilizationPct:
+      hasHours && workingSpanH && workingSpanH > 0
+        ? Math.min(100, (sumHours / workingSpanH) * 100)
         : null,
     totalWireUsedM: sumWireM > 0 ? sumWireM : null,
     wirePerM2:

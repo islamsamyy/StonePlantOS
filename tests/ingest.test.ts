@@ -234,6 +234,9 @@ end time: 9:49 PM`;
 
     const op83 = res.operations.find((o) => o.id === 83);
     expect(op83).toBeDefined();
+    // Operator names normalized from "WANG" / "YANG" to Title Case "Wang" / "Yang"
+    expect(op83?.details.operator_start).toBe("Wang");
+    expect(op83?.details.operator_end).toBe("Yang");
     expect(op83?.stones).toHaveLength(1);
     expect(op83?.stones[0].stone_name).toBe("Volax");
     expect(op83?.stones[0].length_mm).toBe(3020);
@@ -270,6 +273,20 @@ end time: 1:17 AM`;
     expect(res999.operations[0].stones[0].length_mm).toBe(2580);
     expect(res999.operations[0].stones[1].stone_name).toBe("Daino");
     expect(res999.operations[0].stones[1].length_mm).toBe(2550);
+  });
+
+  it("flags overlapping operations, runs over 30 hours, and 10x spool length typos (>35,000 m)", () => {
+    const csv = `Operation ID,Start Date,Start Time,End Date,End Time,Wire Serial,Cutting Direction,A1 length,A2 length,Power Before,Total loops,Stone Name,Block No.,Length,Width,Height,No. of Slabs
+87,29/09/2026,15:06:00,04/10/2026,07:34:00,BL60LF,From A2 to A1,2000,15000,90000,50,Daino,27872,311,151,101,50
+100,18/10/2026,10:00:00,19/10/2026,16:36:00,BL60LF,From A2 to A1,1800,14000,91000,50,Daino,24229,194,176,169,50
+101,18/10/2026,18:40:00,19/10/2026,06:00:00,BL60LF,From A2 to A1,1600,13000,92000,50,Daino,27393,288,193,173,50
+109,29/10/2026,08:00:00,29/10/2026,18:00:00,BL60LF,From A2 to A1,1200,90557,93000,50,Daino,27603,250,160,166,50`;
+
+    const res = parseOperationsCsv(csv);
+    const checkFields = new Set(res.checks.map((c) => c.field));
+    expect(checkFields.has("duration_hours")).toBe(true); // #87 (112.5h) & #100 (30.6h) > 30h
+    expect(checkFields.has("operation_overlap")).toBe(true); // #101 overlaps #100
+    expect(checkFields.has("spool_length_outlier")).toBe(true); // #109 A2 = 90557 > 35000
   });
 });
 

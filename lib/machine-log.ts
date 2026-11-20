@@ -61,6 +61,86 @@ export interface TelemetryBucketRow {
   channels: Record<string, number>;
 }
 
+export interface InOperationStopEvent {
+  stop_no: number;
+  stopped_at: string; // HH:MM:SS (وقف امتى أثناء العملية)
+  resumed_at: string; // HH:MM:SS (بدأ امتى أثناء العملية)
+  stopped_at_iso: string; // YYYY-MM-DDTHH:MM:SS
+  resumed_at_iso: string; // YYYY-MM-DDTHH:MM:SS
+  duration_min: number; // مدة التوقف بالدقائق
+  feed_pos_mm: number | null; // عمق القطع عند التوقف (mm)
+}
+
+export interface TelemetryStopAnalysis {
+  in_operation_stops: InOperationStopEvent[];
+  active_cutting_minutes: number;
+  in_operation_stop_minutes: number;
+  retraction_minutes: number;
+  elapsed_minutes: number;
+  active_cutting_efficiency_pct: number | null;
+}
+
+export type RecipeStepAdherenceStatus =
+  | "baseline"
+  | "matched"
+  | "deviated"
+  | "partial"
+  | "not_reached";
+
+export interface RecipeStepComparisonRow {
+  step_no: number;
+  planned_start_pos_mm: number;
+  planned_end_pos_mm: number;
+  planned_span_mm: number;
+  actual_cut_start_mm: number | null;
+  actual_cut_end_mm: number | null;
+  actual_abs_start_mm: number | null;
+  actual_abs_end_mm: number | null;
+  actual_span_mm: number | null;
+  completion_pct: number;
+  entered_at: string | null;
+  exited_at: string | null;
+  planned_feed_vel_mm_min: number;
+  planned_ramp_feed_vel_mm_min: number;
+  actual_feed_vel_mm_min: number | null;
+  feed_vel_diff_pct: number | null;
+  planned_line_vel_m_s: number;
+  actual_line_vel_m_s: number | null;
+  planned_for_length_m: number;
+  planned_back_length_m: number;
+  actual_for_length_m: number | null;
+  actual_back_length_m: number | null;
+  planned_a1_tension_n: number | null;
+  planned_a2_tension_n: number | null;
+  actual_a1_tension_n: number | null;
+  actual_a2_tension_n: number | null;
+  planned_time_min: number;
+  actual_active_time_min: number | null;
+  actual_stop_time_min: number | null;
+  actual_elapsed_time_min: number | null;
+  time_diff_min: number | null;
+  status: RecipeStepAdherenceStatus;
+  deviation_notes: string[];
+}
+
+export interface RecipeComparisonSummary {
+  steps: RecipeStepComparisonRow[];
+  active_steps_planned: number;
+  steps_reached: number;
+  steps_completed: number;
+  steps_matched: number;
+  steps_deviated: number;
+  adherence_pct: number | null;
+  planned_end_pos_mm: number;
+  actual_max_cut_pos_mm: number | null;
+  actual_start_abs_pos_mm: number | null;
+  actual_end_abs_pos_mm: number | null;
+  planned_total_time_min: number;
+  actual_active_time_min: number;
+  actual_stop_time_min: number;
+  actual_elapsed_time_min: number;
+}
+
 export interface MachineLogParseResult {
   kind: "machine_log";
   operation_id: number;
@@ -74,6 +154,11 @@ export interface MachineLogParseResult {
   header: MachineHeaderJob;
   steps: MachineStepRow[];
   telemetry: TelemetryBucketRow[];
+  in_operation_stops: InOperationStopEvent[];
+  active_cutting_minutes: number;
+  in_operation_stop_minutes: number;
+  retraction_minutes: number;
+  recipe_comparison: RecipeComparisonSummary;
   checks: ValidationCheck[];
   cleaned_csv: string;
 }
@@ -97,6 +182,9 @@ const ALLOWED_FOOTER_KEYS = new Set([
   "line length a2",
   "line length b1",
   "line length b2",
+  "active cutting time",
+  "in-operation stop time",
+  "in-operation stops count",
 ]);
 
 const IGNORED_MACHINE_LOG_KEYS = new Set([
@@ -113,6 +201,8 @@ const IGNORED_MACHINE_LOG_KEYS = new Set([
   "primary recipe",
   "cutting start",
   "cutting end",
+  "in-operation stop #",
+  "stop #",
 ]);
 
 function isIgnoredMachineLogKey(keyLower: string): boolean {
@@ -165,9 +255,914 @@ export function isMachineLog(csvText: string): boolean {
   return hasMachineHeaderKey && hasStepRow;
 }
 
+function normalizeTelemetryHeaderChannelNames(rawHeaderCells: string[]): {
+  headerCells: string[];
+  channelNames: string[];
+  renamedColumns: Array<{ from: string; to: string }>;
+} {
+  const hasExplicitMain2MotorTemp = rawHeaderCells
+    .slice(1)
+    .some((c) => (cleanText(c) ?? "").toLowerCase() === "main2 motor temp");
+
+  const headerCells: string[] = [rawHeaderCells[0] ?? "Time"];
+  const channelNames: string[] = [];
+  const seenNames = new Map<string, number>();
+  const renamedColumns: Array<{ from: string; to: string }> = [];
+
+  for (let c = 1; c < rawHeaderCells.length; c++) {
+    const baseName = cleanText(rawHeaderCells[c]);
+    if (!baseName) {
+      const fallback = `Channel_${c}`;
+      headerCells.push(fallback);
+      channelNames.push(fallback);
+      continue;
+    }
+    const count = (seenNames.get(baseName) ?? 0) + 1;
+    seenNames.set(baseName, count);
+    if (count > 1) {
+      const renamed =
+        baseName.toLowerCase() === "main3 motor temp" &&
+        count === 2 &&
+        !hasExplicitMain2MotorTemp
+          ? "Main2 Motor Temp"
+          : `${baseName} (${count})`;
+      headerCells.push(renamed);
+      channelNames.push(renamed);
+      renamedColumns.push({ from: baseName, to: renamed });
+    } else {
+      headerCells.push(baseName);
+      channelNames.push(baseName);
+    }
+  }
+
+  return { headerCells, channelNames, renamedColumns };
+}
+
+function getChannelByPattern(
+  channels: Record<string, number>,
+  pattern: RegExp
+): { found: boolean; value: number } {
+  for (const [k, v] of Object.entries(channels)) {
+    if (pattern.test(k) && typeof v === "number" && Number.isFinite(v)) {
+      return { found: true, value: v };
+    }
+  }
+  return { found: false, value: 0 };
+}
+
+function extractTimePart(ts: string): string {
+  const tIdx = ts.indexOf("T");
+  if (tIdx !== -1) {
+    return ts.slice(tIdx + 1, tIdx + 9);
+  }
+  return ts.slice(0, 8);
+}
+
+/**
+ * Analyzes a chronological telemetry stream (either raw 5s samples or 60s buckets)
+ * to extract In-Operation Stop Events (when velocity in the sheet drops to 0 during operation),
+ * Active Cutting Minutes, In-Operation Stop Minutes, Retraction Minutes, and Active Cutting Efficiency.
+ */
+export function analyzeTelemetryStops(
+  points: Array<{
+    ts: string;
+    epochSec?: number;
+    channels: Record<string, number>;
+  }>
+): TelemetryStopAnalysis {
+  if (points.length === 0) {
+    return {
+      in_operation_stops: [],
+      active_cutting_minutes: 0,
+      in_operation_stop_minutes: 0,
+      retraction_minutes: 0,
+      elapsed_minutes: 0,
+      active_cutting_efficiency_pct: null,
+    };
+  }
+
+  const hasVelocityChannel = points.some((pt) => {
+    const f = getChannelByPattern(pt.channels, /^feed (?:actual )?vel/i);
+    const l = getChannelByPattern(pt.channels, /^line (?:actual )?vel/i);
+    return f.found || l.found;
+  });
+
+  const epochSecs: number[] = [];
+  let dayOffset = 0;
+  let prevTodSec: number | null = null;
+
+  for (const pt of points) {
+    if (typeof pt.epochSec === "number" && Number.isFinite(pt.epochSec)) {
+      epochSecs.push(pt.epochSec);
+      continue;
+    }
+    if (pt.ts.includes("T")) {
+      const ms = Date.parse(pt.ts.endsWith("Z") ? pt.ts : `${pt.ts}Z`);
+      epochSecs.push(Number.isFinite(ms) ? Math.floor(ms / 1000) : 0);
+    } else {
+      const [hh, mm, ss] = pt.ts.split(":").map((n) => Number(n) || 0);
+      const tod = hh * 3600 + mm * 60 + ss;
+      if (prevTodSec !== null && tod < prevTodSec - 3600) {
+        dayOffset += 1;
+      }
+      prevTodSec = tod;
+      epochSecs.push(dayOffset * 86400 + tod);
+    }
+  }
+
+  const diffs: number[] = [];
+  for (let i = 1; i < epochSecs.length; i++) {
+    const d = epochSecs[i] - epochSecs[i - 1];
+    if (d > 0) diffs.push(d);
+  }
+  const sortedDiffs = [...diffs].sort((a, b) => a - b);
+  const medianSec =
+    sortedDiffs.length > 0
+      ? sortedDiffs[Math.floor(sortedDiffs.length / 2)]
+      : 60;
+
+  if (!hasVelocityChannel) {
+    const totalSec =
+      epochSecs.length > 1
+        ? Math.max(0, epochSecs[epochSecs.length - 1] - epochSecs[0])
+        : 0;
+    const elapsedMin = Math.round((totalSec / 60) * 10) / 10;
+    return {
+      in_operation_stops: [],
+      active_cutting_minutes: elapsedMin,
+      in_operation_stop_minutes: 0,
+      retraction_minutes: 0,
+      elapsed_minutes: elapsedMin,
+      active_cutting_efficiency_pct: elapsedMin > 0 ? 100 : null,
+    };
+  }
+
+  type PointState = "cutting" | "stopped" | "retracting";
+  const states: PointState[] = [];
+  const feedPositions: Array<number | null> = [];
+
+  for (const pt of points) {
+    const feedVel = getChannelByPattern(pt.channels, /^feed (?:actual )?vel/i);
+    const lineVel = getChannelByPattern(pt.channels, /^line (?:actual )?vel/i);
+    const cutPos = getChannelByPattern(pt.channels, /^feed cutting pos/i);
+    const absPos = getChannelByPattern(pt.channels, /^feed abs pos/i);
+    const pos = cutPos.found ? cutPos.value : absPos.found ? absPos.value : null;
+    feedPositions.push(pos);
+
+    if (feedVel.found && feedVel.value < -0.005) {
+      states.push("retracting");
+    } else if (
+      (feedVel.found && Math.abs(feedVel.value) <= 0.005) ||
+      (lineVel.found && Math.abs(lineVel.value) <= 0.05)
+    ) {
+      states.push("stopped");
+    } else {
+      states.push("cutting");
+    }
+  }
+
+  let activeSec = 0;
+  let stopSec = 0;
+  let retractSec = 0;
+
+  for (let i = 0; i < points.length; i++) {
+    let dtSec = 0;
+    if (i < points.length - 1) {
+      const rawDiff = epochSecs[i + 1] - epochSecs[i];
+      dtSec =
+        rawDiff > 0 && rawDiff <= Math.max(300, medianSec * 5)
+          ? rawDiff
+          : medianSec;
+    } else {
+      dtSec = points.length > 2 && medianSec >= 30 ? medianSec : 0;
+    }
+
+    if (states[i] === "cutting") activeSec += dtSec;
+    else if (states[i] === "retracting") retractSec += dtSec;
+    else stopSec += dtSec;
+  }
+
+  // Group contiguous "stopped" points into InOperationStopEvent intervals (>= 60s)
+  const stops: InOperationStopEvent[] = [];
+  let i = 0;
+  while (i < points.length) {
+    if (states[i] !== "stopped") {
+      i++;
+      continue;
+    }
+    const startIdx = i;
+    while (i < points.length && states[i] === "stopped") {
+      i++;
+    }
+    const endIdx = i; // first non-stopped point after run, or points.length
+    const stopStartEpoch = epochSecs[startIdx];
+    const stopStartTs = points[startIdx].ts;
+
+    let resumeTs: string;
+    let runDurationSec: number;
+
+    if (endIdx < points.length) {
+      resumeTs = points[endIdx].ts;
+      runDurationSec = epochSecs[endIdx] - stopStartEpoch;
+    } else {
+      resumeTs = points[points.length - 1].ts;
+      runDurationSec = epochSecs[points.length - 1] - stopStartEpoch;
+      if (runDurationSec === 0 && points.length > 2 && medianSec >= 60) {
+        runDurationSec = medianSec;
+      }
+    }
+
+    // Avoid counting a single pre-start 1-minute bucket in a tiny 2-bucket snippet as an in-op stop
+    const isTinyInitialTick =
+      startIdx === 0 && endIdx === 1 && points.length <= 3;
+
+    if (runDurationSec >= 60 && !isTinyInitialTick) {
+      const posVal = feedPositions[startIdx];
+      stops.push({
+        stop_no: stops.length + 1,
+        stopped_at: extractTimePart(stopStartTs),
+        resumed_at: extractTimePart(resumeTs),
+        stopped_at_iso: stopStartTs,
+        resumed_at_iso: resumeTs,
+        duration_min: Math.round((runDurationSec / 60) * 10) / 10,
+        feed_pos_mm: posVal !== null ? Math.round(posVal * 100) / 100 : null,
+      });
+    }
+  }
+
+  // If no stops >= 60s were detected (e.g. only a 5s startup tick), move tiny startup tick out of stopSec
+  if (stops.length === 0 && stopSec < 60) {
+    activeSec += stopSec;
+    stopSec = 0;
+  }
+
+  const activeCuttingMinutes = Math.round((activeSec / 60) * 10) / 10;
+  const inOpStopMinutes = Math.round((stopSec / 60) * 10) / 10;
+  const retractionMinutes = Math.round((retractSec / 60) * 10) / 10;
+  const elapsedMinutes =
+    Math.round(((activeSec + stopSec + retractSec) / 60) * 10) / 10;
+  const efficiencyPct =
+    elapsedMinutes > 0
+      ? Math.round((activeCuttingMinutes / elapsedMinutes) * 1000) / 10
+      : null;
+
+  return {
+    in_operation_stops: stops,
+    active_cutting_minutes: activeCuttingMinutes,
+    in_operation_stop_minutes: inOpStopMinutes,
+    retraction_minutes: retractionMinutes,
+    elapsed_minutes: elapsedMinutes,
+    active_cutting_efficiency_pct: efficiencyPct,
+  };
+}
+
+export interface RecipeStepInputRow {
+  step_no?: number | null;
+  feed_pos_mm?: number | null;
+  feed_vel_mm_min?: number | null;
+  line_vel_m_s?: number | null;
+  for_length_m?: number | null;
+  back_length_m?: number | null;
+  a1_tension_n?: number | null;
+  a2_tension_n?: number | null;
+  machine_cost_time_min?: number | null;
+  cost_time_min?: number | null;
+  recorded_cost_time_min?: number | null;
+  machine_cost_line_m?: number | null;
+  cost_line_m?: number | null;
+  recorded_cost_line_m?: number | null;
+}
+
+/**
+ * Compares Planned Recipe Steps (`Step, Feed Position mm, Feed Velocity mm/min, Line m/s, For/Back Length, Tension`)
+ * against Actual Telemetry Execution (`Feed Cutting Position, Feed abs Position, Feed Velocity, Line Velocity, For/Back, Tension`)
+ * step by step to determine whether the machine followed the planned recipe.
+ */
+export function comparePlannedVsActualRecipe(
+  rawSteps: RecipeStepInputRow[],
+  points: Array<{
+    ts: string;
+    epochSec?: number;
+    channels: Record<string, number>;
+  }>
+): RecipeComparisonSummary {
+  const validSteps = [...rawSteps]
+    .filter(
+      (s) =>
+        s.step_no !== null &&
+        s.step_no !== undefined &&
+        s.step_no > 0 &&
+        !(
+          s.step_no > 1 &&
+          (s.feed_pos_mm ?? 0) === 0 &&
+          (s.feed_vel_mm_min ?? 0) === 0
+        )
+    )
+    .sort((a, b) => (a.step_no ?? 0) - (b.step_no ?? 0));
+
+  if (validSteps.length === 0) {
+    return {
+      steps: [],
+      active_steps_planned: 0,
+      steps_reached: 0,
+      steps_completed: 0,
+      steps_matched: 0,
+      steps_deviated: 0,
+      adherence_pct: null,
+      planned_end_pos_mm: 0,
+      actual_max_cut_pos_mm: null,
+      actual_start_abs_pos_mm: null,
+      actual_end_abs_pos_mm: null,
+      planned_total_time_min: 0,
+      actual_active_time_min: 0,
+      actual_stop_time_min: 0,
+      actual_elapsed_time_min: 0,
+    };
+  }
+
+  // Extract timestamps, cutting positions, and abs positions from telemetry points
+  const epochSecs: number[] = [];
+  let dayOffset = 0;
+  let prevTodSec: number | null = null;
+
+  for (const pt of points) {
+    if (typeof pt.epochSec === "number" && Number.isFinite(pt.epochSec)) {
+      epochSecs.push(pt.epochSec);
+      continue;
+    }
+    if (pt.ts.includes("T")) {
+      const ms = Date.parse(pt.ts.endsWith("Z") ? pt.ts : `${pt.ts}Z`);
+      epochSecs.push(Number.isFinite(ms) ? Math.floor(ms / 1000) : 0);
+    } else {
+      const [hh, mm, ss] = pt.ts.split(":").map((n) => Number(n) || 0);
+      const tod = hh * 3600 + mm * 60 + ss;
+      if (prevTodSec !== null && tod < prevTodSec - 3600) {
+        dayOffset += 1;
+      }
+      prevTodSec = tod;
+      epochSecs.push(dayOffset * 86400 + tod);
+    }
+  }
+
+  const diffs: number[] = [];
+  for (let i = 1; i < epochSecs.length; i++) {
+    const d = epochSecs[i] - epochSecs[i - 1];
+    if (d > 0) diffs.push(d);
+  }
+  const sortedDiffs = [...diffs].sort((a, b) => a - b);
+  const medianSec =
+    sortedDiffs.length > 0
+      ? sortedDiffs[Math.floor(sortedDiffs.length / 2)]
+      : 60;
+
+  const firstStepPos = validSteps[0].feed_pos_mm ?? 0;
+  let initialAbsPos: number | null = null;
+  for (const pt of points) {
+    const absRes = getChannelByPattern(pt.channels, /^feed abs pos/i);
+    if (absRes.found) {
+      initialAbsPos = absRes.value;
+      break;
+    }
+  }
+
+  interface EnrichedTelemPoint {
+    idx: number;
+    ts: string;
+    dtMin: number;
+    cutPosMm: number | null;
+    absPosMm: number | null;
+    feedVel: number | null;
+    lineVel: number | null;
+    forLen: number | null;
+    backLen: number | null;
+    tenA1: number | null;
+    tenA2: number | null;
+    state: "cutting" | "stopped" | "retracting";
+  }
+
+  const enriched: EnrichedTelemPoint[] = [];
+  let globalMinCutPos: number | null = null;
+  let globalMaxCutPos: number | null = null;
+  let globalMaxCutIdx = points.length - 1;
+  let startAbsPos: number | null = null;
+  let endAbsPos: number | null = null;
+
+  for (let i = 0; i < points.length; i++) {
+    const pt = points[i];
+    let dtSec = 0;
+    if (i < points.length - 1) {
+      const rawDiff = epochSecs[i + 1] - epochSecs[i];
+      dtSec =
+        rawDiff > 0 && rawDiff <= Math.max(300, medianSec * 5)
+          ? rawDiff
+          : medianSec;
+    } else {
+      dtSec = points.length > 2 && medianSec >= 30 ? medianSec : 0;
+    }
+
+    const cutRes = getChannelByPattern(pt.channels, /^feed cutting pos/i);
+    const absRes = getChannelByPattern(pt.channels, /^feed abs pos/i);
+    const feedVelRes = getChannelByPattern(
+      pt.channels,
+      /^feed (?:actual )?vel/i
+    );
+    const lineVelRes = getChannelByPattern(
+      pt.channels,
+      /^line (?:actual )?vel/i
+    );
+    const forRes = getChannelByPattern(pt.channels, /^forw[oa]rd length/i);
+    const backRes = getChannelByPattern(pt.channels, /^backw[oa]rd length/i);
+    const tenA1Res = getChannelByPattern(pt.channels, /^tension a1/i);
+    const tenA2Res = getChannelByPattern(pt.channels, /^tension a2/i);
+
+    const absPosMm = absRes.found ? absRes.value : null;
+    const cutPosMm = cutRes.found
+      ? cutRes.value
+      : absPosMm !== null && initialAbsPos !== null
+        ? absPosMm - initialAbsPos + firstStepPos
+        : null;
+
+    if (absPosMm !== null) {
+      if (startAbsPos === null) startAbsPos = absPosMm;
+      endAbsPos = absPosMm;
+    }
+
+    let state: "cutting" | "stopped" | "retracting" = "cutting";
+    if (feedVelRes.found && feedVelRes.value < -0.005) {
+      state = "retracting";
+    } else if (
+      (feedVelRes.found && Math.abs(feedVelRes.value) <= 0.005) ||
+      (lineVelRes.found && Math.abs(lineVelRes.value) <= 0.05)
+    ) {
+      state = "stopped";
+    }
+
+    if (cutPosMm !== null && state !== "retracting") {
+      if (globalMinCutPos === null || cutPosMm < globalMinCutPos) {
+        globalMinCutPos = cutPosMm;
+      }
+      if (globalMaxCutPos === null || cutPosMm >= globalMaxCutPos - 0.5) {
+        if (globalMaxCutPos === null || cutPosMm > globalMaxCutPos) {
+          globalMaxCutPos = cutPosMm;
+        }
+        globalMaxCutIdx = i;
+      }
+    }
+
+    enriched.push({
+      idx: i,
+      ts: pt.ts,
+      dtMin: dtSec / 60,
+      cutPosMm,
+      absPosMm,
+      feedVel: feedVelRes.found ? feedVelRes.value : null,
+      lineVel: lineVelRes.found ? Math.abs(lineVelRes.value) : null,
+      forLen: forRes.found ? forRes.value : null,
+      backLen: backRes.found ? backRes.value : null,
+      tenA1: tenA1Res.found ? tenA1Res.value : null,
+      tenA2: tenA2Res.found ? tenA2Res.value : null,
+      state,
+    });
+  }
+
+  // Forward-cutting points (excluding end-of-job retraction phase after max depth)
+  const forwardPoints = enriched.filter(
+    (p) => p.idx <= globalMaxCutIdx && p.state !== "retracting"
+  );
+
+  const comparisonRows: RecipeStepComparisonRow[] = [];
+  let activeStepsPlanned = 0;
+  let stepsReached = 0;
+  let stepsCompleted = 0;
+  let stepsMatched = 0;
+  let stepsDeviated = 0;
+  let plannedTotalTimeMin = 0;
+
+  for (let sIdx = 0; sIdx < validSteps.length; sIdx++) {
+    const st = validSteps[sIdx];
+    const stepNo = st.step_no ?? sIdx + 1;
+    const targetPos = st.feed_pos_mm ?? 0;
+    const prevStep = sIdx > 0 ? validSteps[sIdx - 1] : null;
+    const prevPos = prevStep ? (prevStep.feed_pos_mm ?? 0) : targetPos;
+    const plannedSpan = Math.max(0, targetPos - prevPos);
+
+    const plannedFeedVel = st.feed_vel_mm_min ?? 0;
+    const prevFeedVel = prevStep ? (prevStep.feed_vel_mm_min ?? plannedFeedVel) : plannedFeedVel;
+    const plannedRampVel =
+      Math.round(((prevFeedVel + plannedFeedVel) / 2) * 10000) / 10000;
+    const plannedLineVel = st.line_vel_m_s ?? 0;
+    const plannedForLen = st.for_length_m ?? 0;
+    const plannedBackLen = st.back_length_m ?? 0;
+    const plannedTenA1 = st.a1_tension_n ?? null;
+    const plannedTenA2 = st.a2_tension_n ?? null;
+
+    const rawPlannedTime =
+      st.machine_cost_time_min ??
+      st.cost_time_min ??
+      st.recorded_cost_time_min ??
+      (plannedSpan > 0 && plannedRampVel > 0
+        ? plannedSpan / plannedRampVel
+        : 0);
+    const plannedTimeMin = Math.round(rawPlannedTime * 100) / 100;
+
+    // Step 1 (baseline starting position at 0 mm)
+    if (sIdx === 0 && plannedSpan === 0) {
+      const firstPt = forwardPoints[0] ?? null;
+      comparisonRows.push({
+        step_no: stepNo,
+        planned_start_pos_mm: targetPos,
+        planned_end_pos_mm: targetPos,
+        planned_span_mm: 0,
+        actual_cut_start_mm:
+          firstPt?.cutPosMm != null
+            ? Math.round(firstPt.cutPosMm * 100) / 100
+            : null,
+        actual_cut_end_mm:
+          firstPt?.cutPosMm != null
+            ? Math.round(firstPt.cutPosMm * 100) / 100
+            : null,
+        actual_abs_start_mm:
+          firstPt?.absPosMm != null
+            ? Math.round(firstPt.absPosMm * 100) / 100
+            : null,
+        actual_abs_end_mm:
+          firstPt?.absPosMm != null
+            ? Math.round(firstPt.absPosMm * 100) / 100
+            : null,
+        actual_span_mm: 0,
+        completion_pct: firstPt ? 100 : 0,
+        entered_at: firstPt ? extractTimePart(firstPt.ts) : null,
+        exited_at: firstPt ? extractTimePart(firstPt.ts) : null,
+        planned_feed_vel_mm_min: plannedFeedVel,
+        planned_ramp_feed_vel_mm_min: plannedRampVel,
+        actual_feed_vel_mm_min:
+          firstPt?.feedVel != null && firstPt.feedVel > 0
+            ? Math.round(firstPt.feedVel * 1000) / 1000
+            : null,
+        feed_vel_diff_pct: null,
+        planned_line_vel_m_s: plannedLineVel,
+        actual_line_vel_m_s:
+          firstPt?.lineVel != null && firstPt.lineVel > 0
+            ? Math.round(firstPt.lineVel * 100) / 100
+            : null,
+        planned_for_length_m: plannedForLen,
+        planned_back_length_m: plannedBackLen,
+        actual_for_length_m: firstPt?.forLen ?? null,
+        actual_back_length_m: firstPt?.backLen ?? null,
+        planned_a1_tension_n: plannedTenA1,
+        planned_a2_tension_n: plannedTenA2,
+        actual_a1_tension_n:
+          firstPt?.tenA1 != null ? Math.round(firstPt.tenA1 * 10) / 10 : null,
+        actual_a2_tension_n:
+          firstPt?.tenA2 != null ? Math.round(firstPt.tenA2 * 10) / 10 : null,
+        planned_time_min: 0,
+        actual_active_time_min: 0,
+        actual_stop_time_min: 0,
+        actual_elapsed_time_min: 0,
+        time_diff_min: 0,
+        status: "baseline",
+        deviation_notes: [],
+      });
+      continue;
+    }
+
+    activeStepsPlanned++;
+    plannedTotalTimeMin += plannedTimeMin;
+
+    const isFirstActiveStep = sIdx === 1 || prevPos === 0;
+    const isLastActiveStep = sIdx === validSteps.length - 1;
+
+    const stepPts = forwardPoints.filter((p) => {
+      if (p.cutPosMm === null) return false;
+      const lowerOk = isFirstActiveStep
+        ? p.cutPosMm >= prevPos - 1
+        : p.cutPosMm > prevPos;
+      const upperOk = isLastActiveStep
+        ? p.cutPosMm <= targetPos + 10
+        : p.cutPosMm <= targetPos;
+      return lowerOk && upperOk;
+    });
+
+    if (stepPts.length === 0) {
+      // Check if telemetry passed completely across this step window without landing inside it
+      const passedThrough =
+        globalMinCutPos !== null &&
+        globalMaxCutPos !== null &&
+        globalMinCutPos <= prevPos &&
+        globalMaxCutPos >= targetPos;
+
+      if (!passedThrough) {
+        comparisonRows.push({
+          step_no: stepNo,
+          planned_start_pos_mm: prevPos,
+          planned_end_pos_mm: targetPos,
+          planned_span_mm: plannedSpan,
+          actual_cut_start_mm: null,
+          actual_cut_end_mm: null,
+          actual_abs_start_mm: null,
+          actual_abs_end_mm: null,
+          actual_span_mm: null,
+          completion_pct: 0,
+          entered_at: null,
+          exited_at: null,
+          planned_feed_vel_mm_min: plannedFeedVel,
+          planned_ramp_feed_vel_mm_min: plannedRampVel,
+          actual_feed_vel_mm_min: null,
+          feed_vel_diff_pct: null,
+          planned_line_vel_m_s: plannedLineVel,
+          actual_line_vel_m_s: null,
+          planned_for_length_m: plannedForLen,
+          planned_back_length_m: plannedBackLen,
+          actual_for_length_m: null,
+          actual_back_length_m: null,
+          planned_a1_tension_n: plannedTenA1,
+          planned_a2_tension_n: plannedTenA2,
+          actual_a1_tension_n: null,
+          actual_a2_tension_n: null,
+          planned_time_min: plannedTimeMin,
+          actual_active_time_min: null,
+          actual_stop_time_min: null,
+          actual_elapsed_time_min: null,
+          time_diff_min: null,
+          status: "not_reached",
+          deviation_notes: ["Cut did not reach this step depth window."],
+        });
+        continue;
+      }
+    }
+
+    stepsReached++;
+
+    const cutValues = stepPts
+      .map((p) => p.cutPosMm)
+      .filter((v): v is number => v !== null);
+    const absValues = stepPts
+      .map((p) => p.absPosMm)
+      .filter((v): v is number => v !== null);
+
+    const minCutInStep =
+      cutValues.length > 0 ? Math.min(...cutValues) : prevPos;
+    const maxCutInStep =
+      cutValues.length > 0 ? Math.max(...cutValues) : targetPos;
+
+    const effectiveStartMm =
+      globalMinCutPos !== null && globalMinCutPos <= prevPos + 3
+        ? prevPos
+        : minCutInStep;
+    const effectiveEndMm =
+      globalMaxCutPos !== null && globalMaxCutPos >= targetPos - 2
+        ? targetPos
+        : Math.min(targetPos, maxCutInStep);
+
+    const actualSpanMm = Math.max(
+      0,
+      Math.round((effectiveEndMm - effectiveStartMm) * 100) / 100
+    );
+    const completionPct =
+      plannedSpan > 0
+        ? Math.min(
+            100,
+            Math.round((actualSpanMm / plannedSpan) * 1000) / 10
+          )
+        : 100;
+
+    if (completionPct >= 90) {
+      stepsCompleted++;
+    }
+
+    const activePts = stepPts.filter((p) => p.state === "cutting");
+    const stopPts = stepPts.filter((p) => p.state === "stopped");
+
+    const activeTimeMin =
+      Math.round(activePts.reduce((a, p) => a + p.dtMin, 0) * 10) / 10;
+    const stopTimeMin =
+      Math.round(stopPts.reduce((a, p) => a + p.dtMin, 0) * 10) / 10;
+    const elapsedTimeMin = Math.round((activeTimeMin + stopTimeMin) * 10) / 10;
+
+    const avgOf = (vals: Array<number | null>): number | null => {
+      const nums = vals.filter((v): v is number => v !== null && Number.isFinite(v));
+      if (nums.length === 0) return null;
+      return nums.reduce((a, b) => a + b, 0) / nums.length;
+    };
+
+    const rawActualFeedVel = avgOf(
+      activePts.map((p) => (p.feedVel !== null && p.feedVel > 0 ? p.feedVel : null))
+    );
+    const actualFeedVel =
+      rawActualFeedVel !== null
+        ? Math.round(rawActualFeedVel * 1000) / 1000
+        : null;
+
+    const rawActualLineVel = avgOf(
+      activePts.map((p) => (p.lineVel !== null && p.lineVel > 0 ? p.lineVel : null))
+    );
+    const actualLineVel =
+      rawActualLineVel !== null
+        ? Math.round(rawActualLineVel * 100) / 100
+        : null;
+
+    const rawActualFor = avgOf(stepPts.map((p) => p.forLen));
+    const actualFor =
+      rawActualFor !== null ? Math.round(rawActualFor * 10) / 10 : null;
+
+    const rawActualBack = avgOf(stepPts.map((p) => p.backLen));
+    const actualBack =
+      rawActualBack !== null ? Math.round(rawActualBack * 10) / 10 : null;
+
+    const rawActualTenA1 = avgOf(activePts.map((p) => p.tenA1));
+    const actualTenA1 =
+      rawActualTenA1 !== null ? Math.round(rawActualTenA1 * 10) / 10 : null;
+
+    const rawActualTenA2 = avgOf(activePts.map((p) => p.tenA2));
+    const actualTenA2 =
+      rawActualTenA2 !== null ? Math.round(rawActualTenA2 * 10) / 10 : null;
+
+    // Compare actual feed velocity against the planned velocity curve ([min(prevVel, targetVel), max(prevVel, targetVel)])
+    const minPlannedVel = Math.min(prevFeedVel, plannedFeedVel);
+    const maxPlannedVel = Math.max(prevFeedVel, plannedFeedVel);
+    let feedVelDiffPct: number | null = null;
+    if (actualFeedVel !== null && plannedFeedVel > 0) {
+      if (
+        actualFeedVel >= minPlannedVel &&
+        actualFeedVel <= maxPlannedVel
+      ) {
+        // Inside the planned PLC ramp window -> 0% deviation from planned curve
+        feedVelDiffPct = 0;
+      } else {
+        const refVel =
+          actualFeedVel < minPlannedVel ? minPlannedVel : maxPlannedVel;
+        feedVelDiffPct =
+          Math.round(((actualFeedVel - refVel) / refVel) * 1000) / 10;
+      }
+    }
+
+    const deviationNotes: string[] = [];
+    let hasRecipeDeviation = false;
+
+    if (
+      feedVelDiffPct !== null &&
+      Math.abs(feedVelDiffPct) > 10 &&
+      activePts.length >= 2
+    ) {
+      hasRecipeDeviation = true;
+      deviationNotes.push(
+        `Feed velocity ${actualFeedVel} mm/min vs planned ${plannedFeedVel} mm/min (${feedVelDiffPct > 0 ? "+" : ""}${feedVelDiffPct}%)`
+      );
+    }
+
+    if (
+      actualLineVel !== null &&
+      plannedLineVel > 0 &&
+      Math.abs(actualLineVel - plannedLineVel) / plannedLineVel > 0.1 &&
+      activePts.length >= 2
+    ) {
+      hasRecipeDeviation = true;
+      deviationNotes.push(
+        `Line speed ${actualLineVel} m/s vs planned ${plannedLineVel} m/s`
+      );
+    }
+
+    if (
+      actualFor !== null &&
+      plannedForLen > 0 &&
+      Math.abs(actualFor - plannedForLen) / plannedForLen > 0.05
+    ) {
+      hasRecipeDeviation = true;
+      deviationNotes.push(
+        `Forward length ${actualFor} m vs planned ${plannedForLen} m`
+      );
+    }
+
+    if (
+      actualBack !== null &&
+      plannedBackLen > 0 &&
+      Math.abs(actualBack - plannedBackLen) / plannedBackLen > 0.05
+    ) {
+      hasRecipeDeviation = true;
+      deviationNotes.push(
+        `Backward length ${actualBack} m vs planned ${plannedBackLen} m`
+      );
+    }
+
+    if (stopTimeMin >= 5) {
+      deviationNotes.push(
+        `${stopTimeMin} min of in-step 0-velocity stops inside this depth window`
+      );
+    }
+
+    let stepStatus: RecipeStepAdherenceStatus;
+    if (hasRecipeDeviation) {
+      stepStatus = "deviated";
+      stepsDeviated++;
+    } else if (completionPct < 90) {
+      stepStatus = "partial";
+      deviationNotes.push(
+        `Partial step execution (${completionPct}% of ${plannedSpan} mm span covered)`
+      );
+    } else {
+      stepStatus = "matched";
+      stepsMatched++;
+    }
+
+    const timeDiffMin =
+      completionPct >= 90
+        ? Math.round((elapsedTimeMin - plannedTimeMin) * 10) / 10
+        : null;
+
+    comparisonRows.push({
+      step_no: stepNo,
+      planned_start_pos_mm: prevPos,
+      planned_end_pos_mm: targetPos,
+      planned_span_mm: plannedSpan,
+      actual_cut_start_mm: Math.round(minCutInStep * 100) / 100,
+      actual_cut_end_mm: Math.round(maxCutInStep * 100) / 100,
+      actual_abs_start_mm:
+        absValues.length > 0
+          ? Math.round(absValues[0] * 100) / 100
+          : null,
+      actual_abs_end_mm:
+        absValues.length > 0
+          ? Math.round(absValues[absValues.length - 1] * 100) / 100
+          : null,
+      actual_span_mm: actualSpanMm,
+      completion_pct: completionPct,
+      entered_at: stepPts[0] ? extractTimePart(stepPts[0].ts) : null,
+      exited_at: stepPts[stepPts.length - 1]
+        ? extractTimePart(stepPts[stepPts.length - 1].ts)
+        : null,
+      planned_feed_vel_mm_min: plannedFeedVel,
+      planned_ramp_feed_vel_mm_min: plannedRampVel,
+      actual_feed_vel_mm_min: actualFeedVel,
+      feed_vel_diff_pct: feedVelDiffPct,
+      planned_line_vel_m_s: plannedLineVel,
+      actual_line_vel_m_s: actualLineVel,
+      planned_for_length_m: plannedForLen,
+      planned_back_length_m: plannedBackLen,
+      actual_for_length_m: actualFor,
+      actual_back_length_m: actualBack,
+      planned_a1_tension_n: plannedTenA1,
+      planned_a2_tension_n: plannedTenA2,
+      actual_a1_tension_n: actualTenA1,
+      actual_a2_tension_n: actualTenA2,
+      planned_time_min: plannedTimeMin,
+      actual_active_time_min: activeTimeMin,
+      actual_stop_time_min: stopTimeMin,
+      actual_elapsed_time_min: elapsedTimeMin,
+      time_diff_min: timeDiffMin,
+      status: stepStatus,
+      deviation_notes: deviationNotes,
+    });
+  }
+
+  const evaluatedCount = stepsMatched + stepsDeviated;
+  const adherencePct =
+    evaluatedCount > 0
+      ? Math.round((stepsMatched / evaluatedCount) * 1000) / 10
+      : stepsReached > 0 && stepsDeviated === 0
+        ? 100
+        : null;
+
+  const totalActualActive =
+    Math.round(
+      comparisonRows.reduce((a, r) => a + (r.actual_active_time_min ?? 0), 0) *
+        10
+    ) / 10;
+  const totalActualStop =
+    Math.round(
+      comparisonRows.reduce((a, r) => a + (r.actual_stop_time_min ?? 0), 0) * 10
+    ) / 10;
+  const totalActualElapsed =
+    Math.round((totalActualActive + totalActualStop) * 10) / 10;
+
+  return {
+    steps: comparisonRows,
+    active_steps_planned: activeStepsPlanned,
+    steps_reached: stepsReached,
+    steps_completed: stepsCompleted,
+    steps_matched: stepsMatched,
+    steps_deviated: stepsDeviated,
+    adherence_pct: adherencePct,
+    planned_end_pos_mm: validSteps[validSteps.length - 1]?.feed_pos_mm ?? 0,
+    actual_max_cut_pos_mm:
+      globalMaxCutPos !== null
+        ? Math.round(globalMaxCutPos * 100) / 100
+        : null,
+    actual_start_abs_pos_mm:
+      startAbsPos !== null ? Math.round(startAbsPos * 100) / 100 : null,
+    actual_end_abs_pos_mm:
+      endAbsPos !== null ? Math.round(endAbsPos * 100) / 100 : null,
+    planned_total_time_min: Math.round(plannedTotalTimeMin * 10) / 10,
+    actual_active_time_min: totalActualActive,
+    actual_stop_time_min: totalActualStop,
+    actual_elapsed_time_min: totalActualElapsed,
+  };
+}
+
 /**
  * Strips all uncalibrated/false PLC header rows, section divider markers, and manual
- * `right info` / `false info` annotations, producing the canonical `1970010168` CSV structure.
+ * `right info` / `false info` annotations, aggregates telemetry to 1 row per minute
+ * (preserving peak torque and max temperature per minute), fixes duplicate Main3->Main2 motor temp,
+ * and appends the In-Operation Stops schedule (`Stopped At -> Resumed At`) when stops occur.
  */
 export function cleanMachineLogCsv(csvText: string): string {
   const parsed = Papa.parse<string[]>(csvText.replace(/^\uFEFF/, ""), {
@@ -277,12 +1272,25 @@ export function cleanMachineLogCsv(csvText: string): string {
     pushRow(trimTrailingEmpty(row));
   }
 
-  // Telemetry table & Footer
+  // Telemetry table (1 row per minute) & Footer + In-Operation Stops
   if (telemHeaderIdx !== -1) {
     outLines.push("");
-    pushRow(trimTrailingEmpty(grid[telemHeaderIdx] ?? []));
+    const rawHeaderCells = trimTrailingEmpty(grid[telemHeaderIdx] ?? []);
+    const { headerCells, channelNames } =
+      normalizeTelemetryHeaderChannelNames(rawHeaderCells);
+    pushRow(headerCells);
 
     const footerRowsByKey = new Map<string, string[]>();
+
+    interface CleanerRawRow {
+      timeStr: string;
+      epochSec: number;
+      cells: string[];
+      channels: Record<string, number>;
+    }
+    const cleanerRawRows: CleanerRawRow[] = [];
+    let dayOffset = 0;
+    let prevTodSec: number | null = null;
 
     for (let r = telemHeaderIdx + 1; r < grid.length; r++) {
       const row = grid[r];
@@ -290,14 +1298,46 @@ export function cleanMachineLogCsv(csvText: string): string {
       const rawFirst = cleanText(row[0]);
       if (!rawFirst) continue;
 
+      const keyLower = rawFirst.toLowerCase();
+      if (keyLower === "in-operation stop #" || keyLower === "stop #") {
+        // Stop table at bottom of an already-cleaned CSV -> break and regenerate fresh
+        break;
+      }
+
       const timeStr = cleanTime(rawFirst);
       if (timeStr) {
         const cleanedTelemRow = trimTrailingEmpty(row);
         cleanedTelemRow[0] = timeStr;
-        pushRow(cleanedTelemRow);
+
+        const [hh, mm, ss] = timeStr.split(":").map(Number);
+        const todSec = hh * 3600 + mm * 60 + ss;
+        if (prevTodSec !== null && todSec < prevTodSec - 3600) {
+          dayOffset += 1;
+        }
+        prevTodSec = todSec;
+        const epochSec = dayOffset * 86400 + todSec;
+
+        const channels: Record<string, number> = {};
+        for (let c = 0; c < channelNames.length; c++) {
+          const num = cleanNumber(cleanedTelemRow[c + 1]);
+          if (num !== null) {
+            channels[channelNames[c]] = num;
+          }
+        }
+
+        cleanerRawRows.push({
+          timeStr,
+          epochSec,
+          cells: cleanedTelemRow,
+          channels,
+        });
       } else {
-        const keyLower = rawFirst.toLowerCase();
-        if (ALLOWED_FOOTER_KEYS.has(keyLower)) {
+        if (
+          ALLOWED_FOOTER_KEYS.has(keyLower) &&
+          keyLower !== "active cutting time" &&
+          keyLower !== "in-operation stop time" &&
+          keyLower !== "in-operation stops count"
+        ) {
           const vals = row
             .slice(1)
             .map((c) => cleanText(c))
@@ -313,6 +1353,76 @@ export function cleanMachineLogCsv(csvText: string): string {
       }
     }
 
+    // Group telemetry rows into 1-minute (60s) buckets
+    const minuteBuckets = new Map<number, CleanerRawRow[]>();
+    for (const item of cleanerRawRows) {
+      const bucketKey = Math.floor(item.epochSec / 60) * 60;
+      const list = minuteBuckets.get(bucketKey);
+      if (list) {
+        list.push(item);
+      } else {
+        minuteBuckets.set(bucketKey, [item]);
+      }
+    }
+
+    const sortedBucketKeys = Array.from(minuteBuckets.keys()).sort(
+      (a, b) => a - b
+    );
+    for (const bKey of sortedBucketKeys) {
+      const bucketItems = minuteBuckets.get(bKey)!;
+      if (bucketItems.length === 1) {
+        pushRow(bucketItems[0].cells);
+        continue;
+      }
+
+      const firstTimeStr = bucketItems[0].timeStr;
+      const aggregatedRow: string[] = [firstTimeStr];
+      const maxCols = Math.max(
+        headerCells.length,
+        ...bucketItems.map((b) => b.cells.length)
+      );
+
+      for (let colIdx = 1; colIdx < maxCols; colIdx++) {
+        const colName = headerCells[colIdx] ?? "";
+        const nums: number[] = [];
+        for (const bItem of bucketItems) {
+          const n = cleanNumber(bItem.cells[colIdx]);
+          if (n !== null) nums.push(n);
+        }
+        if (nums.length === 0) {
+          aggregatedRow.push("");
+          continue;
+        }
+        if (/torque/i.test(colName)) {
+          // Keep max magnitude torque in the minute so reversal spikes aren't flattened
+          let peak = nums[0];
+          for (const v of nums) {
+            if (Math.abs(v) > Math.abs(peak)) peak = v;
+          }
+          aggregatedRow.push(String(Math.round(peak * 10000) / 10000));
+        } else if (/temp/i.test(colName)) {
+          // Keep max temperature in the minute
+          const maxTemp = Math.max(...nums);
+          aggregatedRow.push(String(Math.round(maxTemp * 10000) / 10000));
+        } else {
+          const sum = nums.reduce((a, b) => a + b, 0);
+          const mean = sum / nums.length;
+          aggregatedRow.push(String(Math.round(mean * 10000) / 10000));
+        }
+      }
+
+      pushRow(trimTrailingEmpty(aggregatedRow));
+    }
+
+    // Analyze in-operation stops from telemetry points
+    const stopAnalysis = analyzeTelemetryStops(
+      cleanerRawRows.map((r) => ({
+        ts: r.timeStr,
+        epochSec: r.epochSec,
+        channels: r.channels,
+      }))
+    );
+
     const footerOrder = [
       "cutting end time",
       "line length a1",
@@ -321,11 +1431,44 @@ export function cleanMachineLogCsv(csvText: string): string {
       "line length b2",
     ];
     const hasFooter = footerOrder.some((k) => footerRowsByKey.has(k));
-    if (hasFooter) {
+    const hasStops = stopAnalysis.in_operation_stops.length > 0;
+
+    if (hasFooter || hasStops) {
       outLines.push("");
       for (const k of footerOrder) {
         const r = footerRowsByKey.get(k);
         if (r) pushRow(r);
+      }
+      if (hasStops) {
+        pushRow([
+          "Active Cutting Time",
+          `${stopAnalysis.active_cutting_minutes}m`,
+        ]);
+        pushRow([
+          "In-Operation Stop Time",
+          `${stopAnalysis.in_operation_stop_minutes}m`,
+        ]);
+        pushRow([
+          "In-Operation Stops Count",
+          String(stopAnalysis.in_operation_stops.length),
+        ]);
+        outLines.push("");
+        pushRow([
+          "In-Operation Stop #",
+          "Stopped At",
+          "Resumed At",
+          "Duration (min)",
+          "Feed Position (mm)",
+        ]);
+        for (const st of stopAnalysis.in_operation_stops) {
+          pushRow([
+            String(st.stop_no),
+            st.stopped_at,
+            st.resumed_at,
+            String(st.duration_min),
+            st.feed_pos_mm !== null ? String(st.feed_pos_mm) : "",
+          ]);
+        }
       }
     }
   }
@@ -626,42 +1769,33 @@ export function parseMachineLogCsv(
   let firstTsStr = `${cuttingDate}T${cuttingStartTime}`;
   let lastTsStr: string | null = null;
   const footerMap = new Map<string, string>();
+  let inOperationStops: InOperationStopEvent[] = [];
+  let activeCuttingMinutes = 0;
+  let inOpStopMinutes = 0;
+  let retractionMinutes = 0;
+  interface RawSample {
+    epochSec: number;
+    isoTs: string;
+    values: Record<string, number>;
+  }
+  const rawSamples: RawSample[] = [];
 
   if (telemHeaderIdx !== -1) {
     const rawHeaderCells = trimTrailingEmpty(grid[telemHeaderIdx] ?? []);
-    const channelNames: string[] = [];
-    const seenNames = new Map<string, number>();
+    const { channelNames, renamedColumns } =
+      normalizeTelemetryHeaderChannelNames(rawHeaderCells);
 
-    for (let c = 1; c < rawHeaderCells.length; c++) {
-      const baseName = cleanText(rawHeaderCells[c]);
-      if (!baseName) {
-        channelNames.push(`Channel_${c}`);
-        continue;
-      }
-      const count = (seenNames.get(baseName) ?? 0) + 1;
-      seenNames.set(baseName, count);
-      if (count > 1) {
-        const renamed = `${baseName} (${count})`;
-        channelNames.push(renamed);
-        checks.push({
-          operation_id: opId,
-          severity: "Check",
-          field: "telemetry_columns",
-          value: `${baseName} -> ${renamed}`,
-          message: `Duplicate telemetry column name "${baseName}" renamed to "${renamed}".`,
-        });
-      } else {
-        channelNames.push(baseName);
-      }
+    for (const ren of renamedColumns) {
+      checks.push({
+        operation_id: opId,
+        severity: "Check",
+        field: "telemetry_columns",
+        value: `${ren.from} -> ${ren.to}`,
+        message: `Duplicate telemetry column name "${ren.from}" mapped to "${ren.to}".`,
+      });
     }
 
     // Track raw samples for gap detection, clock wrap, and always-zero channels
-    interface RawSample {
-      epochSec: number;
-      isoTs: string;
-      values: Record<string, number>;
-    }
-    const rawSamples: RawSample[] = [];
     const channelNonZero = new Set<string>();
 
     let currentDayDate = cuttingDate;
@@ -677,10 +1811,19 @@ export function parseMachineLogCsv(
         continue;
       }
 
+      const keyLowerCheck = rawFirst.toLowerCase();
+      if (
+        keyLowerCheck === "in-operation stop #" ||
+        keyLowerCheck === "stop #"
+      ) {
+        // Reached the generated In-Operation Stops table at the bottom of a cleaned CSV -> stop reading telemetry/footer
+        break;
+      }
+
       const timeStr = cleanTime(rawFirst);
       if (!timeStr) {
         // Check if this is a footer metadata key (e.g. Cutting End Time, Line Length A1)
-        const keyLower = rawFirst.toLowerCase();
+        const keyLower = keyLowerCheck;
         if (isIgnoredMachineLogKey(keyLower)) {
           continue;
         }
@@ -770,10 +1913,122 @@ export function parseMachineLogCsv(
         });
       }
 
-      // Down-sample into `bucketSeconds` (60s) buckets by mean per bucket
+      // Analyze In-Operation Stops (when velocity in the sheet is 0 during operation)
+      const stopAnalysis = analyzeTelemetryStops(
+        rawSamples.map((s) => ({
+          ts: s.isoTs,
+          epochSec: s.epochSec,
+          channels: s.values,
+        }))
+      );
+      inOperationStops = stopAnalysis.in_operation_stops;
+      activeCuttingMinutes = stopAnalysis.active_cutting_minutes;
+      inOpStopMinutes = stopAnalysis.in_operation_stop_minutes;
+      retractionMinutes = stopAnalysis.retraction_minutes;
+
+      const longStops = inOperationStops.filter((s) => s.duration_min >= 5);
+      if (longStops.length > 0) {
+        const longStopSum = longStops.reduce((a, s) => a + s.duration_min, 0);
+        const longest = [...longStops].sort(
+          (a, b) => b.duration_min - a.duration_min
+        )[0];
+        checks.push({
+          operation_id: opId,
+          severity: "Check",
+          field: "in_operation_stops",
+          value: `${longStops.length} stops >= 5 min (${longStopSum.toFixed(1)} min; total idle ${inOpStopMinutes.toFixed(1)} min)`,
+          message: `${longStops.length} in-operation stop(s) >= 5 min detected (longest: ${longest.duration_min} min from ${longest.stopped_at} to ${longest.resumed_at}).`,
+        });
+      } else if (inOperationStops.length > 0) {
+        checks.push({
+          operation_id: opId,
+          severity: "Info",
+          field: "in_operation_stops",
+          value: `${inOperationStops.length} stops (${inOpStopMinutes.toFixed(1)} min total)`,
+          message: `${inOperationStops.length} short in-operation stop(s) detected (${inOperationStops.map((s) => `${s.stopped_at}->${s.resumed_at} (${s.duration_min}m)`).join(", ")}).`,
+        });
+      }
+
+      // Baseline Check 2: Winder A1 + A2 spool sum jump > 5 m during operation
+      let minSpoolSum = Number.POSITIVE_INFINITY;
+      let maxSpoolSum = Number.NEGATIVE_INFINITY;
+      for (const s of rawSamples) {
+        const a1 = s.values["Winder A1 Length"];
+        const a2 = s.values["Winder A2 Length"];
+        if (
+          typeof a1 === "number" &&
+          typeof a2 === "number" &&
+          a1 + a2 > 0
+        ) {
+          const sum = a1 + a2;
+          if (sum < minSpoolSum) minSpoolSum = sum;
+          if (sum > maxSpoolSum) maxSpoolSum = sum;
+        }
+      }
+      if (
+        Number.isFinite(minSpoolSum) &&
+        Number.isFinite(maxSpoolSum) &&
+        maxSpoolSum - minSpoolSum > 5
+      ) {
+        const jumpM = maxSpoolSum - minSpoolSum;
+        checks.push({
+          operation_id: opId,
+          severity: "Check",
+          field: "winder_spool_sum",
+          value: `Δ ${jumpM.toFixed(1)} m (${minSpoolSum.toFixed(1)} m → ${maxSpoolSum.toFixed(1)} m)`,
+          message: `Winder A1 + A2 total length shifted by ${jumpM.toFixed(1)} m during operation — possible wire splice, break, or winder counter reset.`,
+        });
+      }
+
+      // Baseline Check 3: Main1–4 drum motor torque balance spread > 5%
+      const motorKeys = [
+        "Main1 Torque",
+        "Main2 Torque",
+        "Main3 Torque",
+        "Main4 Torque",
+      ];
+      if (motorKeys.every((mk) => channelNames.includes(mk))) {
+        const motorAbsSums = [0, 0, 0, 0];
+        const motorCounts = [0, 0, 0, 0];
+        for (const s of rawSamples) {
+          for (let m = 0; m < 4; m++) {
+            const tv = s.values[motorKeys[m]];
+            if (typeof tv === "number" && Math.abs(tv) > 5) {
+              motorAbsSums[m] += Math.abs(tv);
+              motorCounts[m] += 1;
+            }
+          }
+        }
+        if (motorCounts.every((c) => c > 0)) {
+          const motorMeans = motorAbsSums.map((sum, idx) => sum / motorCounts[idx]);
+          const avgTorque =
+            motorMeans.reduce((a, b) => a + b, 0) / motorMeans.length;
+          if (avgTorque > 10) {
+            const spreadPct =
+              ((Math.max(...motorMeans) - Math.min(...motorMeans)) / avgTorque) *
+              100;
+            if (spreadPct > 5) {
+              checks.push({
+                operation_id: opId,
+                severity: "Check",
+                field: "motor_torque_balance",
+                value: `Spread ${spreadPct.toFixed(1)}% (${motorMeans.map((v) => v.toFixed(1)).join(" / ")})`,
+                message: `Main1–4 drum motor torque spread (${spreadPct.toFixed(1)}%) exceeds 5% threshold — inspect belt slip or bearing drag.`,
+              });
+            }
+          }
+        }
+      }
+
+      // Down-sample into `bucketSeconds` (60s) buckets (preserving peak torque & max temperature per bucket)
       const buckets = new Map<
         number,
-        { sums: Record<string, number>; counts: Record<string, number> }
+        {
+          sums: Record<string, number>;
+          counts: Record<string, number>;
+          peakTorques: Record<string, number>;
+          maxTemps: Record<string, number>;
+        }
       >();
 
       for (const sample of rawSamples) {
@@ -781,28 +2036,45 @@ export function parseMachineLogCsv(
           Math.floor(sample.epochSec / bucketSeconds) * bucketSeconds;
         let b = buckets.get(bucketEpoch);
         if (!b) {
-          b = { sums: {}, counts: {} };
+          b = { sums: {}, counts: {}, peakTorques: {}, maxTemps: {} };
           buckets.set(bucketEpoch, b);
         }
         for (const [k, v] of Object.entries(sample.values)) {
           b.sums[k] = (b.sums[k] ?? 0) + v;
           b.counts[k] = (b.counts[k] ?? 0) + 1;
+          if (/torque/i.test(k)) {
+            const prevPeak = b.peakTorques[k];
+            if (prevPeak === undefined || Math.abs(v) > Math.abs(prevPeak)) {
+              b.peakTorques[k] = v;
+            }
+          } else if (/temp/i.test(k)) {
+            const prevMax = b.maxTemps[k];
+            if (prevMax === undefined || v > prevMax) {
+              b.maxTemps[k] = v;
+            }
+          }
         }
       }
 
       const sortedBucketEpochs = Array.from(buckets.keys()).sort((a, b) => a - b);
       for (const be of sortedBucketEpochs) {
         const b = buckets.get(be)!;
-        const meanChannels: Record<string, number> = {};
+        const aggChannels: Record<string, number> = {};
         for (const [k, sum] of Object.entries(b.sums)) {
           const cnt = b.counts[k] || 1;
-          meanChannels[k] = Math.round((sum / cnt) * 10000) / 10000;
+          if (/torque/i.test(k) && b.peakTorques[k] !== undefined) {
+            aggChannels[k] = Math.round(b.peakTorques[k] * 10000) / 10000;
+          } else if (/temp/i.test(k) && b.maxTemps[k] !== undefined) {
+            aggChannels[k] = Math.round(b.maxTemps[k] * 10000) / 10000;
+          } else {
+            aggChannels[k] = Math.round((sum / cnt) * 10000) / 10000;
+          }
         }
         const bucketIso = new Date(be * 1000).toISOString().slice(0, 19);
         telemetry.push({
           operation_id: opId,
           ts: bucketIso,
-          channels: meanChannels,
+          channels: aggChannels,
         });
       }
     }
@@ -861,6 +2133,28 @@ export function parseMachineLogCsv(
     }
   }
 
+  // Compare Planned Recipe Steps vs Actual Telemetry Execution
+  const recipeComparison = comparePlannedVsActualRecipe(
+    steps,
+    rawSamples.map((s) => ({
+      ts: s.isoTs,
+      epochSec: s.epochSec,
+      channels: s.values,
+    }))
+  );
+  if (recipeComparison.steps_deviated > 0) {
+    const devSteps = recipeComparison.steps.filter(
+      (s) => s.status === "deviated"
+    );
+    checks.push({
+      operation_id: opId,
+      severity: "Check",
+      field: "recipe_adherence",
+      value: `${devSteps.length} step(s) deviated (${devSteps.map((s) => `S${s.step_no}`).join(", ")})`,
+      message: `Actual telemetry execution deviated from planned recipe on ${devSteps.length} step(s): ${devSteps.map((s) => `Step ${s.step_no} (${s.deviation_notes.join("; ")})`).join(" | ")}.`,
+    });
+  }
+
   return {
     kind: "machine_log",
     operation_id: opId,
@@ -874,6 +2168,11 @@ export function parseMachineLogCsv(
     header,
     steps,
     telemetry,
+    in_operation_stops: inOperationStops,
+    active_cutting_minutes: activeCuttingMinutes,
+    in_operation_stop_minutes: inOpStopMinutes,
+    retraction_minutes: retractionMinutes,
+    recipe_comparison: recipeComparison,
     checks,
     cleaned_csv: cleanMachineLogCsv(csvText),
   };

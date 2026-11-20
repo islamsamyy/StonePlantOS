@@ -3,6 +3,7 @@ import {
   fmt,
   fmtInt,
   fmtDate,
+  classifyInterOpGap,
   computeRangeStartIso,
   summarizeOperations,
   type OperationKpiRow,
@@ -147,5 +148,60 @@ describe("kpi.ts — Formatting & Aggregation Helpers", () => {
     expect(summary.totalAreaM2).toBeNull();
     expect(summary.outputRateM2H).toBeNull();
     expect(summary.avgAreaPerWireM2).toBeNull();
+  });
+
+  it("differentiates In-Operation Stops (Speed = 0) from Machine Rest (<24h) and Holiday/Off-Shift (≥24h) downtime", () => {
+    expect(classifyInterOpGap(-1.5)).toBe("overlap");
+    expect(classifyInterOpGap(3.5)).toBe("machine_rest");
+    expect(classifyInterOpGap(48.0)).toBe("holiday");
+    expect(classifyInterOpGap(8.0, "Holiday / Off-Shift")).toBe("holiday");
+
+    const ops: OperationKpiRow[] = [
+      makeOp({
+        operation_id: 10,
+        started_at: "2026-10-01T00:00:00",
+        ended_at: "2026-10-01T15:00:00",
+        hours: 15,
+        area_m2: 300,
+        downtime_before_h: 4.0, // 4h Machine Rest / Turnaround (<24h)
+      }),
+      makeOp({
+        operation_id: 11,
+        started_at: "2026-10-03T15:00:00",
+        ended_at: "2026-10-04T01:00:00",
+        hours: 10,
+        area_m2: 200,
+        downtime_before_h: 48.0, // 48h Holiday / Off-Shift (>=24h)
+      }),
+    ];
+
+    const summary = summarizeOperations(ops, [makeWire()], {
+      10: {
+        in_operation_stop_minutes: 240, // 4h of 0-velocity stops inside OP #10
+        active_cutting_minutes: 660, // 11h active cutting
+        stop_count: 9,
+      },
+      11: {
+        in_operation_stop_minutes: 60, // 1h of 0-velocity stops inside OP #11
+        active_cutting_minutes: 540, // 9h active cutting
+        stop_count: 2,
+      },
+    });
+
+    // In-Operation Stops (5h total across 11 stops; 20h active cutting out of 25h elapsed = 80% efficiency)
+    expect(summary.inOpStopHours).toBeCloseTo(5.0, 2);
+    expect(summary.inOpStopCount).toBe(11);
+    expect(summary.activeCuttingHours).toBeCloseTo(20.0, 2);
+    expect(summary.inOpCuttingEfficiencyPct).toBeCloseTo(80.0, 1);
+    expect(summary.netActiveOutputRateM2H).toBeCloseTo(25.0, 2); // 500 m2 / 20 active hours (vs 20 m2/h gross)
+
+    // Inter-Operation Machine Rest (<24h) vs Holiday (>=24h)
+    expect(summary.machineRestDowntimeH).toBeCloseTo(4.0, 2);
+    expect(summary.avgMachineRestH).toBeCloseTo(4.0, 2);
+    expect(summary.machineRestGapCount).toBe(1);
+    expect(summary.holidayDowntimeH).toBeCloseTo(48.0, 2);
+    expect(summary.avgHolidayH).toBeCloseTo(48.0, 2);
+    expect(summary.holidayGapCount).toBe(1);
+    expect(summary.totalDowntimeH).toBeCloseTo(52.0, 2);
   });
 });

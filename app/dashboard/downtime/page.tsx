@@ -1,7 +1,17 @@
 import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
-import { fmt, fmtInt, fmtDate, type DowntimeGapRow } from "@/lib/kpi";
+import {
+  classifyInterOpGap,
+  fmt,
+  fmtInt,
+  fmtDate,
+  type DowntimeGapRow,
+} from "@/lib/kpi";
+import {
+  analyzeTelemetryStops,
+  type InOperationStopEvent,
+} from "@/lib/machine-log";
 import { saveDowntimeReasonAction } from "./actions";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 
@@ -34,7 +44,7 @@ export default async function DowntimePage() {
     profile?.role === "supervisor" ||
     profile?.role === "operator";
 
-  const [gapsRes, settingsRes] = await Promise.all([
+  const [gapsRes, settingsRes, telemRes] = await Promise.all([
     supabase
       .from("downtime_gaps")
       .select("*")
@@ -43,26 +53,84 @@ export default async function DowntimePage() {
       .from("settings")
       .select("reversal_overhead_min")
       .maybeSingle(),
+    supabase
+      .from("telemetry")
+      .select("operation_id, ts, channels")
+      .order("operation_id", { ascending: false })
+      .order("ts", { ascending: true })
+      .limit(10000),
   ]);
 
   const allGaps = (gapsRes.data ?? []) as DowntimeGapRow[];
   const reversalOverheadMin = settingsRes.data?.reversal_overhead_min ?? 0.2;
+
+  const telemByOp = new Map<
+    number,
+    Array<{ ts: string; channels: Record<string, number> }>
+  >();
+  for (const row of telemRes.data ?? []) {
+    const list = telemByOp.get(row.operation_id) ?? [];
+    list.push({
+      ts: row.ts,
+      channels: (row.channels ?? {}) as Record<string, number>,
+    });
+    telemByOp.set(row.operation_id, list);
+  }
+
+  const allInOpStops: Array<InOperationStopEvent & { operation_id: number }> =
+    [];
+  let totalInOpStopMin = 0;
+  let totalActiveCutMin = 0;
+  let totalTelemElapsedMin = 0;
+
+  for (const [opId, pts] of telemByOp.entries()) {
+    const analysis = analyzeTelemetryStops(pts);
+    totalInOpStopMin += analysis.in_operation_stop_minutes;
+    totalActiveCutMin += analysis.active_cutting_minutes;
+    totalTelemElapsedMin += analysis.elapsed_minutes;
+    for (const st of analysis.in_operation_stops) {
+      allInOpStops.push({ ...st, operation_id: opId });
+    }
+  }
+  const totalInOpStopH =
+    telemByOp.size > 0 ? totalInOpStopMin / 60 : null;
+  const activeCutEfficiencyPct =
+    totalTelemElapsedMin > 0
+      ? (totalActiveCutMin / totalTelemElapsedMin) * 100
+      : null;
 
   const validGaps = allGaps.filter(
     (g) => g.gap_hours !== null && g.gap_hours >= 0 && !g.is_overlap
   );
   const overlapGaps = allGaps.filter((g) => g.is_overlap === true);
 
+  const machineRestGaps = validGaps.filter(
+    (g) => classifyInterOpGap(g.gap_hours, g.category) === "machine_rest"
+  );
+  const holidayGaps = validGaps.filter(
+    (g) => classifyInterOpGap(g.gap_hours, g.category) === "holiday"
+  );
+
+  const totalMachineRestH = machineRestGaps.reduce(
+    (acc, g) => acc + (g.gap_hours ?? 0),
+    0
+  );
+  const meanMachineRestH =
+    machineRestGaps.length > 0
+      ? totalMachineRestH / machineRestGaps.length
+      : null;
+
+  const totalHolidayH = holidayGaps.reduce(
+    (acc, g) => acc + (g.gap_hours ?? 0),
+    0
+  );
+  const meanHolidayH =
+    holidayGaps.length > 0 ? totalHolidayH / holidayGaps.length : null;
+
   const totalDowntimeH = validGaps.reduce(
     (acc, g) => acc + (g.gap_hours ?? 0),
     0
   );
-  const meanDowntimeH =
-    validGaps.length > 0 ? totalDowntimeH / validGaps.length : null;
-  const maxDowntimeH =
-    validGaps.length > 0
-      ? Math.max(...validGaps.map((g) => g.gap_hours ?? 0))
-      : null;
 
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
@@ -95,61 +163,136 @@ export default async function DowntimePage() {
         }
       />
 
-      {/* KPI Blocks */}
+      {/* KPI Blocks: Differentiating In-Operation Stops vs Machine Rest (<24h) vs Holiday (≥24h) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Mean Downtime Between Ops
+            1. In-Operation Stops (Speed = 0 / أثناء العملية)
           </span>
-          <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
-            {fmt(meanDowntimeH, 2)}{" "}
+          <div className="font-data-display text-data-display text-warning font-bold mt-1">
+            {fmt(totalInOpStopH, 2)}{" "}
             <span className="text-[14px] font-normal text-on-surface-variant">
-              hours
+              hours ({fmtInt(totalInOpStopMin, "min")})
             </span>
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            Across {validGaps.length} non-negative changeovers
+            {allInOpStops.length} stops in cuts • Active efficiency:{" "}
+            {fmt(activeCutEfficiencyPct, 1, "%")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Total Changeover Time
+            2. Machine Rest &amp; Setup (&lt;24h / راحة المكنة)
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
-            {fmt(totalDowntimeH, 1, "h")}
+            {fmt(totalMachineRestH, 1, "h")}
+          </div>
+          <span className="text-[11px] text-on-surface-variant mt-1 block">
+            Mean rest: {fmt(meanMachineRestH, 2, "h")} across{" "}
+            {machineRestGaps.length} changeovers
+          </span>
+        </div>
+
+        <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
+          <span className="font-label-sm text-[10px] uppercase text-outline">
+            3. Holiday &amp; Off-Shift (≥24h / إجازة)
+          </span>
+          <div className="font-data-display text-data-display text-primary font-bold mt-1">
+            {fmt(totalHolidayH, 1, "h")}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Peak single gap: {fmt(maxDowntimeH, 1, "h")}
+            {holidayGaps.length} multi-day gaps (Mean: {fmt(meanHolidayH, 1, "h")} • Total gaps:{" "}
+            {fmt(totalDowntimeH, 1, "h")})
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Negative Overlaps (Data Checks)
+            Overlaps &amp; Reversal Factor
           </span>
           <div className="font-data-display text-data-display text-error font-bold mt-1">
-            {fmtInt(overlapGaps.length)}
-          </div>
-          <span className="text-[11px] text-error/80 mt-1 block">
-            Excluded from KPI averages per AGENTS22.md §4 Rule 2
-          </span>
-        </div>
-
-        <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">
-            Reversal Overhead Factor
-          </span>
-          <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
-            {fmt(reversalOverheadMin, 2)}{" "}
+            {fmtInt(overlapGaps.length)}{" "}
             <span className="text-[14px] font-normal text-on-surface-variant">
-              min / cycle
+              overlaps
             </span>
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            AGENTS22.md §6 step formula constant
+            Reversal overhead: {fmt(reversalOverheadMin, 2)} min / cycle
           </span>
         </div>
+      </div>
+
+      {/* Section 1: In-Operation Stops Log (وقف وبدأ امتى أثناء العملية من شيت الماكينة) */}
+      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
+        <div className="flex items-center justify-between pb-1 flex-wrap gap-2">
+          <div>
+            <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+              In-Operation Stops Schedule — Zero Velocity in Machine Log (توقفات أثناء العملية: وقف وبدأ امتى)
+            </h2>
+            <span className="font-mono text-[11px] text-outline block">
+              Exact stop and resume timestamps inside active cuts when sheet velocity is 0 (1-minute resolution)
+            </span>
+          </div>
+          <span className="px-2.5 py-1 rounded bg-warning-container text-warning font-mono text-xs font-bold">
+            {allInOpStops.length} IN-OPERATION STOPS • {fmt(totalInOpStopMin, 1, "min")}
+          </span>
+        </div>
+
+        {allInOpStops.length === 0 ? (
+          <div className="py-6 text-center text-outline font-mono text-xs bg-surface-container-lowest rounded-lg">
+            No in-operation zero-velocity stops (≥ 1 min) detected in uploaded telemetry logs yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
+            <table className="w-full text-left border-collapse text-body-sm">
+              <thead>
+                <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
+                  <th className="px-3 py-2">Operation</th>
+                  <th className="px-3 py-2">Stop #</th>
+                  <th className="px-3 py-2">Stopped At (وقف امتى)</th>
+                  <th className="px-3 py-2">Resumed At (بدأ امتى)</th>
+                  <th className="px-3 py-2 text-right">Stop Duration</th>
+                  <th className="px-3 py-2 text-right">Cut Depth Position</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
+                {allInOpStops.map((st) => (
+                  <tr
+                    key={`${st.operation_id}-${st.stop_no}`}
+                    className="hover:bg-surface-container-high/40 transition-colors"
+                  >
+                    <td className="px-3 py-2 font-bold text-secondary">
+                      <Link
+                        href={`/dashboard/operations/${st.operation_id}`}
+                        className="hover:underline"
+                      >
+                        OP #{st.operation_id}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2 text-on-surface">
+                      Stop #{st.stop_no}
+                    </td>
+                    <td className="px-3 py-2 text-warning font-semibold">
+                      {st.stopped_at}
+                    </td>
+                    <td className="px-3 py-2 text-tertiary font-semibold">
+                      {st.resumed_at}
+                    </td>
+                    <td className="px-3 py-2 text-right font-bold text-on-surface">
+                      {fmt(st.duration_min, 1, "min")}
+                    </td>
+                    <td className="px-3 py-2 text-right text-outline">
+                      {st.feed_pos_mm !== null
+                        ? `${fmt(st.feed_pos_mm, 1)} mm`
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Downtime Events Ledger */}
@@ -170,6 +313,7 @@ export default async function DowntimePage() {
                 <th className="px-3 py-2">Gap Transition</th>
                 <th className="px-3 py-2">Prev End → Next Start</th>
                 <th className="px-3 py-2 text-right">Gap Duration</th>
+                <th className="px-3 py-2">Gap Classification (النوع)</th>
                 <th className="px-3 py-2">Wire Serial</th>
                 <th className="px-3 py-2">Downtime Category &amp; Reason</th>
               </tr>
@@ -180,6 +324,7 @@ export default async function DowntimePage() {
                 .map((ev) => {
                   const opId = ev.operation_id ?? 0;
                   const isOverlap = ev.is_overlap === true;
+                  const gapClass = classifyInterOpGap(ev.gap_hours, ev.category);
                   return (
                     <tr
                       key={opId}
@@ -211,6 +356,21 @@ export default async function DowntimePage() {
                         ) : (
                           <span className="text-primary">
                             {fmt(ev.gap_hours, 2, "h")}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {isOverlap ? (
+                          <span className="px-2 py-0.5 rounded bg-error/15 text-error text-[10px] font-bold uppercase">
+                            Overlap Check
+                          </span>
+                        ) : gapClass === "holiday" ? (
+                          <span className="px-2 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold uppercase">
+                            Holiday / Off-Shift (إجازة ≥24h)
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary text-[10px] font-bold uppercase">
+                            Machine Rest / Setup (راحة المكنة)
                           </span>
                         )}
                       </td>

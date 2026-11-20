@@ -154,3 +154,109 @@ export function StepComparisonChart({
     </div>
   );
 }
+
+export function RecipeAdherenceChart({
+  data,
+}: {
+  data: Array<{
+    step: string;
+    planned_feed_vel: number;
+    actual_feed_vel: number;
+    planned_time_min: number;
+    actual_active_min: number;
+    actual_stop_min: number;
+  }>;
+}) {
+  if (data.length === 0) return null;
+  return (
+    <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
+            Planned vs. Actual Feed Velocity (mm/min) &amp; Step Duration (min)
+          </h3>
+          <span className="font-mono text-[10px] text-outline">
+            مقارنة سرعة التغذية وزمن كل خطوة بين الـ Planned Recipe والـ Telemetry الفعلي
+          </span>
+        </div>
+        <span className="font-mono text-[10px] text-secondary uppercase">
+          {data.length} Active Steps
+        </span>
+      </div>
+      <div className="h-60 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data}>
+            <CartesianGrid
+              strokeDasharray="3 3"
+              stroke="var(--outline-variant)"
+              strokeOpacity={0.5}
+            />
+            <XAxis dataKey="step" stroke="var(--outline)" fontSize={11} />
+            <YAxis
+              yAxisId="vel"
+              stroke="var(--secondary)"
+              fontSize={11}
+              label={{
+                value: "mm/min",
+                angle: -90,
+                position: "insideLeft",
+                fill: "var(--outline)",
+                fontSize: 10,
+              }}
+            />
+            <YAxis
+              yAxisId="time"
+              orientation="right"
+              stroke="var(--tertiary)"
+              fontSize={11}
+              label={{
+                value: "min",
+                angle: 90,
+                position: "insideRight",
+                fill: "var(--outline)",
+                fontSize: 10,
+              }}
+            />
+            <Tooltip contentStyle={TOOLTIP_STYLE} />
+            <Legend wrapperStyle={{ fontSize: "11px" }} />
+            <Bar
+              yAxisId="vel"
+              dataKey="planned_feed_vel"
+              name="Planned Feed Vel (mm/min)"
+              fill="#0ea5e9"
+              radius={[3, 3, 0, 0]}
+            />
+            <Bar
+              yAxisId="vel"
+              dataKey="actual_feed_vel"
+              name="Actual Feed Vel (mm/min)"
+              fill="#10b981"
+              radius={[3, 3, 0, 0]}
+            />
+            <Bar
+              yAxisId="time"
+              dataKey="planned_time_min"
+              name="Planned Time (min)"
+              fill="#6366f1"
+              radius={[3, 3, 0, 0]}
+            />
+            <Bar
+              yAxisId="time"
+              dataKey="actual_active_min"
+              name="Actual Active Time (min)"
+              fill="#14b8a6"
+              radius={[3, 3, 0, 0]}
+            />
+            <Bar
+              yAxisId="time"
+              dataKey="actual_stop_min"
+              name="In-Step Stop Time (min)"
+              fill="#f59e0b"
+              radius={[3, 3, 0, 0]}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}

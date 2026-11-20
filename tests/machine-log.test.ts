@@ -297,4 +297,180 @@ Cutting End Time,03:43:00,,,`;
       })
     ).toThrow(/Denied: Unexpected header key/);
   });
+
+  it("aggregates cleaned CSV to 1 row per minute (preserving peak torque & max temp), maps Main2 Motor Temp, and records In-Operation Stop & Resume times", () => {
+    const rawWithStops = [
+      "Cutting Start Time,03:47:00",
+      "Time Need,1h,0m,0s",
+      "Line Cost,500m",
+      "Line Cost Avg,2.0m/m2",
+      "Start Position,0mm",
+      "End Position,1550mm",
+      "Line Length A1,7077.5m",
+      "Line Length A2,13779.8m",
+      "Step,Feed Position mm,Feed Velocity mm/min,Line m/s,Forword Length m,Backword Length m,Tension A1 N,Tension A2 N,Tension B1 N,Tension B2 N,Swing Angle d,Swing Velo d/min,Time Cost Step min,Line Cost Step m,Line Cost Avg m/min",
+      "1,0,1.5,22,1300,1290,180,180,0,0,0,0,0,0,0",
+      "2,1550,1.5,22,1300,1290,180,180,0,0,0,0,60,500,8.33",
+      "Time,Feed abs Position,Feed Cutting Position,Feed Velocity,Line Velocity,Winder A1 Length,Winder A2 Length,Main1 Torque,Main2 Torque,Main3 Torque,Main4 Torque,Main1 Motor Temp,Main3 Motor Temp,Main3 Motor Temp,Main4 Motor Temp",
+      // Minute 03:47 (3 samples @ 5s -> should aggregate to 1 row for 03:47, keeping peak torque -115.5 and max temp 54.2)
+      "03:47:00,600,510.0,1.5,22,7000,13857.2,85.0,85.0,85.0,85.0,48.0,49.0,50.0,48.5",
+      "03:47:05,600.1,510.1,1.5,-22,6990,13867.2,-115.5,-114.0,-115.0,-114.5,48.2,54.2,50.5,48.8",
+      "03:47:10,600.2,510.2,1.5,-22,6980,13877.2,-90.0,-90.0,-90.0,-90.0,48.1,51.0,50.1,48.6",
+      // Minute 03:48 (active cutting)
+      "03:48:00,601.5,511.5,1.5,22,6900,13957.2,90.0,90.0,90.0,90.0,49.0,50.0,51.0,49.5",
+      "03:48:30,602.0,512.0,1.5,22,6850,14007.2,90.0,90.0,90.0,90.0,49.0,50.0,51.0,49.5",
+      // Stop #1: Velocity = 0 from 03:49:00 until 04:19:00 (30 minutes stop at depth 512.4 mm)
+      "03:49:00,602.4,512.4,0,0,6800,14057.2,0,0,0,0,47.0,47.5,48.0,47.2",
+      "03:50:00,602.4,512.4,0,0,6800,14057.2,0,0,0,0,46.0,46.5,47.0,46.2",
+      "04:00:00,602.4,512.4,0,0,6800,14057.2,0,0,0,0,44.0,44.5,45.0,44.2",
+      "04:18:00,602.4,512.4,0,0,6800,14057.2,0,0,0,0,42.0,42.5,43.0,42.2",
+      // Resumed cutting at 04:19:00 (with a spool sum jump +2078 m and motor torque imbalance to test baseline checks)
+      "04:19:00,603.0,513.0,1.5,22,6800,16135.2,110.0,85.0,90.0,90.0,50.0,51.0,52.0,50.5",
+      "04:20:00,604.5,514.5,1.5,22,6700,16235.2,112.0,84.0,90.0,90.0,50.5,51.5,52.5,51.0",
+      "Cutting End Time,04:20:00",
+      "Line Length A1,6700m",
+      "Line Length A2,16235.2m",
+    ].join("\n");
+
+    const parsed = parseMachineLogCsv(rawWithStops, {
+      operationId: 169,
+      cuttingDate: "2026-11-19",
+      strict: true,
+    });
+
+    // 1. Duplicate Main3 Motor Temp automatically mapped to Main2 Motor Temp
+    expect(parsed.cleaned_csv).toContain(
+      "Main1 Motor Temp,Main3 Motor Temp,Main2 Motor Temp,Main4 Motor Temp"
+    );
+    expect(parsed.telemetry[0].channels["Main2 Motor Temp"]).toBeDefined();
+
+    // 2. 1-row-per-minute aggregation in cleaned_csv:
+    // Minute 03:47 had 3 rows (03:47:00, 03:47:05, 03:47:10) -> only 1 row in cleaned_csv
+    expect(parsed.cleaned_csv).toContain("03:47:00,");
+    expect(parsed.cleaned_csv).not.toContain("03:47:05,");
+    expect(parsed.cleaned_csv).not.toContain("03:47:10,");
+    expect(parsed.cleaned_csv).not.toContain("03:48:30,");
+
+    // Peak torque (-115.5) and max temp (54.2) in minute 03:47 are preserved
+    expect(parsed.telemetry[0].channels["Main1 Torque"]).toBe(-115.5);
+    expect(parsed.telemetry[0].channels["Main3 Motor Temp"]).toBe(54.2);
+
+    // 3. In-Operation Stop detected: stopped at 03:49:00, resumed at 04:19:00 (30 min at 512.4 mm)
+    expect(parsed.in_operation_stops).toHaveLength(1);
+    expect(parsed.in_operation_stops[0]).toMatchObject({
+      stop_no: 1,
+      stopped_at: "03:49:00",
+      resumed_at: "04:19:00",
+      duration_min: 30,
+      feed_pos_mm: 512.4,
+    });
+
+    // 4. Cleaned CSV includes In-Operation Stops summary & Stop/Resume schedule
+    expect(parsed.cleaned_csv).toContain("In-Operation Stops Count,1");
+    expect(parsed.cleaned_csv).toContain(
+      "In-Operation Stop #,Stopped At,Resumed At,Duration (min),Feed Position (mm)"
+    );
+    expect(parsed.cleaned_csv).toContain("1,03:49:00,04:19:00,30,512.4");
+
+    // 5. Baseline checks raised: in_operation_stops (>=5m), winder_spool_sum (>5m jump), motor_torque_balance (>5% spread)
+    const checkFields = new Set(parsed.checks.map((c) => c.field));
+    expect(checkFields.has("in_operation_stops")).toBe(true);
+    expect(checkFields.has("winder_spool_sum")).toBe(true);
+    expect(checkFields.has("motor_torque_balance")).toBe(true);
+
+    // 6. Idempotency: re-cleaning and strict re-parsing the cleaned CSV succeeds cleanly
+    const reCleaned = cleanMachineLogCsv(parsed.cleaned_csv);
+    expect(reCleaned).toBe(parsed.cleaned_csv);
+
+    const reParsed = parseMachineLogCsv(parsed.cleaned_csv, {
+      operationId: 169,
+      cuttingDate: "2026-11-19",
+      strict: true,
+    });
+    expect(reParsed.in_operation_stops).toHaveLength(1);
+    expect(reParsed.in_operation_stops[0].stopped_at).toBe("03:49:00");
+    expect(reParsed.in_operation_stops[0].resumed_at).toBe("04:19:00");
+  });
+
+  it("compares Planned Recipe Steps vs Actual Telemetry Execution (Feed Position mm, Feed Velocity mm/min, Feed Cutting Position, Feed abs Position)", () => {
+    const logWithSteps = [
+      "Cutting Start Time,04:22:22",
+      "Time Need,5h,30m,0s",
+      "Line Cost,1800m",
+      "Line Cost Avg,3.478m/m2",
+      "Start Position,0mm",
+      "End Position,400mm",
+      "Line Length A1,300.29m",
+      "Line Length A2,11256.09m",
+      "Step,Feed Position mm,Feed Velocity mm/min,Line m/s,Forword Length m,Backword Length m,Tension A1 N,Tension A2 N,Tension B1 N,Tension B2 N,Swing Angle d,Swing Velo d/min,Time Cost Step min,Line Cost Step m,Line Cost Avg m/min",
+      "1,0,1.2,22,1700,1690,180,180,0,0,0,0,0,0,0",
+      "2,100,1.2,22,1700,1690,180,180,0,0,0,0,83.33333,301.0399,3.612479",
+      "3,200,1.4,22,1700,1684,180,180,0,0,0,0,76.92308,445.3441,5.789474",
+      "4,300,1.6,22,1700,1678,180,180,0,0,0,0,66.66666,531.576,7.97364",
+      "5,400,1.8,22,1700,1672,180,180,0,0,0,0,58.82353,597.9421,10.16502",
+      "Time,Feed abs Position,Feed Cutting Position,Feed Velocity,Line Velocity,Forward Length,Backward Length,Tension A1,Tension A2",
+      // Step 2 (0 -> 100 mm): Followed planned 1.2 mm/min, Feed abs Position 540.68 -> 640.68
+      "04:23:00,540.68,0.1,1.2,22,1700,1690,180.2,181.1",
+      "05:00:00,590.68,50.0,1.2,22,1700,1690,180.1,180.9",
+      "05:45:00,640.68,100.0,1.2,22,1700,1690,180.0,180.5",
+      // Step 3 (100 -> 200 mm): Followed planned ramp 1.2 -> 1.4 mm/min (mean 1.35), Feed abs Position 641.88 -> 740.68
+      "05:46:00,641.88,101.2,1.3,22,1700,1684,180.0,180.4",
+      "06:20:00,690.68,150.0,1.4,22,1700,1684,180.3,180.7",
+      "07:02:00,740.68,200.0,1.4,22,1700,1684,180.1,180.6",
+      // Step 4 (200 -> 300 mm): Planned 1.4 -> 1.6 mm/min, but operator slowed down to 1.05 mm/min (Deviated!)
+      "07:03:00,741.78,201.1,1.05,22,1700,1678,180.0,180.2",
+      "07:50:00,790.68,250.0,1.05,22,1700,1678,180.0,180.2",
+      "08:38:00,840.68,300.0,1.05,22,1700,1678,180.0,180.2",
+      // Cut stopped at 300 mm -> Step 5 (300 -> 400 mm) not reached
+      "Cutting End Time,08:38:00",
+    ].join("\n");
+
+    const parsed = parseMachineLogCsv(logWithSteps, {
+      operationId: 200,
+      cuttingDate: "2026-11-19",
+      strict: true,
+    });
+
+    const rc = parsed.recipe_comparison;
+    expect(rc.active_steps_planned).toBe(4); // Steps 2, 3, 4, 5
+    expect(rc.steps_reached).toBe(3); // Steps 2, 3, 4
+    expect(rc.steps_matched).toBe(2); // Steps 2 & 3
+    expect(rc.steps_deviated).toBe(1); // Step 4
+    expect(rc.actual_max_cut_pos_mm).toBe(300);
+    expect(rc.actual_start_abs_pos_mm).toBe(540.68);
+    expect(rc.actual_end_abs_pos_mm).toBe(840.68);
+
+    const step1 = rc.steps.find((s) => s.step_no === 1)!;
+    const step2 = rc.steps.find((s) => s.step_no === 2)!;
+    const step3 = rc.steps.find((s) => s.step_no === 3)!;
+    const step4 = rc.steps.find((s) => s.step_no === 4)!;
+    const step5 = rc.steps.find((s) => s.step_no === 5)!;
+
+    expect(step1.status).toBe("baseline");
+
+    expect(step2.status).toBe("matched");
+    expect(step2.planned_start_pos_mm).toBe(0);
+    expect(step2.planned_end_pos_mm).toBe(100);
+    expect(step2.actual_abs_start_mm).toBe(540.68);
+    expect(step2.actual_abs_end_mm).toBe(640.68);
+    expect(step2.actual_feed_vel_mm_min).toBeCloseTo(1.2, 2);
+
+    expect(step3.status).toBe("matched");
+    expect(step3.actual_abs_end_mm).toBe(740.68);
+    expect(step3.actual_feed_vel_mm_min).toBeCloseTo(1.367, 2);
+
+    expect(step4.status).toBe("deviated");
+    expect(step4.actual_feed_vel_mm_min).toBeCloseTo(1.05, 2);
+    expect(step4.feed_vel_diff_pct).toBeLessThan(-20);
+
+    expect(step5.status).toBe("not_reached");
+    expect(step5.completion_pct).toBe(0);
+
+    // Verify recipe_adherence check is raised
+    const adherenceCheck = parsed.checks.find(
+      (c) => c.field === "recipe_adherence"
+    );
+    expect(adherenceCheck).toBeDefined();
+    expect(adherenceCheck?.message).toContain("Step 4");
+  });
 });

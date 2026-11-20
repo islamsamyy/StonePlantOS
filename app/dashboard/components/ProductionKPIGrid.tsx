@@ -65,22 +65,26 @@ export default function ProductionKPIGrid({
     {
       label: "Cutting Output Rate",
       icon: "speed",
-      formulaHint: "Total sawn area divided by total machine cutting hours (Σ Area ÷ Σ Hours)",
+      formulaHint:
+        "Total sawn area divided by cutting hours (Net active speed excludes in-operation 0-velocity pauses)",
       value: fmt(summary.outputRateM2H, 2),
       unit: summary.outputRateM2H !== null ? "m²/h" : undefined,
-      badgeText: "Live Speed",
+      badgeText:
+        summary.netActiveOutputRateM2H !== null
+          ? `Net ${fmt(summary.netActiveOutputRateM2H, 1)} m²/h`
+          : "Live Speed",
       badgeVariant: "success",
-      subLabelLeft: "Total cutting time",
-      subValueRight: `${fmt(summary.totalHours, 1)} h`,
+      subLabelLeft: "Active cutting / Elapsed",
+      subValueRight: `${fmt(summary.activeCuttingHours ?? summary.totalHours, 1)} / ${fmt(summary.totalHours, 1)} h`,
       footerLeft: (
         <span>
-          Avg cycle:{" "}
-          <strong className="text-on-surface font-mono tabular-nums">
-            {fmt(summary.avgCycleTimeH, 1)} h
+          In-op stops:{" "}
+          <strong className="text-warning font-mono tabular-nums">
+            {fmt(summary.inOpStopHours, 1)} h
           </strong>
         </span>
       ),
-      footerRight: <span>Per operating hour</span>,
+      footerRight: <span>{summary.inOpStopCount} pauses in cuts</span>,
     },
     {
       label: "Wire Consumption",
@@ -105,24 +109,36 @@ export default function ProductionKPIGrid({
     {
       label: "Machine Utilization",
       icon: "schedule",
-      formulaHint: "Active cutting hours as a percentage of total calendar span between first and last cut",
-      value: fmt(summary.utilizationPct, 1),
-      unit: summary.utilizationPct !== null ? "%" : undefined,
-      badgeText: "Uptime",
+      formulaHint:
+        "Working utilization excludes multi-day holiday gaps (≥24h), separating machine rest/setup (<24h) from off-shift holidays",
+      value: fmt(summary.workingUtilizationPct ?? summary.utilizationPct, 1),
+      unit:
+        (summary.workingUtilizationPct ?? summary.utilizationPct) !== null
+          ? "%"
+          : undefined,
+      badgeText:
+        summary.utilizationPct !== null
+          ? `Calendar ${fmt(summary.utilizationPct, 1)}%`
+          : "Uptime",
       badgeVariant: "secondary",
-      subLabelLeft: "Avg gap between cuts",
-      subValueRight: `${fmt(summary.avgDowntimeH, 1)} h`,
-      progressPercent: summary.utilizationPct ?? 0,
+      subLabelLeft: "Machine rest (<24h avg)",
+      subValueRight: `${fmt(summary.avgMachineRestH, 1)} h (${summary.machineRestGapCount})`,
+      progressPercent:
+        summary.workingUtilizationPct ?? summary.utilizationPct ?? 0,
       progressColor: "bg-secondary",
       footerLeft: (
         <span>
-          Total idle gaps:{" "}
+          Rest:{" "}
           <strong className="text-on-surface font-mono tabular-nums">
-            {fmt(summary.totalDowntimeH, 1)} h
+            {fmt(summary.machineRestDowntimeH, 1)} h
           </strong>
         </span>
       ),
-      footerRight: <span>Across calendar span</span>,
+      footerRight: (
+        <span>
+          Holidays: {fmt(summary.holidayDowntimeH, 1)} h ({summary.holidayGapCount})
+        </span>
+      ),
     },
   ];
 
@@ -210,17 +226,36 @@ export default function ProductionKPIGrid({
       footerRight: <span>Resets excluded</span>,
     },
     {
-      label: "Total Downtime Gaps",
+      label: "In-Operation Stops (Speed = 0)",
+      icon: "motion_photos_paused",
+      formulaHint:
+        "Stoppages inside active operations when machine sheet velocity drops to 0 (توقف أثناء العملية)",
+      value: fmt(summary.inOpStopHours, 2),
+      unit: summary.inOpStopHours !== null ? "h" : undefined,
+      badgeText: `${summary.inOpStopCount} Stops`,
+      badgeVariant: summary.inOpStopCount > 0 ? "warning" : "success",
+      subLabelLeft: "Active cutting efficiency",
+      subValueRight: `${fmt(summary.inOpCuttingEfficiencyPct, 1)}%`,
+      footerLeft: (
+        <span>
+          Active cut: <strong>{fmt(summary.activeCuttingHours, 1)} h</strong>
+        </span>
+      ),
+      footerRight: <span>During operation</span>,
+    },
+    {
+      label: "Machine Rest & Setup (<24h)",
       icon: "pause_circle",
-      formulaHint: "Sum of idle hours between consecutive operations on each machine",
-      value: fmt(summary.totalDowntimeH, 1),
-      unit: summary.totalDowntimeH !== null ? "h" : undefined,
-      badgeText: `Avg ${fmt(summary.avgDowntimeH, 1)}h`,
-      badgeVariant: "warning",
-      subLabelLeft: "Mean gap duration",
-      subValueRight: `${fmt(summary.avgDowntimeH, 2)} h`,
-      footerLeft: <span>Inter-cut idle time</span>,
-      footerRight: <span>Per machine</span>,
+      formulaHint:
+        "Normal machine rest, block loading, and setup turnaround between operations (<24h), excluding holidays (وقت راحة المكنة)",
+      value: fmt(summary.machineRestDowntimeH, 1),
+      unit: summary.machineRestDowntimeH !== null ? "h" : undefined,
+      badgeText: `Avg ${fmt(summary.avgMachineRestH, 1)}h`,
+      badgeVariant: "secondary",
+      subLabelLeft: "Holiday / off-shift (≥24h)",
+      subValueRight: `${fmt(summary.holidayDowntimeH, 1)} h (${summary.holidayGapCount})`,
+      footerLeft: <span>{summary.machineRestGapCount} rest/setup gaps</span>,
+      footerRight: <span>Total gaps: {fmt(summary.totalDowntimeH, 1)}h</span>,
     },
     {
       label: "Data Quality Score",

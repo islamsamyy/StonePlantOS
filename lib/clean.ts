@@ -107,6 +107,19 @@ export function cleanWireSerial(raw: unknown): string | null {
 }
 
 /**
+ * Normalizes operator names to canonical Title Case (e.g. "WANG" / "wang" -> "Wang")
+ * so operator KPIs do not split the same operator across case variants.
+ */
+export function cleanOperatorName(raw: unknown): string | null {
+  const text = cleanText(raw);
+  if (!text) return null;
+  return text
+    .split(" ")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ""))
+    .join(" ");
+}
+
+/**
  * Normalizes wire state -> "First use" | "Second use" | null
  */
 export function cleanWireState(raw: unknown): "First use" | "Second use" | null {

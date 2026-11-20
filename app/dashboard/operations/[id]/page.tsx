@@ -2,13 +2,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth";
-import { fmt, fmtDate, fmtInt } from "@/lib/kpi";
+import { classifyInterOpGap, fmt, fmtDate, fmtInt } from "@/lib/kpi";
+import {
+  analyzeTelemetryStops,
+  comparePlannedVsActualRecipe,
+} from "@/lib/machine-log";
 import { updateCheckStatusAction } from "@/app/dashboard/data-quality/actions";
 import { toggleOperationStatusAction } from "../actions";
 import OperationDataForm, {
   type OperationFormInitialData,
 } from "../OperationDataForm";
-import { StepComparisonChart } from "@/app/dashboard/components/AnalyticsCharts";
+import {
+  RecipeAdherenceChart,
+  StepComparisonChart,
+} from "@/app/dashboard/components/AnalyticsCharts";
 import TelemetryZoomChart, {
   type TelemetryBucketClient,
 } from "./TelemetryZoomChart";
@@ -142,6 +149,18 @@ export default async function OperationDetailPage({
       channels: (t.channels ?? {}) as Record<string, number>,
     })
   );
+
+  const stopAnalysis = analyzeTelemetryStops(telemetryBuckets);
+  const recipeComparison = comparePlannedVsActualRecipe(steps, telemetryBuckets);
+  const interOpGapKind = classifyInterOpGap(op.downtime_before_h);
+  const interOpGapLabel =
+    interOpGapKind === "holiday"
+      ? "Holiday / Off-Shift Before Cut"
+      : interOpGapKind === "machine_rest"
+        ? "Machine Rest / Setup Before Cut"
+        : interOpGapKind === "overlap"
+          ? "Overlap Before Cut"
+          : "Gap Before Cut";
 
   const sumCalcTime = steps.reduce((a, s) => a + (s.cost_time_min ?? 0), 0);
   const sumCalcLine = steps.reduce((a, s) => a + (s.cost_line_m ?? 0), 0);
@@ -341,15 +360,21 @@ export default async function OperationDetailPage({
 
         <div>
           <span className="font-label-sm text-[10px] uppercase text-outline block">
-            Operators &amp; Energy
+            Operators, Stops &amp; Energy
           </span>
           <div className="font-body-sm text-on-surface font-semibold mt-0.5">
             {op.operator_start || "—"} → {op.operator_end || "—"}
           </div>
-          <span className="font-label-sm text-[10px] text-outline font-mono">
-            Energy: {fmt(op.power_per_m2_kwh, 2, "kWh/m²")} (Downtime:{" "}
-            {fmt(op.downtime_before_h, 1, "h")})
+          <span className="font-label-sm text-[10px] text-outline font-mono block">
+            Energy: {fmt(op.power_per_m2_kwh, 2, "kWh/m²")} • {interOpGapLabel}:{" "}
+            {fmt(op.downtime_before_h, 1, "h")}
           </span>
+          {telemetryBuckets.length > 0 && (
+            <span className="font-label-sm text-[10px] text-warning font-mono block">
+              In-Op Stops (Speed=0): {fmt(stopAnalysis.in_operation_stop_minutes, 0, "min")} (
+              {stopAnalysis.in_operation_stops.length} stops)
+            </span>
+          )}
         </div>
       </div>
 
@@ -556,6 +581,278 @@ export default async function OperationDetailPage({
             </div>
           </div>
 
+          {/* Planned vs. Actual Recipe Execution Table & Chart (مقارنة الـ Planned Recipe بالتنفيذ الفعلي خطوة بخطوة) */}
+          <div className="bg-surface-container rounded-xl p-space-md border border-secondary/40 space-y-space-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant/40">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-secondary text-[18px]">
+                  fact_check
+                </span>
+                <div>
+                  <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+                    Planned vs. Actual Recipe Execution (مقارنة الـ Recipe المخطط بالتنفيذ الفعلي)
+                  </h3>
+                  <span className="font-mono text-[10px] text-outline block">
+                    Matched by Feed Position mm, Feed Velocity mm/min, Feed Cutting Position &amp; Feed abs Position
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 font-mono text-xs">
+                {recipeComparison.adherence_pct !== null && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded font-bold text-[11px] ${
+                      recipeComparison.steps_deviated === 0
+                        ? "bg-tertiary/15 text-tertiary"
+                        : "bg-warning-container text-warning"
+                    }`}
+                  >
+                    ADHERENCE: {fmt(recipeComparison.adherence_pct, 1, "%")} (
+                    {recipeComparison.steps_matched}/
+                    {recipeComparison.active_steps_planned} MATCHED)
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {steps.length === 0 ? (
+              <div className="py-6 text-center text-outline text-body-sm">
+                Upload a native machine log or recipe steps to compare Planned vs. Actual execution.
+              </div>
+            ) : (
+              <>
+                {/* Summary KPI Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
+                  <div className="bg-surface-container-low p-2.5 rounded">
+                    <span className="text-outline text-[10px] block uppercase">
+                      Steps Reached / Planned
+                    </span>
+                    <span className="text-secondary font-bold">
+                      {recipeComparison.steps_reached} /{" "}
+                      {recipeComparison.active_steps_planned} active steps
+                    </span>
+                    <span className="text-[10px] text-outline block">
+                      {recipeComparison.steps_matched} matched •{" "}
+                      {recipeComparison.steps_deviated} deviated
+                    </span>
+                  </div>
+                  <div className="bg-surface-container-low p-2.5 rounded">
+                    <span className="text-outline text-[10px] block uppercase">
+                      Feed Cutting Position
+                    </span>
+                    <span className="text-on-surface font-bold">
+                      0 → {fmt(recipeComparison.actual_max_cut_pos_mm, 1, "mm")}
+                    </span>
+                    <span className="text-[10px] text-outline block">
+                      Planned End: {fmt(recipeComparison.planned_end_pos_mm, 0, "mm")}
+                    </span>
+                  </div>
+                  <div className="bg-surface-container-low p-2.5 rounded">
+                    <span className="text-outline text-[10px] block uppercase">
+                      Feed abs Position Window
+                    </span>
+                    <span className="text-tertiary font-bold">
+                      {fmt(recipeComparison.actual_start_abs_pos_mm, 1)} →{" "}
+                      {fmt(recipeComparison.actual_end_abs_pos_mm, 1, "mm")}
+                    </span>
+                    <span className="text-[10px] text-outline block">
+                      Δ Abs:{" "}
+                      {recipeComparison.actual_start_abs_pos_mm !== null &&
+                      recipeComparison.actual_end_abs_pos_mm !== null
+                        ? fmt(
+                            Math.abs(
+                              recipeComparison.actual_end_abs_pos_mm -
+                                recipeComparison.actual_start_abs_pos_mm
+                            ),
+                            1,
+                            "mm"
+                          )
+                        : "—"}
+                    </span>
+                  </div>
+                  <div className="bg-surface-container-low p-2.5 rounded">
+                    <span className="text-outline text-[10px] block uppercase">
+                      Planned vs Actual Active Time
+                    </span>
+                    <span className="text-on-surface font-bold">
+                      {fmt(recipeComparison.planned_total_time_min, 0, "m")} vs{" "}
+                      {fmt(recipeComparison.actual_active_time_min, 0, "m")}
+                    </span>
+                    <span className="text-[10px] text-warning block">
+                      + {fmt(recipeComparison.actual_stop_time_min, 0, "m")} in-step stops
+                    </span>
+                  </div>
+                </div>
+
+                {/* Step-by-Step Planned vs Actual Comparison Table */}
+                <div className="overflow-x-auto mt-2 rounded bg-surface-container-lowest border border-outline-variant/40">
+                  <table className="w-full text-left border-collapse text-body-sm">
+                    <thead>
+                      <tr className="bg-surface-container-low text-outline font-label-sm text-[10px] uppercase tracking-wider h-8">
+                        <th className="px-2 py-1">Step</th>
+                        <th className="px-2 py-1">Planned Depth (mm)</th>
+                        <th className="px-2 py-1">Actual Cut Pos (mm)</th>
+                        <th className="px-2 py-1">Actual Abs Pos (mm)</th>
+                        <th className="px-2 py-1">Plan vs Actual Feed Vel</th>
+                        <th className="px-2 py-1">Line m/s</th>
+                        <th className="px-2 py-1">For / Back (m)</th>
+                        <th className="px-2 py-1 text-right">Plan vs Actual Time</th>
+                        <th className="px-2 py-1">Verdict (الحالة)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-surface-container-high/40 font-mono text-[11px]">
+                      {recipeComparison.steps.map((rs) => {
+                        const badgeClass =
+                          rs.status === "matched"
+                            ? "bg-tertiary/15 text-tertiary"
+                            : rs.status === "deviated"
+                              ? "bg-warning-container text-warning"
+                              : rs.status === "partial"
+                                ? "bg-secondary/15 text-secondary"
+                                : rs.status === "baseline"
+                                  ? "bg-surface-container-high text-outline"
+                                  : "bg-surface-container-high text-outline/60";
+                        const badgeLabel =
+                          rs.status === "matched"
+                            ? "MATCHED (مطابق)"
+                            : rs.status === "deviated"
+                              ? "DEVIATED (اختلاف)"
+                              : rs.status === "partial"
+                                ? `PARTIAL (${fmt(rs.completion_pct, 0)}%)`
+                                : rs.status === "baseline"
+                                  ? "START (0 mm)"
+                                  : "NOT REACHED";
+
+                        return (
+                          <tr
+                            key={rs.step_no}
+                            className="hover:bg-surface-container-high/40"
+                          >
+                            <td className="px-2 py-1.5 text-secondary font-bold">
+                              #{rs.step_no}
+                            </td>
+                            <td className="px-2 py-1.5 text-on-surface">
+                              {rs.status === "baseline"
+                                ? `${fmt(rs.planned_end_pos_mm, 0, "mm")}`
+                                : `${fmt(rs.planned_start_pos_mm, 0)} → ${fmt(
+                                    rs.planned_end_pos_mm,
+                                    0,
+                                    "mm"
+                                  )}`}
+                            </td>
+                            <td className="px-2 py-1.5 text-on-surface-variant">
+                              {rs.actual_cut_start_mm !== null &&
+                              rs.actual_cut_end_mm !== null
+                                ? rs.status === "baseline"
+                                  ? `${fmt(rs.actual_cut_start_mm, 1, "mm")}`
+                                  : `${fmt(rs.actual_cut_start_mm, 1)} → ${fmt(
+                                      rs.actual_cut_end_mm,
+                                      1,
+                                      "mm"
+                                    )}`
+                                : "—"}
+                            </td>
+                            <td className="px-2 py-1.5 text-outline">
+                              {rs.actual_abs_start_mm !== null &&
+                              rs.actual_abs_end_mm !== null
+                                ? rs.status === "baseline"
+                                  ? `${fmt(rs.actual_abs_start_mm, 1, "mm")}`
+                                  : `${fmt(rs.actual_abs_start_mm, 1)} → ${fmt(
+                                      rs.actual_abs_end_mm,
+                                      1
+                                    )}`
+                                : "—"}
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <span className="text-on-surface">
+                                {fmt(rs.planned_feed_vel_mm_min, 2)}
+                              </span>{" "}
+                              <span className="text-outline">→</span>{" "}
+                              <span
+                                className={
+                                  rs.status === "deviated"
+                                    ? "text-warning font-bold"
+                                    : "text-tertiary font-bold"
+                                }
+                              >
+                                {fmt(rs.actual_feed_vel_mm_min, 2)}
+                              </span>
+                              {rs.feed_vel_diff_pct !== null &&
+                                rs.feed_vel_diff_pct !== 0 && (
+                                  <span className="ml-1 text-[10px] text-warning">
+                                    ({rs.feed_vel_diff_pct > 0 ? "+" : ""}
+                                    {fmt(rs.feed_vel_diff_pct, 1)}%)
+                                  </span>
+                                )}
+                            </td>
+                            <td className="px-2 py-1.5 text-on-surface-variant">
+                              {fmt(rs.planned_line_vel_m_s, 0)} →{" "}
+                              {fmt(rs.actual_line_vel_m_s, 1)}
+                            </td>
+                            <td className="px-2 py-1.5 text-outline">
+                              {fmt(rs.planned_for_length_m, 0)}/
+                              {fmt(rs.planned_back_length_m, 0)} →{" "}
+                              {rs.actual_for_length_m !== null
+                                ? `${fmt(rs.actual_for_length_m, 0)}/${fmt(
+                                    rs.actual_back_length_m,
+                                    0
+                                  )}`
+                                : "—"}
+                            </td>
+                            <td className="px-2 py-1.5 text-right">
+                              <span className="text-on-surface">
+                                {fmt(rs.planned_time_min, 1, "m")}
+                              </span>{" "}
+                              <span className="text-outline">→</span>{" "}
+                              <span className="text-tertiary font-semibold">
+                                {fmt(rs.actual_active_time_min, 1, "m")}
+                              </span>
+                              {(rs.actual_stop_time_min ?? 0) > 0 && (
+                                <span className="block text-[10px] text-warning">
+                                  +{fmt(rs.actual_stop_time_min, 1, "m stop")}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase inline-block ${badgeClass}`}
+                              >
+                                {badgeLabel}
+                              </span>
+                              {rs.deviation_notes.length > 0 &&
+                                rs.status === "deviated" && (
+                                  <span className="block text-[10px] text-warning font-sans mt-0.5">
+                                    {rs.deviation_notes.join(" • ")}
+                                  </span>
+                                )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Planned vs Actual Feed Velocity & Step Duration Visual Chart */}
+          {telemetryBuckets.length > 0 &&
+            recipeComparison.steps.filter((s) => s.status !== "baseline")
+              .length > 0 && (
+              <RecipeAdherenceChart
+                data={recipeComparison.steps
+                  .filter((s) => s.status !== "baseline")
+                  .map((s) => ({
+                    step: `S${s.step_no} (${s.planned_end_pos_mm}mm)`,
+                    planned_feed_vel: s.planned_feed_vel_mm_min,
+                    actual_feed_vel: s.actual_feed_vel_mm_min ?? 0,
+                    planned_time_min: s.planned_time_min,
+                    actual_active_min: s.actual_active_time_min ?? 0,
+                    actual_stop_min: s.actual_stop_time_min ?? 0,
+                  }))}
+              />
+            )}
+
           {/* Step-by-Step Calc vs Recorded Chart */}
           {steps.length > 0 && (
             <StepComparisonChart
@@ -670,6 +967,133 @@ export default async function OperationDetailPage({
             </div>
 
             <TelemetryZoomChart buckets={telemetryBuckets} />
+          </div>
+
+          {/* In-Operation Stops (Velocity = 0 During Cut) vs Inter-Operation Rest / Holiday Card */}
+          <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant/40">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-warning text-[18px]">
+                  pause_circle
+                </span>
+                <div>
+                  <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+                    In-Operation Stops vs Machine Rest / Holiday
+                  </h3>
+                  <span className="font-mono text-[10px] text-outline block">
+                    توقفات أثناء العملية (لما السرعة = 0) مقابل راحة المكنة أو الإجازة بين العمليات
+                  </span>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded bg-warning-container text-warning font-mono text-[10px] font-bold">
+                {stopAnalysis.in_operation_stops.length} IN-OP STOPS
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
+              <div className="bg-surface-container-low p-2.5 rounded">
+                <span className="text-outline text-[10px] block uppercase">
+                  Active Cutting Time
+                </span>
+                <span className="text-tertiary font-bold">
+                  {telemetryBuckets.length > 0
+                    ? `${fmt(stopAnalysis.active_cutting_minutes, 0, "min")} (${fmt(
+                        stopAnalysis.active_cutting_minutes / 60,
+                        2,
+                        "h"
+                      )})`
+                    : op.calc_time_min
+                      ? `${fmt(op.calc_time_min, 0, "min")}`
+                      : "—"}
+                </span>
+              </div>
+              <div className="bg-surface-container-low p-2.5 rounded">
+                <span className="text-outline text-[10px] block uppercase">
+                  In-Op Stop (Speed = 0)
+                </span>
+                <span className="text-warning font-bold">
+                  {telemetryBuckets.length > 0
+                    ? `${fmt(stopAnalysis.in_operation_stop_minutes, 0, "min")} (${fmt(
+                        stopAnalysis.in_operation_stop_minutes / 60,
+                        2,
+                        "h"
+                      )})`
+                    : "—"}
+                </span>
+              </div>
+              <div className="bg-surface-container-low p-2.5 rounded">
+                <span className="text-outline text-[10px] block uppercase">
+                  Active Efficiency
+                </span>
+                <span className="text-secondary font-bold">
+                  {fmt(stopAnalysis.active_cutting_efficiency_pct, 1, "%")}
+                </span>
+              </div>
+              <div className="bg-surface-container-low p-2.5 rounded">
+                <span className="text-outline text-[10px] block uppercase">
+                  {interOpGapKind === "holiday"
+                    ? "Holiday / Off-Shift"
+                    : "Machine Rest Before Cut"}
+                </span>
+                <span
+                  className={
+                    interOpGapKind === "holiday"
+                      ? "text-primary font-bold"
+                      : "text-on-surface font-bold"
+                  }
+                >
+                  {fmt(op.downtime_before_h, 2, "h")}
+                </span>
+              </div>
+            </div>
+
+            {stopAnalysis.in_operation_stops.length === 0 ? (
+              <div className="py-4 text-center text-outline text-xs font-mono">
+                {telemetryBuckets.length === 0
+                  ? "Upload a native machine log (log.CSV / .xlsx) to extract exact in-operation stop & resume timestamps."
+                  : "0 in-operation stops (≥ 1 min at 0 velocity) detected during this cut."}
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded bg-surface-container-lowest border border-outline-variant/40">
+                <table className="w-full text-left border-collapse font-mono text-[11px]">
+                  <thead>
+                    <tr className="bg-surface-container-low text-outline uppercase text-[10px]">
+                      <th className="px-2.5 py-1.5">Stop #</th>
+                      <th className="px-2.5 py-1.5">Stopped At (وقف امتى)</th>
+                      <th className="px-2.5 py-1.5">Resumed At (بدأ امتى)</th>
+                      <th className="px-2.5 py-1.5 text-right">Duration</th>
+                      <th className="px-2.5 py-1.5 text-right">Cut Depth</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-surface-container-high/40">
+                    {stopAnalysis.in_operation_stops.map((st) => (
+                      <tr
+                        key={st.stop_no}
+                        className="hover:bg-surface-container-high/30"
+                      >
+                        <td className="px-2.5 py-1.5 text-secondary font-bold">
+                          #{st.stop_no}
+                        </td>
+                        <td className="px-2.5 py-1.5 text-warning font-semibold">
+                          {st.stopped_at}
+                        </td>
+                        <td className="px-2.5 py-1.5 text-tertiary font-semibold">
+                          {st.resumed_at}
+                        </td>
+                        <td className="px-2.5 py-1.5 text-right text-on-surface font-bold">
+                          {fmt(st.duration_min, 1, "min")}
+                        </td>
+                        <td className="px-2.5 py-1.5 text-right text-outline">
+                          {st.feed_pos_mm !== null
+                            ? `${fmt(st.feed_pos_mm, 1)} mm`
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {/* Data Checks Card with Confirm / Fix / Ignore Actions */}
