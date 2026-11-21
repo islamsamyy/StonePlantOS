@@ -588,16 +588,30 @@ export default async function OperationDetailPage({
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Reversal Needed
+                Reversal (Plan / Actual)
               </span>
               <span
                 className={
                   plan.reversal_needed
-                    ? "text-warning font-bold"
-                    : "text-tertiary font-bold"
+                    ? "text-warning font-bold block"
+                    : "text-tertiary font-bold block"
                 }
               >
-                {plan.reversal_needed ? "YES (2nd Pass)" : "NO"}
+                Plan: {plan.reversal_needed ? "YES (2nd Pass)" : "NO"}
+              </span>
+              <span
+                className={
+                  cuttingDirection.direction_changed
+                    ? "text-[10px] text-warning font-bold block mt-0.5"
+                    : "text-[10px] text-outline block mt-0.5"
+                }
+              >
+                Actual:{" "}
+                {cuttingDirection.direction_changed
+                  ? `YES — Reversed (${cuttingDirection.segments.length} segments)`
+                  : cuttingDirection.dominant
+                    ? `NO (${cuttingDirection.dominant})`
+                    : "—"}
               </span>
             </div>
           </div>

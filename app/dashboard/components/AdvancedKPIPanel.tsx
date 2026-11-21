@@ -221,6 +221,86 @@ export default function AdvancedKPIPanel({
           )}
         </Card>
       </div>
+
+      {data.motorPeaks.some((m) => m.maxTempC !== null || m.maxTorquePct !== null) && (
+        <Card className="p-5 border-outline-variant/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
+              <span className="material-symbols-outlined text-[18px] text-secondary">
+                thermostat
+              </span>
+              Motor Peak Temperature &amp; Peak Torque (أعلى حرارة وعزم لكل موتور)
+            </h3>
+            <span className="text-[11px] font-mono text-outline">
+              Peak magnitude |Torque| &amp; max Temp across filtered operations
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
+            {data.motorPeaks.map((m) => {
+              const hot = m.maxTempC !== null && m.maxTempC >= 65;
+              const highTq = m.maxTorquePct !== null && m.maxTorquePct >= 140;
+              return (
+                <div
+                  key={m.motor}
+                  className={`p-3 rounded-lg bg-surface-container-low border ${
+                    hot || highTq ? "border-warning/60" : "border-outline-variant/50"
+                  } space-y-1.5`}
+                >
+                  <div className="text-xs font-semibold text-on-surface flex items-center justify-between">
+                    <span>{m.motor}</span>
+                    {(hot || highTq) && (
+                      <span className="text-[10px] text-warning font-mono">HIGH</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase text-outline block">
+                      Max Temp
+                    </span>
+                    <div className="font-mono text-sm font-bold text-secondary flex items-baseline justify-between gap-1">
+                      <span className={hot ? "text-warning" : "text-secondary"}>
+                        {m.maxTempC !== null ? `${fmt(m.maxTempC, 1)} °C` : "—"}
+                      </span>
+                      {m.maxTempOpId !== null && (
+                        <Link
+                          href={`/dashboard/operations/${m.maxTempOpId}`}
+                          className="text-[10px] text-primary hover:underline font-normal"
+                        >
+                          #{m.maxTempOpId}
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                  {m.maxTorquePct !== null && (
+                    <div className="pt-1 border-t border-outline-variant/30">
+                      <span className="text-[10px] uppercase text-outline block">
+                        Peak Torque
+                      </span>
+                      <div className="font-mono text-sm font-bold flex items-baseline justify-between gap-1">
+                        <span className={highTq ? "text-warning" : "text-tertiary"}>
+                          {fmt(m.maxTorquePct, 1)}%
+                        </span>
+                        {m.maxTorqueOpId !== null && (
+                          <Link
+                            href={`/dashboard/operations/${m.maxTorqueOpId}`}
+                            className="text-[10px] text-primary hover:underline font-normal"
+                          >
+                            #{m.maxTorqueOpId}
+                          </Link>
+                        )}
+                      </div>
+                      {m.avgTorquePct !== null && (
+                        <span className="text-[10px] font-mono text-outline block">
+                          Avg: {fmt(m.avgTorquePct, 1)}%
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
     </section>
   );
 }
