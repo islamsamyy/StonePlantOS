@@ -115,6 +115,81 @@ function activeLineSpeed(points: TelemetryPoint[]): number | null {
 }
 
 /**
+ * Computes per-motor peak temperature (°C) and peak torque magnitude (%) across a set of operations.
+ */
+export function computeMotorPeaks(
+  ops: Array<{ operation_id: number | null }>,
+  telemByOp: Map<number, TelemetryPoint[]>
+): MotorPeakStat[] {
+  const motorSpecs: Array<{
+    motor: string;
+    tempRe: RegExp;
+    torqueRe: RegExp | null;
+    required?: boolean;
+  }> = [
+    { motor: "Main 1", tempRe: /^main\s*1[\s_]+motor[\s_]+temp$/i, torqueRe: /^main\s*1(?:[\s_]+actual)?[\s_]+torque$/i, required: true },
+    { motor: "Main 2", tempRe: /^(?:main\s*2[\s_]+motor[\s_]+temp|main\s*3[\s_]+motor[\s_]+temp\s*\(2\))$/i, torqueRe: /^main\s*2(?:[\s_]+actual)?[\s_]+torque$/i, required: true },
+    { motor: "Main 3", tempRe: /^main\s*3[\s_]+motor[\s_]+temp$/i, torqueRe: /^main\s*3(?:[\s_]+actual)?[\s_]+torque$/i, required: true },
+    { motor: "Main 4", tempRe: /^main\s*4[\s_]+motor[\s_]+temp$/i, torqueRe: /^main\s*4(?:[\s_]+actual)?[\s_]+torque$/i, required: true },
+    { motor: "Winder A1", tempRe: /^winder\s*a1[\s_]+motor[\s_]+temp$/i, torqueRe: null },
+    { motor: "Winder A2", tempRe: /^winder\s*a2[\s_]+motor[\s_]+temp$/i, torqueRe: null },
+    { motor: "Winder B1", tempRe: /^winder\s*b1[\s_]+motor[\s_]+temp$/i, torqueRe: null },
+    { motor: "Winder B2", tempRe: /^winder\s*b2[\s_]+motor[\s_]+temp$/i, torqueRe: null },
+  ];
+
+  const motorPeaks: MotorPeakStat[] = [];
+  for (const spec of motorSpecs) {
+    let maxTempC: number | null = null;
+    let maxTempOpId: number | null = null;
+    let maxTorquePct: number | null = null;
+    let maxTorqueSigned: number | null = null;
+    let maxTorqueOpId: number | null = null;
+    let torqueAbsSum = 0;
+    let torqueCount = 0;
+
+    for (const op of ops) {
+      if (op.operation_id === null) continue;
+      const pts = telemByOp.get(op.operation_id) ?? [];
+      for (const pt of pts) {
+        for (const [k, v] of Object.entries(pt.channels)) {
+          if (typeof v !== "number" || !Number.isFinite(v)) continue;
+          if (spec.tempRe.test(k) && v > 0) {
+            if (maxTempC === null || v > maxTempC) {
+              maxTempC = v;
+              maxTempOpId = op.operation_id;
+            }
+          } else if (spec.torqueRe && spec.torqueRe.test(k)) {
+            const absV = Math.abs(v);
+            if (maxTorquePct === null || absV > maxTorquePct) {
+              maxTorquePct = absV;
+              maxTorqueSigned = v;
+              maxTorqueOpId = op.operation_id;
+            }
+            if (absV > 5) {
+              torqueAbsSum += absV;
+              torqueCount += 1;
+            }
+          }
+        }
+      }
+    }
+
+    if (spec.required || maxTempC !== null || maxTorquePct !== null) {
+      motorPeaks.push({
+        motor: spec.motor,
+        maxTempC: maxTempC !== null ? Math.round(maxTempC * 10) / 10 : null,
+        maxTempOpId,
+        maxTorquePct: maxTorquePct !== null ? Math.round(maxTorquePct * 10) / 10 : null,
+        maxTorqueSigned: maxTorqueSigned !== null ? Math.round(maxTorqueSigned * 10) / 10 : null,
+        maxTorqueOpId,
+        avgTorquePct: torqueCount > 0 ? Math.round((torqueAbsSum / torqueCount) * 10) / 10 : null,
+      });
+    }
+  }
+  return motorPeaks;
+}
+
+/**
  * Builds the "advanced" dashboard KPIs: true active wire speed, spool-based wire m/m²,
  * recipe adherence, and in-operation stop analytics (category, MTBS, longest stop).
  */
@@ -300,73 +375,7 @@ export function computeAdvancedKpis(args: {
     .sort((a, b) => b.minutes - a.minutes);
 
   const retractionMin = rows.reduce((a, r) => a + r.retraction_min, 0);
-
-  // Per-motor peak temperature (°C) and peak torque magnitude (%) across filtered operations
-  const motorSpecs: Array<{
-    motor: string;
-    tempRe: RegExp;
-    torqueRe: RegExp | null;
-    required?: boolean;
-  }> = [
-    { motor: "Main 1", tempRe: /^main\s*1[\s_]+motor[\s_]+temp$/i, torqueRe: /^main\s*1(?:[\s_]+actual)?[\s_]+torque$/i, required: true },
-    { motor: "Main 2", tempRe: /^(?:main\s*2[\s_]+motor[\s_]+temp|main\s*3[\s_]+motor[\s_]+temp\s*\(2\))$/i, torqueRe: /^main\s*2(?:[\s_]+actual)?[\s_]+torque$/i, required: true },
-    { motor: "Main 3", tempRe: /^main\s*3[\s_]+motor[\s_]+temp$/i, torqueRe: /^main\s*3(?:[\s_]+actual)?[\s_]+torque$/i, required: true },
-    { motor: "Main 4", tempRe: /^main\s*4[\s_]+motor[\s_]+temp$/i, torqueRe: /^main\s*4(?:[\s_]+actual)?[\s_]+torque$/i, required: true },
-    { motor: "Winder A1", tempRe: /^winder\s*a1[\s_]+motor[\s_]+temp$/i, torqueRe: null },
-    { motor: "Winder A2", tempRe: /^winder\s*a2[\s_]+motor[\s_]+temp$/i, torqueRe: null },
-    { motor: "Winder B1", tempRe: /^winder\s*b1[\s_]+motor[\s_]+temp$/i, torqueRe: null },
-    { motor: "Winder B2", tempRe: /^winder\s*b2[\s_]+motor[\s_]+temp$/i, torqueRe: null },
-  ];
-
-  const motorPeaks: MotorPeakStat[] = [];
-  for (const spec of motorSpecs) {
-    let maxTempC: number | null = null;
-    let maxTempOpId: number | null = null;
-    let maxTorquePct: number | null = null;
-    let maxTorqueSigned: number | null = null;
-    let maxTorqueOpId: number | null = null;
-    let torqueAbsSum = 0;
-    let torqueCount = 0;
-
-    for (const op of args.ops) {
-      if (op.operation_id === null) continue;
-      const pts = args.telemByOp.get(op.operation_id) ?? [];
-      for (const pt of pts) {
-        for (const [k, v] of Object.entries(pt.channels)) {
-          if (typeof v !== "number" || !Number.isFinite(v)) continue;
-          if (spec.tempRe.test(k) && v > 0) {
-            if (maxTempC === null || v > maxTempC) {
-              maxTempC = v;
-              maxTempOpId = op.operation_id;
-            }
-          } else if (spec.torqueRe && spec.torqueRe.test(k)) {
-            const absV = Math.abs(v);
-            if (maxTorquePct === null || absV > maxTorquePct) {
-              maxTorquePct = absV;
-              maxTorqueSigned = v;
-              maxTorqueOpId = op.operation_id;
-            }
-            if (absV > 5) {
-              torqueAbsSum += absV;
-              torqueCount += 1;
-            }
-          }
-        }
-      }
-    }
-
-    if (spec.required || maxTempC !== null || maxTorquePct !== null) {
-      motorPeaks.push({
-        motor: spec.motor,
-        maxTempC: maxTempC !== null ? Math.round(maxTempC * 10) / 10 : null,
-        maxTempOpId,
-        maxTorquePct: maxTorquePct !== null ? Math.round(maxTorquePct * 10) / 10 : null,
-        maxTorqueSigned: maxTorqueSigned !== null ? Math.round(maxTorqueSigned * 10) / 10 : null,
-        maxTorqueOpId,
-        avgTorquePct: torqueCount > 0 ? Math.round((torqueAbsSum / torqueCount) * 10) / 10 : null,
-      });
-    }
-  }
+  const motorPeaks = computeMotorPeaks(args.ops, args.telemByOp);
 
   return {
     opsAnalyzed: rows.length,

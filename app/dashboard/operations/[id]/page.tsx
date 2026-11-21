@@ -10,6 +10,7 @@ import {
 } from "@/lib/machine-log";
 import { updateCheckStatusAction } from "@/app/dashboard/data-quality/actions";
 import { analyzeCuttingDirection, computeWireUsedAcrossDirections } from "@/lib/cutting-direction";
+import { computeMotorPeaks } from "@/lib/advanced-kpis";
 import CuttingDirectionChart from "@/app/dashboard/components/CuttingDirectionChart";
 import {
   addOperationStopAction,
@@ -169,6 +170,10 @@ export default async function OperationDetailPage({
   const cuttingDirection = analyzeCuttingDirection(telemetryBuckets, {
     strokeLengthM: steps.find((s) => (s.for_length_m ?? 0) > 0)?.for_length_m ?? null,
   });
+  const motorPeaks = computeMotorPeaks(
+    [{ operation_id: opId }],
+    new Map([[opId, telemetryBuckets]])
+  );
   const endA1 = finalSpoolSnap.a1_end_m ?? detailsEnd?.a1_length_end_m ?? null;
   const endA2 = finalSpoolSnap.a2_end_m ?? detailsEnd?.a2_length_end_m ?? null;
   // Wire used accumulates per direction segment (a reversal never "un-uses" wire)
@@ -1102,6 +1107,64 @@ export default async function OperationDetailPage({
 
         {/* Right Column (5 cols): Telemetry Stream with Zoom & Data Checks */}
         <div className="xl:col-span-5 space-y-space-md">
+          {motorPeaks.some((m) => m.maxTempC !== null || m.maxTorquePct !== null) && (
+            <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2.5">
+              <div className="flex items-center justify-between pb-2 border-b border-outline-variant/40">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-secondary text-[18px]">
+                    thermostat
+                  </span>
+                  <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
+                    Motor Peak Temp &amp; Torque (OP #{opId})
+                  </h3>
+                </div>
+                <span className="font-mono text-[10px] uppercase text-outline">
+                  Max °C · Peak |%|
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {motorPeaks.map((m) => {
+                  const hot = m.maxTempC !== null && m.maxTempC >= 65;
+                  const highTq = m.maxTorquePct !== null && m.maxTorquePct >= 140;
+                  return (
+                    <div
+                      key={m.motor}
+                      className={`p-2 rounded bg-surface-container-low border ${
+                        hot || highTq ? "border-warning/60" : "border-outline-variant/40"
+                      } font-mono text-[11px]`}
+                    >
+                      <div className="font-sans font-semibold text-on-surface text-xs mb-1">
+                        {m.motor}
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-outline">Temp</span>
+                        <span className={`font-bold ${hot ? "text-warning" : "text-secondary"}`}>
+                          {m.maxTempC !== null ? `${fmt(m.maxTempC, 1)} °C` : "—"}
+                        </span>
+                      </div>
+                      {m.maxTorquePct !== null && (
+                        <>
+                          <div className="flex items-center justify-between mt-0.5">
+                            <span className="text-[10px] text-outline">Peak Tq</span>
+                            <span className={`font-bold ${highTq ? "text-warning" : "text-tertiary"}`}>
+                              {fmt(m.maxTorquePct, 1)}%
+                            </span>
+                          </div>
+                          {m.avgTorquePct !== null && (
+                            <div className="flex items-center justify-between text-[10px] text-outline">
+                              <span>Avg</span>
+                              <span>{fmt(m.avgTorquePct, 1)}%</span>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Telemetry Stream Card */}
           <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-sm">
             <div className="flex items-center justify-between pb-2 border-b border-outline-variant/40">
