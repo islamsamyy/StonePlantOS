@@ -42,8 +42,12 @@ export default function AdvancedKPIPanel({
       value: fmt(data.spoolWirePerM2, 3),
       unit: "m/m²",
       sub: `${fmt(data.spoolWireUsedM, 0)} m used${
+        data.plannedWirePerM2 !== null
+          ? ` · Plan ${fmt(data.plannedWirePerM2, 3)} m/m²`
+          : ""
+      }${
         data.spoolVsPlanDeltaPct !== null
-          ? ` · ${data.spoolVsPlanDeltaPct > 0 ? "+" : ""}${fmt(data.spoolVsPlanDeltaPct, 1)}% vs plan`
+          ? ` (${data.spoolVsPlanDeltaPct > 0 ? "+" : ""}${fmt(data.spoolVsPlanDeltaPct, 1)}%)`
           : ""
       }`,
       tone:

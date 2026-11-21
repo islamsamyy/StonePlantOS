@@ -198,7 +198,13 @@ export default function ActiveSawCards({
                       Wear
                     </span>
                     <span className="text-sm font-semibold tabular-nums text-secondary">
-                      {fmt(op.line_per_m2 ?? plan?.planned_line_cost_avg_m_m2, 2)}
+                      {fmt(
+                        op.line_per_m2 ??
+                          (plan?.planned_line_cost_m && op.area_m2 && op.area_m2 > 0
+                            ? plan.planned_line_cost_m / op.area_m2
+                            : plan?.planned_line_cost_avg_m_m2),
+                        2
+                      )}
                     </span>
                     <span className="text-[10px] text-outline block">m/m²</span>
                   </div>

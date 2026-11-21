@@ -193,6 +193,19 @@ export default async function OperationDetailPage({
       : null;
   const effectiveWireM = spoolWireDeltaM ?? op.line_m ?? null;
   const effectiveWirePerM2 = actualWirePerM2 ?? op.line_per_m2 ?? null;
+  const plannedWirePerM2 =
+    plan?.planned_line_cost_m !== null &&
+    plan?.planned_line_cost_m !== undefined &&
+    op.area_m2 !== null &&
+    op.area_m2 > 0
+      ? plan.planned_line_cost_m / op.area_m2
+      : plan?.planned_line_cost_avg_m_m2 ?? null;
+  const wireVsPlanPct =
+    effectiveWirePerM2 !== null &&
+    plannedWirePerM2 !== null &&
+    plannedWirePerM2 > 0
+      ? ((effectiveWirePerM2 - plannedWirePerM2) / plannedWirePerM2) * 100
+      : null;
 
   const stopAnalysis = analyzeTelemetryStops(telemetryBuckets);
   const dbStops: PersistedOperationStop[] = (dbStopsRes.data ?? []).map((s) => ({
@@ -531,6 +544,11 @@ export default async function OperationDetailPage({
               {actualWirePerM2 !== null && (
                 <span className="text-[10px] text-secondary font-bold block mt-0.5">
                   {fmt(actualWirePerM2, 3, "m/m²")}
+                  {wireVsPlanPct !== null && (
+                    <span className={wireVsPlanPct > 10 ? "text-warning" : "text-tertiary"}>
+                      {" "}({wireVsPlanPct > 0 ? "+" : ""}{fmt(wireVsPlanPct, 1)}% vs plan)
+                    </span>
+                  )}
                 </span>
               )}
               {cuttingDirection.direction_changed && (
@@ -551,9 +569,14 @@ export default async function OperationDetailPage({
               <span className="text-outline text-[10px] block uppercase">
                 Planned Wire Cost
               </span>
-              <span className="text-tertiary font-bold">
-                {fmt(plan.planned_line_cost_m, 2, "m")} ({fmt(plan.planned_line_cost_avg_m_m2, 3, "m/m²")})
+              <span className="text-tertiary font-bold block">
+                {fmt(plan.planned_line_cost_m, 2, "m")} ({fmt(plannedWirePerM2, 3, "m/m²")})
               </span>
+              {op.area_m2 !== null && op.area_m2 > 0 && plan.planned_line_cost_avg_m_m2 !== null && (
+                <span className="text-[10px] text-outline block mt-0.5">
+                  On true {fmt(op.area_m2, 1)} m² (PLC: {fmt(plan.planned_line_cost_avg_m_m2, 3)})
+                </span>
+              )}
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">

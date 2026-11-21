@@ -25,6 +25,7 @@ describe("computeAdvancedKpis", () => {
     // (100 + 300) m / (10 + 20) m²
     expect(res.spoolWireUsedM).toBe(400);
     expect(res.spoolWirePerM2).toBeCloseTo(13.333, 2);
+    expect(res.plannedWirePerM2).toBeCloseTo(13.333, 2);
     expect(res.spoolVsPlanDeltaPct).toBeCloseTo(0, 5);
     expect(res.totalStops).toBe(3);
     expect(res.avgStopsPerOp).toBe(1.5);

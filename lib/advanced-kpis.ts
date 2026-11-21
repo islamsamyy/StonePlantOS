@@ -61,6 +61,7 @@ export interface AdvancedKpiSummary {
   lineSpeedRatioPct: number | null;
   spoolWireUsedM: number | null;
   spoolWirePerM2: number | null;
+  plannedWirePerM2: number | null;
   spoolVsPlanDeltaPct: number | null;
   avgAdherencePct: number | null;
   opsFullyAdherent: number;
@@ -231,6 +232,13 @@ export function computeAdvancedKpis(args: {
         .filter((r) => (args.plannedLineCostByOp?.get(r.operation_id) ?? 0) > 0)
         .reduce((a, r) => a + (r.spool_wire_used_m as number), 0)
     : null;
+  const plannedArea = plannedCount > 0
+    ? spoolRows
+        .filter((r) => (args.plannedLineCostByOp?.get(r.operation_id) ?? 0) > 0)
+        .reduce((a, r) => a + (opById.get(r.operation_id)?.area_m2 ?? 0), 0)
+    : 0;
+  const plannedWirePerM2 =
+    planned > 0 && plannedArea > 0 ? planned / plannedArea : null;
   const spoolVsPlanDeltaPct =
     plannedSpool !== null && planned > 0
       ? ((plannedSpool - planned) / planned) * 100
@@ -290,6 +298,7 @@ export function computeAdvancedKpis(args: {
       avgSpeed !== null && avgRecipe ? (avgSpeed / avgRecipe) * 100 : null,
     spoolWireUsedM: spoolUsedTotal,
     spoolWirePerM2: spoolPerM2,
+    plannedWirePerM2,
     spoolVsPlanDeltaPct,
     avgAdherencePct: avgAdherence,
     opsFullyAdherent: adhRows.filter((r) => (r.adherence_pct as number) >= 90).length,
