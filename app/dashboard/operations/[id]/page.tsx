@@ -8,7 +8,17 @@ import {
   comparePlannedVsActualRecipe,
 } from "@/lib/machine-log";
 import { updateCheckStatusAction } from "@/app/dashboard/data-quality/actions";
-import { toggleOperationStatusAction } from "../actions";
+import {
+  addOperationStopAction,
+  deleteOperationStopAction,
+  saveOperationStopReasonAction,
+  toggleOperationStatusAction,
+} from "../actions";
+import {
+  IN_OP_STOP_CATEGORIES,
+  mergeOperationStops,
+  type PersistedOperationStop,
+} from "@/lib/operation-stops";
 import OperationDataForm, {
   type OperationFormInitialData,
 } from "../OperationDataForm";
@@ -63,6 +73,7 @@ export default async function OperationDetailPage({
     wireOptsRes,
     detailsRes,
     machineJobRes,
+    dbStopsRes,
   ] = await Promise.all([
     supabase
       .from("operation_kpis")
@@ -106,6 +117,11 @@ export default async function OperationDetailPage({
       .select("start_pos_mm, end_pos_mm")
       .eq("operation_id", opId)
       .maybeSingle(),
+    supabase
+      .from("operation_stops")
+      .select("*")
+      .eq("operation_id", opId)
+      .order("stop_no", { ascending: true }),
   ]);
 
   const op = kpiRes.data;
@@ -151,6 +167,47 @@ export default async function OperationDetailPage({
   );
 
   const stopAnalysis = analyzeTelemetryStops(telemetryBuckets);
+  const dbStops: PersistedOperationStop[] = (dbStopsRes.data ?? []).map((s) => ({
+    id: s.id,
+    operation_id: s.operation_id,
+    stop_no: s.stop_no,
+    stopped_at: s.stopped_at,
+    resumed_at: s.resumed_at,
+    duration_min: Number(s.duration_min ?? 0),
+    feed_pos_mm: s.feed_pos_mm !== null ? Number(s.feed_pos_mm) : null,
+    category: s.category || "Unclassified",
+    reason: s.reason ?? null,
+    source: s.source === "telemetry" ? "telemetry" : "manual",
+  }));
+  const mergedStops = mergeOperationStops(
+    opId,
+    dbStops,
+    stopAnalysis.in_operation_stops
+  );
+  const totalMergedStopMin = mergedStops.reduce(
+    (acc, s) => acc + s.duration_min,
+    0
+  );
+  const effectiveInOpStopMin =
+    mergedStops.length > 0
+      ? totalMergedStopMin
+      : stopAnalysis.in_operation_stop_minutes;
+  const elapsedOpMin =
+    telemetryBuckets.length > 0
+      ? stopAnalysis.elapsed_minutes
+      : op.hours !== null && op.hours > 0
+        ? op.hours * 60
+        : null;
+  const effectiveActiveCutMin =
+    telemetryBuckets.length > 0
+      ? stopAnalysis.active_cutting_minutes
+      : elapsedOpMin !== null
+        ? Math.max(0, elapsedOpMin - effectiveInOpStopMin)
+        : op.calc_time_min ?? null;
+  const effectiveActiveEffPct =
+    elapsedOpMin !== null && elapsedOpMin > 0 && effectiveActiveCutMin !== null
+      ? Math.min(100, (effectiveActiveCutMin / elapsedOpMin) * 100)
+      : stopAnalysis.active_cutting_efficiency_pct;
   const recipeComparison = comparePlannedVsActualRecipe(steps, telemetryBuckets);
   const interOpGapKind = classifyInterOpGap(op.downtime_before_h);
   const interOpGapLabel =
@@ -981,12 +1038,12 @@ export default async function OperationDetailPage({
                     In-Operation Stops vs Machine Rest / Holiday
                   </h3>
                   <span className="font-mono text-[10px] text-outline block">
-                    توقفات أثناء العملية (لما السرعة = 0) مقابل راحة المكنة أو الإجازة بين العمليات
+                    توقفات أثناء العملية (وقف وبدأ امتى + سبب التوقف) مقابل راحة المكنة أو الإجازة
                   </span>
                 </div>
               </div>
               <span className="px-2 py-0.5 rounded bg-warning-container text-warning font-mono text-[10px] font-bold">
-                {stopAnalysis.in_operation_stops.length} IN-OP STOPS
+                {mergedStops.length} IN-OP STOPS • {fmt(effectiveInOpStopMin, 1, "min")}
               </span>
             </div>
 
@@ -996,25 +1053,9 @@ export default async function OperationDetailPage({
                   Active Cutting Time
                 </span>
                 <span className="text-tertiary font-bold">
-                  {telemetryBuckets.length > 0
-                    ? `${fmt(stopAnalysis.active_cutting_minutes, 0, "min")} (${fmt(
-                        stopAnalysis.active_cutting_minutes / 60,
-                        2,
-                        "h"
-                      )})`
-                    : op.calc_time_min
-                      ? `${fmt(op.calc_time_min, 0, "min")}`
-                      : "—"}
-                </span>
-              </div>
-              <div className="bg-surface-container-low p-2.5 rounded">
-                <span className="text-outline text-[10px] block uppercase">
-                  In-Op Stop (Speed = 0)
-                </span>
-                <span className="text-warning font-bold">
-                  {telemetryBuckets.length > 0
-                    ? `${fmt(stopAnalysis.in_operation_stop_minutes, 0, "min")} (${fmt(
-                        stopAnalysis.in_operation_stop_minutes / 60,
+                  {effectiveActiveCutMin !== null
+                    ? `${fmt(effectiveActiveCutMin, 0, "min")} (${fmt(
+                        effectiveActiveCutMin / 60,
                         2,
                         "h"
                       )})`
@@ -1023,10 +1064,24 @@ export default async function OperationDetailPage({
               </div>
               <div className="bg-surface-container-low p-2.5 rounded">
                 <span className="text-outline text-[10px] block uppercase">
+                  In-Op Stop (Speed = 0)
+                </span>
+                <span className="text-warning font-bold">
+                  {mergedStops.length > 0 || telemetryBuckets.length > 0
+                    ? `${fmt(effectiveInOpStopMin, 0, "min")} (${fmt(
+                        effectiveInOpStopMin / 60,
+                        2,
+                        "h"
+                      )})`
+                    : "0 min"}
+                </span>
+              </div>
+              <div className="bg-surface-container-low p-2.5 rounded">
+                <span className="text-outline text-[10px] block uppercase">
                   Active Efficiency
                 </span>
                 <span className="text-secondary font-bold">
-                  {fmt(stopAnalysis.active_cutting_efficiency_pct, 1, "%")}
+                  {fmt(effectiveActiveEffPct, 1, "%")}
                 </span>
               </div>
               <div className="bg-surface-container-low p-2.5 rounded">
@@ -1047,52 +1102,215 @@ export default async function OperationDetailPage({
               </div>
             </div>
 
-            {stopAnalysis.in_operation_stops.length === 0 ? (
+            {mergedStops.length === 0 ? (
               <div className="py-4 text-center text-outline text-xs font-mono">
-                {telemetryBuckets.length === 0
-                  ? "Upload a native machine log (log.CSV / .xlsx) to extract exact in-operation stop & resume timestamps."
-                  : "0 in-operation stops (≥ 1 min at 0 velocity) detected during this cut."}
+                No in-operation stops recorded for OP #{opId} yet. Use the form below to log any stop during this operation.
               </div>
             ) : (
               <div className="overflow-x-auto rounded bg-surface-container-lowest border border-outline-variant/40">
                 <table className="w-full text-left border-collapse font-mono text-[11px]">
                   <thead>
                     <tr className="bg-surface-container-low text-outline uppercase text-[10px]">
-                      <th className="px-2.5 py-1.5">Stop #</th>
-                      <th className="px-2.5 py-1.5">Stopped At (وقف امتى)</th>
-                      <th className="px-2.5 py-1.5">Resumed At (بدأ امتى)</th>
-                      <th className="px-2.5 py-1.5 text-right">Duration</th>
-                      <th className="px-2.5 py-1.5 text-right">Cut Depth</th>
+                      <th className="px-2 py-1.5">Stop #</th>
+                      <th className="px-2 py-1.5">Stopped → Resumed</th>
+                      <th className="px-2 py-1.5 text-right">Duration</th>
+                      <th className="px-2 py-1.5 text-right">Depth</th>
+                      <th className="px-2 py-1.5">Category &amp; Reason (سبب التوقف)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-container-high/40">
-                    {stopAnalysis.in_operation_stops.map((st) => (
+                    {mergedStops.map((st) => (
                       <tr
                         key={st.stop_no}
-                        className="hover:bg-surface-container-high/30"
+                        className="hover:bg-surface-container-high/30 align-top"
                       >
-                        <td className="px-2.5 py-1.5 text-secondary font-bold">
+                        <td className="px-2 py-2 text-secondary font-bold whitespace-nowrap">
                           #{st.stop_no}
+                          <span className="block text-[9px] text-outline uppercase font-normal">
+                            {st.source}
+                          </span>
                         </td>
-                        <td className="px-2.5 py-1.5 text-warning font-semibold">
-                          {st.stopped_at}
+                        <td className="px-2 py-2 whitespace-nowrap">
+                          <span className="text-warning font-semibold">
+                            {st.stopped_at}
+                          </span>
+                          <span className="text-outline mx-1">→</span>
+                          <span className="text-tertiary font-semibold">
+                            {st.resumed_at}
+                          </span>
                         </td>
-                        <td className="px-2.5 py-1.5 text-tertiary font-semibold">
-                          {st.resumed_at}
-                        </td>
-                        <td className="px-2.5 py-1.5 text-right text-on-surface font-bold">
+                        <td className="px-2 py-2 text-right text-on-surface font-bold whitespace-nowrap">
                           {fmt(st.duration_min, 1, "min")}
                         </td>
-                        <td className="px-2.5 py-1.5 text-right text-outline">
+                        <td className="px-2 py-2 text-right text-outline whitespace-nowrap">
                           {st.feed_pos_mm !== null
                             ? `${fmt(st.feed_pos_mm, 1)} mm`
                             : "—"}
+                        </td>
+                        <td className="px-2 py-1.5">
+                          {canEditOperation ? (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <form
+                                action={saveOperationStopReasonAction}
+                                className="flex flex-wrap items-center gap-1 flex-1"
+                              >
+                                <input type="hidden" name="operation_id" value={opId} />
+                                <input type="hidden" name="stop_no" value={st.stop_no} />
+                                <input type="hidden" name="stopped_at" value={st.stopped_at} />
+                                <input type="hidden" name="resumed_at" value={st.resumed_at} />
+                                <input type="hidden" name="duration_min" value={st.duration_min} />
+                                <input
+                                  type="hidden"
+                                  name="feed_pos_mm"
+                                  value={st.feed_pos_mm ?? ""}
+                                />
+                                <input type="hidden" name="source" value={st.source} />
+                                <select
+                                  name="category"
+                                  defaultValue={st.category || "Unclassified"}
+                                  className="bg-surface-container border border-outline-variant rounded px-1.5 py-0.5 text-[10px] text-on-surface"
+                                >
+                                  {IN_OP_STOP_CATEGORIES.map((c) => (
+                                    <option key={c} value={c}>
+                                      {c}
+                                    </option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="text"
+                                  name="reason"
+                                  defaultValue={st.reason ?? ""}
+                                  placeholder="سبب التوقف..."
+                                  className="flex-1 min-w-[90px] bg-surface-container border border-outline-variant rounded px-1.5 py-0.5 text-[10px] text-on-surface font-sans"
+                                />
+                                <button
+                                  type="submit"
+                                  className="px-2 py-0.5 rounded bg-secondary text-on-secondary text-[9px] font-bold uppercase hover:opacity-90"
+                                >
+                                  Save
+                                </button>
+                              </form>
+                              {st.source === "manual" && (
+                                <form action={deleteOperationStopAction}>
+                                  <input type="hidden" name="operation_id" value={opId} />
+                                  <input type="hidden" name="stop_no" value={st.stop_no} />
+                                  <button
+                                    type="submit"
+                                    title="Delete manual stop"
+                                    className="px-1.5 py-0.5 rounded bg-error/15 text-error text-[9px] font-bold uppercase hover:bg-error/25"
+                                  >
+                                    ×
+                                  </button>
+                                </form>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="font-sans text-[11px] text-on-surface">
+                              {st.category}
+                              {st.reason ? ` — ${st.reason}` : ""}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+            )}
+
+            {/* Add / Record New In-Operation Stop Form for ANY Operation */}
+            {canEditOperation && (
+              <form
+                action={addOperationStopAction}
+                className="bg-surface-container-low rounded-lg p-3 border border-outline-variant/50 space-y-2 font-mono text-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-secondary uppercase">
+                    + Record In-Operation Stop (تسجيل توقف أثناء العملية #{opId})
+                  </span>
+                  <span className="text-[10px] text-outline">
+                    Duration auto-calculated if left blank
+                  </span>
+                </div>
+                <input type="hidden" name="operation_id" value={opId} />
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div>
+                    <label className="block text-[9px] uppercase text-outline mb-0.5">
+                      Stopped At (وقف امتى) *
+                    </label>
+                    <input
+                      type="time"
+                      step="1"
+                      name="stopped_at"
+                      required
+                      className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[9px] uppercase text-outline mb-0.5">
+                      Resumed At (بدأ امتى) *
+                    </label>
+                    <input
+                      type="time"
+                      step="1"
+                      name="resumed_at"
+                      required
+                      className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[9px] uppercase text-outline mb-0.5">
+                      Duration (min)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      name="duration_min"
+                      placeholder="Auto"
+                      className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[9px] uppercase text-outline mb-0.5">
+                      Cut Depth (mm)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      name="feed_pos_mm"
+                      placeholder="Optional"
+                      className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    name="category"
+                    defaultValue="Wire Break / Splice"
+                    className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
+                  >
+                    {IN_OP_STOP_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    name="reason"
+                    placeholder="Reason / operator note (سبب التوقف)..."
+                    className="flex-1 min-w-[160px] bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface font-sans"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1 rounded bg-warning text-on-primary font-bold text-[10px] uppercase hover:opacity-90"
+                  >
+                    + Save Stop
+                  </button>
+                </div>
+              </form>
             )}
           </div>
 

@@ -50,6 +50,7 @@ export default async function DashboardPage({
     costKpisRes,
     grooveKpisRes,
     telemRes,
+    dbStopsRes,
   ] = await Promise.all([
     opsQuery,
     supabase
@@ -94,6 +95,10 @@ export default async function DashboardPage({
       .order("operation_id", { ascending: true })
       .order("ts", { ascending: true })
       .limit(10000),
+    supabase
+      .from("operation_stops")
+      .select("operation_id, stop_no, duration_min")
+      .limit(2000),
   ]);
 
   const telemByOp = new Map<
@@ -108,6 +113,15 @@ export default async function DashboardPage({
     });
     telemByOp.set(row.operation_id, list);
   }
+
+  const dbStopsByOp = new Map<number, { totalMin: number; count: number }>();
+  for (const row of dbStopsRes.data ?? []) {
+    const cur = dbStopsByOp.get(row.operation_id) ?? { totalMin: 0, count: 0 };
+    cur.totalMin += Number(row.duration_min ?? 0);
+    cur.count += 1;
+    dbStopsByOp.set(row.operation_id, cur);
+  }
+
   const inOpStopsByOp: Record<number, OperationInOpStopSummary> = {};
   for (const [opId, pts] of telemByOp.entries()) {
     const analysis = analyzeTelemetryStops(pts);
@@ -116,6 +130,22 @@ export default async function DashboardPage({
       active_cutting_minutes: analysis.active_cutting_minutes,
       stop_count: analysis.in_operation_stops.length,
     };
+  }
+  for (const [opId, agg] of dbStopsByOp.entries()) {
+    const existing = inOpStopsByOp[opId];
+    if (!existing) {
+      inOpStopsByOp[opId] = {
+        in_operation_stop_minutes: agg.totalMin,
+        active_cutting_minutes: 0,
+        stop_count: agg.count,
+      };
+    } else if (agg.count > existing.stop_count || agg.totalMin > existing.in_operation_stop_minutes) {
+      inOpStopsByOp[opId] = {
+        ...existing,
+        in_operation_stop_minutes: Math.max(existing.in_operation_stop_minutes, agg.totalMin),
+        stop_count: Math.max(existing.stop_count, agg.count),
+      };
+    }
   }
 
   const allOps = opsRes.data ?? [];

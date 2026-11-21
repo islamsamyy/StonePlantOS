@@ -411,6 +411,27 @@ export async function processSingleCsvText(params: {
     }
   }
 
+  // Persist detected in-operation stops into public.operation_stops (graceful if migration 011 not yet applied)
+  if (parsed.in_operation_stops.length > 0) {
+    const stopRows = parsed.in_operation_stops.map((st) => ({
+      operation_id: parsed.operation_id,
+      stop_no: st.stop_no,
+      stopped_at: st.stopped_at,
+      resumed_at: st.resumed_at,
+      duration_min: st.duration_min,
+      feed_pos_mm: st.feed_pos_mm,
+      category: "Unclassified",
+      source: "telemetry",
+      created_by: params.actorId ?? null,
+    }));
+    const { error: stopsErr } = await adminDb
+      .from("operation_stops")
+      .upsert(stopRows, { onConflict: "operation_id,stop_no" });
+    if (stopsErr) {
+      console.warn("[ingest] operation_stops upsert skipped:", stopsErr.message);
+    }
+  }
+
   const resObj = (rpcRes ?? {}) as Record<string, unknown>;
   return {
     filename,

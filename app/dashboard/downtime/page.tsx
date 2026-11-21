@@ -8,10 +8,13 @@ import {
   fmtDate,
   type DowntimeGapRow,
 } from "@/lib/kpi";
+import { analyzeTelemetryStops } from "@/lib/machine-log";
 import {
-  analyzeTelemetryStops,
-  type InOperationStopEvent,
-} from "@/lib/machine-log";
+  IN_OP_STOP_CATEGORIES,
+  mergeOperationStops,
+  type PersistedOperationStop,
+} from "@/lib/operation-stops";
+import { saveOperationStopReasonAction } from "../operations/actions";
 import { saveDowntimeReasonAction } from "./actions";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 
@@ -44,7 +47,7 @@ export default async function DowntimePage() {
     profile?.role === "supervisor" ||
     profile?.role === "operator";
 
-  const [gapsRes, settingsRes, telemRes] = await Promise.all([
+  const [gapsRes, settingsRes, telemRes, dbStopsRes] = await Promise.all([
     supabase
       .from("downtime_gaps")
       .select("*")
@@ -59,6 +62,12 @@ export default async function DowntimePage() {
       .order("operation_id", { ascending: false })
       .order("ts", { ascending: true })
       .limit(10000),
+    supabase
+      .from("operation_stops")
+      .select("*")
+      .order("operation_id", { ascending: false })
+      .order("stop_no", { ascending: true })
+      .limit(1000),
   ]);
 
   const allGaps = (gapsRes.data ?? []) as DowntimeGapRow[];
@@ -77,23 +86,55 @@ export default async function DowntimePage() {
     telemByOp.set(row.operation_id, list);
   }
 
-  const allInOpStops: Array<InOperationStopEvent & { operation_id: number }> =
-    [];
+  const dbStopsByOp = new Map<number, PersistedOperationStop[]>();
+  for (const row of dbStopsRes.data ?? []) {
+    const list = dbStopsByOp.get(row.operation_id) ?? [];
+    list.push({
+      id: row.id,
+      operation_id: row.operation_id,
+      stop_no: row.stop_no,
+      stopped_at: row.stopped_at,
+      resumed_at: row.resumed_at,
+      duration_min: Number(row.duration_min ?? 0),
+      feed_pos_mm: row.feed_pos_mm !== null ? Number(row.feed_pos_mm) : null,
+      category: row.category || "Unclassified",
+      reason: row.reason ?? null,
+      source: row.source === "telemetry" ? "telemetry" : "manual",
+    });
+    dbStopsByOp.set(row.operation_id, list);
+  }
+
+  const opIdsWithStops = Array.from(
+    new Set([...telemByOp.keys(), ...dbStopsByOp.keys()])
+  ).sort((a, b) => b - a);
+
+  const allInOpStops: PersistedOperationStop[] = [];
   let totalInOpStopMin = 0;
   let totalActiveCutMin = 0;
   let totalTelemElapsedMin = 0;
 
-  for (const [opId, pts] of telemByOp.entries()) {
-    const analysis = analyzeTelemetryStops(pts);
-    totalInOpStopMin += analysis.in_operation_stop_minutes;
-    totalActiveCutMin += analysis.active_cutting_minutes;
-    totalTelemElapsedMin += analysis.elapsed_minutes;
-    for (const st of analysis.in_operation_stops) {
-      allInOpStops.push({ ...st, operation_id: opId });
+  for (const opId of opIdsWithStops) {
+    const pts = telemByOp.get(opId) ?? [];
+    const dbStops = dbStopsByOp.get(opId) ?? [];
+    const analysis = pts.length > 0 ? analyzeTelemetryStops(pts) : null;
+    const merged = mergeOperationStops(
+      opId,
+      dbStops,
+      analysis?.in_operation_stops ?? []
+    );
+    const mergedMin = merged.reduce((acc, s) => acc + s.duration_min, 0);
+    totalInOpStopMin +=
+      merged.length > 0
+        ? mergedMin
+        : (analysis?.in_operation_stop_minutes ?? 0);
+    if (analysis) {
+      totalActiveCutMin += analysis.active_cutting_minutes;
+      totalTelemElapsedMin += analysis.elapsed_minutes;
     }
+    allInOpStops.push(...merged);
   }
   const totalInOpStopH =
-    telemByOp.size > 0 ? totalInOpStopMin / 60 : null;
+    opIdsWithStops.length > 0 ? totalInOpStopMin / 60 : null;
   const activeCutEfficiencyPct =
     totalTelemElapsedMin > 0
       ? (totalActiveCutMin / totalTelemElapsedMin) * 100
@@ -253,7 +294,8 @@ export default async function DowntimePage() {
                   <th className="px-3 py-2">Stopped At (وقف امتى)</th>
                   <th className="px-3 py-2">Resumed At (بدأ امتى)</th>
                   <th className="px-3 py-2 text-right">Stop Duration</th>
-                  <th className="px-3 py-2 text-right">Cut Depth Position</th>
+                  <th className="px-3 py-2 text-right">Cut Depth</th>
+                  <th className="px-3 py-2">Category &amp; Reason (سبب التوقف)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -272,6 +314,9 @@ export default async function DowntimePage() {
                     </td>
                     <td className="px-3 py-2 text-on-surface">
                       Stop #{st.stop_no}
+                      <span className="block text-[9px] text-outline uppercase">
+                        {st.source}
+                      </span>
                     </td>
                     <td className="px-3 py-2 text-warning font-semibold">
                       {st.stopped_at}
@@ -286,6 +331,55 @@ export default async function DowntimePage() {
                       {st.feed_pos_mm !== null
                         ? `${fmt(st.feed_pos_mm, 1)} mm`
                         : "—"}
+                    </td>
+                    <td className="px-3 py-2">
+                      {canEdit ? (
+                        <form
+                          action={saveOperationStopReasonAction}
+                          className="flex flex-wrap items-center gap-1.5"
+                        >
+                          <input type="hidden" name="operation_id" value={st.operation_id} />
+                          <input type="hidden" name="stop_no" value={st.stop_no} />
+                          <input type="hidden" name="stopped_at" value={st.stopped_at} />
+                          <input type="hidden" name="resumed_at" value={st.resumed_at} />
+                          <input type="hidden" name="duration_min" value={st.duration_min} />
+                          <input
+                            type="hidden"
+                            name="feed_pos_mm"
+                            value={st.feed_pos_mm ?? ""}
+                          />
+                          <input type="hidden" name="source" value={st.source} />
+                          <select
+                            name="category"
+                            defaultValue={st.category || "Unclassified"}
+                            className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
+                          >
+                            {IN_OP_STOP_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            name="reason"
+                            defaultValue={st.reason ?? ""}
+                            placeholder="سبب التوقف..."
+                            className="flex-1 min-w-[130px] bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface font-sans"
+                          />
+                          <button
+                            type="submit"
+                            className="px-2.5 py-1 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase hover:opacity-90"
+                          >
+                            Save
+                          </button>
+                        </form>
+                      ) : (
+                        <span className="font-sans text-xs text-on-surface">
+                          {st.category}
+                          {st.reason ? ` — ${st.reason}` : ""}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}

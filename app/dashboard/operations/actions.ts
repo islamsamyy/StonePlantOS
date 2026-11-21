@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
-import { buildExtendedDetailsPatch } from "@/lib/machine-log";
+import {
+  analyzeTelemetryStops,
+  buildExtendedDetailsPatch,
+} from "@/lib/machine-log";
+import { cleanTime } from "@/lib/clean";
+import { computeStopDurationMinutes } from "@/lib/operation-stops";
 import type { Json } from "@/lib/database.types";
 
 const stoneInputSchema = z.object({
@@ -312,6 +317,29 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
     }
   }
 
+  // Auto-persist telemetry-detected in-operation stops into operation_stops
+  if (telemetryRows.length > 0) {
+    const stopAnalysis = analyzeTelemetryStops(
+      telemetryRows.map((t) => ({ ts: t.ts, channels: t.channels }))
+    );
+    if (stopAnalysis.in_operation_stops.length > 0) {
+      const stopRows = stopAnalysis.in_operation_stops.map((st) => ({
+        operation_id: targetOpId,
+        stop_no: st.stop_no,
+        stopped_at: st.stopped_at,
+        resumed_at: st.resumed_at,
+        duration_min: st.duration_min,
+        feed_pos_mm: st.feed_pos_mm,
+        category: "Unclassified",
+        source: "telemetry",
+        created_by: actor.id,
+      }));
+      await adminDb
+        .from("operation_stops")
+        .upsert(stopRows, { onConflict: "operation_id,stop_no" });
+    }
+  }
+
   revalidatePath("/dashboard", "layout");
   revalidatePath(`/dashboard/operations/${targetOpId}`);
 
@@ -368,4 +396,153 @@ export async function deleteOperationAction(formData: FormData) {
   await adminDb.from("operations").delete().eq("id", opId);
   revalidatePath("/dashboard", "layout");
   revalidatePath("/dashboard/operations");
+}
+
+const addStopSchema = z.object({
+  operation_id: z.coerce.number().int().positive(),
+  stopped_at: z.string().trim().min(1, "Stopped At time is required"),
+  resumed_at: z.string().trim().min(1, "Resumed At time is required"),
+  duration_min: z.coerce.number().nonnegative().optional(),
+  feed_pos_mm: z.coerce.number().nonnegative().nullable().optional(),
+  category: z.string().trim().min(1).max(80).default("Unclassified"),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export async function addOperationStopAction(formData: FormData) {
+  const actor = await requireRole(["admin", "supervisor", "operator"]);
+
+  const rawDuration = String(formData.get("duration_min") ?? "").trim();
+  const rawDepth = String(formData.get("feed_pos_mm") ?? "").trim();
+  const parsed = addStopSchema.safeParse({
+    operation_id: formData.get("operation_id"),
+    stopped_at: formData.get("stopped_at"),
+    resumed_at: formData.get("resumed_at"),
+    duration_min: rawDuration ? Number(rawDuration) : undefined,
+    feed_pos_mm: rawDepth ? Number(rawDepth) : null,
+    category: formData.get("category") || "Unclassified",
+    reason: formData.get("reason") || undefined,
+  });
+
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? "Invalid stop record");
+  }
+
+  const stoppedNorm = cleanTime(parsed.data.stopped_at) ?? parsed.data.stopped_at;
+  const resumedNorm = cleanTime(parsed.data.resumed_at) ?? parsed.data.resumed_at;
+  const durationMin =
+    parsed.data.duration_min !== undefined && parsed.data.duration_min > 0
+      ? Math.round(parsed.data.duration_min * 10) / 10
+      : (computeStopDurationMinutes(stoppedNorm, resumedNorm) ?? 0);
+
+  const adminDb = createServiceRoleClient();
+  const { data: existingMax } = await adminDb
+    .from("operation_stops")
+    .select("stop_no")
+    .eq("operation_id", parsed.data.operation_id)
+    .order("stop_no", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const nextStopNo = (existingMax?.stop_no ?? 0) + 1;
+
+  const { error } = await adminDb.from("operation_stops").insert({
+    operation_id: parsed.data.operation_id,
+    stop_no: nextStopNo,
+    stopped_at: stoppedNorm,
+    resumed_at: resumedNorm,
+    duration_min: durationMin,
+    feed_pos_mm: parsed.data.feed_pos_mm ?? null,
+    category: parsed.data.category,
+    reason: parsed.data.reason ?? null,
+    source: "manual",
+    created_by: actor.id,
+    updated_at: new Date().toISOString(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  revalidatePath("/dashboard", "layout");
+  revalidatePath(`/dashboard/operations/${parsed.data.operation_id}`);
+  revalidatePath("/dashboard/downtime");
+}
+
+const saveStopReasonSchema = z.object({
+  operation_id: z.coerce.number().int().positive(),
+  stop_no: z.coerce.number().int().positive(),
+  stopped_at: z.string().trim().min(1),
+  resumed_at: z.string().trim().min(1),
+  duration_min: z.coerce.number().nonnegative().default(0),
+  feed_pos_mm: z.coerce.number().nullable().optional(),
+  source: z.enum(["telemetry", "manual"]).default("telemetry"),
+  category: z.string().trim().min(1).max(80),
+  reason: z.string().trim().max(300).optional(),
+});
+
+export async function saveOperationStopReasonAction(formData: FormData) {
+  const actor = await requireRole(["admin", "supervisor", "operator"]);
+  const rawDepth = String(formData.get("feed_pos_mm") ?? "").trim();
+
+  const parsed = saveStopReasonSchema.safeParse({
+    operation_id: formData.get("operation_id"),
+    stop_no: formData.get("stop_no"),
+    stopped_at: formData.get("stopped_at"),
+    resumed_at: formData.get("resumed_at"),
+    duration_min: formData.get("duration_min"),
+    feed_pos_mm: rawDepth ? Number(rawDepth) : null,
+    source: formData.get("source") === "manual" ? "manual" : "telemetry",
+    category: formData.get("category") || "Unclassified",
+    reason: formData.get("reason") || undefined,
+  });
+
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? "Invalid stop update");
+  }
+
+  const adminDb = createServiceRoleClient();
+  const { error } = await adminDb.from("operation_stops").upsert(
+    {
+      operation_id: parsed.data.operation_id,
+      stop_no: parsed.data.stop_no,
+      stopped_at: parsed.data.stopped_at,
+      resumed_at: parsed.data.resumed_at,
+      duration_min: parsed.data.duration_min,
+      feed_pos_mm: parsed.data.feed_pos_mm ?? null,
+      source: parsed.data.source,
+      category: parsed.data.category,
+      reason: parsed.data.reason ?? null,
+      created_by: actor.id,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "operation_id,stop_no" }
+  );
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  revalidatePath("/dashboard", "layout");
+  revalidatePath(`/dashboard/operations/${parsed.data.operation_id}`);
+  revalidatePath("/dashboard/downtime");
+}
+
+export async function deleteOperationStopAction(formData: FormData) {
+  await requireRole(["admin", "supervisor", "operator"]);
+  const opId = Number(formData.get("operation_id"));
+  const stopNo = Number(formData.get("stop_no"));
+  if (!Number.isFinite(opId) || opId <= 0 || !Number.isFinite(stopNo) || stopNo <= 0) {
+    return;
+  }
+
+  const adminDb = createServiceRoleClient();
+  await adminDb
+    .from("operation_stops")
+    .delete()
+    .eq("operation_id", opId)
+    .eq("stop_no", stopNo);
+
+  revalidatePath("/dashboard", "layout");
+  revalidatePath(`/dashboard/operations/${opId}`);
+  revalidatePath("/dashboard/downtime");
 }

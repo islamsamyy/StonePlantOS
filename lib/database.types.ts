@@ -934,6 +934,62 @@ export type Database = {
           },
         ]
       }
+      operation_stops: {
+        Row: {
+          category: string
+          created_at: string
+          created_by: string | null
+          duration_min: number
+          feed_pos_mm: number | null
+          id: number
+          operation_id: number
+          reason: string | null
+          resumed_at: string
+          source: string
+          stop_no: number
+          stopped_at: string
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          duration_min?: number
+          feed_pos_mm?: number | null
+          id?: number
+          operation_id: number
+          reason?: string | null
+          resumed_at: string
+          source?: string
+          stop_no: number
+          stopped_at: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          duration_min?: number
+          feed_pos_mm?: number | null
+          id?: number
+          operation_id?: number
+          reason?: string | null
+          resumed_at?: string
+          source?: string
+          stop_no?: number
+          stopped_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_stops_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       operation_wire: {
         Row: {
           operation_id: number
