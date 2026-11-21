@@ -6,8 +6,11 @@ import { classifyInterOpGap, fmt, fmtDate, fmtInt } from "@/lib/kpi";
 import {
   analyzeTelemetryStops,
   comparePlannedVsActualRecipe,
+  extractFinalSpoolsAtRecipeSpeed,
 } from "@/lib/machine-log";
 import { updateCheckStatusAction } from "@/app/dashboard/data-quality/actions";
+import { analyzeCuttingDirection, computeWireUsedAcrossDirections } from "@/lib/cutting-direction";
+import CuttingDirectionChart from "@/app/dashboard/components/CuttingDirectionChart";
 import {
   addOperationStopAction,
   deleteOperationStopAction,
@@ -145,26 +148,51 @@ export default async function OperationDetailPage({
   const machineJob = machineJobRes.data;
   const batchInfo = batchRes.data;
 
-  const startPosMm = machineJob?.start_pos_mm ?? steps[0]?.feed_pos_mm ?? 0;
-  const endPosMm =
-    machineJob?.end_pos_mm ?? steps[steps.length - 1]?.feed_pos_mm ?? null;
-  const initA1 = op.a1_length_m ?? plan?.line_length_a1_m ?? null;
-  const initA2 = op.a2_length_m ?? plan?.line_length_a2_m ?? null;
-  const endA1 = detailsEnd?.a1_length_end_m ?? null;
-  const endA2 = detailsEnd?.a2_length_end_m ?? null;
-  const spoolWireDeltaM =
-    initA1 !== null && endA1 !== null
-      ? Math.abs(initA1 - endA1)
-      : initA2 !== null && endA2 !== null
-      ? Math.abs(endA2 - initA2)
-      : null;
-
   const telemetryBuckets: TelemetryBucketClient[] = (telemRes.data ?? []).map(
     (t) => ({
       ts: t.ts,
       channels: (t.channels ?? {}) as Record<string, number>,
     })
   );
+
+  const startPosMm = machineJob?.start_pos_mm ?? steps[0]?.feed_pos_mm ?? 0;
+  const endPosMm =
+    machineJob?.end_pos_mm ?? steps[steps.length - 1]?.feed_pos_mm ?? null;
+  const initA1 = op.a1_length_m ?? plan?.line_length_a1_m ?? null;
+  const initA2 = op.a2_length_m ?? plan?.line_length_a2_m ?? null;
+
+  // Capture A1 & A2 at the last telemetry row where Line Velocity matched the planned recipe speed
+  const finalSpoolSnap = extractFinalSpoolsAtRecipeSpeed(
+    telemetryBuckets,
+    steps
+  );
+  const cuttingDirection = analyzeCuttingDirection(telemetryBuckets, {
+    strokeLengthM: steps.find((s) => (s.for_length_m ?? 0) > 0)?.for_length_m ?? null,
+  });
+  const endA1 = finalSpoolSnap.a1_end_m ?? detailsEnd?.a1_length_end_m ?? null;
+  const endA2 = finalSpoolSnap.a2_end_m ?? detailsEnd?.a2_length_end_m ?? null;
+  // Wire used accumulates per direction segment (a reversal never "un-uses" wire)
+  const wireUsedAcross = computeWireUsedAcrossDirections(
+    cuttingDirection,
+    { a1: initA1, a2: initA2 },
+    { a1: endA1, a2: endA2 }
+  );
+  const netSpoolDeltaM =
+    initA1 !== null && endA1 !== null
+      ? Math.abs(initA1 - endA1)
+      : initA2 !== null && endA2 !== null
+      ? Math.abs(endA2 - initA2)
+      : null;
+  const spoolWireDeltaM =
+    cuttingDirection.direction_changed && wireUsedAcross.total_m !== null
+      ? wireUsedAcross.total_m
+      : netSpoolDeltaM;
+  const actualWirePerM2 =
+    spoolWireDeltaM !== null && op.area_m2 !== null && op.area_m2 > 0
+      ? spoolWireDeltaM / op.area_m2
+      : null;
+  const effectiveWireM = spoolWireDeltaM ?? op.line_m ?? null;
+  const effectiveWirePerM2 = actualWirePerM2 ?? op.line_per_m2 ?? null;
 
   const stopAnalysis = analyzeTelemetryStops(telemetryBuckets);
   const dbStops: PersistedOperationStop[] = (dbStopsRes.data ?? []).map((s) => ({
@@ -392,14 +420,14 @@ export default async function OperationDetailPage({
             Wire Consumed
           </span>
           <div className="font-data-metric text-on-surface font-semibold mt-0.5 font-mono">
-            {fmt(op.line_m, 2, "m")}{" "}
-            <span className="text-outline text-[11px]">
-              ({fmt(op.line_per_m2, 2, "m/m²")})
+            {fmt(effectiveWireM, 2, "m")}{" "}
+            <span className="text-tertiary text-[11px]">
+              ({fmt(effectiveWirePerM2, 3, "m/m²")})
             </span>
           </div>
           <span className="font-label-sm text-[10px] text-outline font-mono">
-            Spool A1: {fmt(op.a1_length_m ?? plan?.line_length_a1_m, 1, "m")} | A2:{" "}
-            {fmt(op.a2_length_m ?? plan?.line_length_a2_m, 1, "m")}
+            Spool A1: {fmt(initA1, 1, "m")} → {fmt(endA1, 1, "m")} | A2:{" "}
+            {fmt(initA2, 1, "m")} → {fmt(endA2, 1, "m")}
           </span>
         </div>
 
@@ -484,17 +512,32 @@ export default async function OperationDetailPage({
               <span className="text-outline text-[10px] block uppercase">
                 Final Spools (A1 / A2)
               </span>
-              <span className="text-on-surface font-bold">
+              <span className="text-on-surface font-bold block">
                 {fmt(endA1, 1, "m")} / {fmt(endA2, 1, "m")}
               </span>
+              {finalSpoolSnap.captured_at && (
+                <span className="text-[10px] text-secondary block mt-0.5">
+                  @{finalSpoolSnap.captured_at} ({fmt(finalSpoolSnap.line_vel_m_s, 1)} m/s)
+                </span>
+              )}
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Spool Wire Delta
+                Actual Wire Used (A1/A2)
               </span>
-              <span className="text-tertiary font-bold">
+              <span className="text-tertiary font-bold block">
                 {fmt(spoolWireDeltaM, 2, "m")}
               </span>
+              {actualWirePerM2 !== null && (
+                <span className="text-[10px] text-secondary font-bold block mt-0.5">
+                  {fmt(actualWirePerM2, 3, "m/m²")}
+                </span>
+              )}
+              {cuttingDirection.direction_changed && (
+                <span className="text-[10px] text-warning block mt-0.5">
+                  Summed across {wireUsedAcross.segments.length} direction segments (net A1 Δ {fmt(netSpoolDeltaM, 1, "m")})
+                </span>
+              )}
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
@@ -593,17 +636,23 @@ export default async function OperationDetailPage({
                     <th className="px-3 py-1 text-center">Slabs</th>
                     <th className="px-3 py-1 text-center">Factor</th>
                     <th className="px-3 py-1 text-right">Generated Area (m²)</th>
+                    <th className="px-3 py-1 text-right">Wire (m/m²)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container-high/40 font-mono text-xs">
                   {stones.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-3 py-6 text-center text-outline font-sans">
+                      <td colSpan={7} className="px-3 py-6 text-center text-outline font-sans">
                         No stone lines logged (native machine logs do not create operation_stones until operator note is entered).
                       </td>
                     </tr>
                   ) : (
-                    stones.map((st) => (
+                    stones.map((st) => {
+                      const blockWireM =
+                        effectiveWirePerM2 !== null && st.area_m2 !== null
+                          ? effectiveWirePerM2 * st.area_m2
+                          : null;
+                      return (
                       <tr key={st.id} className="hover:bg-surface-container-high/30">
                         <td className="px-3 py-2 text-primary font-bold">
                           {st.block_no || "—"}
@@ -625,8 +674,17 @@ export default async function OperationDetailPage({
                         <td className="px-3 py-2 text-right text-secondary font-bold">
                           {fmt(st.area_m2, 2, "m²")}
                         </td>
+                        <td className="px-3 py-2 text-right text-tertiary font-bold">
+                          {fmt(effectiveWirePerM2, 3, "m/m²")}
+                          {blockWireM !== null && (
+                            <span className="block text-[10px] text-outline font-normal">
+                              ({fmt(blockWireM, 1, "m")})
+                            </span>
+                          )}
+                        </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -1025,6 +1083,8 @@ export default async function OperationDetailPage({
 
             <TelemetryZoomChart buckets={telemetryBuckets} />
           </div>
+
+          <CuttingDirectionChart analysis={cuttingDirection} />
 
           {/* In-Operation Stops (Velocity = 0 During Cut) vs Inter-Operation Rest / Holiday Card */}
           <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-sm">

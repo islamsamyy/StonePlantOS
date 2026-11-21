@@ -13,7 +13,9 @@ import {
   type OperationInOpStopSummary,
   type PlanVsActualRow,
 } from "@/lib/kpi";
-import { analyzeTelemetryStops } from "@/lib/machine-log";
+import { analyzeTelemetryStops, type RecipeStepInputRow } from "@/lib/machine-log";
+import { computeAdvancedKpis } from "@/lib/advanced-kpis";
+import AdvancedKPIPanel from "./components/AdvancedKPIPanel";
 
 export const metadata: Metadata = {
   title: "Multi-Wire Production Dashboard",
@@ -51,6 +53,8 @@ export default async function DashboardPage({
     grooveKpisRes,
     telemRes,
     dbStopsRes,
+    stepsRes,
+    detailsRes,
   ] = await Promise.all([
     opsQuery,
     supabase
@@ -97,7 +101,19 @@ export default async function DashboardPage({
       .limit(10000),
     supabase
       .from("operation_stops")
-      .select("operation_id, stop_no, duration_min")
+      .select("operation_id, stop_no, duration_min, category")
+      .limit(2000),
+    supabase
+      .from("operation_steps")
+      .select(
+        "operation_id, step_no, feed_pos_mm, feed_vel_mm_min, line_vel_m_s, for_length_m, back_length_m, a1_tension_n, a2_tension_n, machine_cost_time_min, machine_cost_line_m"
+      )
+      .order("operation_id", { ascending: true })
+      .order("step_no", { ascending: true })
+      .limit(5000),
+    supabase
+      .from("operation_details")
+      .select("operation_id, a1_length_end_m, a2_length_end_m")
       .limit(2000),
   ]);
 
@@ -194,6 +210,33 @@ export default async function DashboardPage({
     (c) => c.operation_id !== null && filteredOpIdSet.has(c.operation_id)
   );
 
+  const stepsByOp = new Map<number, RecipeStepInputRow[]>();
+  for (const s of stepsRes.data ?? []) {
+    if (!filteredOpIdSet.has(s.operation_id)) continue;
+    const l = stepsByOp.get(s.operation_id) ?? [];
+    l.push(s);
+    stepsByOp.set(s.operation_id, l);
+  }
+  const filteredTelemByOp = new Map(
+    [...telemByOp.entries()].filter(([id]) => filteredOpIdSet.has(id))
+  );
+  const plannedLineCostByOp = new Map<number, number>();
+  for (const [id, p] of Object.entries(planMap)) {
+    if (typeof p.planned_line_cost_m === "number") {
+      plannedLineCostByOp.set(Number(id), p.planned_line_cost_m);
+    }
+  }
+  const advanced = computeAdvancedKpis({
+    ops: filteredOps,
+    telemByOp: filteredTelemByOp,
+    stepsByOp,
+    details: detailsRes.data ?? [],
+    stops: (dbStopsRes.data ?? []).filter((s) =>
+      filteredOpIdSet.has(s.operation_id)
+    ),
+    plannedLineCostByOp,
+  });
+
   return (
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)]">
       <div className="w-full max-w-[1440px] mx-auto p-margin-lg">
@@ -258,7 +301,10 @@ export default async function DashboardPage({
             wireCount={wires.length}
           />
 
-          {/* 2. ACTIVE & LATEST SAW RUNS */}
+          {/* 2. ADVANCED ANALYTICS (new KPIs) */}
+          <AdvancedKPIPanel data={advanced} />
+
+          {/* 2b. ACTIVE & LATEST SAW RUNS */}
           <ActiveSawCards operations={filteredOps} planMap={planMap} />
 
           {/* 3. DAILY PRODUCTION & DOWNTIME ANALYTICS */}

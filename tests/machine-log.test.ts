@@ -8,6 +8,7 @@ import {
   normalizeCleanedCsvFilename,
   buildMachineLogDetailsUpsert,
   buildExtendedDetailsPatch,
+  extractFinalSpoolsAtRecipeSpeed,
 } from "../lib/machine-log";
 
 const machineCsvPath = path.resolve(__dirname, "../samples/log.CSV");
@@ -472,5 +473,114 @@ Cutting End Time,03:43:00,,,`;
     );
     expect(adherenceCheck).toBeDefined();
     expect(adherenceCheck?.message).toContain("Step 4");
+  });
+
+  it("computes active wire line speed without letting 0-speed stops or +22/-22 reversals drag down the average", () => {
+    const logWithReversalsAndStops = [
+      "Cutting Start Time,04:00:00",
+      "Time Need,2h,0m,0s",
+      "Line Cost,500m",
+      "Line Cost Avg,2.0m/m2",
+      "Start Position,0mm",
+      "End Position,200mm",
+      "Line Length A1,5000m",
+      "Line Length A2,5000m",
+      "Step,Feed Position mm,Feed Velocity mm/min,Line m/s,Forword Length m,Backword Length m,Tension A1 N,Tension A2 N,Tension B1 N,Tension B2 N,Swing Angle d,Swing Velo d/min,Time Cost Step min,Line Cost Step m,Line Cost Avg m/min",
+      "1,0,1.6,22,1300,1292,180,180,0,0,0,0,0,0,0",
+      "2,100,1.6,22,1300,1292,180,180,0,0,0,0,60,250,4.17",
+      "3,200,1.6,22,1300,1292,180,180,0,0,0,0,60,250,4.17",
+      "Time,Feed abs Position,Feed Cutting Position,Feed Velocity,Line Velocity",
+      // Step 2: minute 04:01 has +22, -22 reversal & brief 0.78 zero-crossing -> bucket should be ~22 m/s
+      "04:01:00,464.2,10.0,1.6,-22",
+      "04:01:10,464.5,10.3,1.6,-22",
+      "04:01:20,464.8,10.6,1.6,-22",
+      "04:01:30,465.1,10.9,1.6,0.78",
+      "04:01:40,465.4,11.2,1.6,22",
+      "04:01:50,465.7,11.5,1.6,22",
+      // Stop inside Step 2 (04:02 - 04:10 at 0 speed) -> must NOT pull down Step 2 line speed
+      "04:02:00,466.0,11.8,0,0",
+      "04:05:00,466.0,11.8,0,0",
+      "04:10:00,466.0,11.8,0,0",
+      // Resume Step 2
+      "04:11:00,514.2,60.0,1.6,22",
+      "04:20:00,564.2,100.0,1.6,-22",
+      // Step 3: genuinely running slower at 18 m/s (with reversals and a stop) -> should report ~18 m/s
+      "04:21:00,574.2,110.0,1.6,-18",
+      "04:21:20,574.7,110.5,1.6,0.5",
+      "04:21:40,575.2,111.0,1.6,18",
+      "04:22:00,576.0,111.8,0,0",
+      "04:25:00,576.0,111.8,0,0",
+      "04:26:00,614.2,150.0,1.6,18",
+      "04:35:00,664.2,200.0,1.6,-18",
+      "Cutting End Time,04:35:00",
+    ].join("\n");
+
+    const parsed = parseMachineLogCsv(logWithReversalsAndStops, {
+      operationId: 201,
+      cuttingDate: "2026-11-20",
+      strict: true,
+    });
+
+    // Bucket 04:01 had +22, -22, and 0.78 -> must preserve ~22 m/s (not signed cancellation)
+    const min0401 = parsed.telemetry.find((t) => t.ts.endsWith("04:01:00"));
+    expect(min0401?.channels["Line Velocity"]).toBeCloseTo(22, 1);
+
+    // Stopped minute 04:02 stays 0 so stop detection works
+    const min0402 = parsed.telemetry.find((t) => t.ts.endsWith("04:02:00"));
+    expect(min0402?.channels["Line Velocity"]).toBe(0);
+    expect(parsed.in_operation_stops.length).toBeGreaterThanOrEqual(2);
+
+    // Step 2 planned 22 -> actual ~22.0 (stops & reversals excluded)
+    const step2 = parsed.recipe_comparison.steps.find((s) => s.step_no === 2)!;
+    expect(step2.actual_line_vel_m_s).toBeCloseTo(22, 1);
+    expect(step2.status).toBe("matched");
+
+    // Step 3 genuinely ran at 18 vs planned 22 -> still reports ~18.0 & flags deviation
+    const step3 = parsed.recipe_comparison.steps.find((s) => s.step_no === 3)!;
+    expect(step3.actual_line_vel_m_s).toBeCloseTo(18, 1);
+    expect(step3.status).toBe("deviated");
+  });
+
+  it("captures final A1 & A2 spool lengths at the last telemetry row running at planned recipe Line Velocity", () => {
+    const logWithPostCutRewind = [
+      "Cutting Start Time,05:00:00",
+      "Time Need,2h,0m,0s",
+      "Line Cost,8000m",
+      "Line Cost Avg,2.5m/m2",
+      "Start Position,0mm",
+      "End Position,1800mm",
+      "Line Length A1,8540.3m",
+      "Line Length A2,20287.6m",
+      "Step,Feed Position mm,Feed Velocity mm/min,Line m/s,Forword Length m,Backword Length m,Tension A1 N,Tension A2 N,Tension B1 N,Tension B2 N,Swing Angle d,Swing Velo d/min,Time Cost Step min,Line Cost Step m,Line Cost Avg m/min",
+      "1,0,1.8,22,1300,1295,180,180,0,0,0,0,0,0,0",
+      "2,1800,1.8,22,1300,1295,180,180,0,0,0,0,120,8000,66.67",
+      "Time,Feed abs Position,Feed Cutting Position,Feed Velocity,Line Velocity,Winder A1 Length,Winder A2 Length",
+      "05:01:00,513.8,10.0,1.8,22,8500.0,20327.9",
+      "06:30:00,2313.8,1800.0,1.8,-22,540.3,28287.6",
+      // Post-cut deceleration, stop, and slow wire rewind (should NOT be used for final spools)
+      "06:31:00,2313.8,1800.0,0,5.0,400.0,29500.0",
+      "06:35:00,2200.0,1686.2,-10.0,0,292.7,30203.9",
+      "Cutting End Time,06:35:00",
+      "Line Length A1,292.7m",
+      "Line Length A2,30203.9m",
+    ].join("\n");
+
+    const parsed = parseMachineLogCsv(logWithPostCutRewind, {
+      operationId: 64,
+      cuttingDate: "2026-11-20",
+      strict: true,
+    });
+
+    // Captured at 06:30:00 (last row where |Line Velocity| == 22 m/s), ignoring post-cut 292.7 / 30203.9
+    expect(parsed.header.line_length_a1_end_m).toBeCloseTo(540.3, 1);
+    expect(parsed.header.line_length_a2_end_m).toBeCloseTo(28287.6, 1);
+
+    // Direct helper check on bucketed telemetry too
+    const snap = extractFinalSpoolsAtRecipeSpeed(parsed.telemetry, parsed.steps);
+    expect(snap.source).toBe("telemetry_recipe_speed");
+    expect(snap.captured_at).toBe("06:30:00");
+    expect(snap.a1_end_m).toBeCloseTo(540.3, 1);
+    expect(snap.a2_end_m).toBeCloseTo(28287.6, 1);
+    expect(snap.line_vel_m_s).toBeCloseTo(22, 1);
   });
 });

@@ -7,6 +7,7 @@ import {
   addDays,
 } from "./clean";
 import type { ValidationCheck } from "./ingest";
+import { analyzeCuttingDirection } from "./cutting-direction";
 
 export interface MachineHeaderJob {
   cutting_number: string | null;
@@ -78,6 +79,17 @@ export interface TelemetryStopAnalysis {
   retraction_minutes: number;
   elapsed_minutes: number;
   active_cutting_efficiency_pct: number | null;
+}
+
+export interface FinalSpoolSnapshot {
+  a1_end_m: number | null;
+  a2_end_m: number | null;
+  b1_end_m: number | null;
+  b2_end_m: number | null;
+  captured_at: string | null; // HH:MM:SS
+  line_vel_m_s: number | null;
+  recipe_line_vel_m_s: number | null;
+  source: "telemetry_recipe_speed" | "telemetry_last_active" | "none";
 }
 
 export type RecipeStepAdherenceStatus =
@@ -308,6 +320,170 @@ function getChannelByPattern(
     }
   }
   return { found: false, value: 0 };
+}
+
+/**
+ * Aggregates reciprocating wire line velocity samples within a 1-minute bucket:
+ * - Returns 0 when the majority of the minute is stopped (|v| <= 0.05) so stop detection stays accurate.
+ * - Otherwise averages the steady-state active speed magnitude (|v| >= 80% of bucket peak),
+ *   preventing +22/-22 direction reversals and stop-edge zeros from dragging down the speed.
+ */
+function aggregateBucketLineVelocity(values: number[]): number {
+  if (values.length === 0) return 0;
+  const active = values
+    .map((v) => Math.abs(v))
+    .filter((v) => Number.isFinite(v) && v > 0.05);
+  if (active.length === 0 || active.length * 2 < values.length) {
+    return 0;
+  }
+  const peak = Math.max(...active);
+  const steady = active.filter((v) => v >= peak * 0.8);
+  const pool = steady.length > 0 ? steady : active;
+  const mean = pool.reduce((a, b) => a + b, 0) / pool.length;
+  return Math.round(mean * 10000) / 10000;
+}
+
+/**
+ * Aggregates feed velocity samples within a 1-minute bucket without letting
+ * partial stop-edge zeros pull down active cutting speed, while still returning 0
+ * when the majority of the minute is stopped.
+ */
+function aggregateBucketFeedVelocity(values: number[]): number {
+  if (values.length === 0) return 0;
+  const retracting = values.filter((v) => Number.isFinite(v) && v < -0.005);
+  if (retracting.length * 2 >= values.length && retracting.length > 0) {
+    const mean = retracting.reduce((a, b) => a + b, 0) / retracting.length;
+    return Math.round(mean * 10000) / 10000;
+  }
+  const cutting = values.filter((v) => Number.isFinite(v) && v > 0.005);
+  if (cutting.length * 2 >= values.length && cutting.length > 0) {
+    const mean = cutting.reduce((a, b) => a + b, 0) / cutting.length;
+    return Math.round(mean * 10000) / 10000;
+  }
+  return 0;
+}
+
+/**
+ * Computes the steady-state active wire line speed (m/s) across a step's active cutting points,
+ * excluding stopped (0) readings, brief reversal zero-crossings, and legacy signed-cancellation buckets.
+ */
+function computeSteadyActiveLineSpeed(values: Array<number | null>): number | null {
+  const active = values.filter(
+    (v): v is number => v !== null && Number.isFinite(v) && v > 0.05
+  );
+  if (active.length === 0) return null;
+  if (active.length < 3) {
+    const mean = active.reduce((a, b) => a + b, 0) / active.length;
+    return Math.round(mean * 100) / 100;
+  }
+  const sorted = [...active].sort((a, b) => a - b);
+  const p90 = sorted[Math.floor((sorted.length - 1) * 0.9)];
+  const steady = active.filter((v) => v >= p90 * 0.8);
+  const pool = steady.length > 0 ? steady : active;
+  const mean = pool.reduce((a, b) => a + b, 0) / pool.length;
+  return Math.round(mean * 100) / 100;
+}
+
+/**
+ * Captures the final Winder A1 / A2 (and B1 / B2) spool lengths at the LAST telemetry row
+ * where `|Line Velocity|` matched the planned recipe line speed (e.g., ~22 m/s) during active cutting.
+ * This avoids post-cut wire rewind/retraction distortion in the footer and yields accurate
+ * actual wire consumption (m) and m/m² per stone block.
+ */
+export function extractFinalSpoolsAtRecipeSpeed(
+  points: Array<{
+    ts: string;
+    channels: Record<string, number>;
+  }>,
+  steps: Array<{ line_vel_m_s?: number | null }>
+): FinalSpoolSnapshot {
+  const empty: FinalSpoolSnapshot = {
+    a1_end_m: null,
+    a2_end_m: null,
+    b1_end_m: null,
+    b2_end_m: null,
+    captured_at: null,
+    line_vel_m_s: null,
+    recipe_line_vel_m_s: null,
+    source: "none",
+  };
+  if (points.length === 0) return empty;
+
+  const recipeSpeeds = steps
+    .map((s) => s.line_vel_m_s)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
+  const minRecipeSpeed =
+    recipeSpeeds.length > 0 ? Math.min(...recipeSpeeds) : null;
+  const maxRecipeSpeed =
+    recipeSpeeds.length > 0 ? Math.max(...recipeSpeeds) : null;
+  const targetRecipeSpeed =
+    recipeSpeeds.length > 0 ? recipeSpeeds[recipeSpeeds.length - 1] : null;
+
+  const readSpools = (ch: Record<string, number>) => {
+    const a1 = getChannelByPattern(ch, /^winder\s*a1\s*length/i);
+    const a2 = getChannelByPattern(ch, /^winder\s*a2\s*length/i);
+    const b1 = getChannelByPattern(ch, /^winder\s*b1\s*length/i);
+    const b2 = getChannelByPattern(ch, /^winder\s*b2\s*length/i);
+    const hasA =
+      (a1.found && a1.value > 0) ||
+      (a2.found && a2.value > 0) ||
+      (a1.found && a2.found && a1.value + a2.value > 0);
+    return { a1, a2, b1, b2, hasA };
+  };
+
+  // Pass 1: Last row where |Line Velocity| matches the planned recipe speed (±15%) and not retracting
+  if (minRecipeSpeed !== null && maxRecipeSpeed !== null) {
+    for (let i = points.length - 1; i >= 0; i--) {
+      const pt = points[i];
+      const lineVel = getChannelByPattern(pt.channels, /^line (?:actual )?vel/i);
+      const feedVel = getChannelByPattern(pt.channels, /^feed (?:actual )?vel/i);
+      if (!lineVel.found) continue;
+      if (feedVel.found && feedVel.value < -0.005) continue;
+      const absLv = Math.abs(lineVel.value);
+      if (absLv >= minRecipeSpeed * 0.85 && absLv <= maxRecipeSpeed * 1.15) {
+        const sp = readSpools(pt.channels);
+        if (sp.hasA) {
+          return {
+            a1_end_m: sp.a1.found ? Math.round(sp.a1.value * 100) / 100 : null,
+            a2_end_m: sp.a2.found ? Math.round(sp.a2.value * 100) / 100 : null,
+            b1_end_m: sp.b1.found ? Math.round(sp.b1.value * 100) / 100 : null,
+            b2_end_m: sp.b2.found ? Math.round(sp.b2.value * 100) / 100 : null,
+            captured_at: extractTimePart(pt.ts),
+            line_vel_m_s: Math.round(absLv * 100) / 100,
+            recipe_line_vel_m_s: targetRecipeSpeed,
+            source: "telemetry_recipe_speed",
+          };
+        }
+      }
+    }
+  }
+
+  // Pass 2 (fallback for legacy buckets or logs without recipe speeds):
+  // Last active cutting row (Feed Velocity > 0.005 and |Line Velocity| > 0.05) with Winder A1/A2
+  for (let i = points.length - 1; i >= 0; i--) {
+    const pt = points[i];
+    const lineVel = getChannelByPattern(pt.channels, /^line (?:actual )?vel/i);
+    const feedVel = getChannelByPattern(pt.channels, /^feed (?:actual )?vel/i);
+    const absLv = lineVel.found ? Math.abs(lineVel.value) : 0;
+    const isCutting =
+      (feedVel.found ? feedVel.value > 0.005 : true) && absLv > 0.05;
+    if (!isCutting) continue;
+    const sp = readSpools(pt.channels);
+    if (sp.hasA) {
+      return {
+        a1_end_m: sp.a1.found ? Math.round(sp.a1.value * 100) / 100 : null,
+        a2_end_m: sp.a2.found ? Math.round(sp.a2.value * 100) / 100 : null,
+        b1_end_m: sp.b1.found ? Math.round(sp.b1.value * 100) / 100 : null,
+        b2_end_m: sp.b2.found ? Math.round(sp.b2.value * 100) / 100 : null,
+        captured_at: extractTimePart(pt.ts),
+        line_vel_m_s: Math.round(absLv * 100) / 100,
+        recipe_line_vel_m_s: targetRecipeSpeed,
+        source: "telemetry_last_active",
+      };
+    }
+  }
+
+  return empty;
 }
 
 function extractTimePart(ts: string): string {
@@ -946,20 +1122,16 @@ export function comparePlannedVsActualRecipe(
     };
 
     const rawActualFeedVel = avgOf(
-      activePts.map((p) => (p.feedVel !== null && p.feedVel > 0 ? p.feedVel : null))
+      activePts.map((p) => (p.feedVel !== null && p.feedVel > 0.005 ? p.feedVel : null))
     );
     const actualFeedVel =
       rawActualFeedVel !== null
         ? Math.round(rawActualFeedVel * 1000) / 1000
         : null;
 
-    const rawActualLineVel = avgOf(
-      activePts.map((p) => (p.lineVel !== null && p.lineVel > 0 ? p.lineVel : null))
+    const actualLineVel = computeSteadyActiveLineSpeed(
+      activePts.map((p) => p.lineVel)
     );
-    const actualLineVel =
-      rawActualLineVel !== null
-        ? Math.round(rawActualLineVel * 100) / 100
-        : null;
 
     const rawActualFor = avgOf(stepPts.map((p) => p.forLen));
     const actualFor =
@@ -1404,6 +1576,12 @@ export function cleanMachineLogCsv(csvText: string): string {
           // Keep max temperature in the minute
           const maxTemp = Math.max(...nums);
           aggregatedRow.push(String(Math.round(maxTemp * 10000) / 10000));
+        } else if (/^line (?:actual )?vel/i.test(colName)) {
+          // Use steady-state active wire speed magnitude so +22/-22 reversals & stop zeros don't cancel out
+          aggregatedRow.push(String(aggregateBucketLineVelocity(nums)));
+        } else if (/^feed (?:actual )?vel/i.test(colName)) {
+          // Keep active cutting feed velocity without partial stop-edge zeros dragging it down
+          aggregatedRow.push(String(aggregateBucketFeedVelocity(nums)));
         } else {
           const sum = nums.reduce((a, b) => a + b, 0);
           const mean = sum / nums.length;
@@ -1949,6 +2127,25 @@ export function parseMachineLogCsv(
         });
       }
 
+      // Cutting direction check: A1 falling/A2 rising = A1→A2; a swap mid-cut = operator reversed direction
+      const dirAnalysis = analyzeCuttingDirection(
+        rawSamples.map((s) => ({ ts: s.isoTs, channels: s.values })),
+        {
+          strokeLengthM:
+            steps.find((s) => s.for_length_m > 0)?.for_length_m ?? null,
+        }
+      );
+      if (dirAnalysis.direction_changed) {
+        const ch = dirAnalysis.changes[0];
+        checks.push({
+          operation_id: opId,
+          severity: "Info",
+          field: "cutting_direction",
+          value: `${dirAnalysis.changes.length} change(s): ${ch.from} → ${ch.to} @ ${ch.at_cut_mm ?? "?"} mm`,
+          message: `Cutting direction changed ${ch.from} → ${ch.to} at cut position ${ch.at_cut_mm ?? "?"} mm (cycle ${ch.at_cycle}).`,
+        });
+      }
+
       // Baseline Check 2: Winder A1 + A2 spool sum jump > 5 m during operation
       let minSpoolSum = Number.POSITIVE_INFINITY;
       let maxSpoolSum = Number.NEGATIVE_INFINITY;
@@ -2020,7 +2217,7 @@ export function parseMachineLogCsv(
         }
       }
 
-      // Down-sample into `bucketSeconds` (60s) buckets (preserving peak torque & max temperature per bucket)
+      // Down-sample into `bucketSeconds` (60s) buckets (preserving peak torque, max temp, and active wire/feed speeds)
       const buckets = new Map<
         number,
         {
@@ -2028,6 +2225,8 @@ export function parseMachineLogCsv(
           counts: Record<string, number>;
           peakTorques: Record<string, number>;
           maxTemps: Record<string, number>;
+          lineVelSamples: Record<string, number[]>;
+          feedVelSamples: Record<string, number[]>;
         }
       >();
 
@@ -2036,7 +2235,14 @@ export function parseMachineLogCsv(
           Math.floor(sample.epochSec / bucketSeconds) * bucketSeconds;
         let b = buckets.get(bucketEpoch);
         if (!b) {
-          b = { sums: {}, counts: {}, peakTorques: {}, maxTemps: {} };
+          b = {
+            sums: {},
+            counts: {},
+            peakTorques: {},
+            maxTemps: {},
+            lineVelSamples: {},
+            feedVelSamples: {},
+          };
           buckets.set(bucketEpoch, b);
         }
         for (const [k, v] of Object.entries(sample.values)) {
@@ -2052,6 +2258,10 @@ export function parseMachineLogCsv(
             if (prevMax === undefined || v > prevMax) {
               b.maxTemps[k] = v;
             }
+          } else if (/^line (?:actual )?vel/i.test(k)) {
+            (b.lineVelSamples[k] ??= []).push(v);
+          } else if (/^feed (?:actual )?vel/i.test(k)) {
+            (b.feedVelSamples[k] ??= []).push(v);
           }
         }
       }
@@ -2066,6 +2276,16 @@ export function parseMachineLogCsv(
             aggChannels[k] = Math.round(b.peakTorques[k] * 10000) / 10000;
           } else if (/temp/i.test(k) && b.maxTemps[k] !== undefined) {
             aggChannels[k] = Math.round(b.maxTemps[k] * 10000) / 10000;
+          } else if (
+            /^line (?:actual )?vel/i.test(k) &&
+            b.lineVelSamples[k] !== undefined
+          ) {
+            aggChannels[k] = aggregateBucketLineVelocity(b.lineVelSamples[k]);
+          } else if (
+            /^feed (?:actual )?vel/i.test(k) &&
+            b.feedVelSamples[k] !== undefined
+          ) {
+            aggChannels[k] = aggregateBucketFeedVelocity(b.feedVelSamples[k]);
           } else {
             aggChannels[k] = Math.round((sum / cnt) * 10000) / 10000;
           }
@@ -2080,18 +2300,30 @@ export function parseMachineLogCsv(
     }
   }
 
-  header.line_length_a1_end_m = footerMap.has("line length a1")
+  const footerA1End = footerMap.has("line length a1")
     ? cleanNumber(footerMap.get("line length a1"))
     : null;
-  header.line_length_a2_end_m = footerMap.has("line length a2")
+  const footerA2End = footerMap.has("line length a2")
     ? cleanNumber(footerMap.get("line length a2"))
     : null;
-  header.line_length_b1_end_m = footerMap.has("line length b1")
+  const footerB1End = footerMap.has("line length b1")
     ? cleanNumber(footerMap.get("line length b1"))
     : null;
-  header.line_length_b2_end_m = footerMap.has("line length b2")
+  const footerB2End = footerMap.has("line length b2")
     ? cleanNumber(footerMap.get("line length b2"))
     : null;
+
+  const finalSpoolSnap = extractFinalSpoolsAtRecipeSpeed(
+    rawSamples.map((s) => ({ ts: s.isoTs, channels: s.values })),
+    steps
+  );
+
+  // Prefer A1/A2 captured at the last telemetry row running at recipe Line Velocity
+  // (falls back to footer Line Length A1/A2 if telemetry lacks Winder A1/A2 Length channels)
+  header.line_length_a1_end_m = finalSpoolSnap.a1_end_m ?? footerA1End;
+  header.line_length_a2_end_m = finalSpoolSnap.a2_end_m ?? footerA2End;
+  header.line_length_b1_end_m = finalSpoolSnap.b1_end_m ?? footerB1End;
+  header.line_length_b2_end_m = finalSpoolSnap.b2_end_m ?? footerB2End;
 
   // Determine operation status & ended_at:
   // If footer "Cutting End Time" is present, the cut completed (handle midnight rollover if end < start).
