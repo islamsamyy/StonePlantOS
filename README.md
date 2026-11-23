@@ -11,6 +11,14 @@
 
 ---
 
+## Documentation Suite
+- **[Commercial & Engineering Proposal (بربوزال تجاري وهندسي)](docs/COMMERCIAL_AND_ENGINEERING_PROPOSAL.md)** — Bilingual (AR/EN) business case, ROI, engineering architecture, and full module scope.
+- **[Financial & Business Logic Specification](docs/FINANCIAL_AND_BUSINESS_LOGIC.md)** — Exact SQL formulas for slab area (`slab_factor = 52`), wire wear ($m/m^2$), roller grooves, energy intensity, 3-tier downtime, and per-stone unit costing (`operation_cost_kpis`).
+- **[System Architecture & Technical Specification](docs/SYSTEM_ARCHITECTURE.md)** — End-to-end architecture, ETL pipeline, 29-table schema, 12 SQL KPI views, and verification suite.
+- **[Production Operations & Security Runbook](PRODUCTION.md)** — Environment validation, RBAC matrix, storage retention, and recovery procedures.
+
+---
+
 ## Contents
 1. [What It Does & Why It Matters](#1-what-it-does--why-it-matters)
 2. [Screenshots](#2-screenshots)
@@ -41,13 +49,29 @@ Multi-wire diamond saws cut raw marble blocks where small differences in wire we
 
 ## 2. Screenshots
 
-| Production Dashboard | Operations & Cut Tracking |
+### Live Production System (`docs/screenshots/system/`)
+
+| Executive Dashboard | Operations & Cut Tracking |
 | :---: | :---: |
-| ![Production Dashboard](public/stitch/screenshots/ffdbc38d3a544bc6972fcccd0f8d2100.png) | ![Operations Tracking](public/stitch/screenshots/c285f87d7aff46aabd93547175640b28.png) |
-| **Wires & Diamond Wear** | **Machine Health & Telemetry** |
-| ![Wire Management](public/stitch/screenshots/aec4682b481140f38b9e5086c8714335.png) | ![Machine Health](public/stitch/screenshots/456fffa65a1a44dd9ec964328580c824.png) |
-| **Energy Analytics** | **Upload Log & CSV Ingestor** |
-| ![Energy Analytics](public/stitch/screenshots/37e0cb72351945999556696b5f600f60.png) | ![Upload Ingestor](public/stitch/screenshots/f0721e168bdb4e18ac359e0fc80ac3ef.png) |
+| ![Executive Dashboard](docs/screenshots/system/02-dashboard.png) | ![Operations Registry](docs/screenshots/system/03-operations.png) |
+| **Operation Deep-Dive & 60s Telemetry** | **Live Saw Jobs** |
+| ![Operation Detail](docs/screenshots/system/04-operation-detail.png) | ![Live Jobs](docs/screenshots/system/05-live-jobs.png) |
+| **Wires & Diamond Wear** | **Stones & Blocks** |
+| ![Wires](docs/screenshots/system/06-wires.png) | ![Stones](docs/screenshots/system/07-stones.png) |
+| **Operators & Shifts** | **Machine Health & Predictive** |
+| ![Operators](docs/screenshots/system/08-operators.png) | ![Machine Health](docs/screenshots/system/09-machine-health.png) |
+| **Energy Analytics** | **Downtime & Stops** |
+| ![Energy](docs/screenshots/system/10-energy.png) | ![Downtime](docs/screenshots/system/11-downtime.png) |
+| **Costing & Gross Margin Engine** | **Customer Orders & Quality** |
+| ![Costing](docs/screenshots/system/12-costing.png) | ![Orders](docs/screenshots/system/13-orders.png) |
+| **Inventory & Consumables** | **Maintenance & Roller Grooves** |
+| ![Inventory](docs/screenshots/system/14-inventory.png) | ![Maintenance](docs/screenshots/system/15-maintenance.png) |
+| **CSV Upload & ETL Preview** | **Import History & Re-Import** |
+| ![Upload](docs/screenshots/system/16-upload.png) | ![Import History](docs/screenshots/system/17-import-history.png) |
+| **Data Quality & Anomalies** | **Audit Log** |
+| ![Data Quality](docs/screenshots/system/18-data-quality.png) | ![Audit Log](docs/screenshots/system/19-audit-log.png) |
+| **Users & RBAC** | **Factory Settings & Login** |
+| ![Users](docs/screenshots/system/20-users.png) | ![Settings](docs/screenshots/system/21-settings.png) |
 
 ---
 
@@ -104,7 +128,7 @@ flowchart TB
 | **UI & Charts** | KPI grids, saw status cards, Recharts graphs, telemetry zoom, and manual operation forms. | `app/dashboard/components/{ActiveSawCards,AnalyticsCharts,DowntimeChart,OperationsTable,ProductionKPIGrid,Sidebar,Header}.tsx` |
 | **Auth Gate & Headers** | Verifies sessions via `supabase.auth.getUser()`, redirects unauthenticated requests to `/login`, and sets security headers. | `middleware.ts`, `next.config.ts` |
 | **API & ETL** | Parses 3 CSV/PLC formats, validates inputs with `zod`, enforces roles via `requireRole()`, and exports CSVs. | `app/api/ingest/*`, `app/api/export/route.ts`, `app/api/operations/save/route.ts`, `app/api/health/route.ts`, `lib/{clean,ingest,machine-log,kpi,auth,db,env}.ts` |
-| **Database & Storage** | 28 tables, 12 `security_invoker` views, atomic `import_log_payload(jsonb)` RPC, `audit_log_trigger()`, and `raw-logs` bucket. | `supabase/migrations/001_schema.sql` – `007_update_slab_factor_52.sql` |
+| **Database & Storage** | 29 tables, 12 `security_invoker` views, atomic `import_log_payload(jsonb)` RPC, `audit_log_trigger()`, and `raw-logs` bucket. | `supabase/migrations/001_schema.sql` – `011_operation_stops.sql` |
 | **Testing & CI** | TypeScript strict check, ESLint, Vitest unit tests, SQL view checks, Playwright smoke tests, and client-bundle secret scan. | `tests/*.test.ts`, `scripts/test-sql-views.ts`, `e2e/smoke.spec.ts`, `.github/workflows/ci.yml` |
 
 ### Key Design Rules
@@ -142,6 +166,10 @@ flowchart TB
 5. `005_service_role_rpc_fix.sql` — Allows `auth.role() = 'service_role'` inside `import_log_payload(jsonb)`.
 6. `006_machine_log_kpi_visibility.sql` — Adds fallback calculations for native PLC logs (planned area, slices, duration).
 7. `007_update_slab_factor_52.sql` — Updates `slab_factor` default from `53` to `52` (`L(m) × W(m) × H(m) × 52 = Area (m²)`) and aligns cm/mm parsing.
+8. `008_architecture_hardening.sql` — Per-stone area-weighted costing in `operation_cost_kpis`, `trg_sync_slab_factor`, and `check_order_allocation_capacity()`.
+9. `009_order_rpc_and_batch_lineage.sql` — Preserves `operations.created_batch_id` on upserts and adds atomic `create_order_with_line()` RPC.
+10. `010_operator_sheet_fields.sql` — Adds factory single-cut paper log sheet fields.
+11. `011_operation_stops.sql` — Persists in-operation stoppages (`operation_stops`) with RLS and audit logging.
 
 ### 12 SQL KPI Views (`security_invoker = true`)
 - `operation_steps_calc` — Step duration, wire travel, and forward/back deltas.

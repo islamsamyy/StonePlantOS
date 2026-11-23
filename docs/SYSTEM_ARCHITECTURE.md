@@ -2,7 +2,7 @@
 
 > **Target System:** Marbelila / Maadi Marble Multi-Wire Diamond Saw (`MWS-01`)
 > **Stack:** Next.js 16.4.6 (App Router, React 19, TypeScript strict) · Supabase (PostgreSQL 15+, Auth, Storage, RLS) · Tailwind CSS 4 · Recharts 3 · Vitest 4 · Playwright
-> **Last Audited:** 2026-11-16
+> **Last Audited:** 2026-11-23
 
 ---
 
@@ -111,6 +111,10 @@ WireCut OS auto-detects and ingests **three distinct factory log formats** via `
 | `005_service_role_rpc_fix.sql` | Permits `auth.role() = 'service_role'` inside `import_log_payload(jsonb)` for server-verified ingestion and CLI seeding. |
 | `006_machine_log_kpi_visibility.sql` | Adds fallback calculations in KPI views for native PLC logs (planned area, slices, duration). |
 | `007_update_slab_factor_52.sql` | Updates authoritative `slab_factor` default from `53` to `52` (`L(m) × W(m) × H(m) × 52 = Area (m²)`) and aligns cm/mm parsing. |
+| `008_architecture_hardening.sql` | Adds per-stone area-weighted costing in `operation_cost_kpis`, `trg_sync_slab_factor` trigger, and `check_order_allocation_capacity()` over-allocation guard. |
+| `009_order_rpc_and_batch_lineage.sql` | Preserves `operations.created_batch_id` on upserts and adds atomic `create_order_with_line()` RPC. |
+| `010_operator_sheet_fields.sql` | Adds factory paper log sheet fields (`wire_diameter_mm`, `roller_diameter_mm`, `power_after`, `cut_straightness`, `block_owner`, `recorder_name`). |
+| `011_operation_stops.sql` | Adds `operation_stops` table (`telemetry` and `manual` in-operation stoppages) with RLS and `record_audit_log()` trigger. |
 
 ### 4.2 Authoritative SQL KPI Views (12 Views)
 All 12 views execute with `security_invoker = true`:
