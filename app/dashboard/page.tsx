@@ -15,6 +15,7 @@ import {
 } from "@/lib/kpi";
 import { analyzeTelemetryStops, type RecipeStepInputRow } from "@/lib/machine-log";
 import { computeAdvancedKpis } from "@/lib/advanced-kpis";
+import { getPlatformConfig } from "@/lib/platform-config-server";
 import AdvancedKPIPanel from "./components/AdvancedKPIPanel";
 
 export const metadata: Metadata = {
@@ -55,6 +56,7 @@ export default async function DashboardPage({
     dbStopsRes,
     stepsRes,
     detailsRes,
+    platformConfig,
   ] = await Promise.all([
     opsQuery,
     supabase
@@ -115,6 +117,7 @@ export default async function DashboardPage({
       .from("operation_details")
       .select("operation_id, a1_length_end_m, a2_length_end_m")
       .limit(2000),
+    getPlatformConfig(),
   ]);
 
   const telemByOp = new Map<
@@ -246,6 +249,7 @@ export default async function DashboardPage({
       filteredOpIdSet.has(s.operation_id)
     ),
     plannedLineCostByOp,
+    adherenceTargetPct: platformConfig.kpi_config.adherence_target_pct,
   });
 
   return (
@@ -313,7 +317,9 @@ export default async function DashboardPage({
           />
 
           {/* 2. ADVANCED ANALYTICS (new KPIs) */}
-          <AdvancedKPIPanel data={advanced} />
+          {platformConfig.feature_flags.show_advanced_kpis && (
+            <AdvancedKPIPanel data={advanced} />
+          )}
 
           {/* 2b. ACTIVE & LATEST SAW RUNS */}
           <ActiveSawCards operations={filteredOps} planMap={planMap} />

@@ -4,14 +4,23 @@ import { redirect } from "next/navigation";
 import DashboardShell from "./components/DashboardShell";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
+import {
+  getMachinesRegistry,
+  getPlatformConfig,
+} from "@/lib/platform-config-server";
+import { PlatformConfigProvider } from "@/app/components/PlatformConfigProvider";
+import { ToastProvider } from "@/app/components/ToastProvider";
 
-export const metadata: Metadata = {
-  title: {
-    template: "%s | Maadi Marble - WireCut OS",
-    default: "Multi-Wire Production Dashboard | Maadi Marble",
-  },
-  description: "Maadi Marble Real-time Operations & Multi-Wire Production ERP System",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const config = await getPlatformConfig();
+  return {
+    title: {
+      template: `%s | ${config.company_name} - ${config.platform_title}`,
+      default: `${config.platform_title} | ${config.company_name}`,
+    },
+    description: `${config.company_name} — ${config.platform_subtitle}`,
+  };
+}
 
 export default async function DashboardLayout({
   children,
@@ -24,9 +33,13 @@ export default async function DashboardLayout({
   }
 
   const supabase = await createUserServerClient();
-  const [dqRes, opsRes] = await Promise.all([
-    supabase.from("data_quality_score").select("open_errors, open_checks, total_operations, score_pct").maybeSingle(),
-    supabase.from("operations").select("machine_code").order("id", { ascending: false }).limit(500),
+  const [dqRes, platformConfig, machines] = await Promise.all([
+    supabase
+      .from("data_quality_score")
+      .select("open_errors, open_checks, total_operations, score_pct")
+      .maybeSingle(),
+    getPlatformConfig(),
+    getMachinesRegistry(),
   ]);
 
   const openAlerts =
@@ -34,21 +47,29 @@ export default async function DashboardLayout({
   const totalOperations = dqRes.data?.total_operations ?? 0;
   const dqScorePct = dqRes.data?.score_pct ?? null;
 
-  const uniqueMachines = new Set(
-    (opsRes.data ?? []).map((r) => r.machine_code).filter(Boolean)
-  );
-  const machineCount = Math.max(uniqueMachines.size, 1);
+  const activeMachineCodes = machines
+    .filter((m) => m.status !== "retired")
+    .map((m) => m.code);
+  const machineCodes =
+    activeMachineCodes.length > 0
+      ? activeMachineCodes
+      : machines.map((m) => m.code);
+  const machineCount = Math.max(machineCodes.length, 1);
 
   return (
-    <DashboardShell
-      profile={profile}
-      openAlerts={openAlerts}
-      machines={Array.from(uniqueMachines)}
-      machineCount={machineCount}
-      totalOperations={totalOperations}
-      dqScorePct={dqScorePct}
-    >
-      {children}
-    </DashboardShell>
+    <ToastProvider>
+      <PlatformConfigProvider config={platformConfig} machines={machines}>
+        <DashboardShell
+          profile={profile}
+          openAlerts={openAlerts}
+          machines={machineCodes}
+          machineCount={machineCount}
+          totalOperations={totalOperations}
+          dqScorePct={dqScorePct}
+        >
+          {children}
+        </DashboardShell>
+      </PlatformConfigProvider>
+    </ToastProvider>
   );
 }

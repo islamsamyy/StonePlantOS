@@ -1,0 +1,161 @@
+import { cache } from "react";
+import { createUserServerClient } from "./supabase/server";
+import {
+  DEFAULT_PLATFORM_CONFIG,
+  mergePlatformConfig,
+  type MachineRecord,
+  type PlantHolidayRecord,
+  type PlatformConfig,
+  type WorkShiftRecord,
+} from "./platform-config";
+
+/**
+ * Request-cached loader for the singleton platform settings row (`public.settings`, id = 1).
+ * Safely degrades to `DEFAULT_PLATFORM_CONFIG` if migration 014 columns are not yet present.
+ */
+export const getPlatformConfig = cache(async (): Promise<PlatformConfig> => {
+  try {
+    const supabase = await createUserServerClient();
+    const { data, error } = await supabase
+      .from("settings")
+      .select("*")
+      .eq("id", 1)
+      .maybeSingle();
+
+    if (error || !data) {
+      return { ...DEFAULT_PLATFORM_CONFIG };
+    }
+    return mergePlatformConfig(data as unknown as Record<string, unknown>);
+  } catch {
+    return { ...DEFAULT_PLATFORM_CONFIG };
+  }
+});
+
+/**
+ * Request-cached loader for `public.machines`, gracefully falling back to distinct
+ * `operations.machine_code` values if migration 014 has not been applied yet.
+ */
+export const getMachinesRegistry = cache(async (): Promise<MachineRecord[]> => {
+  try {
+    const supabase = await createUserServerClient();
+    const { data, error } = await supabase
+      .from("machines")
+      .select("*")
+      .order("is_default", { ascending: false })
+      .order("code", { ascending: true });
+
+    if (!error && data && data.length > 0) {
+      return data.map((m) => ({
+        code: m.code,
+        name: m.name,
+        model: m.model,
+        manufacturer: m.manufacturer,
+        wire_count: m.wire_count,
+        max_block_l_mm: m.max_block_l_mm,
+        max_block_w_mm: m.max_block_w_mm,
+        max_block_h_mm: m.max_block_h_mm,
+        power_rating_kw: m.power_rating_kw,
+        groove_sets_count: m.groove_sets_count ?? 6,
+        status:
+          m.status === "maintenance" || m.status === "retired"
+            ? m.status
+            : "active",
+        is_default: Boolean(m.is_default),
+        notes: m.notes,
+      }));
+    }
+
+    // Fallback: derive from operations table
+    const { data: ops } = await supabase
+      .from("operations")
+      .select("machine_code")
+      .order("id", { ascending: false })
+      .limit(500);
+
+    const codes = Array.from(
+      new Set((ops ?? []).map((r) => r.machine_code).filter(Boolean))
+    );
+    if (codes.length === 0) codes.push("MWS-01");
+
+    return codes.map((code, idx) => ({
+      code,
+      name: idx === 0 ? "Multi-Wire Saw #01" : `Multi-Wire Saw (${code})`,
+      model: null,
+      manufacturer: null,
+      wire_count: null,
+      max_block_l_mm: null,
+      max_block_w_mm: null,
+      max_block_h_mm: null,
+      power_rating_kw: null,
+      groove_sets_count: 6,
+      status: "active",
+      is_default: idx === 0,
+      notes: null,
+    }));
+  } catch {
+    return [
+      {
+        code: "MWS-01",
+        name: "Multi-Wire Saw #01",
+        model: null,
+        manufacturer: null,
+        wire_count: null,
+        max_block_l_mm: null,
+        max_block_w_mm: null,
+        max_block_h_mm: null,
+        power_rating_kw: null,
+        groove_sets_count: 6,
+        status: "active",
+        is_default: true,
+        notes: null,
+      },
+    ];
+  }
+});
+
+export const getWorkShifts = cache(async (): Promise<WorkShiftRecord[]> => {
+  try {
+    const supabase = await createUserServerClient();
+    const { data, error } = await supabase
+      .from("work_shifts")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("id", { ascending: true });
+
+    if (error || !data) return [];
+    return data.map((s) => ({
+      id: s.id,
+      code: s.code,
+      name: s.name,
+      start_time: s.start_time,
+      end_time: s.end_time,
+      sort_order: s.sort_order,
+      is_active: s.is_active,
+    }));
+  } catch {
+    return [];
+  }
+});
+
+export const getPlantHolidays = cache(async (): Promise<PlantHolidayRecord[]> => {
+  try {
+    const supabase = await createUserServerClient();
+    const { data, error } = await supabase
+      .from("plant_holidays")
+      .select("*")
+      .order("start_date", { ascending: false });
+
+    if (error || !data) return [];
+    return data.map((h) => ({
+      id: h.id,
+      name: h.name,
+      start_date: h.start_date,
+      end_date: h.end_date,
+      machine_code: h.machine_code,
+      is_active: h.is_active,
+      notes: h.notes,
+    }));
+  } catch {
+    return [];
+  }
+});

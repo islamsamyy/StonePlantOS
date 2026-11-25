@@ -200,7 +200,9 @@ export function computeAdvancedKpis(args: {
   details: AdvancedDetailsInput[];
   stops: AdvancedStopInput[];
   plannedLineCostByOp?: Map<number, number>;
+  adherenceTargetPct?: number;
 }): AdvancedKpiSummary {
+  const adherenceTarget = args.adherenceTargetPct ?? 90;
   const detailsByOp = new Map(args.details.map((d) => [d.operation_id, d]));
   const stopsByOp = new Map<number, AdvancedStopInput[]>();
   for (const s of args.stops) {
@@ -388,8 +390,8 @@ export function computeAdvancedKpis(args: {
     plannedWirePerM2,
     spoolVsPlanDeltaPct,
     avgAdherencePct: avgAdherence,
-    opsFullyAdherent: adhRows.filter((r) => (r.adherence_pct as number) >= 90).length,
-    opsDeviated: adhRows.filter((r) => (r.adherence_pct as number) < 90).length,
+    opsFullyAdherent: adhRows.filter((r) => (r.adherence_pct as number) >= adherenceTarget).length,
+    opsDeviated: adhRows.filter((r) => (r.adherence_pct as number) < adherenceTarget).length,
     totalStops,
     avgStopsPerOp: rows.length > 0 ? totalStops / rows.length : null,
     avgStopDurationMin: totalStops > 0 ? totalStopMin / totalStops : null,

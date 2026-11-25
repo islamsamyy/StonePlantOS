@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtDate, type OperationCostKpiRow } from "@/lib/kpi";
+import { formatMoney } from "@/lib/platform-config";
+import { getPlatformConfig } from "@/lib/platform-config-server";
 import { updateGlobalCostInputsAction } from "./actions";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 
@@ -24,7 +26,7 @@ export default async function CostingPage() {
     profile?.role === "supervisor" ||
     profile?.role === "accountant";
 
-  const [costInputsRes, opCostRes] = await Promise.all([
+  const [costInputsRes, opCostRes, platformConfig] = await Promise.all([
     supabase
       .from("cost_inputs")
       .select("*")
@@ -34,7 +36,13 @@ export default async function CostingPage() {
       .from("operation_cost_kpis")
       .select("*")
       .order("operation_id", { ascending: false }),
+    getPlatformConfig(),
   ]);
+
+  const loc = platformConfig.localization_config;
+  const erp = platformConfig.erp_config;
+  const money = (v: number | null | undefined, decimals?: number) =>
+    formatMoney(v, loc, decimals !== undefined ? { decimals } : undefined);
 
   const globalInputs = costInputsRes.data;
   const opCosts = (opCostRes.data ?? []) as OperationCostKpiRow[];
@@ -100,13 +108,13 @@ export default async function CostingPage() {
             Mean Production Cost
           </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
-            ${fmt(meanCostPerM2, 2)}{" "}
+            {money(meanCostPerM2, 2)}{" "}
             <span className="text-[14px] font-normal text-on-surface-variant">
               / m²
             </span>
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            Total Cost: ${fmt(sumTotalCost, 0)}
+            Total Cost: {money(sumTotalCost, 0)}
           </span>
         </div>
 
@@ -118,7 +126,7 @@ export default async function CostingPage() {
             {fmt(blendedMarginPct, 1)}%
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            Est. Revenue: ${fmt(sumRevenue, 0)}
+            Est. Revenue: {money(sumRevenue, 0)}
           </span>
         </div>
 
@@ -127,13 +135,13 @@ export default async function CostingPage() {
             Diamond Wire Unit Rate
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
-            ${fmt(globalInputs?.wire_price_per_m, 2)}{" "}
+            {money(globalInputs?.wire_price_per_m ?? erp.default_wire_price_per_m, 2)}{" "}
             <span className="text-[14px] font-normal text-on-surface-variant">
               / m
             </span>
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Configured in cost_inputs
+            Configured in cost_inputs ({loc.currency_code})
           </span>
         </div>
 
@@ -142,8 +150,8 @@ export default async function CostingPage() {
             Electricity &amp; Labour Rates
           </span>
           <div className="font-data-display text-data-display text-primary font-bold mt-1">
-            ${fmt(globalInputs?.electricity_price_per_kwh, 3)} / $
-            {fmt(globalInputs?.labour_rate_per_h, 2)}
+            {money(globalInputs?.electricity_price_per_kwh ?? erp.default_electricity_price_per_kwh, 3)} /{" "}
+            {money(globalInputs?.labour_rate_per_h ?? erp.default_labour_rate_per_h, 2)}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
             per kWh / per Operating Hour
@@ -306,19 +314,19 @@ export default async function CostingPage() {
                       {fmt(c.area_m2, 2)}
                     </td>
                     <td className="px-3 py-2.5 text-right text-secondary">
-                      ${fmt(c.wire_cost, 2)}
+                      {money(c.wire_cost, 2)}
                     </td>
                     <td className="px-3 py-2.5 text-right text-primary">
-                      ${fmt(c.power_cost, 2)}
+                      {money(c.power_cost, 2)}
                     </td>
                     <td className="px-3 py-2.5 text-right text-outline">
-                      ${fmt(labourPlusDepr, 2)}
+                      {money(labourPlusDepr, 2)}
                     </td>
                     <td className="px-3 py-2.5 text-right text-on-surface font-bold">
-                      ${fmt(c.total_cost, 2)}
+                      {money(c.total_cost, 2)}
                     </td>
                     <td className="px-3 py-2.5 text-right text-on-surface font-semibold">
-                      ${fmt(c.cost_per_m2, 2)}
+                      {money(c.cost_per_m2, 2)}
                     </td>
                     <td className="px-3 py-2.5 text-right font-bold text-tertiary">
                       {fmt(grossMarginPct, 1)}%

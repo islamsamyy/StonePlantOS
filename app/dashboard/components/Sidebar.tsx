@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import type { UserRole } from "@/lib/auth";
 import MaadiLogo from "@/app/components/MaadiLogo";
 import ThemeToggle from "@/app/components/ThemeToggle";
+import { usePlatformConfig } from "@/app/components/PlatformConfigProvider";
+import { isModuleEnabled } from "@/lib/platform-config";
 
 interface NavItem {
   label: string;
@@ -116,6 +118,7 @@ export default function Sidebar({
   onCollapse?: () => void;
 }) {
   const pathname = usePathname();
+  const { config } = usePlatformConfig();
 
   const isItemActive = (href: string) => {
     if (href === "/dashboard") {
@@ -150,10 +153,10 @@ export default function Sidebar({
             <MaadiLogo size="sm" className="shrink-0" />
             <div className="flex flex-col min-w-0">
               <span className="font-headline-sm text-[15px] font-semibold text-primary tracking-tight truncate leading-none">
-                WireCut OS
+                {config.platform_title}
               </span>
               <span className="text-[11px] font-medium text-outline leading-tight truncate mt-0.5">
-                Multi-Wire Saw ERP
+                {config.platform_subtitle}
               </span>
             </div>
           </Link>
@@ -175,7 +178,7 @@ export default function Sidebar({
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse shrink-0" />
             <span className="font-label-sm text-[10px] uppercase text-on-surface-variant truncate">
-              Marbelila Plant
+              {config.plant_name}
             </span>
           </div>
           <span className="font-label-sm text-[10px] uppercase text-secondary font-data-metric font-semibold">
@@ -188,7 +191,9 @@ export default function Sidebar({
       <div className="flex-1 overflow-y-auto px-space-sm py-space-sm space-y-space-md">
         {NAV_SECTIONS.map((group) => {
           const visibleItems = group.items.filter(
-            (item) => !item.roles || item.roles.includes(userRole)
+            (item) =>
+              (!item.roles || item.roles.includes(userRole)) &&
+              isModuleEnabled(item.href, config.feature_flags)
           );
           if (visibleItems.length === 0) return null;
 

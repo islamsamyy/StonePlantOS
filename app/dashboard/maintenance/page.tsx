@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate } from "@/lib/kpi";
+import { getMachinesRegistry } from "@/lib/platform-config-server";
 import {
   createMaintenanceTaskAction,
   createWorkOrderAction,
@@ -28,7 +29,7 @@ export default async function MaintenancePage() {
   const canUpdateStatus =
     canManage || profile?.role === "operator";
 
-  const [workOrdersRes, tasksRes, opsRes] = await Promise.all([
+  const [workOrdersRes, tasksRes, opsRes, machines] = await Promise.all([
     supabase
       .from("work_orders")
       .select("*")
@@ -41,7 +42,11 @@ export default async function MaintenancePage() {
       .from("operation_kpis")
       .select("hours, area_m2")
       .eq("status", "completed"),
+    getMachinesRegistry(),
   ]);
+
+  const defaultMachineCode =
+    machines.find((m) => m.is_default)?.code ?? machines[0]?.code ?? "MWS-01";
 
   const workOrders = workOrdersRes.data ?? [];
   const tasks = tasksRes.data ?? [];
@@ -163,14 +168,18 @@ export default async function MaintenancePage() {
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                type="text"
+              <select
                 name="machineName"
-                defaultValue="Saw #01"
+                defaultValue={defaultMachineCode}
                 required
-                placeholder="Machine Unit"
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
-              />
+              >
+                {machines.map((m) => (
+                  <option key={m.code} value={m.code}>
+                    {m.code} — {m.name}
+                  </option>
+                ))}
+              </select>
               <input
                 type="text"
                 name="title"
@@ -224,14 +233,18 @@ export default async function MaintenancePage() {
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                type="text"
+              <select
                 name="machineName"
-                defaultValue="Saw #01"
+                defaultValue={defaultMachineCode}
                 required
-                placeholder="Machine Unit"
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
-              />
+              >
+                {machines.map((m) => (
+                  <option key={m.code} value={m.code}>
+                    {m.code} — {m.name}
+                  </option>
+                ))}
+              </select>
               <input
                 type="text"
                 name="title"

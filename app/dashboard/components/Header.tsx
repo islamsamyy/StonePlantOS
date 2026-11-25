@@ -7,6 +7,7 @@ import type { UserProfile } from "@/lib/auth";
 import { signOutAction } from "@/app/login/actions";
 import MaadiLogo from "@/app/components/MaadiLogo";
 import ThemeToggle from "@/app/components/ThemeToggle";
+import { usePlatformConfig } from "@/app/components/PlatformConfigProvider";
 
 const ROUTE_META: Record<string, { section: string; title: string }> = {
   "/dashboard": { section: "PRODUCTION", title: "Multi-Wire Production Dashboard" },
@@ -61,6 +62,7 @@ export default function Header({
   const pathname = usePathname();
   const router = useRouter();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const { config } = usePlatformConfig();
 
   const rawSearch = useSyncExternalStore(
     subscribeToSearch,
@@ -89,9 +91,9 @@ export default function Header({
 
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.title = `${currentMeta.title} | Maadi Marble`;
+      document.title = `${currentMeta.title} | ${config.company_name}`;
     }
-  }, [currentMeta.title]);
+  }, [currentMeta.title, config.company_name]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

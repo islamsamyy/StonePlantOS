@@ -1492,27 +1492,170 @@ export type Database = {
       }
       settings: {
         Row: {
+          appearance_config: Json
+          company_meta: Json
+          company_name: string
+          erp_config: Json
+          favicon_url: string | null
+          feature_flags: Json
           id: number
+          integrations_config: Json
+          kpi_config: Json
+          localization_config: Json
+          logo_url: string
+          lookups_config: Json
+          plant_name: string
+          platform_subtitle: string
+          platform_title: string
           reversal_overhead_min: number
+          schedule_config: Json
           slab_factor: number
           telemetry_sampling_sec: number
           updated_at: string
+          updated_by: string | null
         }
         Insert: {
+          appearance_config?: Json
+          company_meta?: Json
+          company_name?: string
+          erp_config?: Json
+          favicon_url?: string | null
+          feature_flags?: Json
           id?: number
+          integrations_config?: Json
+          kpi_config?: Json
+          localization_config?: Json
+          logo_url?: string
+          lookups_config?: Json
+          plant_name?: string
+          platform_subtitle?: string
+          platform_title?: string
           reversal_overhead_min?: number
+          schedule_config?: Json
           slab_factor?: number
           telemetry_sampling_sec?: number
           updated_at?: string
+          updated_by?: string | null
         }
         Update: {
+          appearance_config?: Json
+          company_meta?: Json
+          company_name?: string
+          erp_config?: Json
+          favicon_url?: string | null
+          feature_flags?: Json
           id?: number
+          integrations_config?: Json
+          kpi_config?: Json
+          localization_config?: Json
+          logo_url?: string
+          lookups_config?: Json
+          plant_name?: string
+          platform_subtitle?: string
+          platform_title?: string
           reversal_overhead_min?: number
+          schedule_config?: Json
           slab_factor?: number
           telemetry_sampling_sec?: number
           updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
+      }
+      machines: {
+        Row: {
+          code: string
+          created_at: string
+          groove_sets_count: number
+          is_default: boolean
+          manufacturer: string | null
+          max_block_h_mm: number | null
+          max_block_l_mm: number | null
+          max_block_w_mm: number | null
+          model: string | null
+          name: string
+          notes: string | null
+          power_rating_kw: number | null
+          status: string
+          updated_at: string
+          wire_count: number | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          groove_sets_count?: number
+          is_default?: boolean
+          manufacturer?: string | null
+          max_block_h_mm?: number | null
+          max_block_l_mm?: number | null
+          max_block_w_mm?: number | null
+          model?: string | null
+          name: string
+          notes?: string | null
+          power_rating_kw?: number | null
+          status?: string
+          updated_at?: string
+          wire_count?: number | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          groove_sets_count?: number
+          is_default?: boolean
+          manufacturer?: string | null
+          max_block_h_mm?: number | null
+          max_block_l_mm?: number | null
+          max_block_w_mm?: number | null
+          model?: string | null
+          name?: string
+          notes?: string | null
+          power_rating_kw?: number | null
+          status?: string
+          updated_at?: string
+          wire_count?: number | null
+        }
+        Relationships: []
+      }
+      plant_holidays: {
+        Row: {
+          created_at: string
+          end_date: string
+          id: number
+          is_active: boolean
+          machine_code: string | null
+          name: string
+          notes: string | null
+          start_date: string
+        }
+        Insert: {
+          created_at?: string
+          end_date: string
+          id?: number
+          is_active?: boolean
+          machine_code?: string | null
+          name: string
+          notes?: string | null
+          start_date: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string
+          id?: number
+          is_active?: boolean
+          machine_code?: string | null
+          name?: string
+          notes?: string | null
+          start_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plant_holidays_machine_code_fkey"
+            columns: ["machine_code"]
+            isOneToOne: false
+            referencedRelation: "machines"
+            referencedColumns: ["code"]
+          },
+        ]
       }
       stones: {
         Row: {

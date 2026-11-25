@@ -1,4 +1,5 @@
 import type { Database } from "./database.types";
+import type { PlantHolidayRecord, ScheduleConfig } from "./platform-config";
 
 export type OperationKpiRow = Database["public"]["Views"]["operation_kpis"]["Row"];
 export type WireKpiRow = Database["public"]["Views"]["wire_kpis"]["Row"];
@@ -95,7 +96,9 @@ function parseNaiveWallClockMs(isoStr: string | null | undefined): number | null
  */
 export function calculateFridayWeekendExcludedHours(
   gapStartIso: string | null | undefined,
-  gapEndIso: string | null | undefined
+  gapEndIso: string | null | undefined,
+  scheduleConfig?: Partial<ScheduleConfig>,
+  holidays?: PlantHolidayRecord[]
 ): number {
   const startMs = parseNaiveWallClockMs(gapStartIso);
   const endMs = parseNaiveWallClockMs(gapEndIso);
@@ -103,32 +106,74 @@ export function calculateFridayWeekendExcludedHours(
     return 0;
   }
 
-  const startDate = new Date(startMs);
-  const dow = startDate.getUTCDay(); // 0 = Sun, ..., 5 = Fri, 6 = Sat
-  const daysSinceFri = (dow - 5 + 7) % 7;
-  let friMs =
-    Date.UTC(
-      startDate.getUTCFullYear(),
-      startDate.getUTCMonth(),
-      startDate.getUTCDate() - daysSinceFri,
-      0,
-      0,
-      0,
-      0
-    );
+  const weekendEnabled = scheduleConfig?.weekend_enabled ?? true;
+  const startDow = scheduleConfig?.weekend_start_dow ?? 5; // Friday
+  const startHour = scheduleConfig?.weekend_start_hour ?? 0;
+  const durationHours = scheduleConfig?.weekend_duration_hours ?? FRIDAY_WINDOW_HOURS;
 
-  let excludedMs = 0;
-  while (friMs < endMs) {
-    const winEndMs = friMs + FRIDAY_WINDOW_HOURS * HOUR_MS;
-    const ovStart = Math.max(startMs, friMs);
-    const ovEnd = Math.min(endMs, winEndMs);
-    if (ovEnd > ovStart) {
-      excludedMs += ovEnd - ovStart;
+  const intervals: Array<[number, number]> = [];
+
+  if (weekendEnabled && durationHours > 0) {
+    const startDate = new Date(startMs);
+    const dow = startDate.getUTCDay();
+    const daysSinceStart = (dow - startDow + 7) % 7;
+    let winStartMs =
+      Date.UTC(
+        startDate.getUTCFullYear(),
+        startDate.getUTCMonth(),
+        startDate.getUTCDate() - daysSinceStart,
+        0,
+        0,
+        0,
+        0
+      ) +
+      startHour * HOUR_MS -
+      WEEK_MS;
+
+    while (winStartMs < endMs) {
+      const winEndMs = winStartMs + durationHours * HOUR_MS;
+      const ovStart = Math.max(startMs, winStartMs);
+      const ovEnd = Math.min(endMs, winEndMs);
+      if (ovEnd > ovStart) {
+        intervals.push([ovStart, ovEnd]);
+      }
+      winStartMs += WEEK_MS;
     }
-    friMs += WEEK_MS;
   }
 
-  return excludedMs / HOUR_MS;
+  if (holidays && holidays.length > 0) {
+    for (const h of holidays) {
+      if (!h.is_active) continue;
+      const hStart = Date.parse(`${h.start_date.slice(0, 10)}T00:00:00Z`);
+      const hEnd = Date.parse(`${h.end_date.slice(0, 10)}T00:00:00Z`) + DAY_MS;
+      if (!Number.isFinite(hStart) || !Number.isFinite(hEnd) || hEnd <= hStart) continue;
+      const ovStart = Math.max(startMs, hStart);
+      const ovEnd = Math.min(endMs, hEnd);
+      if (ovEnd > ovStart) {
+        intervals.push([ovStart, ovEnd]);
+      }
+    }
+  }
+
+  if (intervals.length === 0) return 0;
+
+  // Merge overlapping intervals so weekly off-shift & holidays never double-count
+  intervals.sort((a, b) => a[0] - b[0]);
+  let mergedMs = 0;
+  let [curStart, curEnd] = intervals[0];
+  for (let i = 1; i < intervals.length; i++) {
+    const [ns, ne] = intervals[i];
+    if (ns <= curEnd) {
+      curEnd = Math.max(curEnd, ne);
+    } else {
+      mergedMs += curEnd - curStart;
+      curStart = ns;
+      curEnd = ne;
+    }
+  }
+  mergedMs += curEnd - curStart;
+
+  return mergedMs / HOUR_MS;
 }
 
 export interface ResolvedInterOpGap {

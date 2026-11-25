@@ -12,10 +12,10 @@ import {
 } from "@/lib/kpi";
 import { analyzeTelemetryStops } from "@/lib/machine-log";
 import {
-  IN_OP_STOP_CATEGORIES,
   mergeOperationStops,
   type PersistedOperationStop,
 } from "@/lib/operation-stops";
+import { getPlatformConfig } from "@/lib/platform-config-server";
 import { saveOperationStopReasonAction } from "../operations/actions";
 import { saveDowntimeReasonAction } from "./actions";
 import { PageHeroBanner } from "../components/PageHeroBanner";
@@ -28,17 +28,6 @@ export const metadata = {
     "Machine gap analysis, block setup changeovers, diamond wire stringing downtime, and editable gap reasons",
 };
 
-const DOWNTIME_CATEGORIES = [
-  "Block Loading",
-  "Wire Dressing / Splice",
-  "Roller Groove Change",
-  "Preventive Maintenance",
-  "Power Outage",
-  "Shift Handover",
-  "Holiday / Off-Shift",
-  "Unclassified",
-];
-
 export default async function DowntimePage() {
   const [profile, supabase] = await Promise.all([
     getCurrentProfile(),
@@ -50,15 +39,12 @@ export default async function DowntimePage() {
     profile?.role === "supervisor" ||
     profile?.role === "operator";
 
-  const [gapsRes, settingsRes, telemRes, dbStopsRes] = await Promise.all([
+  const [gapsRes, platformConfig, telemRes, dbStopsRes] = await Promise.all([
     supabase
       .from("downtime_gaps")
       .select("*")
       .order("operation_id", { ascending: false }),
-    supabase
-      .from("settings")
-      .select("reversal_overhead_min")
-      .maybeSingle(),
+    getPlatformConfig(),
     supabase
       .from("telemetry")
       .select("operation_id, ts, channels")
@@ -74,7 +60,9 @@ export default async function DowntimePage() {
   ]);
 
   const allGaps = (gapsRes.data ?? []) as DowntimeGapRow[];
-  const reversalOverheadMin = settingsRes.data?.reversal_overhead_min ?? 0.2;
+  const reversalOverheadMin = platformConfig.reversal_overhead_min;
+  const downtimeCategories = platformConfig.lookups_config.downtime_categories;
+  const inOpStopCategories = platformConfig.lookups_config.in_op_stop_categories;
 
   const telemByOp = new Map<
     number,
@@ -373,7 +361,7 @@ export default async function DowntimePage() {
                             defaultValue={st.category || "Unclassified"}
                             className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
                           >
-                            {IN_OP_STOP_CATEGORIES.map((c) => (
+                            {inOpStopCategories.map((c) => (
                               <option key={c} value={c}>
                                 {c}
                               </option>
@@ -527,7 +515,7 @@ export default async function DowntimePage() {
                               }
                               className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
                             >
-                              {DOWNTIME_CATEGORIES.map((c) => (
+                              {downtimeCategories.map((c) => (
                                 <option key={c} value={c}>
                                   {c}
                                 </option>

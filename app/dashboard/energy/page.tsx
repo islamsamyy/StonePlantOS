@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate, type OperationKpiRow } from "@/lib/kpi";
+import { formatMoney } from "@/lib/platform-config";
+import { getPlatformConfig } from "@/lib/platform-config-server";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +16,7 @@ export const metadata = {
 export default async function EnergyAnalyticsPage() {
   const supabase = await createUserServerClient();
 
-  const [opsRes, tariffRes] = await Promise.all([
+  const [opsRes, tariffRes, platformConfig] = await Promise.all([
     supabase
       .from("operation_kpis")
       .select("*")
@@ -24,10 +26,14 @@ export default async function EnergyAnalyticsPage() {
       .select("electricity_price_per_kwh")
       .is("stone_id", null)
       .maybeSingle(),
+    getPlatformConfig(),
   ]);
 
   const ops = (opsRes.data ?? []) as OperationKpiRow[];
-  const tariffPerKwh = tariffRes.data?.electricity_price_per_kwh ?? 0.082;
+  const loc = platformConfig.localization_config;
+  const tariffPerKwh =
+    tariffRes.data?.electricity_price_per_kwh ??
+    platformConfig.erp_config.default_electricity_price_per_kwh;
 
   const opsWithMeter = ops.filter((o) => o.power_before !== null);
   const validEnergyOps = ops.filter(
@@ -90,7 +96,7 @@ export default async function EnergyAnalyticsPage() {
                 <span className="material-symbols-outlined text-[15px]">
                   payments
                 </span>
-                Tariff Rate (${fmt(tariffPerKwh, 3)}/kWh)
+                Tariff Rate ({formatMoney(tariffPerKwh, loc, { decimals: 3 })}/kWh)
               </Link>
             </>
           }
@@ -127,12 +133,10 @@ export default async function EnergyAnalyticsPage() {
               Estimated Energy Cost
             </span>
             <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
-              {estimatedTotalCostUsd !== null
-                ? `$${fmt(estimatedTotalCostUsd, 2)}`
-                : "—"}
+              {formatMoney(estimatedTotalCostUsd, loc, { decimals: 2 })}
             </div>
             <span className="text-[11px] text-outline mt-1 block">
-              At configured ${fmt(tariffPerKwh, 3)}/kWh tariff
+              At configured {formatMoney(tariffPerKwh, loc, { decimals: 3 })}/kWh tariff
             </span>
           </div>
 

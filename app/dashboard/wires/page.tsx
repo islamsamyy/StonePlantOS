@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate, type WireKpiRow } from "@/lib/kpi";
+import { getPlatformConfig } from "@/lib/platform-config-server";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
 
   const supabase = await createUserServerClient();
 
-  const [wiresRes, costInputsRes] = await Promise.all([
+  const [wiresRes, costInputsRes, platformConfig] = await Promise.all([
     supabase
       .from("wire_kpis")
       .select("*")
@@ -32,10 +33,13 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
       .select("wire_price_per_m")
       .is("stone_id", null)
       .maybeSingle(),
+    getPlatformConfig(),
   ]);
 
   const allWires = (wiresRes.data ?? []) as WireKpiRow[];
-  const wirePricePerM = costInputsRes.data?.wire_price_per_m ?? 4.18;
+  const wirePricePerM =
+    costInputsRes.data?.wire_price_per_m ??
+    platformConfig.erp_config.default_wire_price_per_m;
 
   const filteredWires = allWires.filter((w) => {
     if (

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate, type RollerGrooveKpiRow } from "@/lib/kpi";
+import { formatMoney } from "@/lib/platform-config";
+import { getPlatformConfig } from "@/lib/platform-config-server";
 import {
   createInventoryItemAction,
   recordInventoryMovementAction,
@@ -26,7 +28,7 @@ export default async function InventoryPage() {
     profile?.role === "admin" || profile?.role === "supervisor";
   const canMove = canCreate || profile?.role === "operator";
 
-  const [itemsRes, locationsRes, movementsRes, groovesRes, wiresRes] =
+  const [itemsRes, locationsRes, movementsRes, groovesRes, wiresRes, platformConfig] =
     await Promise.all([
       supabase
         .from("inventory_items")
@@ -49,7 +51,12 @@ export default async function InventoryPage() {
         .from("wires")
         .select("serial")
         .order("serial", { ascending: true }),
+      getPlatformConfig(),
     ]);
+
+  const loc = platformConfig.localization_config;
+  const inventoryCategories = platformConfig.lookups_config.inventory_categories;
+  const inventoryUnits = platformConfig.lookups_config.inventory_units;
 
   const items = itemsRes.data ?? [];
   const locations = locationsRes.data ?? [];
@@ -109,9 +116,9 @@ export default async function InventoryPage() {
             Total Inventory Value
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
-            ${fmt(totalValueUsd, 2)}{" "}
+            {formatMoney(totalValueUsd, loc, { decimals: 2 })}{" "}
             <span className="text-[14px] font-normal text-on-surface-variant">
-              USD
+              {loc.currency_code}
             </span>
           </div>
           <span className="text-[11px] text-outline mt-1 block">
@@ -194,14 +201,14 @@ export default async function InventoryPage() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <select
                   name="category"
-                  defaultValue="diamond_wire"
+                  defaultValue={inventoryCategories[0] ?? "diamond_wire"}
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
                 >
-                  <option value="diamond_wire">diamond_wire</option>
-                  <option value="guide_rollers">guide_rollers</option>
-                  <option value="diamond_beads">diamond_beads</option>
-                  <option value="coolant">coolant</option>
-                  <option value="spares">spares</option>
+                  {inventoryCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
                 </select>
                 <select
                   name="locationId"
@@ -227,13 +234,17 @@ export default async function InventoryPage() {
                     </option>
                   ))}
                 </select>
-                <input
-                  type="text"
+                <select
                   name="unit"
-                  defaultValue="m"
-                  placeholder="Unit (m, pcs, L)"
+                  defaultValue={inventoryUnits[0] ?? "m"}
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
-                />
+                >
+                  {inventoryUnits.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <input
