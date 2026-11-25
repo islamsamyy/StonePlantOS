@@ -255,6 +255,7 @@ export default function OperationDataForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           operation_id: toNumOrNull(operationId),
+          original_operation_id: initialData?.operation_id ?? null,
           machine_code: machineCode.trim() || "MWS-01",
           started_at: startedAt,
           ended_at: endedAt || null,
@@ -317,7 +318,11 @@ export default function OperationDataForm({
           stones_inserted: res.stones_inserted ?? 0,
           steps_upserted: res.steps_upserted ?? 0,
         });
-        router.refresh();
+        if (initialData?.operation_id && res.operation_id !== initialData.operation_id) {
+          router.push(`/dashboard/operations/${res.operation_id}`);
+        } else {
+          router.refresh();
+        }
         if (onSaved) onSaved(res.operation_id);
       }
     } catch (err) {
@@ -393,17 +398,26 @@ export default function OperationDataForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 font-mono text-xs">
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            Operation ID {lockedOperationId ? "(Locked)" : `(Auto: #${nextSuggestedOpId ?? "next"})`}
+            Operation ID{" "}
+            {initialData?.operation_id
+              ? `(Current: #${initialData.operation_id})`
+              : `(Auto: #${nextSuggestedOpId ?? "next"})`}
           </label>
           <input
             type="number"
             min={1}
             value={operationId}
-            disabled={lockedOperationId}
             onChange={(e) => setOperationId(e.target.value)}
             placeholder={`Auto (#${nextSuggestedOpId ?? "max+1"})`}
-            className="w-full h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface disabled:opacity-60"
+            className="w-full h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
           />
+          {initialData?.operation_id &&
+            toNumOrNull(operationId) !== null &&
+            toNumOrNull(operationId) !== initialData.operation_id && (
+              <p className="mt-1 text-[10px] text-amber-500 font-semibold">
+                Will rename Operation #{initialData.operation_id} → #{toNumOrNull(operationId)}
+              </p>
+            )}
         </div>
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
@@ -1040,9 +1054,13 @@ export default function OperationDataForm({
           <span className="material-symbols-outlined text-[18px]">save</span>
           {submitting
             ? "Saving via Atomic RPC..."
-            : lockedOperationId
-              ? `Save Data for Operation #${initialData?.operation_id}`
-              : "Save Operation to Database"}
+            : initialData?.operation_id &&
+                toNumOrNull(operationId) !== null &&
+                toNumOrNull(operationId) !== initialData.operation_id
+              ? `Rename #${initialData.operation_id} → #${toNumOrNull(operationId)} & Save`
+              : lockedOperationId
+                ? `Save Data for Operation #${initialData?.operation_id}`
+                : "Save Operation to Database"}
         </button>
       </div>
     </form>
