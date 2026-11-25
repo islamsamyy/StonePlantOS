@@ -193,7 +193,9 @@ export default function Sidebar({
           const visibleItems = group.items.filter(
             (item) =>
               (!item.roles || item.roles.includes(userRole)) &&
-              isModuleEnabled(item.href, config.feature_flags)
+              isModuleEnabled(item.href, config.feature_flags) &&
+              (item.href !== "/dashboard/operator-log" ||
+                config.feature_flags.enable_operator_shift_logs)
           );
           if (visibleItems.length === 0) return null;
 

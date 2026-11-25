@@ -2,12 +2,19 @@ import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate } from "@/lib/kpi";
+import { formatMoney } from "@/lib/platform-config";
+import { getPlatformConfig } from "@/lib/platform-config-server";
 import {
   createCustomerAction,
   createOrderWithLineAction,
   allocateOperationToOrderLineAction,
   createQualityRecordAction,
 } from "./actions";
+import {
+  AddOrderLinePanel,
+  DeleteOrderLineButton,
+  OrderStatusControl,
+} from "./OrderWorkbenchPanels";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +48,7 @@ export default async function OrdersPage() {
     qualityRes,
     stonesRes,
     opsRes,
+    platformConfig,
   ] = await Promise.all([
     supabase.from("customers").select("*").order("id", { ascending: false }),
     supabase.from("orders").select("*").order("created_at", { ascending: false }),
@@ -61,7 +69,11 @@ export default async function OrdersPage() {
       .eq("status", "completed")
       .order("operation_id", { ascending: false })
       .limit(30),
+    getPlatformConfig(),
   ]);
+
+  const loc = platformConfig.localization_config;
+  const erpCfg = platformConfig.erp_config;
 
   const customers = customersRes.data ?? [];
   const orders = ordersRes.data ?? [];
@@ -248,7 +260,8 @@ export default async function OrdersPage() {
                 type="text"
                 name="orderNumber"
                 required
-                placeholder="Order # (e.g. SO-101)"
+                defaultValue={`${erpCfg.order_prefix}${orders.length + 101}`}
+                placeholder={`Order # (e.g. ${erpCfg.order_prefix}101)`}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
               <select
@@ -368,6 +381,21 @@ export default async function OrdersPage() {
         </div>
       )}
 
+      {/* Multi-line Order Extension Panel */}
+      {canManageOrders && (
+        <AddOrderLinePanel
+          orders={orders.map((o) => ({
+            id: o.id,
+            order_number: o.order_number,
+            customerName: customerMap.get(o.customer_id) ?? "Customer",
+          }))}
+          stones={stones}
+          defaultThicknessMm={erpCfg.default_slab_thickness_mm}
+          defaultUnitPrice={erpCfg.default_selling_price_per_m2}
+          currencySymbol={loc.currency_symbol}
+        />
+      )}
+
       {/* Orders & Lines Table */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex items-center justify-between pb-1">
@@ -388,15 +416,16 @@ export default async function OrdersPage() {
                 <th className="px-3 py-2">Stone Specification</th>
                 <th className="px-3 py-2 text-right">Target m²</th>
                 <th className="px-3 py-2 text-right">Allocated m²</th>
+                <th className="px-3 py-2 text-right">Line Value</th>
                 <th className="px-3 py-2 text-center">Fulfillment</th>
                 <th className="px-3 py-2 text-center">Due Date</th>
-                <th className="px-3 py-2 text-right">Status</th>
+                <th className="px-3 py-2 text-right">Status &amp; Print</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
               {lines.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-outline">
+                  <td colSpan={9} className="px-4 py-8 text-center text-outline">
                     No customer orders created yet. Add a customer and sales order above.
                   </td>
                 </tr>
@@ -404,6 +433,8 @@ export default async function OrdersPage() {
                 lines.map((line) => {
                   const ord = orderMap.get(line.order_id);
                   const allocM2 = allocatedByLine.get(line.id) ?? 0;
+                  const lineVal =
+                    (line.required_area_m2 ?? 0) * (line.unit_price_per_m2 ?? 0);
                   const pct =
                     line.required_area_m2 > 0
                       ? Math.min(100, (allocM2 / line.required_area_m2) * 100)
@@ -433,14 +464,43 @@ export default async function OrdersPage() {
                       <td className="px-3 py-2.5 text-right text-secondary font-bold">
                         {fmt(allocM2, 1)}
                       </td>
+                      <td className="px-3 py-2.5 text-right text-on-surface">
+                        {formatMoney(lineVal, loc, { decimals: 0 })}
+                      </td>
                       <td className="px-3 py-2.5 text-center text-tertiary font-bold">
                         {fmt(pct, 1)}%
                       </td>
                       <td className="px-3 py-2.5 text-center text-outline">
                         {ord?.due_date ?? "—"}
                       </td>
-                      <td className="px-3 py-2.5 text-right uppercase font-bold text-secondary">
-                        {ord?.status ?? "confirmed"}
+                      <td className="px-3 py-2.5 text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                          {canManageOrders && ord ? (
+                            <OrderStatusControl
+                              orderId={ord.id}
+                              currentStatus={ord.status}
+                            />
+                          ) : (
+                            <span className="uppercase font-bold text-secondary">
+                              {ord?.status ?? "confirmed"}
+                            </span>
+                          )}
+                          {ord && (
+                            <Link
+                              href={`/dashboard/orders/${ord.id}/print`}
+                              title="Print Proforma & Packing List"
+                              className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-[10px] font-bold uppercase text-on-surface inline-flex items-center gap-1"
+                            >
+                              <span className="material-symbols-outlined text-[13px]">
+                                print
+                              </span>
+                              PDF
+                            </Link>
+                          )}
+                          {canManageOrders && allocM2 === 0 && (
+                            <DeleteOrderLineButton lineId={line.id} />
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

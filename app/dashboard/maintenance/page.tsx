@@ -4,10 +4,15 @@ import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate } from "@/lib/kpi";
 import { getMachinesRegistry } from "@/lib/platform-config-server";
 import {
+  evaluatePmTask,
+  type MachineCumulativeUsage,
+} from "@/lib/maintenance-engine";
+import {
   createMaintenanceTaskAction,
   createWorkOrderAction,
   updateWorkOrderStatusAction,
 } from "./actions";
+import PmScheduleTable from "./PmSchedulePanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +45,7 @@ export default async function MaintenancePage() {
       .order("id", { ascending: false }),
     supabase
       .from("operation_kpis")
-      .select("hours, area_m2")
+      .select("machine_code, hours, area_m2")
       .eq("status", "completed"),
     getMachinesRegistry(),
   ]);
@@ -54,6 +59,25 @@ export default async function MaintenancePage() {
 
   const totalRunHours = ops.reduce((acc, o) => acc + (o.hours ?? 0), 0);
   const totalRunArea = ops.reduce((acc, o) => acc + (o.area_m2 ?? 0), 0);
+
+  const usageByMachine = new Map<string, MachineCumulativeUsage>();
+  for (const o of ops) {
+    const code = o.machine_code ?? defaultMachineCode;
+    const cur = usageByMachine.get(code) ?? { totalHours: 0, totalAreaM2: 0 };
+    cur.totalHours += o.hours ?? 0;
+    cur.totalAreaM2 += o.area_m2 ?? 0;
+    usageByMachine.set(code, cur);
+  }
+
+  const evaluatedTasks = tasks.map((t) => {
+    const usage = usageByMachine.get(t.machine_code) ?? {
+      totalHours: totalRunHours,
+      totalAreaM2: totalRunArea,
+    };
+    return evaluatePmTask(t, usage);
+  });
+  const overdueCount = evaluatedTasks.filter((t) => t.dueState === "overdue").length;
+  const dueSoonCount = evaluatedTasks.filter((t) => t.dueState === "due_soon").length;
 
   const openOrders = workOrders.filter(
     (w) => w.status === "open" || w.status === "in_progress"
@@ -123,7 +147,13 @@ export default async function MaintenancePage() {
             {fmtInt(tasks.length)}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Triggered by hours, m², or days
+            <span className={overdueCount > 0 ? "text-error font-bold" : ""}>
+              {overdueCount} Overdue
+            </span>{" "}
+            ·{" "}
+            <span className={dueSoonCount > 0 ? "text-warning font-bold" : ""}>
+              {dueSoonCount} Due Soon
+            </span>
           </span>
         </div>
 
@@ -403,55 +433,24 @@ export default async function MaintenancePage() {
         </div>
       </div>
 
-      {/* Preventive Schedules Table */}
-      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
-        <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-          Preventive Maintenance Schedules (maintenance_tasks)
-        </h2>
-        <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
-            <thead>
-              <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-8">
-                <th className="px-3 py-1.5">Code</th>
-                <th className="px-3 py-1.5">Machine</th>
-                <th className="px-3 py-1.5">Schedule Title</th>
-                <th className="px-3 py-1.5">Trigger Type</th>
-                <th className="px-3 py-1.5 text-right">Interval</th>
-                <th className="px-3 py-1.5 text-center">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-              {tasks.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-outline">
-                    No preventive maintenance schedules configured yet.
-                  </td>
-                </tr>
-              ) : (
-                tasks.map((t) => (
-                  <tr key={t.id}>
-                    <td className="px-3 py-2 text-secondary font-bold">
-                      {t.code}
-                    </td>
-                    <td className="px-3 py-2 text-on-surface font-sans">
-                      {t.machine_code}
-                    </td>
-                    <td className="px-3 py-2 text-on-surface font-sans font-semibold">
-                      {t.title}
-                    </td>
-                    <td className="px-3 py-2 text-outline">{t.trigger_type}</td>
-                    <td className="px-3 py-2 text-right text-on-surface font-bold">
-                      {fmt(t.interval_value, 0)}
-                    </td>
-                    <td className="px-3 py-2 text-center uppercase text-tertiary font-bold">
-                      {t.status}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {/* Preventive Schedules Table with Live Due / Overdue Engine */}
+      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+              Preventive Maintenance Schedules &amp; Due Engine (maintenance_tasks)
+            </h2>
+            <p className="font-mono text-[11px] text-outline">
+              Live progress against each machine&apos;s cumulative runtime hours, sawn m², and calendar days. Completing a linked WO resets the counter automatically.
+            </p>
+          </div>
+          {(overdueCount > 0 || dueSoonCount > 0) && (
+            <span className="px-2.5 py-1 rounded-full bg-error/15 text-error font-mono text-[10px] font-bold uppercase">
+              {overdueCount} OVERDUE · {dueSoonCount} DUE SOON
+            </span>
+          )}
         </div>
+        <PmScheduleTable tasks={evaluatedTasks} canManage={canManage} />
       </div>
     </div>
   );

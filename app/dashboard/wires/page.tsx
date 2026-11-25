@@ -1,8 +1,16 @@
 import Link from "next/link";
+import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate, type WireKpiRow } from "@/lib/kpi";
+import { formatMoney } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
+import { predictWireRemainingLife } from "@/lib/wire-life";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import {
+  RegisterWireForm,
+  WireInlineEditForm,
+  type RawWireRecord,
+} from "./WireManagerPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -21,13 +29,22 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
   const search = params.q?.trim() ?? "";
   const statusFilter = params.status?.trim() ?? "";
 
-  const supabase = await createUserServerClient();
+  const [profile, supabase] = await Promise.all([
+    getCurrentProfile(),
+    createUserServerClient(),
+  ]);
+  const canManage =
+    profile?.role === "admin" || profile?.role === "supervisor";
 
-  const [wiresRes, costInputsRes, platformConfig] = await Promise.all([
+  const [wiresRes, rawWiresRes, costInputsRes, platformConfig] = await Promise.all([
     supabase
       .from("wire_kpis")
       .select("*")
       .order("total_area_m2", { ascending: false }),
+    supabase
+      .from("wires")
+      .select("id, serial, bead_diameter_initial_mm, bead_diameter_min_mm, initial_length_m, status")
+      .order("serial", { ascending: true }),
     supabase
       .from("cost_inputs")
       .select("wire_price_per_m")
@@ -37,6 +54,12 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
   ]);
 
   const allWires = (wiresRes.data ?? []) as WireKpiRow[];
+  const rawWireBySerial = new Map<string, RawWireRecord>();
+  for (const rw of (rawWiresRes.data ?? []) as RawWireRecord[]) {
+    rawWireBySerial.set(rw.serial, rw);
+  }
+  const loc = platformConfig.localization_config;
+  const kpiCfg = platformConfig.kpi_config;
   const wirePricePerM =
     costInputsRes.data?.wire_price_per_m ??
     platformConfig.erp_config.default_wire_price_per_m;
@@ -204,7 +227,7 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
             <div className="flex items-center justify-between font-label-sm text-label-sm text-outline">
               <span>Logged line: {fmt(totalLineUsedM, 0, "m")}</span>
               <span className="font-data-metric text-on-surface font-semibold">
-                Rate: ${fmt(wirePricePerM, 2)}/m
+                Rate: {formatMoney(wirePricePerM, loc, { decimals: 2 })}/m
               </span>
             </div>
           </div>
@@ -345,6 +368,14 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
           </div>
         </div>
 
+        {/* REGISTER NEW WIRE SPOOL */}
+        {canManage && (
+          <RegisterWireForm
+            defaultBeadInitialMm={kpiCfg.default_bead_initial_mm}
+            defaultBeadMinMm={kpiCfg.default_bead_min_mm}
+          />
+        )}
+
         {/* MASTER REGISTRY: WIRE INVENTORY TABLE */}
         <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -395,23 +426,39 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                   <th className="px-4 py-2 text-right">Line Used (m)</th>
                   <th className="px-4 py-2 text-right">Wear (m/m²)</th>
                   <th className="px-4 py-2 text-right">Est. Bead Ø</th>
+                  <th className="px-4 py-2 text-right">Est. Rem. Life</th>
                   <th className="px-4 py-2">First → Last Use</th>
                   <th className="px-4 py-2 text-right">Status</th>
+                  {canManage && <th className="px-4 py-2 text-right">Manage (Init/Min Ø · Status)</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
                 {filteredWires.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-outline">
+                    <td colSpan={canManage ? 11 : 10} className="px-4 py-8 text-center text-outline">
                       No diamond wires match your filter criteria.
                     </td>
                   </tr>
                 ) : (
                   filteredWires.map((w) => {
+                    const rawWire = w.wire_serial ? rawWireBySerial.get(w.wire_serial) : undefined;
+                    const pred = predictWireRemainingLife(
+                      {
+                        initialBeadMm: rawWire?.bead_diameter_initial_mm,
+                        minBeadMm: rawWire?.bead_diameter_min_mm,
+                        currentBeadMm: w.estimated_bead_diameter_mm,
+                        totalAreaM2: w.total_area_m2,
+                        dbStatus: rawWire?.status ?? w.wire_status,
+                      },
+                      {
+                        initialBeadMm: kpiCfg.default_bead_initial_mm,
+                        minBeadMm: kpiCfg.default_bead_min_mm,
+                      }
+                    );
                     const statusBadge =
-                      w.wire_status === "RETIRED"
+                      w.wire_status === "RETIRED" || pred.urgency === "retire"
                         ? "text-error bg-error/10 border-error/30"
-                        : w.wire_status === "INSPECTION"
+                        : w.wire_status === "INSPECTION" || pred.urgency === "inspect"
                         ? "text-warning bg-warning/10 border-warning/30"
                         : "text-tertiary bg-tertiary/10 border-tertiary/30";
 
@@ -448,6 +495,16 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                         <td className="px-4 py-2.5 text-right text-on-surface font-bold">
                           {fmt(w.estimated_bead_diameter_mm, 2, "mm")}
                         </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <div className="font-bold text-on-surface">
+                            {fmt(pred.lifeRemainingPct, 0)}%
+                          </div>
+                          <div className="text-[10px] text-outline">
+                            {pred.estimatedRemainingM2 !== null
+                              ? `~${fmt(pred.estimatedRemainingM2, 0)} m² left`
+                              : "Insufficient wear"}
+                          </div>
+                        </td>
                         <td className="px-4 py-2.5 text-outline text-[11px]">
                           {fmtDate(w.first_use_at)} → {fmtDate(w.last_use_at)}
                         </td>
@@ -458,6 +515,11 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                             {w.wire_status ?? "ACTIVE"}
                           </span>
                         </td>
+                        {canManage && (
+                          <td className="px-4 py-2.5 text-right">
+                            {rawWire ? <WireInlineEditForm wire={rawWire} /> : "—"}
+                          </td>
+                        )}
                       </tr>
                     );
                   })

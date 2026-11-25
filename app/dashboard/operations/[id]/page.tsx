@@ -415,7 +415,14 @@ export default async function OperationDetailPage({
           </span>
         </div>
 
-        <div className="flex items-center gap-space-xs">
+        <div className="flex items-center gap-space-xs flex-wrap">
+          <Link
+            href={`/dashboard/operations/${opId}/print`}
+            className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface border border-outline-variant/60 font-label-sm text-label-sm uppercase inline-flex items-center gap-1"
+          >
+            <span className="material-symbols-outlined text-[15px]">print</span>
+            Print Job Sheet
+          </Link>
           {canEditOperation && (
             <form action={toggleOperationStatusAction}>
               <input type="hidden" name="operation_id" value={opId} />

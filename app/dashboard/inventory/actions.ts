@@ -4,17 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
+import type { ActionResult } from "@/lib/platform-config";
 
 const createItemSchema = z.object({
   sku: z.string().trim().min(2).max(60),
   name: z.string().trim().min(2).max(160),
-  category: z.enum([
-    "diamond_wire",
-    "diamond_beads",
-    "guide_rollers",
-    "coolant",
-    "spares",
-  ]),
+  // Flexible string so custom categories added in Settings -> Dropdowns work cleanly
+  category: z.string().trim().min(1).max(60),
   unit: z.string().trim().min(1).max(20),
   qtyOnHand: z.coerce.number().min(0),
   minLevel: z.coerce.number().min(0),
@@ -28,6 +24,27 @@ const createItemSchema = z.object({
       typeof v === "string" && v.trim().length > 0 ? v.trim() : null,
     z.string().nullable()
   ),
+});
+
+const updateItemSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  minLevel: z.coerce.number().min(0),
+  unitCost: z.coerce.number().min(0),
+  locationId: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().int().positive().nullable()
+  ),
+});
+
+const createLocationSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2, "Location code required (e.g. WH-A1)")
+    .max(32)
+    .transform((v) => v.toUpperCase()),
+  name: z.string().trim().min(2, "Location name required").max(120),
+  zoneType: z.string().trim().min(2).max(60).default("warehouse"),
 });
 
 const recordMovementSchema = z.object({
@@ -78,6 +95,111 @@ export async function createInventoryItemAction(formData: FormData) {
   }
 
   revalidatePath("/dashboard/inventory");
+}
+
+export async function updateInventoryItemAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor"]);
+    const parsed = updateItemSchema.safeParse({
+      id: formData.get("id"),
+      minLevel: formData.get("minLevel"),
+      unitCost: formData.get("unitCost"),
+      locationId: formData.get("locationId"),
+    });
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid item update.",
+      };
+    }
+
+    const supabase = await createUserServerClient();
+    const { error } = await supabase
+      .from("inventory_items")
+      .update({
+        min_level: parsed.data.minLevel,
+        unit_cost: parsed.data.unitCost,
+        location_id: parsed.data.locationId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", parsed.data.id);
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/inventory");
+    return { ok: true, message: "Inventory SKU settings updated." };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to update SKU.",
+    };
+  }
+}
+
+export async function createWarehouseLocationAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor"]);
+    const parsed = createLocationSchema.safeParse({
+      code: formData.get("code"),
+      name: formData.get("name"),
+      zoneType: formData.get("zoneType") || "warehouse",
+    });
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid warehouse location.",
+      };
+    }
+
+    const supabase = await createUserServerClient();
+    const { error } = await supabase.from("inventory_locations").insert({
+      code: parsed.data.code,
+      name: parsed.data.name,
+      zone_type: parsed.data.zoneType,
+    });
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/inventory");
+    return { ok: true, message: `Warehouse "${parsed.data.name}" added.` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to add location.",
+    };
+  }
+}
+
+export async function deleteWarehouseLocationAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor"]);
+    const id = Number(formData.get("id"));
+    if (!Number.isFinite(id) || id <= 0) {
+      return { ok: false, message: "Invalid location ID." };
+    }
+
+    const supabase = await createUserServerClient();
+    const { error } = await supabase
+      .from("inventory_locations")
+      .delete()
+      .eq("id", id);
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/inventory");
+    return { ok: true, message: "Warehouse location removed." };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to remove location.",
+    };
+  }
 }
 
 export async function recordInventoryMovementAction(formData: FormData) {

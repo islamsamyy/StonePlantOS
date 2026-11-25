@@ -16,6 +16,7 @@ const ROUTE_META: Record<string, { section: string; title: string }> = {
   "/dashboard/wires": { section: "PRODUCTION", title: "Wire Management & Diamond Wear" },
   "/dashboard/stones": { section: "PRODUCTION", title: "Stones & Block Inventory" },
   "/dashboard/operators": { section: "PRODUCTION", title: "Machine Operators" },
+  "/dashboard/operator-log": { section: "PRODUCTION", title: "Operator Shift & Handover Log" },
   "/dashboard/machine-health": { section: "ANALYTICS", title: "Machine Health & Predictive Maintenance" },
   "/dashboard/energy": { section: "ANALYTICS", title: "Energy & Power Analytics" },
   "/dashboard/downtime": { section: "ANALYTICS", title: "Downtime & Stoppage Analysis" },

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
+import type { ActionResult } from "@/lib/platform-config";
+import { getPlatformConfig } from "@/lib/platform-config-server";
 
 const createCustomerSchema = z.object({
   name: z.string().trim().min(2).max(160),
@@ -23,6 +25,27 @@ const createOrderSchema = z.object({
   thicknessMm: z.coerce.number().int().min(5).max(200),
   requestedAreaM2: z.coerce.number().positive(),
   unitPriceUsd: z.coerce.number().nonnegative(),
+});
+
+const addOrderLineSchema = z.object({
+  orderId: z.coerce.number().int().positive("Select an existing order"),
+  stoneId: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().int().positive().nullable()
+  ),
+  stoneNameFallback: z.string().trim().max(120).optional(),
+  thicknessMm: z.coerce.number().int().min(5).max(200).default(20),
+  requiredAreaM2: z.coerce.number().positive("Target area must be > 0"),
+  requiredSlabs: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().int().nonnegative().nullable()
+  ),
+  unitPricePerM2: z.coerce.number().nonnegative().default(68),
+});
+
+const updateOrderStatusSchema = z.object({
+  orderId: z.coerce.number().int().positive(),
+  status: z.enum(["draft", "confirmed", "in_production", "fulfilled", "cancelled"]),
 });
 
 const allocateOrderSchema = z.object({
@@ -75,15 +98,16 @@ export async function createCustomerAction(formData: FormData) {
 
 export async function createOrderWithLineAction(formData: FormData) {
   await requireRole(["admin", "supervisor", "accountant"]);
+  const config = await getPlatformConfig();
 
   const parsed = createOrderSchema.safeParse({
     orderNumber: formData.get("orderNumber"),
     customerId: formData.get("customerId"),
     dueDate: formData.get("dueDate") || undefined,
     stoneId: formData.get("stoneId"),
-    thicknessMm: formData.get("thicknessMm") || 20,
+    thicknessMm: formData.get("thicknessMm") || config.erp_config.default_slab_thickness_mm,
     requestedAreaM2: formData.get("requestedAreaM2"),
-    unitPriceUsd: formData.get("unitPriceUsd") || 45,
+    unitPriceUsd: formData.get("unitPriceUsd") || config.erp_config.default_selling_price_per_m2,
   });
 
   if (!parsed.success) {
@@ -105,6 +129,188 @@ export async function createOrderWithLineAction(formData: FormData) {
     throw new Error(rpcErr.message);
   }
   revalidatePath("/dashboard/orders");
+}
+
+export async function addOrderLineAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    const config = await getPlatformConfig();
+
+    const parsed = addOrderLineSchema.safeParse({
+      orderId: formData.get("orderId"),
+      stoneId: formData.get("stoneId"),
+      stoneNameFallback: formData.get("stoneNameFallback") || undefined,
+      thicknessMm: formData.get("thicknessMm") || config.erp_config.default_slab_thickness_mm,
+      requiredAreaM2: formData.get("requiredAreaM2"),
+      requiredSlabs: formData.get("requiredSlabs"),
+      unitPricePerM2: formData.get("unitPricePerM2") || config.erp_config.default_selling_price_per_m2,
+    });
+
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid order line details.",
+      };
+    }
+
+    const supabase = await createUserServerClient();
+    let stoneName = parsed.data.stoneNameFallback || "Mixed / Any Stone";
+    if (parsed.data.stoneId) {
+      const { data: stoneRow } = await supabase
+        .from("stones")
+        .select("name")
+        .eq("id", parsed.data.stoneId)
+        .maybeSingle();
+      if (stoneRow?.name) stoneName = stoneRow.name;
+    }
+
+    const { error } = await supabase.from("order_lines").insert({
+      order_id: parsed.data.orderId,
+      stone_id: parsed.data.stoneId,
+      stone_name: stoneName,
+      thickness_mm: parsed.data.thicknessMm,
+      required_area_m2: parsed.data.requiredAreaM2,
+      required_slabs: parsed.data.requiredSlabs,
+      unit_price_per_m2: parsed.data.unitPricePerM2,
+    });
+
+    if (error) return { ok: false, message: error.message };
+
+    revalidatePath("/dashboard/orders");
+    revalidatePath(`/dashboard/orders/${parsed.data.orderId}/print`);
+    return { ok: true, message: `Added "${stoneName}" line to order.` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to add order line.",
+    };
+  }
+}
+
+export async function deleteOrderLineAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    const lineId = Number(formData.get("lineId"));
+    if (!Number.isFinite(lineId) || lineId <= 0) {
+      return { ok: false, message: "Invalid line ID." };
+    }
+
+    const supabase = await createUserServerClient();
+    const { count } = await supabase
+      .from("order_allocations")
+      .select("id", { count: "exact", head: true })
+      .eq("order_line_id", lineId);
+
+    if ((count ?? 0) > 0) {
+      return {
+        ok: false,
+        message: "Cannot delete line because slab allocations are already linked to it.",
+      };
+    }
+
+    const { error } = await supabase.from("order_lines").delete().eq("id", lineId);
+    if (error) return { ok: false, message: error.message };
+
+    revalidatePath("/dashboard/orders");
+    return { ok: true, message: "Order line removed." };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to remove line.",
+    };
+  }
+}
+
+export async function updateOrderStatusAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+
+    const parsed = updateOrderStatusSchema.safeParse({
+      orderId: formData.get("orderId"),
+      status: formData.get("status"),
+    });
+
+    if (!parsed.success) {
+      return { ok: false, message: "Invalid order status." };
+    }
+
+    const [supabase, config] = await Promise.all([
+      createUserServerClient(),
+      getPlatformConfig(),
+    ]);
+
+    // Enforce Settings QC Gate before fulfilling an order
+    if (
+      parsed.data.status === "fulfilled" &&
+      config.erp_config.require_qc_before_fulfill
+    ) {
+      const { data: orderLines } = await supabase
+        .from("order_lines")
+        .select("id")
+        .eq("order_id", parsed.data.orderId);
+
+      const lineIds = (orderLines ?? []).map((l) => l.id);
+      if (lineIds.length > 0) {
+        const { data: allocs } = await supabase
+          .from("order_allocations")
+          .select("operation_id")
+          .in("order_line_id", lineIds);
+
+        const opIds = Array.from(
+          new Set((allocs ?? []).map((a) => a.operation_id))
+        );
+        if (opIds.length === 0) {
+          return {
+            ok: false,
+            message:
+              "QC Gate: Allocate at least one completed cut operation before marking this order fulfilled.",
+          };
+        }
+
+        const { data: qcRows } = await supabase
+          .from("quality_records")
+          .select("operation_id")
+          .in("operation_id", opIds);
+
+        const inspectedOps = new Set((qcRows ?? []).map((q) => q.operation_id));
+        const missingOps = opIds.filter((id) => !inspectedOps.has(id));
+        if (missingOps.length > 0) {
+          return {
+            ok: false,
+            message: `QC Gate active (Settings → ERP): Log quality inspection for OP #${missingOps.join(", #")} before fulfilling.`,
+          };
+        }
+      }
+    }
+
+    const { error } = await supabase
+      .from("orders")
+      .update({ status: parsed.data.status })
+      .eq("id", parsed.data.orderId);
+
+    if (error) return { ok: false, message: error.message };
+
+    revalidatePath("/dashboard/orders");
+    revalidatePath(`/dashboard/orders/${parsed.data.orderId}/print`);
+    return {
+      ok: true,
+      message: `Order status updated to "${parsed.data.status}".`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to update order status.",
+    };
+  }
 }
 
 export async function allocateOperationToOrderLineAction(formData: FormData) {
@@ -136,6 +342,7 @@ export async function allocateOperationToOrderLineAction(formData: FormData) {
 
 export async function createQualityRecordAction(formData: FormData) {
   const actor = await requireRole(["admin", "supervisor", "operator"]);
+  const config = await getPlatformConfig();
 
   const parsed = logQualitySchema.safeParse({
     operationId: formData.get("operationId"),
@@ -155,10 +362,10 @@ export async function createQualityRecordAction(formData: FormData) {
     rejected_slabs: parsed.data.rejectedSlabs,
     measured_min_mm: parsed.data.thicknessMinMm,
     measured_max_mm: parsed.data.thicknessMaxMm,
-    target_thickness_mm: 20,
+    target_thickness_mm: config.erp_config.default_slab_thickness_mm,
     reject_cause: parsed.data.defectReason ?? null,
     inspector: actor.email,
-    status: parsed.data.rejectedSlabs > 0 ? "reject" : "pass",
+    status: parsed.data.rejectedSlabs > 0 ? "rework" : "passed",
   });
 
   if (error) throw new Error(error.message);

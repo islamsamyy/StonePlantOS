@@ -8,6 +8,7 @@ import {
   createInventoryItemAction,
   recordInventoryMovementAction,
 } from "./actions";
+import WarehouseLocationsPanel from "./WarehousePanels";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
@@ -448,6 +449,9 @@ export default async function InventoryPage() {
           </table>
         </div>
       </div>
+
+      {/* Warehouse Locations Manager */}
+      <WarehouseLocationsPanel locations={locations} canManage={canCreate} />
 
       {/* Recent Inventory Movements */}
       {movements.length > 0 && (
