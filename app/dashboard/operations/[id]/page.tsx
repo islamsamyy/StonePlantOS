@@ -29,6 +29,15 @@ import {
   mergeOperationStops,
   type PersistedOperationStop,
 } from "@/lib/operation-stops";
+import {
+  DEFAULT_WORK_SHIFTS,
+  computeOperationOperatorBreakdown,
+  formatShiftTimeShort,
+  type OperationOperatorShiftRow,
+  type OperatorDirectoryRow,
+  type WorkShiftConfig,
+} from "@/lib/operator-shifts";
+import { deleteOperatorShiftAction } from "@/app/dashboard/operator-log/actions";
 import OperationDataForm, {
   type OperationFormInitialData,
 } from "../OperationDataForm";
@@ -84,6 +93,9 @@ export default async function OperationDetailPage({
     detailsRes,
     machineJobRes,
     dbStopsRes,
+    workShiftsRes,
+    operatorDirRes,
+    opShiftLogsRes,
   ] = await Promise.all([
     supabase
       .from("operation_kpis")
@@ -132,6 +144,19 @@ export default async function OperationDetailPage({
       .select("*")
       .eq("operation_id", opId)
       .order("stop_no", { ascending: true }),
+    supabase
+      .from("work_shifts")
+      .select("code, name, start_time, end_time, sort_order, is_active")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("operators")
+      .select("id, name, default_shift_code, is_active"),
+    supabase
+      .from("operation_operator_shifts")
+      .select("*")
+      .eq("operation_id", opId)
+      .order("started_at", { ascending: true }),
   ]);
 
   const op = kpiRes.data;
@@ -154,6 +179,22 @@ export default async function OperationDetailPage({
   const detailsEnd = detailsRes.data;
   const machineJob = machineJobRes.data;
   const batchInfo = batchRes.data;
+  const workShifts: WorkShiftConfig[] =
+    workShiftsRes.data && workShiftsRes.data.length > 0
+      ? workShiftsRes.data
+      : DEFAULT_WORK_SHIFTS;
+  const operatorDirectory: OperatorDirectoryRow[] = operatorDirRes.data ?? [];
+  const opShiftLogs: OperationOperatorShiftRow[] = opShiftLogsRes.data ?? [];
+
+  const operatorBreakdown = computeOperationOperatorBreakdown({
+    startedAt: op.started_at,
+    endedAt: op.ended_at,
+    operatorStart: op.operator_start,
+    operatorEnd: op.operator_end,
+    shiftLogs: opShiftLogs,
+    workShifts,
+    operators: operatorDirectory,
+  });
 
   const telemetryBuckets: TelemetryBucketClient[] = (telemRes.data ?? []).map(
     (t) => ({
@@ -479,13 +520,57 @@ export default async function OperationDetailPage({
         </div>
 
         <div>
-          <span className="font-label-sm text-[10px] uppercase text-outline block">
-            Operators, Stops &amp; Energy
-          </span>
-          <div className="font-body-sm text-on-surface font-semibold mt-0.5">
-            {op.operator_start || "—"} → {op.operator_end || "—"}
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-label-sm text-[10px] uppercase text-outline block">
+              Operators, Stops &amp; Energy
+            </span>
+            {canEditOperation && (
+              <Link
+                href={`/dashboard/operator-log?operationId=${opId}`}
+                className="font-mono text-[10px] text-secondary hover:underline font-semibold"
+              >
+                + Log Shift
+              </Link>
+            )}
           </div>
-          <span className="font-label-sm text-[10px] text-outline font-mono block">
+          {operatorBreakdown.operators.length > 0 ? (
+            <div className="mt-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {operatorBreakdown.operators.map((entry) => (
+                  <span
+                    key={entry.operatorName}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[11px] border ${
+                      entry.isPlaceholder
+                        ? "bg-surface-container-low text-outline border-outline-variant/50 border-dashed"
+                        : "bg-secondary/10 text-on-surface border-secondary/30"
+                    }`}
+                  >
+                    <span className="font-sans font-semibold">
+                      {entry.operatorName}
+                    </span>
+                    <span className="text-secondary font-bold">
+                      {entry.hasActiveShift && entry.totalHours === 0
+                        ? "Active"
+                        : fmt(entry.totalHours, 1, "h")}
+                    </span>
+                    <span className="text-[9px] text-outline">
+                      ({entry.shiftCount}sh)
+                    </span>
+                  </span>
+                ))}
+              </div>
+              <span className="font-mono text-[9px] text-outline block">
+                {operatorBreakdown.mode === "logged"
+                  ? `Logged shifts (${operatorBreakdown.shiftCount} shifts · ${fmt(operatorBreakdown.totalHours, 1, "h")})`
+                  : `Est. across ${operatorBreakdown.shiftCount} shift${operatorBreakdown.shiftCount === 1 ? "" : "s"} (${workShifts.map((s) => `${formatShiftTimeShort(s.start_time)}–${formatShiftTimeShort(s.end_time)}`).join(" / ")})`}
+              </span>
+            </div>
+          ) : (
+            <div className="font-body-sm text-on-surface font-semibold mt-0.5">
+              {op.operator_start || "—"} → {op.operator_end || "—"}
+            </div>
+          )}
+          <span className="font-label-sm text-[10px] text-outline font-mono block mt-1">
             Energy: {fmt(op.power_per_m2_kwh, 2, "kWh/m²")} • {interOpGapLabel}:{" "}
             {fmt(resolvedBeforeGap.netDowntimeH, 1, "h")}
             {resolvedBeforeGap.weekendExcludedH > 0
@@ -499,6 +584,231 @@ export default async function OperationDetailPage({
             </span>
           )}
         </div>
+      </div>
+
+      {/* Operator Shifts & Handover Breakdown Card */}
+      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant/40">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-secondary text-[19px]">
+              schedule
+            </span>
+            <div>
+              <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
+                Operator Shift Hours &amp; Handover Log (ساعات العمال واستلام الورديات)
+              </h3>
+              <p className="font-mono text-[11px] text-outline">
+                {operatorBreakdown.mode === "logged"
+                  ? `Showing ${operatorBreakdown.shiftCount} verified operator shift log(s) totaling ${fmt(operatorBreakdown.totalHours, 2, "h")}.`
+                  : operatorBreakdown.mode === "estimated"
+                    ? `Auto-estimated across ${operatorBreakdown.shiftCount} fixed shift window(s). Record actual shift handovers for exact power/wire readings.`
+                    : "No operator shift logs recorded for this operation yet."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span
+              className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase ${
+                operatorBreakdown.mode === "logged"
+                  ? "bg-tertiary/15 text-tertiary"
+                  : "bg-amber-500/15 text-amber-400"
+              }`}
+            >
+              {operatorBreakdown.mode === "logged"
+                ? "Verified Shift Logs"
+                : "Shift Schedule Estimate"}
+            </span>
+            {canEditOperation && (
+              <Link
+                href={`/dashboard/operator-log?operationId=${opId}`}
+                className="px-3 py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-[11px] uppercase font-bold flex items-center gap-1 hover:bg-secondary-fixed transition-colors"
+              >
+                <span className="material-symbols-outlined text-[15px]">
+                  assignment_ind
+                </span>
+                Log / Edit Operator Shift
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Per-Operator Aggregated Hours Strip */}
+        {operatorBreakdown.operators.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono">
+            {operatorBreakdown.operators.map((entry) => (
+              <div
+                key={entry.operatorName}
+                className={`rounded-lg p-3 border ${
+                  entry.isPlaceholder
+                    ? "bg-surface-container-low/60 border-outline-variant/50 border-dashed"
+                    : "bg-surface-container-low border-outline-variant/60"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-sans font-semibold text-sm text-on-surface truncate">
+                    {entry.operatorName}
+                  </span>
+                  <span className="text-[10px] text-outline">
+                    {entry.shiftCount} shift{entry.shiftCount === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <div className="mt-1 flex items-baseline justify-between gap-2">
+                  <span className="text-lg font-bold text-secondary">
+                    {entry.hasActiveShift && entry.totalHours === 0
+                      ? "Active"
+                      : fmt(entry.totalHours, 2, "h")}
+                  </span>
+                  <span className="text-[11px] text-tertiary font-semibold">
+                    {fmt(entry.pctOfTotal, 1)}% of cut
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+                  <div
+                    className="h-full bg-secondary rounded-full"
+                    style={{ width: `${Math.min(100, Math.max(0, entry.pctOfTotal))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Shift-by-Shift Timeline Table */}
+        {operatorBreakdown.segments.length > 0 && (
+          <div className="overflow-x-auto rounded-lg bg-surface-container-lowest border border-outline-variant/40">
+            <table className="w-full text-left border-collapse font-mono text-[11px]">
+              <thead>
+                <tr className="bg-surface-container-low text-outline uppercase text-[10px]">
+                  <th className="px-3 py-2">#</th>
+                  <th className="px-3 py-2">Shift</th>
+                  <th className="px-3 py-2">Operator</th>
+                  <th className="px-3 py-2">Start → End</th>
+                  <th className="px-3 py-2 text-right">Hours</th>
+                  {operatorBreakdown.mode === "logged" && (
+                    <>
+                      <th className="px-3 py-2">Power (kWh)</th>
+                      <th className="px-3 py-2">Wire A1/A2 &amp; Depth</th>
+                      <th className="px-3 py-2">Condition &amp; Notes</th>
+                      {canEditOperation && <th className="px-3 py-2 text-right">Del</th>}
+                    </>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-container-high/40">
+                {operatorBreakdown.segments.map((seg, idx) => {
+                  const pDelta =
+                    seg.powerReadingStart != null && seg.powerReadingEnd != null
+                      ? seg.powerReadingEnd - seg.powerReadingStart
+                      : null;
+                  return (
+                    <tr
+                      key={seg.id ?? `${seg.shiftCode}-${idx}`}
+                      className="hover:bg-surface-container-high/30 align-top"
+                    >
+                      <td className="px-3 py-2 text-outline font-bold">
+                        #{idx + 1}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            seg.shiftCode === "day"
+                              ? "bg-amber-500/15 text-amber-400"
+                              : "bg-indigo-500/15 text-indigo-300"
+                          }`}
+                        >
+                          {seg.shiftName}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 font-sans font-semibold text-on-surface">
+                        <span className={seg.isPlaceholder ? "text-outline italic font-normal" : ""}>
+                          {seg.operatorName}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-on-surface">
+                        {fmtDate(seg.startedAt)} →{" "}
+                        {seg.endedAt ? fmtDate(seg.endedAt) : "Active"}
+                      </td>
+                      <td className="px-3 py-2 text-right font-bold text-tertiary whitespace-nowrap">
+                        {seg.isActive ? "Active" : fmt(seg.hours, 2, "h")}
+                      </td>
+                      {operatorBreakdown.mode === "logged" && (
+                        <>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            {seg.powerReadingStart != null || seg.powerReadingEnd != null ? (
+                              <>
+                                {fmt(seg.powerReadingStart, 1)} → {fmt(seg.powerReadingEnd, 1)}
+                                {pDelta !== null && (
+                                  <span className="block text-[10px] text-secondary font-bold">
+                                    Δ {fmt(pDelta, 1, "kWh")}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-outline">—</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            {seg.wireA1EndM != null || seg.wireA2EndM != null ? (
+                              <div>
+                                A1: {fmt(seg.wireA1EndM, 1, "m")} · A2:{" "}
+                                {fmt(seg.wireA2EndM, 1, "m")}
+                              </div>
+                            ) : (
+                              <span className="text-outline">—</span>
+                            )}
+                            {seg.cutDepthMm != null && (
+                              <div className="text-[10px] text-tertiary">
+                                Depth: {fmt(seg.cutDepthMm, 1, "mm")}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 font-sans max-w-[260px]">
+                            {seg.machineCondition && (
+                              <div className="text-[11px] text-on-surface">
+                                <span className="text-outline">M:</span> {seg.machineCondition}
+                              </div>
+                            )}
+                            {seg.stoneCondition && (
+                              <div className="text-[11px] text-on-surface">
+                                <span className="text-outline">S:</span> {seg.stoneCondition}
+                              </div>
+                            )}
+                            {seg.handoverNotes && (
+                              <div className="text-[11px] text-secondary mt-0.5 break-words">
+                                “{seg.handoverNotes}”
+                              </div>
+                            )}
+                            {!seg.machineCondition &&
+                              !seg.stoneCondition &&
+                              !seg.handoverNotes && <span className="text-outline">—</span>}
+                          </td>
+                          {canEditOperation && (
+                            <td className="px-3 py-2 text-right">
+                              {seg.id && (
+                                <form action={deleteOperatorShiftAction}>
+                                  <input type="hidden" name="shift_id" value={seg.id} />
+                                  <input type="hidden" name="operation_id" value={opId} />
+                                  <button
+                                    type="submit"
+                                    title="Delete shift log"
+                                    className="px-1.5 py-0.5 rounded bg-error/15 text-error text-[10px] font-bold hover:bg-error/25"
+                                  >
+                                    ×
+                                  </button>
+                                </form>
+                              )}
+                            </td>
+                          )}
+                        </>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Native Machine Log Plan-vs-Actual Card (if present in machine_jobs) */}

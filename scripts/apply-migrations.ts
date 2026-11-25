@@ -68,6 +68,7 @@ async function main() {
     "010_operator_sheet_fields.sql",
     "011_operation_stops.sql",
     "012_friday_downtime_logic.sql",
+    "013_shifts_and_operator_logs.sql",
   ];
   const files = filterArg ? allFiles.filter((f) => f.includes(filterArg)) : allFiles;
 

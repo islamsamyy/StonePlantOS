@@ -934,6 +934,97 @@ export type Database = {
           },
         ]
       }
+      operation_operator_shifts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          cut_depth_mm: number | null
+          ended_at: string | null
+          handover_notes: string | null
+          hours_worked: number | null
+          id: number
+          machine_condition: string | null
+          operation_id: number
+          operator_id: number | null
+          operator_name: string
+          power_reading_end: number | null
+          power_reading_start: number | null
+          shift_code: string | null
+          source: string
+          started_at: string
+          stone_condition: string | null
+          updated_at: string
+          wire_a1_end_m: number | null
+          wire_a2_end_m: number | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          cut_depth_mm?: number | null
+          ended_at?: string | null
+          handover_notes?: string | null
+          hours_worked?: never
+          id?: number
+          machine_condition?: string | null
+          operation_id: number
+          operator_id?: number | null
+          operator_name: string
+          power_reading_end?: number | null
+          power_reading_start?: number | null
+          shift_code?: string | null
+          source?: string
+          started_at: string
+          stone_condition?: string | null
+          updated_at?: string
+          wire_a1_end_m?: number | null
+          wire_a2_end_m?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          cut_depth_mm?: number | null
+          ended_at?: string | null
+          handover_notes?: string | null
+          hours_worked?: never
+          id?: number
+          machine_condition?: string | null
+          operation_id?: number
+          operator_id?: number | null
+          operator_name?: string
+          power_reading_end?: number | null
+          power_reading_start?: number | null
+          shift_code?: string | null
+          source?: string
+          started_at?: string
+          stone_condition?: string | null
+          updated_at?: string
+          wire_a1_end_m?: number | null
+          wire_a2_end_m?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_operator_shifts_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operation_operator_shifts_operator_id_fkey"
+            columns: ["operator_id"]
+            isOneToOne: false
+            referencedRelation: "operators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operation_operator_shifts_shift_code_fkey"
+            columns: ["shift_code"]
+            isOneToOne: false
+            referencedRelation: "work_shifts"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       operation_stops: {
         Row: {
           category: string
@@ -1657,6 +1748,83 @@ export type Database = {
           },
         ]
       }
+      operators: {
+        Row: {
+          created_at: string
+          default_shift_code: string | null
+          employee_code: string | null
+          id: number
+          is_active: boolean
+          name: string
+          notes: string | null
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          default_shift_code?: string | null
+          employee_code?: string | null
+          id?: number
+          is_active?: boolean
+          name: string
+          notes?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          default_shift_code?: string | null
+          employee_code?: string | null
+          id?: number
+          is_active?: boolean
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operators_default_shift_code_fkey"
+            columns: ["default_shift_code"]
+            isOneToOne: false
+            referencedRelation: "work_shifts"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      work_shifts: {
+        Row: {
+          code: string
+          end_time: string
+          id: number
+          is_active: boolean
+          name: string
+          sort_order: number
+          start_time: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          end_time: string
+          id?: number
+          is_active?: boolean
+          name: string
+          sort_order?: number
+          start_time: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          end_time?: string
+          id?: number
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+          start_time?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       daily_kpis: {
@@ -1894,6 +2062,7 @@ export type Database = {
         Row: {
           avg_downtime_before_h: number | null
           avg_rate_m2_h: number | null
+          logged_shifts_count: number | null
           loop_mismatch_count: number | null
           operations_count: number | null
           operator_name: string | null

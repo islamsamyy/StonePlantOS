@@ -28,6 +28,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Wires & Diamond Wear", href: "/dashboard/wires", icon: "line_weight" },
       { label: "Stones & Blocks", href: "/dashboard/stones", icon: "view_in_ar" },
       { label: "Operators", href: "/dashboard/operators", icon: "badge" },
+      { label: "Operator Shift Log", href: "/dashboard/operator-log", icon: "assignment_ind" },
     ],
   },
   {
