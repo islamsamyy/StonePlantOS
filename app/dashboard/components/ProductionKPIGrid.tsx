@@ -121,7 +121,7 @@ export default function ProductionKPIGrid({
           ? `Calendar ${fmt(summary.utilizationPct, 1)}%`
           : "Uptime",
       badgeVariant: "secondary",
-      subLabelLeft: "Machine rest (<24h avg)",
+      subLabelLeft: "Machine rest (avg)",
       subValueRight: `${fmt(summary.avgMachineRestH, 1)} h (${summary.machineRestGapCount})`,
       progressPercent:
         summary.workingUtilizationPct ?? summary.utilizationPct ?? 0,
@@ -136,7 +136,7 @@ export default function ProductionKPIGrid({
       ),
       footerRight: (
         <span>
-          Holidays: {fmt(summary.holidayDowntimeH, 1)} h ({summary.holidayGapCount})
+          Fri / Holidays: {fmt(summary.holidayDowntimeH, 1)} h ({summary.holidayGapCount})
         </span>
       ),
     },
@@ -244,18 +244,18 @@ export default function ProductionKPIGrid({
       footerRight: <span>During operation</span>,
     },
     {
-      label: "Machine Rest & Setup (<24h)",
+      label: "Machine Rest & Downtime",
       icon: "pause_circle",
       formulaHint:
-        "Normal machine rest, block loading, and setup turnaround between operations (<24h), excluding holidays (وقت راحة المكنة)",
+        "Countable inter-operation downtime (block loading, setup, stops), excluding Friday 00:00 → Saturday 08:00 AM off-shift and tagged holidays (راحة وتوقفات المكنة)",
       value: fmt(summary.machineRestDowntimeH, 1),
       unit: summary.machineRestDowntimeH !== null ? "h" : undefined,
       badgeText: `Avg ${fmt(summary.avgMachineRestH, 1)}h`,
       badgeVariant: "secondary",
-      subLabelLeft: "Holiday / off-shift (≥24h)",
+      subLabelLeft: "Friday & holidays excluded",
       subValueRight: `${fmt(summary.holidayDowntimeH, 1)} h (${summary.holidayGapCount})`,
-      footerLeft: <span>{summary.machineRestGapCount} rest/setup gaps</span>,
-      footerRight: <span>Total gaps: {fmt(summary.totalDowntimeH, 1)}h</span>,
+      footerLeft: <span>{summary.machineRestGapCount} countable gaps</span>,
+      footerRight: <span>Fri → Sat 08:00 off</span>,
     },
     {
       label: "Data Quality Score",

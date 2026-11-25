@@ -1698,8 +1698,10 @@ export type Database = {
           operation_id: number | null
           operator_start: string | null
           prev_operation_id: number | null
+          raw_gap_hours: number | null
           reason: string | null
           reason_updated_at: string | null
+          weekend_excluded_h: number | null
           wire_serial: string | null
         }
         Relationships: []
@@ -1806,6 +1808,7 @@ export type Database = {
           prev_ended_at: string | null
           prev_operation_id: number | null
           rate_m2_h: number | null
+          raw_gap_before_h: number | null
           slabs: number | null
           started_at: string | null
           status: string | null
@@ -1813,6 +1816,7 @@ export type Database = {
           stone_names: string | null
           stone_rows_count: number | null
           total_loops: number | null
+          weekend_excluded_h: number | null
           wire_id: number | null
           wire_on_spools_m: number | null
           wire_serial: string | null

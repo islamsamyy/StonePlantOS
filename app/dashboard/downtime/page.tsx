@@ -6,6 +6,8 @@ import {
   fmt,
   fmtInt,
   fmtDate,
+  isManualHolidayCategory,
+  resolveInterOpGapMetrics,
   type DowntimeGapRow,
 } from "@/lib/kpi";
 import { analyzeTelemetryStops } from "@/lib/machine-log";
@@ -33,6 +35,7 @@ const DOWNTIME_CATEGORIES = [
   "Preventive Maintenance",
   "Power Outage",
   "Shift Handover",
+  "Holiday / Off-Shift",
   "Unclassified",
 ];
 
@@ -140,38 +143,54 @@ export default async function DowntimePage() {
       ? (totalActiveCutMin / totalTelemElapsedMin) * 100
       : null;
 
-  const validGaps = allGaps.filter(
-    (g) => g.gap_hours !== null && g.gap_hours >= 0 && !g.is_overlap
-  );
-  const overlapGaps = allGaps.filter((g) => g.is_overlap === true);
+  const resolvedGaps = allGaps.map((g) => ({
+    row: g,
+    metrics: resolveInterOpGapMetrics(
+      g.gap_hours,
+      g.gap_start,
+      g.gap_end,
+      g.raw_gap_hours,
+      g.weekend_excluded_h
+    ),
+  }));
 
-  const machineRestGaps = validGaps.filter(
-    (g) => classifyInterOpGap(g.gap_hours, g.category) === "machine_rest"
+  const validGaps = resolvedGaps.filter(
+    (g) => !g.metrics.isOverlap && g.metrics.netDowntimeH !== null && !g.row.is_overlap
   );
-  const holidayGaps = validGaps.filter(
-    (g) => classifyInterOpGap(g.gap_hours, g.category) === "holiday"
+  const overlapGaps = resolvedGaps.filter(
+    (g) => g.row.is_overlap === true || g.metrics.isOverlap
   );
 
-  const totalMachineRestH = machineRestGaps.reduce(
-    (acc, g) => acc + (g.gap_hours ?? 0),
-    0
-  );
+  let totalMachineRestH = 0;
+  let machineRestGapCount = 0;
+  let totalHolidayH = 0;
+  let holidayGapCount = 0;
+
+  for (const g of validGaps) {
+    const netH = g.metrics.netDowntimeH ?? 0;
+    const excludedH = g.metrics.weekendExcludedH;
+    const manualHoliday = isManualHolidayCategory(g.row.category);
+
+    if (manualHoliday) {
+      totalHolidayH += excludedH + netH;
+      holidayGapCount++;
+    } else {
+      if (excludedH > 0) {
+        totalHolidayH += excludedH;
+        holidayGapCount++;
+      }
+      if (netH > 0 || excludedH === 0) {
+        totalMachineRestH += netH;
+        machineRestGapCount++;
+      }
+    }
+  }
+
   const meanMachineRestH =
-    machineRestGaps.length > 0
-      ? totalMachineRestH / machineRestGaps.length
-      : null;
-
-  const totalHolidayH = holidayGaps.reduce(
-    (acc, g) => acc + (g.gap_hours ?? 0),
-    0
-  );
+    machineRestGapCount > 0 ? totalMachineRestH / machineRestGapCount : null;
   const meanHolidayH =
-    holidayGaps.length > 0 ? totalHolidayH / holidayGaps.length : null;
-
-  const totalDowntimeH = validGaps.reduce(
-    (acc, g) => acc + (g.gap_hours ?? 0),
-    0
-  );
+    holidayGapCount > 0 ? totalHolidayH / holidayGapCount : null;
+  const totalDowntimeH = totalMachineRestH;
 
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
@@ -204,7 +223,7 @@ export default async function DowntimePage() {
         }
       />
 
-      {/* KPI Blocks: Differentiating In-Operation Stops vs Machine Rest (<24h) vs Holiday (≥24h) */}
+      {/* KPI Blocks: Differentiating In-Operation Stops vs Countable Downtime vs Friday Off-Shift & Holidays */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
@@ -224,26 +243,26 @@ export default async function DowntimePage() {
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            2. Machine Rest &amp; Setup (&lt;24h / راحة المكنة)
+            2. Machine Rest &amp; Downtime (راحة وتوقفات المكنة)
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
             {fmt(totalMachineRestH, 1, "h")}
           </div>
           <span className="text-[11px] text-on-surface-variant mt-1 block">
-            Mean rest: {fmt(meanMachineRestH, 2, "h")} across{" "}
-            {machineRestGaps.length} changeovers
+            Mean: {fmt(meanMachineRestH, 2, "h")} across{" "}
+            {machineRestGapCount} gaps (Fri → Sat 08:00 excluded)
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            3. Holiday &amp; Off-Shift (≥24h / إجازة)
+            3. Friday Off-Shift &amp; Holidays (إجازة الجمعة والعطلات)
           </span>
           <div className="font-data-display text-data-display text-primary font-bold mt-1">
             {fmt(totalHolidayH, 1, "h")}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            {holidayGaps.length} multi-day gaps (Mean: {fmt(meanHolidayH, 1, "h")} • Total gaps:{" "}
+            {holidayGapCount} off-shift windows (Mean: {fmt(meanHolidayH, 1, "h")} • Countable:{" "}
             {fmt(totalDowntimeH, 1, "h")})
           </span>
         </div>
@@ -413,12 +432,17 @@ export default async function DowntimePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-              {allGaps
-                .filter((g) => g.prev_operation_id !== null)
-                .map((ev) => {
+              {resolvedGaps
+                .filter((g) => g.row.prev_operation_id !== null)
+                .map(({ row: ev, metrics }) => {
                   const opId = ev.operation_id ?? 0;
-                  const isOverlap = ev.is_overlap === true;
-                  const gapClass = classifyInterOpGap(ev.gap_hours, ev.category);
+                  const isOverlap = ev.is_overlap === true || metrics.isOverlap;
+                  const gapClass = classifyInterOpGap(
+                    metrics.netDowntimeH,
+                    ev.category,
+                    metrics.weekendExcludedH
+                  );
+                  const hasFridayExclusion = metrics.weekendExcludedH > 0;
                   return (
                     <tr
                       key={opId}
@@ -445,12 +469,20 @@ export default async function DowntimePage() {
                       <td className="px-3 py-2.5 text-right font-bold">
                         {isOverlap ? (
                           <span className="text-error">
-                            {fmt(ev.gap_hours, 2, "h")} (OVERLAP)
+                            {fmt(metrics.netDowntimeH, 2, "h")} (OVERLAP)
                           </span>
                         ) : (
-                          <span className="text-primary">
-                            {fmt(ev.gap_hours, 2, "h")}
-                          </span>
+                          <div>
+                            <span className="text-primary">
+                              {fmt(metrics.netDowntimeH, 2, "h")}
+                            </span>
+                            {hasFridayExclusion && (
+                              <span className="block text-[10px] font-normal text-outline">
+                                Raw {fmt(metrics.rawGapH, 1, "h")} −{" "}
+                                {fmt(metrics.weekendExcludedH, 1, "h")} Fri off
+                              </span>
+                            )}
+                          </div>
                         )}
                       </td>
                       <td className="px-3 py-2.5">
@@ -460,7 +492,13 @@ export default async function DowntimePage() {
                           </span>
                         ) : gapClass === "holiday" ? (
                           <span className="px-2 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold uppercase">
-                            Holiday / Off-Shift (إجازة ≥24h)
+                            {hasFridayExclusion && (metrics.netDowntimeH ?? 0) === 0
+                              ? "Friday Off-Shift (إجازة الجمعة)"
+                              : "Holiday / Off-Shift (إجازة)"}
+                          </span>
+                        ) : hasFridayExclusion ? (
+                          <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary text-[10px] font-bold uppercase">
+                            Post-Sat 08:00 Downtime (بعد 8 ص السبت)
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary text-[10px] font-bold uppercase">

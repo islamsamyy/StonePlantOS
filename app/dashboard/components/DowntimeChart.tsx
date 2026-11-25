@@ -5,7 +5,12 @@ import type {
   DashboardSummary,
   DowntimeGapRow,
 } from "@/lib/kpi";
-import { classifyInterOpGap, fmt } from "@/lib/kpi";
+import {
+  classifyInterOpGap,
+  fmt,
+  isManualHolidayCategory,
+  resolveInterOpGapMetrics,
+} from "@/lib/kpi";
 import MaadiLogo from "@/app/components/MaadiLogo";
 
 export default function DowntimeChart({
@@ -37,37 +42,74 @@ export default function DowntimeChart({
       ? Math.max(...chronological.map((d) => d.rate_m2_h ?? 0))
       : null;
 
-  // Group downtime gaps by category
-  const validGaps = downtimeGaps.filter(
-    (g) => g.gap_hours !== null && g.gap_hours >= 0
-  );
-  const totalDowntimeH = validGaps.reduce(
-    (acc, g) => acc + (g.gap_hours ?? 0),
+  // Group countable downtime gaps by category (excluding Friday 00:00 -> Sat 08:00 off-shift)
+  const validGaps = downtimeGaps
+    .map((g) => ({
+      row: g,
+      metrics: resolveInterOpGapMetrics(
+        g.gap_hours,
+        g.gap_start,
+        g.gap_end,
+        g.raw_gap_hours,
+        g.weekend_excluded_h
+      ),
+    }))
+    .filter((g) => !g.metrics.isOverlap && g.metrics.netDowntimeH !== null);
+
+  let totalDowntimeH = 0;
+  const catMap = new Map<string, { hours: number; count: number }>();
+  for (const { row: g, metrics } of validGaps) {
+    const netH = metrics.netDowntimeH ?? 0;
+    const excludedH = metrics.weekendExcludedH;
+    const rawCat = g.category || "Unclassified";
+    const manualHoliday = isManualHolidayCategory(g.category);
+
+    if (manualHoliday) {
+      const holidayH = netH + excludedH;
+      if (holidayH > 0) {
+        const cur = catMap.get(rawCat) ?? { hours: 0, count: 0 };
+        cur.hours += holidayH;
+        cur.count += 1;
+        catMap.set(rawCat, cur);
+      }
+      continue;
+    }
+
+    if (excludedH > 0) {
+      const friLabel = "Friday Off-Shift (→ Sat 08:00)";
+      const cur = catMap.get(friLabel) ?? { hours: 0, count: 0 };
+      cur.hours += excludedH;
+      cur.count += 1;
+      catMap.set(friLabel, cur);
+    }
+
+    if (netH > 0 || excludedH === 0) {
+      totalDowntimeH += netH;
+      const gapKind = classifyInterOpGap(netH, g.category, excludedH);
+      const cat =
+        rawCat === "Unclassified"
+          ? gapKind === "holiday"
+            ? "Holiday / Off-Shift"
+            : "Machine Rest / Downtime"
+          : rawCat;
+      const cur = catMap.get(cat) ?? { hours: 0, count: 0 };
+      cur.hours += netH;
+      cur.count += 1;
+      catMap.set(cat, cur);
+    }
+  }
+
+  const totalCategorizedH = Array.from(catMap.values()).reduce(
+    (acc, s) => acc + s.hours,
     0
   );
-
-  const catMap = new Map<string, { hours: number; count: number }>();
-  for (const g of validGaps) {
-    const rawCat = g.category || "Unclassified";
-    const gapKind = classifyInterOpGap(g.gap_hours, g.category);
-    const cat =
-      rawCat === "Unclassified"
-        ? gapKind === "holiday"
-          ? "Holiday / Off-Shift (≥24h)"
-          : "Machine Rest / Turnaround (<24h)"
-        : rawCat;
-    const cur = catMap.get(cat) ?? { hours: 0, count: 0 };
-    cur.hours += g.gap_hours ?? 0;
-    cur.count += 1;
-    catMap.set(cat, cur);
-  }
 
   const categories = Array.from(catMap.entries())
     .map(([name, stats]) => ({
       name,
       hours: stats.hours,
       count: stats.count,
-      pct: totalDowntimeH > 0 ? (stats.hours / totalDowntimeH) * 100 : 0,
+      pct: totalCategorizedH > 0 ? (stats.hours / totalCategorizedH) * 100 : 0,
     }))
     .sort((a, b) => b.hours - a.hours);
 
@@ -311,18 +353,18 @@ export default function DowntimeChart({
               </div>
               <div className="bg-surface-container-lowest/80 rounded-lg p-2.5 border border-outline-variant/40">
                 <span className="text-[10px] font-sans text-outline block">
-                  Machine Rest (&lt;24h)
+                  Machine Rest
                 </span>
                 <span className="text-sm font-bold text-secondary block mt-0.5">
                   {fmt(summary.machineRestDowntimeH, 1, "h")}
                 </span>
                 <span className="text-[10px] text-outline">
-                  {summary.machineRestGapCount} changeovers
+                  {summary.machineRestGapCount} countable
                 </span>
               </div>
               <div className="bg-surface-container-lowest/80 rounded-lg p-2.5 border border-outline-variant/40">
                 <span className="text-[10px] font-sans text-outline block">
-                  Holidays (≥24h)
+                  Fri / Holidays
                 </span>
                 <span className="text-sm font-bold text-primary block mt-0.5">
                   {fmt(summary.holidayDowntimeH, 1, "h")}

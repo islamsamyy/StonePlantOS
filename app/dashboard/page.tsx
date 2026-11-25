@@ -192,7 +192,18 @@ export default async function DashboardPage({
   });
 
   const wires = wiresRes.data ?? [];
-  const summary = summarizeOperations(filteredOps, wires, inOpStopsByOp);
+  const downtimeCategoriesByOp: Record<number, string | null> = {};
+  for (const g of gapsRes.data ?? []) {
+    if (g.operation_id !== null) {
+      downtimeCategoriesByOp[g.operation_id] = g.category;
+    }
+  }
+  const summary = summarizeOperations(
+    filteredOps,
+    wires,
+    inOpStopsByOp,
+    downtimeCategoriesByOp
+  );
 
   const planMap: Record<number, PlanVsActualRow> = {};
   for (const p of planRes.data ?? []) {

@@ -3,8 +3,10 @@ import {
   fmt,
   fmtInt,
   fmtDate,
+  calculateFridayWeekendExcludedHours,
   classifyInterOpGap,
   computeRangeStartIso,
+  resolveInterOpGapMetrics,
   summarizeOperations,
   type OperationKpiRow,
   type WireKpiRow,
@@ -52,6 +54,8 @@ const makeOp = (overrides: Partial<OperationKpiRow> = {}): OperationKpiRow => ({
   open_errors: 0,
   open_checks: 0,
   open_infos: 0,
+  raw_gap_before_h: null,
+  weekend_excluded_h: null,
   ...overrides,
 });
 
@@ -150,28 +154,106 @@ describe("kpi.ts — Formatting & Aggregation Helpers", () => {
     expect(summary.avgAreaPerWireM2).toBeNull();
   });
 
-  it("differentiates In-Operation Stops (Speed = 0) from Machine Rest (<24h) and Holiday/Off-Shift (≥24h) downtime", () => {
-    expect(classifyInterOpGap(-1.5)).toBe("overlap");
-    expect(classifyInterOpGap(3.5)).toBe("machine_rest");
-    expect(classifyInterOpGap(48.0)).toBe("holiday");
-    expect(classifyInterOpGap(8.0, "Holiday / Off-Shift")).toBe("holiday");
+  it("applies Friday 00:00 -> Saturday 08:00 AM off-shift exclusion and removes the 24h auto-holiday heuristic", () => {
+    // 2026-10-02 is Friday, 2026-10-03 is Saturday, 2026-10-05 is Monday
+    // 1) Operation ends Friday 23:59, next starts Saturday 06:00 -> 0h countable downtime
+    const friLateToSatEarly = resolveInterOpGapMetrics(
+      6 + 1 / 60,
+      "2026-10-02T23:59:00",
+      "2026-10-03T06:00:00"
+    );
+    expect(friLateToSatEarly.weekendExcludedH).toBeCloseTo(6 + 1 / 60, 4);
+    expect(friLateToSatEarly.netDowntimeH).toBeCloseTo(0, 4);
+    expect(
+      classifyInterOpGap(
+        friLateToSatEarly.netDowntimeH,
+        null,
+        friLateToSatEarly.weekendExcludedH
+      )
+    ).toBe("holiday");
 
+    // 2) Operation ends Friday 23:59, next starts Saturday 08:00 -> 0h countable downtime
+    const friLateToSat8 = resolveInterOpGapMetrics(
+      8 + 1 / 60,
+      "2026-10-02T23:59:00",
+      "2026-10-03T08:00:00"
+    );
+    expect(friLateToSat8.weekendExcludedH).toBeCloseTo(8 + 1 / 60, 4);
+    expect(friLateToSat8.netDowntimeH).toBeCloseTo(0, 4);
+
+    // 3) Operation ends Friday 23:59, next starts Saturday 10:00 -> 2.0h downtime (counted from Sat 08:00)
+    const friLateToSat10 = resolveInterOpGapMetrics(
+      10 + 1 / 60,
+      "2026-10-02T23:59:00",
+      "2026-10-03T10:00:00"
+    );
+    expect(friLateToSat10.weekendExcludedH).toBeCloseTo(8 + 1 / 60, 4);
+    expect(friLateToSat10.netDowntimeH).toBeCloseTo(2.0, 4);
+    expect(
+      classifyInterOpGap(
+        friLateToSat10.netDowntimeH,
+        null,
+        friLateToSat10.weekendExcludedH
+      )
+    ).toBe("machine_rest");
+
+    // 4) Operation ends Friday 01:00, next starts Saturday 11:30 -> 31h excluded, 3.5h downtime
+    const friEarlyToSatLate = resolveInterOpGapMetrics(
+      34.5,
+      "2026-10-02T01:00:00",
+      "2026-10-03T11:30:00"
+    );
+    expect(friEarlyToSatLate.weekendExcludedH).toBeCloseTo(31.0, 4);
+    expect(friEarlyToSatLate.netDowntimeH).toBeCloseTo(3.5, 4);
+
+    // 5) Option B: Thursday 23:00 -> Saturday 08:00 (33h raw) excludes 32h [Fri 00:00..Sat 08:00], leaving 1.0h
+    const thuToSat8 = calculateFridayWeekendExcludedHours(
+      "2026-10-01T23:00:00",
+      "2026-10-03T08:00:00"
+    );
+    expect(thuToSat8).toBeCloseTo(32.0, 4);
+
+    // 6) Multi-week shutdown crossing two Fridays (Oct 2 & Oct 9) excludes 64h
+    const twoWeeks = calculateFridayWeekendExcludedHours(
+      "2026-10-01T12:00:00",
+      "2026-10-12T08:00:00"
+    );
+    expect(twoWeeks).toBeCloseTo(64.0, 4);
+
+    // 7) Weekday >=24h gap (Mon 10:00 -> Tue 16:00 = 30h) is NOT auto-classified as holiday
+    expect(
+      calculateFridayWeekendExcludedHours(
+        "2026-10-05T10:00:00",
+        "2026-10-06T16:00:00"
+      )
+    ).toBe(0);
+    expect(classifyInterOpGap(30.0)).toBe("machine_rest");
+    expect(classifyInterOpGap(30.0, "Holiday / Off-Shift")).toBe("holiday");
+    expect(classifyInterOpGap(-1.5)).toBe("overlap");
+
+    // 8) Summary aggregation with In-Operation Stops, countable downtime, and Friday weekend exclusion
     const ops: OperationKpiRow[] = [
       makeOp({
         operation_id: 10,
-        started_at: "2026-10-01T00:00:00",
-        ended_at: "2026-10-01T15:00:00",
+        prev_ended_at: "2026-10-01T04:00:00", // Thursday
+        started_at: "2026-10-01T08:00:00",
+        ended_at: "2026-10-02T14:00:00", // ends Friday 14:00
         hours: 15,
         area_m2: 300,
-        downtime_before_h: 4.0, // 4h Machine Rest / Turnaround (<24h)
+        downtime_before_h: 4.0,
+        raw_gap_before_h: 4.0,
+        weekend_excluded_h: 0,
       }),
       makeOp({
         operation_id: 11,
-        started_at: "2026-10-03T15:00:00",
-        ended_at: "2026-10-04T01:00:00",
+        prev_ended_at: "2026-10-02T14:00:00", // Friday 14:00
+        started_at: "2026-10-03T10:00:00", // Saturday 10:00 (18h Fri off + 2h Sat post-08:00 downtime)
+        ended_at: "2026-10-03T20:00:00",
         hours: 10,
         area_m2: 200,
-        downtime_before_h: 48.0, // 48h Holiday / Off-Shift (>=24h)
+        downtime_before_h: 2.0,
+        raw_gap_before_h: 20.0,
+        weekend_excluded_h: 18.0,
       }),
     ];
 
@@ -193,15 +275,17 @@ describe("kpi.ts — Formatting & Aggregation Helpers", () => {
     expect(summary.inOpStopCount).toBe(11);
     expect(summary.activeCuttingHours).toBeCloseTo(20.0, 2);
     expect(summary.inOpCuttingEfficiencyPct).toBeCloseTo(80.0, 1);
-    expect(summary.netActiveOutputRateM2H).toBeCloseTo(25.0, 2); // 500 m2 / 20 active hours (vs 20 m2/h gross)
+    expect(summary.netActiveOutputRateM2H).toBeCloseTo(25.0, 2); // 500 m2 / 20 active hours
 
-    // Inter-Operation Machine Rest (<24h) vs Holiday (>=24h)
-    expect(summary.machineRestDowntimeH).toBeCloseTo(4.0, 2);
-    expect(summary.avgMachineRestH).toBeCloseTo(4.0, 2);
-    expect(summary.machineRestGapCount).toBe(1);
-    expect(summary.holidayDowntimeH).toBeCloseTo(48.0, 2);
-    expect(summary.avgHolidayH).toBeCloseTo(48.0, 2);
+    // Countable downtime: 4.0h (Thu) + 2.0h (Sat 08:00->10:00) = 6.0h across 2 gaps
+    expect(summary.machineRestDowntimeH).toBeCloseTo(6.0, 2);
+    expect(summary.avgMachineRestH).toBeCloseTo(3.0, 2);
+    expect(summary.machineRestGapCount).toBe(2);
+    expect(summary.totalDowntimeH).toBeCloseTo(6.0, 2);
+
+    // Friday off-shift excluded: 18.0h (Fri 14:00 -> Sat 08:00)
+    expect(summary.holidayDowntimeH).toBeCloseTo(18.0, 2);
+    expect(summary.avgHolidayH).toBeCloseTo(18.0, 2);
     expect(summary.holidayGapCount).toBe(1);
-    expect(summary.totalDowntimeH).toBeCloseTo(52.0, 2);
   });
 });

@@ -1,7 +1,7 @@
 # WireCut OS — Financial & Business Logic Specification
 
 > **System:** Marbelila / Maadi Marble Multi-Wire Diamond Saw Operations (`MWS-01`)  
-> **Source of Truth:** PostgreSQL Views (`supabase/migrations/001_schema.sql` – `011_operation_stops.sql`) & `lib/kpi.ts`  
+> **Source of Truth:** PostgreSQL Views (`supabase/migrations/001_schema.sql` – `012_friday_downtime_logic.sql`) & `lib/kpi.ts`  
 > **Design Principle:** *SQL-First Single Source of Truth* — all production, wear, downtime, energy, and unit-cost formulas are computed in PostgreSQL `security_invoker = true` views so every dashboard card, table, and CSV export is mathematically identical.
 
 ---
@@ -76,17 +76,17 @@ Each raw marble block cut in an operation is recorded in `public.operation_stone
 
 ## 4. Differentiated Downtime & Utilization Model
 
-WireCut OS separates downtime into **three distinct operational categories** (`lib/kpi.ts` & `downtime_gaps` SQL view + `operation_stops` table):
+WireCut OS separates downtime into **three distinct operational categories** (`012_friday_downtime_logic.sql`, `lib/kpi.ts`, `downtime_gaps` SQL view, and `operation_stops` table):
 
-| Category | Source | Threshold / Rule | Business Meaning |
+| Category | Source | Rule | Business Meaning |
 | :--- | :--- | :--- | :--- |
 | **1. In-Operation Stops** | `operation_stops` & 0-velocity telemetry | Velocity = 0 during an active cut, or `actual_hours > calc_time_min/60 + 0.08h` | Unplanned mid-cut stoppages (wire snap, tension fault, power trip, water/slurry check). |
-| **2. Machine Rest / Setup** | `downtime_gaps` (`LAG(ended_at)`) | $0 \le \text{gap\_hours} < 24\text{h}$ (and not tagged Holiday/Off-Shift) | Normal inter-block turnaround: unloading cut slabs, loading next block, wire dressing. |
-| **3. Holiday / Off-Shift** | `downtime_gaps` + `downtime_reasons` | $\text{gap\_hours} \ge 24\text{h}$ or category contains `holiday` / `off-shift` / `اجاز` | Scheduled plant closures, weekends, and holidays. |
-| **4. Timestamp Overlap** | `downtime_gaps` | $\text{gap\_hours} < 0$ | Data-quality anomaly flagged in `data_checks` for review. |
+| **2. Machine Rest & Countable Downtime** | `operation_kpis` / `downtime_gaps` (`downtime_before_h`) | $\max(0,\ \text{raw\_gap\_h} - \text{weekend\_excluded\_h})$ (and not manually tagged Holiday/Off-Shift) | Normal inter-block turnaround (unloading slabs, loading next block, wire dressing) and any unplanned non-Friday stoppage (including ≥ 24h weekday breakdowns). |
+| **3. Friday Off-Shift & Holidays** | `calc_friday_weekend_excluded_hours()` + `downtime_reasons` | Weekly overlap with **`[Friday 00:00 → Saturday 08:00]`** (32h/week), plus gaps explicitly tagged `"Holiday / Off-Shift"` | Scheduled Friday weekend off-shift and public holidays. An operation ending on Friday (even at `23:59`) accrues `0h` downtime until Saturday `08:00 AM`; if the machine has not started by Saturday `08:00 AM`, downtime begins counting from `08:00 AM` until `started_at`. |
+| **4. Timestamp Overlap** | `downtime_gaps` | `gap_hours < 0` (`weekend_excluded_h = 0`) | Data-quality anomaly flagged in `data_checks` for review. |
 
 * **Gross Utilization (%):** Total cutting hours divided by total calendar span (`cutting + all inter-op gaps`).
-* **Working Utilization (%):** Total cutting hours divided by working span (`cutting + machine_rest`), excluding holidays/off-shift closures so shift performance is evaluated fairly.
+* **Working Utilization (%):** Total cutting hours divided by working span (`calendar_span - excluded_friday_and_holiday_hours`), excluding Friday off-shift windows and tagged holidays so shift performance is evaluated fairly.
 
 ---
 

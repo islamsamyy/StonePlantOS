@@ -2,7 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth";
-import { classifyInterOpGap, fmt, fmtDate, fmtInt } from "@/lib/kpi";
+import {
+  classifyInterOpGap,
+  fmt,
+  fmtDate,
+  fmtInt,
+  resolveInterOpGapMetrics,
+} from "@/lib/kpi";
 import {
   analyzeTelemetryStops,
   comparePlannedVsActualRecipe,
@@ -255,12 +261,23 @@ export default async function OperationDetailPage({
       ? Math.min(100, (effectiveActiveCutMin / elapsedOpMin) * 100)
       : stopAnalysis.active_cutting_efficiency_pct;
   const recipeComparison = comparePlannedVsActualRecipe(steps, telemetryBuckets);
-  const interOpGapKind = classifyInterOpGap(op.downtime_before_h);
+  const resolvedBeforeGap = resolveInterOpGapMetrics(
+    op.downtime_before_h,
+    op.prev_ended_at,
+    op.started_at,
+    op.raw_gap_before_h,
+    op.weekend_excluded_h
+  );
+  const interOpGapKind = classifyInterOpGap(
+    resolvedBeforeGap.netDowntimeH,
+    null,
+    resolvedBeforeGap.weekendExcludedH
+  );
   const interOpGapLabel =
     interOpGapKind === "holiday"
-      ? "Holiday / Off-Shift Before Cut"
+      ? "Friday / Off-Shift Before Cut"
       : interOpGapKind === "machine_rest"
-        ? "Machine Rest / Setup Before Cut"
+        ? "Downtime Before Cut"
         : interOpGapKind === "overlap"
           ? "Overlap Before Cut"
           : "Gap Before Cut";
@@ -470,7 +487,10 @@ export default async function OperationDetailPage({
           </div>
           <span className="font-label-sm text-[10px] text-outline font-mono block">
             Energy: {fmt(op.power_per_m2_kwh, 2, "kWh/m²")} • {interOpGapLabel}:{" "}
-            {fmt(op.downtime_before_h, 1, "h")}
+            {fmt(resolvedBeforeGap.netDowntimeH, 1, "h")}
+            {resolvedBeforeGap.weekendExcludedH > 0
+              ? ` (Fri off: ${fmt(resolvedBeforeGap.weekendExcludedH, 1, "h")})`
+              : ""}
           </span>
           {telemetryBuckets.length > 0 && (
             <span className="font-label-sm text-[10px] text-warning font-mono block">

@@ -70,30 +70,165 @@ export function computeRangeStartIso(
   return cutoff.toISOString().slice(0, 10);
 }
 
-export const HOLIDAY_GAP_THRESHOLD_HOURS = 24;
+const FRIDAY_WINDOW_HOURS = 32; // Friday 00:00:00 -> Saturday 08:00:00
+const HOUR_MS = 3600 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const WEEK_MS = 7 * DAY_MS;
+
+function parseNaiveWallClockMs(isoStr: string | null | undefined): number | null {
+  if (!isoStr) return null;
+  const normalized = isoStr.trim().replace(" ", "T");
+  // Strip trailing Z or timezone offset so wall-clock timestamps are evaluated consistently in UTC
+  const bare = normalized.replace(/(Z|[+-]\d{2}:?\d{2})$/i, "");
+  const ms = Date.parse(`${bare}Z`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/**
+ * Computes how many hours of the interval `[gapStartIso, gapEndIso]` overlap
+ * the plant's weekly Friday weekend window `[Friday 00:00:00, Saturday 08:00:00]` (32h).
+ *
+ * Mirrors `public.calc_friday_weekend_excluded_hours()` in Postgres migration 012:
+ * - An operation ending on Friday (even at 23:59) has 0 countable downtime until Saturday 08:00 AM.
+ * - If the next operation starts after Saturday 08:00 AM, downtime counts from Saturday 08:00 AM.
+ * - Multi-day gaps starting earlier (e.g., Thursday night) also exclude overlapping Friday window(s).
+ */
+export function calculateFridayWeekendExcludedHours(
+  gapStartIso: string | null | undefined,
+  gapEndIso: string | null | undefined
+): number {
+  const startMs = parseNaiveWallClockMs(gapStartIso);
+  const endMs = parseNaiveWallClockMs(gapEndIso);
+  if (startMs === null || endMs === null || endMs <= startMs) {
+    return 0;
+  }
+
+  const startDate = new Date(startMs);
+  const dow = startDate.getUTCDay(); // 0 = Sun, ..., 5 = Fri, 6 = Sat
+  const daysSinceFri = (dow - 5 + 7) % 7;
+  let friMs =
+    Date.UTC(
+      startDate.getUTCFullYear(),
+      startDate.getUTCMonth(),
+      startDate.getUTCDate() - daysSinceFri,
+      0,
+      0,
+      0,
+      0
+    );
+
+  let excludedMs = 0;
+  while (friMs < endMs) {
+    const winEndMs = friMs + FRIDAY_WINDOW_HOURS * HOUR_MS;
+    const ovStart = Math.max(startMs, friMs);
+    const ovEnd = Math.min(endMs, winEndMs);
+    if (ovEnd > ovStart) {
+      excludedMs += ovEnd - ovStart;
+    }
+    friMs += WEEK_MS;
+  }
+
+  return excludedMs / HOUR_MS;
+}
+
+export interface ResolvedInterOpGap {
+  netDowntimeH: number | null;
+  rawGapH: number | null;
+  weekendExcludedH: number;
+  isOverlap: boolean;
+}
+
+/**
+ * Resolves net countable downtime and Friday weekend excluded hours for an inter-operation gap.
+ * Uses SQL-computed `weekend_excluded_h` when present (migration 012+), and falls back to
+ * `calculateFridayWeekendExcludedHours()` when querying pre-migration views or unit test fixtures.
+ */
+export function resolveInterOpGapMetrics(
+  gapHours: number | null | undefined,
+  gapStartIso?: string | null,
+  gapEndIso?: string | null,
+  rawGapHours?: number | null,
+  weekendExcludedH?: number | null
+): ResolvedInterOpGap {
+  if (gapHours === null || gapHours === undefined || !Number.isFinite(gapHours)) {
+    return {
+      netDowntimeH: null,
+      rawGapH: null,
+      weekendExcludedH: 0,
+      isOverlap: false,
+    };
+  }
+  if (gapHours < 0) {
+    return {
+      netDowntimeH: gapHours,
+      rawGapH: rawGapHours ?? gapHours,
+      weekendExcludedH: 0,
+      isOverlap: true,
+    };
+  }
+  if (
+    weekendExcludedH !== null &&
+    weekendExcludedH !== undefined &&
+    Number.isFinite(weekendExcludedH)
+  ) {
+    const excluded = Math.max(0, weekendExcludedH);
+    const net = Math.max(0, gapHours);
+    return {
+      netDowntimeH: net,
+      rawGapH:
+        rawGapHours !== null && rawGapHours !== undefined && Number.isFinite(rawGapHours)
+          ? rawGapHours
+          : net + excluded,
+      weekendExcludedH: excluded,
+      isOverlap: false,
+    };
+  }
+
+  const excluded = calculateFridayWeekendExcludedHours(gapStartIso, gapEndIso);
+  const raw =
+    rawGapHours !== null && rawGapHours !== undefined && Number.isFinite(rawGapHours)
+      ? rawGapHours
+      : gapHours;
+  return {
+    netDowntimeH: Math.max(0, raw - excluded),
+    rawGapH: raw,
+    weekendExcludedH: excluded,
+    isOverlap: false,
+  };
+}
+
+export function isManualHolidayCategory(category?: string | null): boolean {
+  const catLower = (category ?? "").toLowerCase();
+  return (
+    catLower.includes("holiday") ||
+    catLower.includes("off-shift") ||
+    catLower.includes("اجاز") ||
+    catLower.includes("إجاز") ||
+    catLower.includes("جمعة") ||
+    catLower.includes("friday")
+  );
+}
 
 /**
  * Differentiates inter-operation gaps (`downtime_before_h`) into:
  * - `"overlap"`: negative gap (`< 0`, timestamp data check)
- * - `"holiday"`: extended off-shift / weekend / holiday stop (`>= 24h` or explicitly categorized as Holiday / Off-Shift)
- * - `"machine_rest"`: normal machine rest, block loading, wire dressing, or setup turnaround between consecutive cuts (`0 .. <24h`)
+ * - `"holiday"`: explicitly tagged Holiday / Off-Shift, or a gap fully covered by the Friday → Saturday 08:00 AM window
+ * - `"machine_rest"`: countable machine rest, block loading, setup turnaround, or unplanned stoppage
  * - `"unknown"`: null / first operation
  */
 export function classifyInterOpGap(
   gapHours: number | null | undefined,
-  category?: string | null
+  category?: string | null,
+  weekendExcludedH?: number | null
 ): "overlap" | "machine_rest" | "holiday" | "unknown" {
   if (gapHours === null || gapHours === undefined || !Number.isFinite(gapHours)) {
     return "unknown";
   }
   if (gapHours < 0) return "overlap";
-  const catLower = (category ?? "").toLowerCase();
-  if (
-    catLower.includes("holiday") ||
-    catLower.includes("off-shift") ||
-    catLower.includes("اجاز") ||
-    gapHours >= HOLIDAY_GAP_THRESHOLD_HOURS
-  ) {
+  if (isManualHolidayCategory(category)) {
+    return "holiday";
+  }
+  if (gapHours === 0 && (weekendExcludedH ?? 0) > 0) {
     return "holiday";
   }
   return "machine_rest";
@@ -142,12 +277,14 @@ export interface DashboardSummary {
 /**
  * Summarizes period-level KPIs from `operation_kpis` and `wire_kpis` SQL view rows
  * (AGENTS22.md §6), differentiating In-Operation Stops (velocity = 0 during operation)
- * from Inter-Operation Machine Rest (<24h) and Holiday/Off-Shift Downtime (>=24h).
+ * from countable Inter-Operation Machine Rest / Downtime and Friday Weekend / Holiday Off-Shift
+ * (excluding [Friday 00:00 → Saturday 08:00] and manually tagged Holiday / Off-Shift gaps).
  */
 export function summarizeOperations(
   ops: OperationKpiRow[],
   wires: WireKpiRow[],
-  inOpStopsByOp?: Record<number, OperationInOpStopSummary>
+  inOpStopsByOp?: Record<number, OperationInOpStopSummary>,
+  downtimeCategoriesByOp?: Record<number, string | null>
 ): DashboardSummary {
   const completed = ops.filter((o) => o.status === "completed");
   const running = ops.filter((o) => o.status === "running");
@@ -220,16 +357,34 @@ export function summarizeOperations(
       }
     }
 
-    if (op.downtime_before_h !== null && op.downtime_before_h >= 0) {
-      sumDowntime += op.downtime_before_h;
-      downtimeCount++;
-      const gapKind = classifyInterOpGap(op.downtime_before_h);
-      if (gapKind === "holiday") {
-        sumHolidayH += op.downtime_before_h;
+    const resolvedGap = resolveInterOpGapMetrics(
+      op.downtime_before_h,
+      op.prev_ended_at,
+      op.started_at,
+      op.raw_gap_before_h,
+      op.weekend_excluded_h
+    );
+    if (!resolvedGap.isOverlap && resolvedGap.netDowntimeH !== null) {
+      const manualCategory = opId != null ? downtimeCategoriesByOp?.[opId] : undefined;
+      const isManualHoliday = isManualHolidayCategory(manualCategory);
+      const excludedH = resolvedGap.weekendExcludedH;
+      const netH = resolvedGap.netDowntimeH;
+
+      if (isManualHoliday) {
+        const totalExcluded = excludedH + netH;
+        sumHolidayH += totalExcluded;
         holidayGapCount++;
-      } else if (gapKind === "machine_rest") {
-        sumMachineRestH += op.downtime_before_h;
-        machineRestGapCount++;
+      } else {
+        if (excludedH > 0) {
+          sumHolidayH += excludedH;
+          holidayGapCount++;
+        }
+        if (netH > 0 || excludedH === 0) {
+          sumDowntime += netH;
+          downtimeCount++;
+          sumMachineRestH += netH;
+          machineRestGapCount++;
+        }
       }
     }
     if (op.line_m !== null && op.line_m > 0) {
