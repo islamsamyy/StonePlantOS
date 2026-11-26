@@ -7,6 +7,7 @@ import type { UserProfile } from "@/lib/auth";
 import { signOutAction } from "@/app/login/actions";
 import MaadiLogo from "@/app/components/MaadiLogo";
 import ThemeToggle from "@/app/components/ThemeToggle";
+import ReadabilityToggle from "@/app/components/ReadabilityToggle";
 import { usePlatformConfig } from "@/app/components/PlatformConfigProvider";
 import { ROUTES_WITHOUT_GLOBAL_FILTERS } from "@/lib/filters";
 
@@ -56,6 +57,7 @@ export default function Header({
   desktopSidebarOpen = true,
   mobileSidebarOpen = false,
   onToggleSidebar,
+  onOpenCommandPalette,
 }: {
   profile: UserProfile;
   openAlerts?: number;
@@ -63,6 +65,7 @@ export default function Header({
   desktopSidebarOpen?: boolean;
   mobileSidebarOpen?: boolean;
   onToggleSidebar?: () => void;
+  onOpenCommandPalette?: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -287,6 +290,25 @@ export default function Header({
             <span className="hidden xl:inline">Import Log</span>
           </Link>
         )}
+
+        {/* Quick Jump Command Palette (Ctrl+K) */}
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            title="Quick Jump to any module (Ctrl+K)"
+            aria-label="Open quick jump command palette"
+            className="hidden sm:inline-flex h-9 px-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-secondary/60 hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer shrink-0"
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              bolt
+            </span>
+            <kbd className="font-mono text-[10.5px] text-outline">Ctrl+K</kbd>
+          </button>
+        )}
+
+        {/* Text Size / Readability Scale */}
+        <ReadabilityToggle />
 
         {/* Light / Dark Mode Toggle */}
         <ThemeToggle />

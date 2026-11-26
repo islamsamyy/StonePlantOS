@@ -4,72 +4,72 @@
 html.dark,
 [data-theme="dark"] {
   color-scheme: dark;
-  --surface: #10131d;
-  --surface-container: #1c1f29;
-  --surface-container-low: #181b25;
-  --surface-container-high: #272a34;
-  --surface-container-highest: #31343f;
-  --surface-container-lowest: #0b0e17;
-  --surface-variant: #31343f;
-  --surface-dim: #10131d;
-  --surface-bright: #363944;
-  --surface-tint: #4cd7f6;
-  --primary: #acedff;
-  --primary-container: #4cd7f6;
-  --primary-fixed: #acedff;
-  --primary-fixed-dim: #4cd7f6;
-  --on-primary: #003640;
-  --on-primary-container: #005b6b;
+  --surface: #0c1018;
+  --surface-container: #171e2b;
+  --surface-container-low: #121722;
+  --surface-container-high: #1f2838;
+  --surface-container-highest: #283347;
+  --surface-container-lowest: #080b11;
+  --surface-variant: #253042;
+  --surface-dim: #0c1018;
+  --surface-bright: #2e3a50;
+  --surface-tint: #38bdf8;
+  --primary: #bae6fd;
+  --primary-container: #38bdf8;
+  --primary-fixed: #bae6fd;
+  --primary-fixed-dim: #38bdf8;
+  --on-primary: #062838;
+  --on-primary-container: #041d29;
   --on-primary-fixed: #001f26;
   --on-primary-fixed-variant: #004e5c;
-  --secondary: #4cd7f6;
-  --secondary-container: #03b5d3;
-  --secondary-fixed: #acedff;
-  --secondary-fixed-dim: #4cd7f6;
-  --on-secondary: #003640;
-  --on-secondary-container: #00424e;
+  --secondary: #38bdf8;
+  --secondary-container: #0284c7;
+  --secondary-fixed: #7dd3fc;
+  --secondary-fixed-dim: #38bdf8;
+  --on-secondary: #041d29;
+  --on-secondary-container: #e0f2fe;
   --on-secondary-fixed: #001f26;
   --on-secondary-fixed-variant: #004e5c;
-  --tertiary: #6ffbbe;
-  --tertiary-container: #4edea3;
-  --tertiary-fixed: #6ffbbe;
-  --tertiary-fixed-dim: #4edea3;
-  --on-tertiary: #003824;
-  --on-tertiary-container: #005f40;
+  --tertiary: #34d399;
+  --tertiary-container: #10b981;
+  --tertiary-fixed: #6ee7b7;
+  --tertiary-fixed-dim: #34d399;
+  --on-tertiary: #022c22;
+  --on-tertiary-container: #022c22;
   --on-tertiary-fixed: #002114;
-  --on-tertiary-fixed-variant: #005236;
-  --warning: #fcd34d;
-  --warning-container: rgba(251, 191, 36, 0.14);
+  --on-tertiary-fixed-variant: #065f46;
+  --warning: #fbbf24;
+  --warning-container: rgba(251, 191, 36, 0.15);
   --on-warning: #451a03;
-  --outline: #9ba8ad;
-  --outline-variant: #3d494c;
-  --error: #ffb4ab;
-  --error-container: #93000a;
-  --on-error: #690005;
-  --on-error-container: #ffdad6;
-  --on-surface: #e0e2f0;
-  --on-surface-variant: #bcc9cd;
-  --background: #10131d;
-  --on-background: #e0e2f0;
-  --inverse-surface: #e0e2f0;
-  --inverse-on-surface: #2d303b;
-  --inverse-primary: #00687a;
+  --outline: #94a3b8;
+  --outline-variant: #2a3548;
+  --error: #f87171;
+  --error-container: rgba(239, 68, 68, 0.18);
+  --on-error: #450a0a;
+  --on-error-container: #fecaca;
+  --on-surface: #eef2f9;
+  --on-surface-variant: #c2cedf;
+  --background: #0c1018;
+  --on-background: #eef2f9;
+  --inverse-surface: #eef2f9;
+  --inverse-on-surface: #1e293b;
+  --inverse-primary: #0369a1;
 }
 
 html.light,
 [data-theme="light"] {
   color-scheme: light;
-  --surface: #f4f6f9;
+  --surface: #f1f5f9;
   --surface-container: #ffffff;
   --surface-container-low: #f8fafc;
-  --surface-container-high: #eef2f6;
-  --surface-container-highest: #e2e8f0;
+  --surface-container-high: #e8eef5;
+  --surface-container-highest: #dce4ee;
   --surface-container-lowest: #ffffff;
   --surface-variant: #e2e8f0;
   --surface-dim: #e2e8f0;
   --surface-bright: #ffffff;
   --surface-tint: #0284c7;
-  --primary: #003b5c;
+  --primary: #0c3554;
   --primary-container: #0284c7;
   --primary-fixed: #bae6fd;
   --primary-fixed-dim: #7dd3fc;
@@ -96,7 +96,7 @@ html.light,
   --warning: #b45309;
   --warning-container: rgba(245, 158, 11, 0.14);
   --on-warning: #ffffff;
-  --outline: #64748b;
+  --outline: #475569;
   --outline-variant: #cbd5e1;
   --error: #dc2626;
   --error-container: #fee2e2;
@@ -104,7 +104,7 @@ html.light,
   --on-error-container: #991b1b;
   --on-surface: #0f172a;
   --on-surface-variant: #334155;
-  --background: #f4f6f9;
+  --background: #f1f5f9;
   --on-background: #0f172a;
   --inverse-surface: #0f172a;
   --inverse-on-surface: #f8fafc;
@@ -173,70 +173,168 @@ html.light,
   --spacing-margin: 1rem;
   --spacing-margin-lg: 1.5rem;
 
+  --font-sans: "Inter", "Cairo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", "Cairo", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
   --font-data-metric: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-data-display: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-data-table: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-label-md: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-label-sm: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-headline-sm: var(--font-geist-sans), Geist, Inter, -apple-system, sans-serif;
-  --font-headline-md: var(--font-geist-sans), Geist, Inter, -apple-system, sans-serif;
-  --font-headline-lg: var(--font-geist-sans), Geist, Inter, -apple-system, sans-serif;
-  --font-display-lg: var(--font-geist-sans), Geist, Inter, -apple-system, sans-serif;
-  --font-display-lg-mobile: var(--font-geist-sans), Geist, Inter, -apple-system, sans-serif;
-  --font-body-sm: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-body-md: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-body-lg: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-label-md: "Inter", "Cairo", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-label-sm: "Inter", "Cairo", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-headline-sm: "Plus Jakarta Sans", "Inter", "Cairo", -apple-system, sans-serif;
+  --font-headline-md: "Plus Jakarta Sans", "Inter", "Cairo", -apple-system, sans-serif;
+  --font-headline-lg: "Plus Jakarta Sans", "Inter", "Cairo", -apple-system, sans-serif;
+  --font-display-lg: "Plus Jakarta Sans", "Inter", "Cairo", -apple-system, sans-serif;
+  --font-display-lg-mobile: "Plus Jakarta Sans", "Inter", "Cairo", -apple-system, sans-serif;
+  --font-body-sm: "Inter", "Cairo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body-md: "Inter", "Cairo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body-lg: "Inter", "Cairo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  --text-data-metric: 15px;
-  --text-data-metric--line-height: 20px;
-  --text-headline-sm: 18px;
-  --text-headline-sm--line-height: 25px;
-  --text-headline-md: 22px;
-  --text-headline-md--line-height: 30px;
-  --text-headline-lg: 26px;
-  --text-headline-lg--line-height: 34px;
-  --text-display-lg: 38px;
-  --text-display-lg--line-height: 46px;
-  --text-display-lg-mobile: 30px;
-  --text-display-lg-mobile--line-height: 38px;
-  --text-label-md: 13px;
-  --text-label-md--line-height: 18px;
-  --text-label-sm: 11.5px;
-  --text-label-sm--line-height: 15px;
-  --text-data-display: 32px;
-  --text-data-display--line-height: 38px;
-  --text-body-sm: 13px;
-  --text-body-sm--line-height: 18px;
-  --text-body-md: 14.5px;
-  --text-body-md--line-height: 21px;
-  --text-body-lg: 16px;
-  --text-body-lg--line-height: 24px;
-  --text-data-table: 13px;
-  --text-data-table--line-height: 18px;
+  --text-data-metric: 0.9375rem;
+  --text-data-metric--line-height: 1.35;
+  --text-headline-sm: 1.0625rem;
+  --text-headline-sm--line-height: 1.4;
+  --text-headline-md: 1.3125rem;
+  --text-headline-md--line-height: 1.35;
+  --text-headline-lg: 1.625rem;
+  --text-headline-lg--line-height: 1.28;
+  --text-display-lg: 2.375rem;
+  --text-display-lg--line-height: 1.18;
+  --text-display-lg-mobile: 1.875rem;
+  --text-display-lg-mobile--line-height: 1.22;
+  --text-label-md: 0.8125rem;
+  --text-label-md--line-height: 1.35;
+  --text-label-sm: 0.75rem;
+  --text-label-sm--line-height: 1.3;
+  --text-data-display: 1.95rem;
+  --text-data-display--line-height: 1.18;
+  --text-body-sm: 0.84375rem;
+  --text-body-sm--line-height: 1.48;
+  --text-body-md: 0.9375rem;
+  --text-body-md--line-height: 1.55;
+  --text-body-lg: 1.0625rem;
+  --text-body-lg--line-height: 1.55;
+  --text-data-table: 0.84375rem;
+  --text-data-table--line-height: 1.42;
+}
+
+/* Dynamic readability text-scale controlled by Header toggle (persisted in localStorage) */
+html[data-text-scale="compact"] {
+  font-size: 14px;
+}
+html[data-text-scale="default"],
+html:not([data-text-scale]) {
+  font-size: 15.5px;
+}
+html[data-text-scale="large"] {
+  font-size: 17px;
 }
 
 @layer base {
-  html, body {
+  html,
+  body {
     margin: 0;
     padding: 0;
     background-color: var(--surface);
     color: var(--on-surface);
-    font-size: 15px;
-    line-height: 1.5;
+    font-family: var(--font-sans);
+    line-height: 1.55;
+    letter-spacing: -0.006em;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
+
+  html[dir="rtl"],
+  html[dir="rtl"] body {
+    font-family: "Cairo", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: 0;
+  }
+
   body {
     overscroll-behavior: none;
   }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  /* Tabular numerals everywhere data is scanned */
+  table,
+  th,
+  td,
+  code,
+  pre,
+  .font-mono,
+  .font-data-metric,
+  .font-data-display,
+  .font-data-table {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  /* Crisp table readability across all ERP & Analytics modules */
+  table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  thead th {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    vertical-align: middle;
+  }
+
+  tbody td {
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    transition: background-color 0.12s ease;
+  }
+
+  /* Compact density mode controlled via /dashboard/settings Appearance tab */
+  html[data-density="compact"] table th,
+  html[data-density="compact"] table td {
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+
+  /* Improved form control readability & focus */
+  input,
+  select,
+  textarea {
+    font-family: var(--font-sans);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  }
+
   *:focus-visible {
     outline: 2px solid var(--secondary);
     outline-offset: 2px;
   }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--secondary) 28%, transparent);
+    color: var(--on-surface);
+  }
 }
 
+/* Subtle elevation for light-mode cards so hierarchy pops cleanly */
+html.light .bg-surface-container,
+[data-theme="light"] .bg-surface-container {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Custom sleek scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -244,7 +342,7 @@ html.light,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.35);
+  background: rgba(148, 163, 184, 0.32);
   border-radius: 9999px;
 }
 
@@ -253,7 +351,7 @@ html.light,
 }
 
 .material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
+  font-family: "Material Symbols Outlined";
   font-weight: normal;
   font-style: normal;
   font-size: 20px;
@@ -264,6 +362,24 @@ html.light,
   white-space: nowrap;
   word-wrap: normal;
   direction: ltr;
-  -webkit-font-feature-settings: 'liga';
+  -webkit-font-feature-settings: "liga";
   -webkit-font-smoothing: antialiased;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 12pt !important;
+  }
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  #main-content {
+    padding-top: 0 !important;
+    padding-left: 0 !important;
+  }
 }

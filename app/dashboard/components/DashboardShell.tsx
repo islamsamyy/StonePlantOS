@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { UserProfile } from "@/lib/auth";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
+import CommandPalette from "./CommandPalette";
 
 const STORAGE_KEY = "wirecut:sidebar-open";
 
@@ -26,6 +27,7 @@ export default function DashboardShell({
 }) {
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -39,7 +41,10 @@ export default function DashboardShell({
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
         if (window.innerWidth < 1024) {
           setMobileOpen((prev) => !prev);
@@ -56,6 +61,7 @@ export default function DashboardShell({
         }
       } else if (e.key === "Escape") {
         setMobileOpen(false);
+        setPaletteOpen(false);
       }
     };
 
@@ -119,6 +125,13 @@ export default function DashboardShell({
         desktopSidebarOpen={desktopOpen}
         mobileSidebarOpen={mobileOpen}
         onToggleSidebar={handleToggleSidebar}
+        onOpenCommandPalette={() => setPaletteOpen(true)}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        userRole={profile.role}
       />
 
       <div

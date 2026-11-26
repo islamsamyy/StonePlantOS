@@ -208,8 +208,8 @@ export default function Sidebar({
           if (visibleItems.length === 0) return null;
 
           return (
-            <div key={group.section} className="space-y-0.5">
-              <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-outline/85">
+            <div key={group.section} className="space-y-1">
+              <div className="px-2.5 pt-1.5 pb-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-outline">
                 {group.section}
               </div>
               <nav className="space-y-0.5">
@@ -221,10 +221,10 @@ export default function Sidebar({
                       href={item.href}
                       onClick={onCloseMobile}
                       aria-current={active ? "page" : undefined}
-                      className={`relative flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg transition-all text-[13.5px] ${
+                      className={`relative flex items-center gap-2.5 px-3 py-2 rounded-lg transition-all text-[13.5px] leading-snug ${
                         active
                           ? "bg-primary-container text-on-primary-container font-semibold shadow-sm"
-                          : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+                          : "text-on-surface-variant font-medium hover:bg-surface-container-high hover:text-on-surface"
                       }`}
                     >
                       {active && (
