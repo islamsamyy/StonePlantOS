@@ -13,8 +13,12 @@ import {
   type OperationInOpStopSummary,
   type PlanVsActualRow,
 } from "@/lib/kpi";
-import { analyzeTelemetryStops, type RecipeStepInputRow } from "@/lib/machine-log";
-import { computeAdvancedKpis } from "@/lib/advanced-kpis";
+import { analyzeTelemetryStops, type InOperationStopEvent, type RecipeStepInputRow } from "@/lib/machine-log";
+import { computeAdvancedKpis, type MotorPeakStat } from "@/lib/advanced-kpis";
+import {
+  computeAdvancedKpisFromSummaries,
+  type OperationTelemetrySummaryRow,
+} from "@/lib/telemetry-summary";
 import { getPlatformConfig } from "@/lib/platform-config-server";
 import AdvancedKPIPanel from "./components/AdvancedKPIPanel";
 
@@ -52,10 +56,8 @@ export default async function DashboardPage({
     operatorKpisRes,
     costKpisRes,
     grooveKpisRes,
-    telemRes,
+    summaryRes,
     dbStopsRes,
-    stepsRes,
-    detailsRes,
     platformConfig,
   ] = await Promise.all([
     opsQuery,
@@ -96,41 +98,72 @@ export default async function DashboardPage({
       .select("*")
       .order("groove_set", { ascending: true }),
     supabase
-      .from("telemetry")
-      .select("operation_id, ts, channels")
-      .order("operation_id", { ascending: true })
-      .order("ts", { ascending: true })
-      .limit(10000),
+      .from("operation_telemetry_summary")
+      .select("*")
+      .order("operation_id", { ascending: false })
+      .limit(2000),
     supabase
       .from("operation_stops")
       .select("operation_id, stop_no, duration_min, category")
       .limit(2000),
-    supabase
-      .from("operation_steps")
-      .select(
-        "operation_id, step_no, feed_pos_mm, feed_vel_mm_min, line_vel_m_s, for_length_m, back_length_m, a1_tension_n, a2_tension_n, machine_cost_time_min, machine_cost_line_m"
-      )
-      .order("operation_id", { ascending: true })
-      .order("step_no", { ascending: true })
-      .limit(5000),
-    supabase
-      .from("operation_details")
-      .select("operation_id, a1_length_end_m, a2_length_end_m")
-      .limit(2000),
     getPlatformConfig(),
   ]);
 
+  const summaryMap = new Map<number, OperationTelemetrySummaryRow>();
+  for (const row of summaryRes.data ?? []) {
+    summaryMap.set(row.operation_id, {
+      ...row,
+      motor_peaks: (row.motor_peaks ?? []) as unknown as MotorPeakStat[],
+      in_op_stops: (row.in_op_stops ?? []) as unknown as InOperationStopEvent[],
+    });
+  }
+
+  // Fallback to raw telemetry only when precomputed summaries table is empty/not backfilled
+  const useSummaryFastPath = summaryMap.size > 0;
   const telemByOp = new Map<
     number,
     Array<{ ts: string; channels: Record<string, number> }>
   >();
-  for (const row of telemRes.data ?? []) {
-    const list = telemByOp.get(row.operation_id) ?? [];
-    list.push({
-      ts: row.ts,
-      channels: (row.channels ?? {}) as Record<string, number>,
-    });
-    telemByOp.set(row.operation_id, list);
+  let fallbackSteps: Array<RecipeStepInputRow & { operation_id: number }> = [];
+  let fallbackDetails: Array<{
+    operation_id: number;
+    a1_length_end_m: number | null;
+    a2_length_end_m: number | null;
+  }> = [];
+
+  if (!useSummaryFastPath) {
+    const [telemRes, stepsRes, detailsRes] = await Promise.all([
+      supabase
+        .from("telemetry")
+        .select("operation_id, ts, channels")
+        .order("operation_id", { ascending: true })
+        .order("ts", { ascending: true })
+        .limit(10000),
+      supabase
+        .from("operation_steps")
+        .select(
+          "operation_id, step_no, feed_pos_mm, feed_vel_mm_min, line_vel_m_s, for_length_m, back_length_m, a1_tension_n, a2_tension_n, machine_cost_time_min, machine_cost_line_m"
+        )
+        .order("operation_id", { ascending: true })
+        .order("step_no", { ascending: true })
+        .limit(5000),
+      supabase
+        .from("operation_details")
+        .select("operation_id, a1_length_end_m, a2_length_end_m")
+        .limit(2000),
+    ]);
+    for (const row of telemRes.data ?? []) {
+      const list = telemByOp.get(row.operation_id) ?? [];
+      list.push({
+        ts: row.ts,
+        channels: (row.channels ?? {}) as Record<string, number>,
+      });
+      telemByOp.set(row.operation_id, list);
+    }
+    fallbackSteps = (stepsRes.data ?? []) as Array<
+      RecipeStepInputRow & { operation_id: number }
+    >;
+    fallbackDetails = detailsRes.data ?? [];
   }
 
   const dbStopsByOp = new Map<number, { totalMin: number; count: number }>();
@@ -142,13 +175,23 @@ export default async function DashboardPage({
   }
 
   const inOpStopsByOp: Record<number, OperationInOpStopSummary> = {};
-  for (const [opId, pts] of telemByOp.entries()) {
-    const analysis = analyzeTelemetryStops(pts);
-    inOpStopsByOp[opId] = {
-      in_operation_stop_minutes: analysis.in_operation_stop_minutes,
-      active_cutting_minutes: analysis.active_cutting_minutes,
-      stop_count: analysis.in_operation_stops.length,
-    };
+  if (useSummaryFastPath) {
+    for (const [opId, sum] of summaryMap.entries()) {
+      inOpStopsByOp[opId] = {
+        in_operation_stop_minutes: sum.in_operation_stop_minutes,
+        active_cutting_minutes: sum.active_cutting_minutes,
+        stop_count: sum.stop_count,
+      };
+    }
+  } else {
+    for (const [opId, pts] of telemByOp.entries()) {
+      const analysis = analyzeTelemetryStops(pts);
+      inOpStopsByOp[opId] = {
+        in_operation_stop_minutes: analysis.in_operation_stop_minutes,
+        active_cutting_minutes: analysis.active_cutting_minutes,
+        stop_count: analysis.in_operation_stops.length,
+      };
+    }
   }
   for (const [opId, agg] of dbStopsByOp.entries()) {
     const existing = inOpStopsByOp[opId];
@@ -224,33 +267,47 @@ export default async function DashboardPage({
     (c) => c.operation_id !== null && filteredOpIdSet.has(c.operation_id)
   );
 
-  const stepsByOp = new Map<number, RecipeStepInputRow[]>();
-  for (const s of stepsRes.data ?? []) {
-    if (!filteredOpIdSet.has(s.operation_id)) continue;
-    const l = stepsByOp.get(s.operation_id) ?? [];
-    l.push(s);
-    stepsByOp.set(s.operation_id, l);
-  }
-  const filteredTelemByOp = new Map(
-    [...telemByOp.entries()].filter(([id]) => filteredOpIdSet.has(id))
-  );
   const plannedLineCostByOp = new Map<number, number>();
   for (const [id, p] of Object.entries(planMap)) {
     if (typeof p.planned_line_cost_m === "number") {
       plannedLineCostByOp.set(Number(id), p.planned_line_cost_m);
     }
   }
-  const advanced = computeAdvancedKpis({
-    ops: filteredOps,
-    telemByOp: filteredTelemByOp,
-    stepsByOp,
-    details: detailsRes.data ?? [],
-    stops: (dbStopsRes.data ?? []).filter((s) =>
-      filteredOpIdSet.has(s.operation_id)
-    ),
-    plannedLineCostByOp,
-    adherenceTargetPct: platformConfig.kpi_config.adherence_target_pct,
-  });
+
+  const filteredDbStops = (dbStopsRes.data ?? []).filter((s) =>
+    filteredOpIdSet.has(s.operation_id)
+  );
+
+  let advanced;
+  if (useSummaryFastPath) {
+    advanced = computeAdvancedKpisFromSummaries({
+      ops: filteredOps,
+      summaries: summaryMap,
+      stops: filteredDbStops,
+      plannedLineCostByOp,
+      adherenceTargetPct: platformConfig.kpi_config.adherence_target_pct,
+    });
+  } else {
+    const stepsByOp = new Map<number, RecipeStepInputRow[]>();
+    for (const s of fallbackSteps) {
+      if (!filteredOpIdSet.has(s.operation_id)) continue;
+      const l = stepsByOp.get(s.operation_id) ?? [];
+      l.push(s);
+      stepsByOp.set(s.operation_id, l);
+    }
+    const filteredTelemByOp = new Map(
+      [...telemByOp.entries()].filter(([id]) => filteredOpIdSet.has(id))
+    );
+    advanced = computeAdvancedKpis({
+      ops: filteredOps,
+      telemByOp: filteredTelemByOp,
+      stepsByOp,
+      details: fallbackDetails,
+      stops: filteredDbStops,
+      plannedLineCostByOp,
+      adherenceTargetPct: platformConfig.kpi_config.adherence_target_pct,
+    });
+  }
 
   return (
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)]">

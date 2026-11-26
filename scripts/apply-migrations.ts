@@ -70,6 +70,7 @@ async function main() {
     "012_friday_downtime_logic.sql",
     "013_shifts_and_operator_logs.sql",
     "014_platform_settings.sql",
+    "015_telemetry_summary.sql",
   ];
   const files = filterArg ? allFiles.filter((f) => f.includes(filterArg)) : allFiles;
 

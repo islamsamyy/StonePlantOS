@@ -3,6 +3,11 @@ import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate, type OperationKpiRow } from "@/lib/kpi";
 import { formatMoney } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
+import {
+  filterRowsByGlobalParams,
+  parseGlobalFilters,
+  type GlobalFilterParams,
+} from "@/lib/filters";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +18,16 @@ export const metadata = {
     "Cumulative electricity meter readings, kWh per operation, kWh/m² intensity, and meter-reset audit checks",
 };
 
-export default async function EnergyAnalyticsPage() {
-  const supabase = await createUserServerClient();
+export default async function EnergyAnalyticsPage({
+  searchParams,
+}: {
+  searchParams: Promise<GlobalFilterParams>;
+}) {
+  const [rawParams, supabase] = await Promise.all([
+    searchParams,
+    createUserServerClient(),
+  ]);
+  const filters = parseGlobalFilters(rawParams);
 
   const [opsRes, tariffRes, platformConfig] = await Promise.all([
     supabase
@@ -29,7 +42,16 @@ export default async function EnergyAnalyticsPage() {
     getPlatformConfig(),
   ]);
 
-  const ops = (opsRes.data ?? []) as OperationKpiRow[];
+  const { filtered: ops } = filterRowsByGlobalParams(
+    (opsRes.data ?? []) as OperationKpiRow[],
+    filters,
+    {
+      getDate: (o) => o.started_at,
+      getMachine: (o) => o.machine_code,
+      getSearchText: (o) =>
+        `${o.operation_id ?? ""} ${o.stone_names ?? ""} ${o.wire_serial ?? ""}`,
+    }
+  );
   const loc = platformConfig.localization_config;
   const tariffPerKwh =
     tariffRes.data?.electricity_price_per_kwh ??

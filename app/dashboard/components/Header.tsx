@@ -8,6 +8,7 @@ import { signOutAction } from "@/app/login/actions";
 import MaadiLogo from "@/app/components/MaadiLogo";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import { usePlatformConfig } from "@/app/components/PlatformConfigProvider";
+import { ROUTES_WITHOUT_GLOBAL_FILTERS } from "@/lib/filters";
 
 const ROUTE_META: Record<string, { section: string; title: string }> = {
   "/dashboard": { section: "PRODUCTION", title: "Multi-Wire Production Dashboard" },
@@ -153,6 +154,7 @@ export default function Header({
   };
 
   const canUpload = ["admin", "supervisor", "operator"].includes(profile.role);
+  const showGlobalFilters = !ROUTES_WITHOUT_GLOBAL_FILTERS.has(pathname);
 
   return (
     <header
@@ -239,34 +241,38 @@ export default function Header({
           </button>
         )}
 
-        {/* Date Range Filter (URL-driven) */}
-        <select
-          aria-label="Date range filter"
-          value={currentRange}
-          onChange={(e) => updateUrlParam("range", e.target.value)}
-          className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 h-9 text-on-surface text-xs focus:border-secondary cursor-pointer"
-        >
-          <option value="all">All Dates</option>
-          <option value="7d">Last 7 Days</option>
-          <option value="30d">Last 30 Days</option>
-          <option value="90d">Last 90 Days</option>
-          <option value="365d">Last 12 Months</option>
-        </select>
+        {showGlobalFilters && (
+          <>
+            {/* Date Range Filter (URL-driven) */}
+            <select
+              aria-label="Date range filter"
+              value={currentRange}
+              onChange={(e) => updateUrlParam("range", e.target.value)}
+              className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 h-9 text-on-surface text-xs focus:border-secondary cursor-pointer"
+            >
+              <option value="all">All Dates</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="365d">Last 12 Months</option>
+            </select>
 
-        {/* Machine Filter (URL-driven) */}
-        <select
-          aria-label="Machine filter"
-          value={currentMachine}
-          onChange={(e) => updateUrlParam("machine", e.target.value)}
-          className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 h-9 text-on-surface text-xs focus:border-secondary cursor-pointer"
-        >
-          <option value="all">All Saws</option>
-          {machines.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
+            {/* Machine Filter (URL-driven) */}
+            <select
+              aria-label="Machine filter"
+              value={currentMachine}
+              onChange={(e) => updateUrlParam("machine", e.target.value)}
+              className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 h-9 text-on-surface text-xs focus:border-secondary cursor-pointer"
+            >
+              <option value="all">All Saws</option>
+              {machines.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
 
         {/* CTA Button (role-gated) */}
         {canUpload && (

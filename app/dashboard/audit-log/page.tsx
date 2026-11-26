@@ -4,6 +4,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmtDate } from "@/lib/kpi";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import AuditDiffViewer from "./AuditDiffViewer";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ interface AuditLogPageProps {
     table?: string;
     action?: string;
     q?: string;
+    from?: string;
+    to?: string;
     page?: string;
   }>;
 }
@@ -46,6 +49,12 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
   if (params.action && params.action !== "all") {
     query = query.eq("action", params.action);
   }
+  if (params.from && /^\d{4}-\d{2}-\d{2}$/.test(params.from)) {
+    query = query.gte("created_at", `${params.from}T00:00:00`);
+  }
+  if (params.to && /^\d{4}-\d{2}-\d{2}$/.test(params.to)) {
+    query = query.lte("created_at", `${params.to}T23:59:59`);
+  }
   if (params.q && params.q.trim()) {
     const q = params.q.trim().replace(/[,()*%]/g, "");
     if (q) {
@@ -60,28 +69,48 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
     if (params.table) sp.set("table", params.table);
     if (params.action) sp.set("action", params.action);
     if (params.q) sp.set("q", params.q);
+    if (params.from) sp.set("from", params.from);
+    if (params.to) sp.set("to", params.to);
     sp.set("page", String(targetPage));
     return `/dashboard/audit-log?${sp.toString()}`;
   };
 
-  const { data: rows, count } = await query.range(from, to);
+  const [{ data: rows, count }, profilesRes] = await Promise.all([
+    query.range(from, to),
+    supabase.from("profiles").select("id, full_name, email"),
+  ]);
   const logs = rows ?? [];
   const totalCount = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  const actorMap = new Map<string, { name: string | null; email: string }>();
+  for (const p of profilesRes.data ?? []) {
+    actorMap.set(p.id, { name: p.full_name, email: p.email });
+  }
 
   const commonTables = [
     "operations",
     "operation_stones",
     "operation_steps",
+    "operation_stops",
+    "operation_operator_shifts",
     "data_checks",
     "upload_batches",
     "inventory_items",
     "inventory_movements",
+    "inventory_locations",
     "work_orders",
+    "maintenance_tasks",
     "orders",
+    "order_lines",
     "order_allocations",
     "cost_inputs",
     "settings",
+    "machines",
+    "work_shifts",
+    "plant_holidays",
+    "operators",
+    "wires",
     "profiles",
   ];
 
@@ -112,7 +141,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
       <form
         method="GET"
         action="/dashboard/audit-log"
-        className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 grid grid-cols-1 sm:grid-cols-4 gap-space-sm items-end"
+        className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-space-sm items-end"
       >
         <div>
           <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
@@ -157,6 +186,28 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
             <option value="UPDATE">UPDATE</option>
             <option value="DELETE">DELETE</option>
           </select>
+        </div>
+        <div>
+          <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
+            From Date
+          </label>
+          <input
+            type="date"
+            name="from"
+            defaultValue={params.from ?? ""}
+            className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm font-mono"
+          />
+        </div>
+        <div>
+          <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
+            To Date
+          </label>
+          <input
+            type="date"
+            name="to"
+            defaultValue={params.to ?? ""}
+            className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm font-mono"
+          />
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -220,27 +271,27 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
                     <td className="px-3 py-2.5 text-on-surface">
                       {log.row_id ?? "—"}
                     </td>
-                    <td className="px-3 py-2.5 text-outline uppercase text-[11px]">
-                      {log.actor_role ?? "system"}
-                    </td>
-                    <td className="px-3 py-2.5 max-w-md">
-                      <details className="cursor-pointer">
-                        <summary className="text-[11px] text-secondary hover:underline">
-                          Inspect JSON
-                        </summary>
-                        <div className="mt-1.5 space-y-1 text-[10px] bg-surface-container-low p-2 rounded overflow-x-auto max-h-48">
-                          {log.old_data && (
-                            <div className="text-error">
-                              <strong>OLD:</strong> {JSON.stringify(log.old_data)}
-                            </div>
-                          )}
-                          {log.new_data && (
-                            <div className="text-tertiary">
-                              <strong>NEW:</strong> {JSON.stringify(log.new_data)}
-                            </div>
-                          )}
+                    <td className="px-3 py-2.5 text-outline text-[11px]">
+                      {log.actor_id && actorMap.get(log.actor_id) ? (
+                        <div>
+                          <div className="font-sans font-semibold text-on-surface leading-tight">
+                            {actorMap.get(log.actor_id)?.name ||
+                              actorMap.get(log.actor_id)?.email}
+                          </div>
+                          <div className="uppercase text-[10px] text-secondary">
+                            {log.actor_role ?? "user"}
+                          </div>
                         </div>
-                      </details>
+                      ) : (
+                        <span className="uppercase">{log.actor_role ?? "system"}</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 max-w-xl">
+                      <AuditDiffViewer
+                        action={log.action}
+                        oldData={log.old_data}
+                        newData={log.new_data}
+                      />
                     </td>
                   </tr>
                 ))

@@ -18,6 +18,7 @@ import {
   type RecipeComparisonSummary,
 } from "@/lib/machine-log";
 import { isXlsxBuffer, xlsxBufferToCsv } from "@/lib/xlsx-reader";
+import { buildOperationTelemetrySummary } from "@/lib/telemetry-summary";
 import type { Json } from "@/lib/database.types";
 
 const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB per file
@@ -408,6 +409,42 @@ export async function processSingleCsvText(params: {
       .upsert(detailsUpsert, { onConflict: "operation_id" });
     if (detailsErr) {
       console.error("[ingest] operation_details upsert error:", detailsErr.message);
+    }
+  }
+
+  // Persist precomputed telemetry summary (migration 015) so dashboard & downtime skip 10k-row scans
+  if (parsed.telemetry.length > 0) {
+    try {
+      const summaryRow = buildOperationTelemetrySummary({
+        operationId: parsed.operation_id,
+        points: parsed.telemetry.map((t) => ({ ts: t.ts, channels: t.channels })),
+        steps: parsed.steps.map((s) => ({
+          step_no: s.step_no,
+          feed_pos_mm: s.feed_pos_mm,
+          feed_vel_mm_min: s.feed_vel_mm_min,
+          line_vel_m_s: s.line_vel_m_s,
+          for_length_m: s.for_length_m,
+          back_length_m: s.back_length_m,
+          a1_tension_n: s.a1_tension_n,
+          a2_tension_n: s.a2_tension_n,
+          machine_cost_time_min: s.machine_cost_time_min,
+          machine_cost_line_m: s.machine_cost_line_m,
+        })),
+        startA1M: parsed.header.line_length_a1_m,
+        startA2M: parsed.header.line_length_a2_m,
+        fallbackEndA1M: parsed.header.line_length_a1_end_m,
+        fallbackEndA2M: parsed.header.line_length_a2_end_m,
+      });
+      await adminDb.from("operation_telemetry_summary").upsert(
+        {
+          ...summaryRow,
+          motor_peaks: summaryRow.motor_peaks as unknown as Json,
+          in_op_stops: summaryRow.in_op_stops as unknown as Json,
+        },
+        { onConflict: "operation_id" }
+      );
+    } catch (sumErr) {
+      console.error("[ingest] telemetry summary upsert warning:", sumErr);
     }
   }
 

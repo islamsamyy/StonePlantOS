@@ -1657,6 +1657,74 @@ export type Database = {
           },
         ]
       }
+      operation_telemetry_summary: {
+        Row: {
+          active_cutting_minutes: number
+          adherence_pct: number | null
+          avg_line_speed_m_s: number | null
+          computed_at: string
+          direction_changed: boolean
+          elapsed_minutes: number
+          in_op_stops: Json
+          in_operation_stop_minutes: number
+          motor_peaks: Json
+          operation_id: number
+          recipe_line_speed_m_s: number | null
+          retraction_minutes: number
+          spool_a1_end_m: number | null
+          spool_a2_end_m: number | null
+          spool_wire_used_m: number | null
+          stop_count: number
+          telemetry_points_count: number
+        }
+        Insert: {
+          active_cutting_minutes?: number
+          adherence_pct?: number | null
+          avg_line_speed_m_s?: number | null
+          computed_at?: string
+          direction_changed?: boolean
+          elapsed_minutes?: number
+          in_op_stops?: Json
+          in_operation_stop_minutes?: number
+          motor_peaks?: Json
+          operation_id: number
+          recipe_line_speed_m_s?: number | null
+          retraction_minutes?: number
+          spool_a1_end_m?: number | null
+          spool_a2_end_m?: number | null
+          spool_wire_used_m?: number | null
+          stop_count?: number
+          telemetry_points_count?: number
+        }
+        Update: {
+          active_cutting_minutes?: number
+          adherence_pct?: number | null
+          avg_line_speed_m_s?: number | null
+          computed_at?: string
+          direction_changed?: boolean
+          elapsed_minutes?: number
+          in_op_stops?: Json
+          in_operation_stop_minutes?: number
+          motor_peaks?: Json
+          operation_id?: number
+          recipe_line_speed_m_s?: number | null
+          retraction_minutes?: number
+          spool_a1_end_m?: number | null
+          spool_a2_end_m?: number | null
+          spool_wire_used_m?: number | null
+          stop_count?: number
+          telemetry_points_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operation_telemetry_summary_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stones: {
         Row: {
           aliases: string[]

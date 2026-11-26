@@ -7,6 +7,7 @@ import {
   evaluatePmTask,
   type MachineCumulativeUsage,
 } from "@/lib/maintenance-engine";
+import { parseGlobalFilters, type GlobalFilterParams } from "@/lib/filters";
 import {
   createMaintenanceTaskAction,
   createWorkOrderAction,
@@ -23,11 +24,17 @@ export const metadata = {
     "Operating hours & m² cut maintenance schedules, overhaul backlog, and component replacement tracking",
 };
 
-export default async function MaintenancePage() {
-  const [profile, supabase] = await Promise.all([
+export default async function MaintenancePage({
+  searchParams,
+}: {
+  searchParams: Promise<GlobalFilterParams>;
+}) {
+  const [rawParams, profile, supabase] = await Promise.all([
+    searchParams,
     getCurrentProfile(),
     createUserServerClient(),
   ]);
+  const filters = parseGlobalFilters(rawParams);
 
   const canManage =
     profile?.role === "admin" || profile?.role === "supervisor";
@@ -53,9 +60,15 @@ export default async function MaintenancePage() {
   const defaultMachineCode =
     machines.find((m) => m.is_default)?.code ?? machines[0]?.code ?? "MWS-01";
 
-  const workOrders = workOrdersRes.data ?? [];
-  const tasks = tasksRes.data ?? [];
-  const ops = opsRes.data ?? [];
+  const workOrders = (workOrdersRes.data ?? []).filter(
+    (w) => filters.machine === "all" || w.machine_code === filters.machine
+  );
+  const tasks = (tasksRes.data ?? []).filter(
+    (t) => filters.machine === "all" || t.machine_code === filters.machine
+  );
+  const ops = (opsRes.data ?? []).filter(
+    (o) => filters.machine === "all" || o.machine_code === filters.machine
+  );
 
   const totalRunHours = ops.reduce((acc, o) => acc + (o.hours ?? 0), 0);
   const totalRunArea = ops.reduce((acc, o) => acc + (o.area_m2 ?? 0), 0);

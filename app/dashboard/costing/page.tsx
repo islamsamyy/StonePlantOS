@@ -4,6 +4,11 @@ import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtDate, type OperationCostKpiRow } from "@/lib/kpi";
 import { formatMoney } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
+import {
+  filterRowsByGlobalParams,
+  parseGlobalFilters,
+  type GlobalFilterParams,
+} from "@/lib/filters";
 import { updateGlobalCostInputsAction } from "./actions";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 
@@ -15,11 +20,17 @@ export const metadata = {
     "Unit economic analysis, diamond wire amortized cost, electricity tariffs, labor rates, and margin per operation",
 };
 
-export default async function CostingPage() {
-  const [profile, supabase] = await Promise.all([
+export default async function CostingPage({
+  searchParams,
+}: {
+  searchParams: Promise<GlobalFilterParams>;
+}) {
+  const [rawParams, profile, supabase] = await Promise.all([
+    searchParams,
     getCurrentProfile(),
     createUserServerClient(),
   ]);
+  const filters = parseGlobalFilters(rawParams);
 
   const canManage =
     profile?.role === "admin" ||
@@ -45,7 +56,15 @@ export default async function CostingPage() {
     formatMoney(v, loc, decimals !== undefined ? { decimals } : undefined);
 
   const globalInputs = costInputsRes.data;
-  const opCosts = (opCostRes.data ?? []) as OperationCostKpiRow[];
+  const { filtered: opCosts } = filterRowsByGlobalParams(
+    (opCostRes.data ?? []) as OperationCostKpiRow[],
+    filters,
+    {
+      getDate: (o) => o.started_at,
+      getSearchText: (o) =>
+        `${o.operation_id ?? ""} ${o.stone_names ?? ""}`,
+    }
+  );
 
   const completedCostOps = opCosts.filter(
     (o) =>

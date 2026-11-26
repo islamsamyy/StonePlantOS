@@ -9,6 +9,8 @@ import {
   type OperationStepCalcRow,
 } from "@/lib/kpi";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import LiveJobsRealtimeBar from "./LiveJobsRealtimeBar";
+import { parseGlobalFilters, type GlobalFilterParams } from "@/lib/filters";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +20,28 @@ export const metadata = {
     "Real-time gang execution, live telemetry streams, active step tracking, and alert triggers",
 };
 
-export default async function LiveJobsPage() {
-  const supabase = await createUserServerClient();
+export default async function LiveJobsPage({
+  searchParams,
+}: {
+  searchParams: Promise<GlobalFilterParams>;
+}) {
+  const [rawParams, supabase] = await Promise.all([
+    searchParams,
+    createUserServerClient(),
+  ]);
+  const filters = parseGlobalFilters(rawParams);
+
+  let runningQuery = supabase
+    .from("operation_kpis")
+    .select("*")
+    .eq("status", "running")
+    .order("operation_id", { ascending: false });
+  if (filters.machine !== "all") {
+    runningQuery = runningQuery.eq("machine_code", filters.machine);
+  }
 
   const [runningRes, pvaRes, checksRes, latestCompletedRes] = await Promise.all([
-    supabase
-      .from("operation_kpis")
-      .select("*")
-      .eq("status", "running")
-      .order("operation_id", { ascending: false }),
+    runningQuery,
     supabase.from("plan_vs_actual").select("*"),
     supabase
       .from("data_checks")
@@ -135,6 +150,9 @@ export default async function LiveJobsPage() {
           </>
         }
       />
+
+      {/* Live Realtime & Auto-Refresh Stream Bar */}
+      <LiveJobsRealtimeBar />
 
       {/* Active Jobs Grid */}
       {runningJobs.length === 0 ? (
