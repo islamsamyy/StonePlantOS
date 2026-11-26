@@ -232,7 +232,7 @@ export default function AdvancedKPIPanel({
               Motor Peak Temperature &amp; Peak Torque (أعلى حرارة وعزم لكل موتور)
             </h3>
             <span className="text-[11px] font-mono text-outline">
-              Peak magnitude |Torque| &amp; max Temp across filtered operations
+              Peak magnitude |Torque| (N·m) &amp; max Temp (°C) across filtered operations
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
@@ -277,7 +277,7 @@ export default function AdvancedKPIPanel({
                       </span>
                       <div className="font-mono text-sm font-bold flex items-baseline justify-between gap-1">
                         <span className={highTq ? "text-warning" : "text-tertiary"}>
-                          {fmt(m.maxTorquePct, 1)}%
+                          {fmt(m.maxTorquePct, 1)} N·m
                         </span>
                         {m.maxTorqueOpId !== null && (
                           <Link
@@ -290,7 +290,7 @@ export default function AdvancedKPIPanel({
                       </div>
                       {m.avgTorquePct !== null && (
                         <span className="text-[10px] font-mono text-outline block">
-                          Avg: {fmt(m.avgTorquePct, 1)}%
+                          Avg: {fmt(m.avgTorquePct, 1)} N·m
                         </span>
                       )}
                     </div>

@@ -315,7 +315,7 @@ export default async function LiveJobsPage({
                         Main1 Torque
                       </span>
                       <span className="text-tertiary font-bold mt-0.5">
-                        {fmt(ch["Main1_Actual_Torque"], 2, "%")}
+                        {fmt(ch["Main1_Actual_Torque"], 2, " N·m")}
                       </span>
                     </div>
                     <div className="flex flex-col">

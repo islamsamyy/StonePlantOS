@@ -154,15 +154,15 @@ export default async function MachineHealthPage() {
                 {fmt(latestHealth?.mean_main1_torque, 2)}
               </span>
               <span className="font-label-md text-label-md text-on-surface-variant">
-                % (M1)
+                N·m (M1)
               </span>
             </div>
             <div className="text-[11px] text-outline flex justify-between pt-1 border-t border-outline-variant/20">
               <span>M2 / M3 / M4 Mean</span>
               <span className="text-on-surface font-semibold">
-                {fmt(latestHealth?.mean_main2_torque, 2)}% /{" "}
-                {fmt(latestHealth?.mean_main3_torque, 2)}% /{" "}
-                {fmt(latestHealth?.mean_main4_torque, 2)}%
+                {fmt(latestHealth?.mean_main2_torque, 2)} /{" "}
+                {fmt(latestHealth?.mean_main3_torque, 2)} /{" "}
+                {fmt(latestHealth?.mean_main4_torque, 2)} N·m
               </span>
             </div>
           </div>
@@ -459,7 +459,7 @@ export default async function MachineHealthPage() {
                   <th className="px-3 py-2">Op #</th>
                   <th className="px-3 py-2 text-right">Z-Pos (mm)</th>
                   <th className="px-3 py-2 text-right">Downfeed (mm/min)</th>
-                  <th className="px-3 py-2 text-right">Main 1–4 Torque (%)</th>
+                  <th className="px-3 py-2 text-right">Main 1–4 Torque (N·m)</th>
                   <th className="px-3 py-2 text-right">Tension A1 / A2 (N)</th>
                   <th className="px-3 py-2 text-right">Max Bearing Temp (°C)</th>
                 </tr>

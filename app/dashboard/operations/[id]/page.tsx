@@ -1456,7 +1456,7 @@ export default async function OperationDetailPage({
                   </h3>
                 </div>
                 <span className="font-mono text-[10px] uppercase text-outline">
-                  Max °C · Peak |%|
+                  Max °C · Peak |N·m|
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1484,13 +1484,13 @@ export default async function OperationDetailPage({
                           <div className="flex items-center justify-between mt-0.5">
                             <span className="text-[10px] text-outline">Peak Tq</span>
                             <span className={`font-bold ${highTq ? "text-warning" : "text-tertiary"}`}>
-                              {fmt(m.maxTorquePct, 1)}%
+                              {fmt(m.maxTorquePct, 1)} N·m
                             </span>
                           </div>
                           {m.avgTorquePct !== null && (
                             <div className="flex items-center justify-between text-[10px] text-outline">
                               <span>Avg</span>
-                              <span>{fmt(m.avgTorquePct, 1)}%</span>
+                              <span>{fmt(m.avgTorquePct, 1)} N·m</span>
                             </div>
                           )}
                         </>

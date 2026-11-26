@@ -9,7 +9,7 @@ export interface TelemetryBucketClient {
 
 const CHANNEL_GROUPS: Record<string, string[]> = {
   "Velocity & Feed": ["Feed Velocity", "Line Velocity", "Feed Cutting Position"],
-  "Main Drive Torque": ["Main1 Torque", "Main2 Torque", "Main3 Torque", "Main4 Torque"],
+  "Main Drive Torque (N·m)": ["Main1 Torque", "Main2 Torque", "Main3 Torque", "Main4 Torque"],
   "Wire Tensions & Dancers": ["Tension A1", "Tension A2", "Dancer A1", "Dancer A2"],
   "Bearing & Motor Temps": [
     "Main1 Bearing Temp1",
