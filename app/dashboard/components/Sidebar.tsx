@@ -36,9 +36,16 @@ const NAV_SECTIONS: NavSection[] = [
   {
     section: "ANALYTICS",
     items: [
+      { label: "KPI Scorecard & SPC", href: "/dashboard/kpi-scorecard", icon: "analytics" },
       { label: "Machine Health & Predictive", href: "/dashboard/machine-health", icon: "monitoring" },
       { label: "Energy", href: "/dashboard/energy", icon: "bolt" },
       { label: "Downtime", href: "/dashboard/downtime", icon: "warning" },
+    ],
+  },
+  {
+    section: "OPTIMIZATION",
+    items: [
+      { label: "OR Suite & Scheduler", href: "/dashboard/optimization", icon: "hub" },
     ],
   },
   {
@@ -57,6 +64,7 @@ const NAV_SECTIONS: NavSection[] = [
   {
     section: "ERP",
     items: [
+      { label: "Block Yard & Slab Stock", href: "/dashboard/block-yard", icon: "warehouse" },
       { label: "Inventory", href: "/dashboard/inventory", icon: "inventory_2" },
       { label: "Maintenance", href: "/dashboard/maintenance", icon: "build" },
       {

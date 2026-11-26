@@ -1725,6 +1725,151 @@ export type Database = {
           },
         ]
       }
+      raw_blocks: {
+        Row: {
+          block_code: string
+          created_at: string
+          height_mm: number
+          id: number
+          length_mm: number
+          location: string | null
+          notes: string | null
+          purchase_cost: number
+          quarry: string | null
+          received_at: string
+          status: string
+          stone_id: number | null
+          stone_name: string
+          supplier: string | null
+          updated_at: string
+          volume_m3: number | null
+          weight_tons: number | null
+          width_mm: number
+        }
+        Insert: {
+          block_code: string
+          created_at?: string
+          height_mm: number
+          id?: number
+          length_mm: number
+          location?: string | null
+          notes?: string | null
+          purchase_cost?: number
+          quarry?: string | null
+          received_at?: string
+          status?: string
+          stone_id?: number | null
+          stone_name: string
+          supplier?: string | null
+          updated_at?: string
+          weight_tons?: number | null
+          width_mm: number
+        }
+        Update: {
+          block_code?: string
+          created_at?: string
+          height_mm?: number
+          id?: number
+          length_mm?: number
+          location?: string | null
+          notes?: string | null
+          purchase_cost?: number
+          quarry?: string | null
+          received_at?: string
+          status?: string
+          stone_id?: number | null
+          stone_name?: string
+          supplier?: string | null
+          updated_at?: string
+          weight_tons?: number | null
+          width_mm?: number
+        }
+        Relationships: []
+      }
+      slab_bundles: {
+        Row: {
+          area_m2: number
+          bundle_code: string
+          created_at: string
+          grade: string
+          id: number
+          location: string | null
+          notes: string | null
+          operation_id: number | null
+          produced_at: string
+          raw_block_id: number | null
+          slab_count: number
+          status: string
+          stone_id: number | null
+          stone_name: string
+          thickness_mm: number
+          updated_at: string
+        }
+        Insert: {
+          area_m2?: number
+          bundle_code: string
+          created_at?: string
+          grade?: string
+          id?: number
+          location?: string | null
+          notes?: string | null
+          operation_id?: number | null
+          produced_at?: string
+          raw_block_id?: number | null
+          slab_count?: number
+          status?: string
+          stone_id?: number | null
+          stone_name: string
+          thickness_mm?: number
+          updated_at?: string
+        }
+        Update: {
+          area_m2?: number
+          bundle_code?: string
+          created_at?: string
+          grade?: string
+          id?: number
+          location?: string | null
+          notes?: string | null
+          operation_id?: number | null
+          produced_at?: string
+          raw_block_id?: number | null
+          slab_count?: number
+          status?: string
+          stone_id?: number | null
+          stone_name?: string
+          thickness_mm?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      or_runs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: number
+          inputs_json: Json
+          module_key: string
+          outputs_json: Json
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          inputs_json?: Json
+          module_key: string
+          outputs_json?: Json
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          inputs_json?: Json
+          module_key?: string
+          outputs_json?: Json
+        }
+        Relationships: []
+      }
       stones: {
         Row: {
           aliases: string[]

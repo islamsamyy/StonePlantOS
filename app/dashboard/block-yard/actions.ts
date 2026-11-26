@@ -1,0 +1,246 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireRole } from "@/lib/auth";
+import { createUserServerClient } from "@/lib/supabase/server";
+import type { ActionResult } from "@/lib/platform-config";
+
+const createBlockSchema = z.object({
+  blockCode: z
+    .string()
+    .trim()
+    .min(2, "Block code is required")
+    .max(60)
+    .transform((v) => v.toUpperCase()),
+  stoneId: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().int().positive().nullable()
+  ),
+  stoneNameFallback: z.string().trim().max(120).optional(),
+  quarry: z.string().trim().max(120).optional(),
+  supplier: z.string().trim().max(120).optional(),
+  lengthMm: z.coerce.number().positive("Length must be > 0").max(10000),
+  widthMm: z.coerce.number().positive("Width must be > 0").max(10000),
+  heightMm: z.coerce.number().positive("Height must be > 0").max(10000),
+  weightTons: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().nonnegative().nullable()
+  ),
+  purchaseCost: z.coerce.number().min(0).default(0),
+  location: z.string().trim().max(80).optional(),
+  notes: z.string().trim().max(300).optional(),
+});
+
+const createBundleSchema = z.object({
+  bundleCode: z
+    .string()
+    .trim()
+    .min(2, "Bundle code is required")
+    .max(60)
+    .transform((v) => v.toUpperCase()),
+  operationId: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().int().positive().nullable()
+  ),
+  rawBlockId: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().int().positive().nullable()
+  ),
+  stoneId: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z.number().int().positive().nullable()
+  ),
+  stoneNameFallback: z.string().trim().max(120).optional(),
+  thicknessMm: z.coerce.number().int().min(5).max(200).default(20),
+  grade: z.enum(["A", "B", "C", "reject"]).default("A"),
+  slabCount: z.coerce.number().int().min(0),
+  areaM2: z.coerce.number().min(0),
+  location: z.string().trim().max(80).optional(),
+});
+
+export async function createRawBlockAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    const parsed = createBlockSchema.safeParse({
+      blockCode: formData.get("blockCode"),
+      stoneId: formData.get("stoneId"),
+      stoneNameFallback: formData.get("stoneNameFallback") || undefined,
+      quarry: String(formData.get("quarry") ?? "").trim() || undefined,
+      supplier: String(formData.get("supplier") ?? "").trim() || undefined,
+      lengthMm: formData.get("lengthMm"),
+      widthMm: formData.get("widthMm"),
+      heightMm: formData.get("heightMm"),
+      weightTons: formData.get("weightTons"),
+      purchaseCost: formData.get("purchaseCost") || 0,
+      location: String(formData.get("location") ?? "").trim() || undefined,
+      notes: String(formData.get("notes") ?? "").trim() || undefined,
+    });
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid raw block input.",
+      };
+    }
+
+    const supabase = await createUserServerClient();
+    let stoneName = parsed.data.stoneNameFallback || "Marble Block";
+    if (parsed.data.stoneId) {
+      const { data: st } = await supabase
+        .from("stones")
+        .select("name")
+        .eq("id", parsed.data.stoneId)
+        .maybeSingle();
+      if (st?.name) stoneName = st.name;
+    }
+
+    const { error } = await supabase.from("raw_blocks").insert({
+      block_code: parsed.data.blockCode,
+      stone_id: parsed.data.stoneId,
+      stone_name: stoneName,
+      quarry: parsed.data.quarry ?? null,
+      supplier: parsed.data.supplier ?? null,
+      length_mm: parsed.data.lengthMm,
+      width_mm: parsed.data.widthMm,
+      height_mm: parsed.data.heightMm,
+      weight_tons: parsed.data.weightTons,
+      purchase_cost: parsed.data.purchaseCost,
+      location: parsed.data.location ?? null,
+      notes: parsed.data.notes ?? null,
+      status: "in_yard",
+    });
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/block-yard");
+    revalidatePath("/dashboard/optimization");
+    return { ok: true, message: `Block ${parsed.data.blockCode} registered in yard.` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to register block.",
+    };
+  }
+}
+
+export async function updateRawBlockStatusAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    const id = Number(formData.get("id"));
+    const status = String(formData.get("status") ?? "");
+    if (!Number.isFinite(id) || !["in_yard", "on_saw", "consumed", "sold"].includes(status)) {
+      return { ok: false, message: "Invalid block status." };
+    }
+
+    const supabase = await createUserServerClient();
+    const { error } = await supabase
+      .from("raw_blocks")
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq("id", id);
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/block-yard");
+    revalidatePath("/dashboard/optimization");
+    return { ok: true, message: `Block status set to "${status}".` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to update block.",
+    };
+  }
+}
+
+export async function createSlabBundleAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "operator", "accountant"]);
+    const parsed = createBundleSchema.safeParse({
+      bundleCode: formData.get("bundleCode"),
+      operationId: formData.get("operationId"),
+      rawBlockId: formData.get("rawBlockId"),
+      stoneId: formData.get("stoneId"),
+      stoneNameFallback: formData.get("stoneNameFallback") || undefined,
+      thicknessMm: formData.get("thicknessMm") || 20,
+      grade: formData.get("grade") || "A",
+      slabCount: formData.get("slabCount") || 0,
+      areaM2: formData.get("areaM2") || 0,
+      location: String(formData.get("location") ?? "").trim() || undefined,
+    });
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid slab bundle input.",
+      };
+    }
+
+    const supabase = await createUserServerClient();
+    let stoneName = parsed.data.stoneNameFallback || "Marble Slabs";
+    if (parsed.data.stoneId) {
+      const { data: st } = await supabase
+        .from("stones")
+        .select("name")
+        .eq("id", parsed.data.stoneId)
+        .maybeSingle();
+      if (st?.name) stoneName = st.name;
+    }
+
+    const { error } = await supabase.from("slab_bundles").insert({
+      bundle_code: parsed.data.bundleCode,
+      operation_id: parsed.data.operationId,
+      raw_block_id: parsed.data.rawBlockId,
+      stone_id: parsed.data.stoneId,
+      stone_name: stoneName,
+      thickness_mm: parsed.data.thicknessMm,
+      grade: parsed.data.grade,
+      slab_count: parsed.data.slabCount,
+      area_m2: parsed.data.areaM2,
+      location: parsed.data.location ?? null,
+      status: "in_stock",
+    });
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/block-yard");
+    return { ok: true, message: `Slab bundle ${parsed.data.bundleCode} added to stock.` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to register bundle.",
+    };
+  }
+}
+
+export async function updateSlabBundleStatusAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "operator", "accountant"]);
+    const id = Number(formData.get("id"));
+    const status = String(formData.get("status") ?? "");
+    if (!Number.isFinite(id) || !["in_stock", "reserved", "shipped"].includes(status)) {
+      return { ok: false, message: "Invalid bundle status." };
+    }
+
+    const supabase = await createUserServerClient();
+    const { error } = await supabase
+      .from("slab_bundles")
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq("id", id);
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/block-yard");
+    return { ok: true, message: `Bundle status set to "${status}".` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to update bundle.",
+    };
+  }
+}
