@@ -8,6 +8,7 @@ import {
   getMachinesRegistry,
   getPlatformConfig,
 } from "@/lib/platform-config-server";
+import { getSmartAlertFeed } from "@/lib/alert-center-server";
 import { PlatformConfigProvider } from "@/app/components/PlatformConfigProvider";
 import { ToastProvider } from "@/app/components/ToastProvider";
 
@@ -33,17 +34,18 @@ export default async function DashboardLayout({
   }
 
   const supabase = await createUserServerClient();
-  const [dqRes, platformConfig, machines] = await Promise.all([
+  const [dqRes, platformConfig, machines, alertFeed] = await Promise.all([
     supabase
       .from("data_quality_score")
       .select("open_errors, open_checks, total_operations, score_pct")
       .maybeSingle(),
     getPlatformConfig(),
     getMachinesRegistry(),
+    getSmartAlertFeed(supabase),
   ]);
 
-  const openAlerts =
-    (dqRes.data?.open_errors ?? 0) + (dqRes.data?.open_checks ?? 0);
+  const openAlerts = alertFeed.counts.total;
+  const criticalAlerts = alertFeed.counts.critical;
   const totalOperations = dqRes.data?.total_operations ?? 0;
   const dqScorePct = dqRes.data?.score_pct ?? null;
 
@@ -62,6 +64,8 @@ export default async function DashboardLayout({
         <DashboardShell
           profile={profile}
           openAlerts={openAlerts}
+          criticalAlerts={criticalAlerts}
+          smartAlerts={alertFeed.alerts}
           machines={machineCodes}
           machineCount={machineCount}
           totalOperations={totalOperations}

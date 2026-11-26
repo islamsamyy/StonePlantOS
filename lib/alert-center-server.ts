@@ -1,0 +1,145 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "./database.types";
+import type { MachineCumulativeUsage, PmTaskInput } from "./maintenance-engine";
+import {
+  buildSmartAlerts,
+  type AlertSummaryCounts,
+  type SmartAlert,
+} from "./alert-center";
+
+export interface SmartAlertFeed {
+  alerts: SmartAlert[];
+  counts: AlertSummaryCounts;
+}
+
+/**
+ * Fetches all 5 live alert sources in parallel using lean column projections.
+ * Gracefully degrades if any individual table is empty or restricted by RLS.
+ */
+export async function getSmartAlertFeed(
+  supabase: SupabaseClient<Database>
+): Promise<SmartAlertFeed> {
+  const [checksRes, tasksRes, opsRes, wiresRes, wireKpisRes, invRes, ordersRes] =
+    await Promise.all([
+      supabase
+        .from("data_checks")
+        .select("id, field, severity, message, operation_id, created_at")
+        .eq("status", "Open")
+        .order("id", { ascending: false })
+        .limit(40),
+      supabase
+        .from("maintenance_tasks")
+        .select(
+          "id, code, machine_code, title, trigger_type, interval_value, last_completed_at, last_completed_hours, last_completed_area_m2, created_at, status"
+        )
+        .neq("status", "completed")
+        .limit(100),
+      supabase.from("operation_kpis").select("machine_code, hours, area_m2"),
+      supabase
+        .from("wires")
+        .select(
+          "id, serial, status, bead_diameter_initial_mm, bead_diameter_min_mm"
+        )
+        .neq("status", "retired")
+        .limit(100),
+      supabase
+        .from("wire_kpis")
+        .select("wire_serial, estimated_bead_diameter_mm, total_area_m2")
+        .limit(100),
+      supabase
+        .from("inventory_items")
+        .select("id, sku, name, qty_on_hand, min_level, unit")
+        .limit(200),
+      supabase
+        .from("orders")
+        .select("id, order_number, status, due_date")
+        .not("status", "in", "(dispatched,cancelled)")
+        .limit(100),
+    ]);
+
+  // Aggregate machine cumulative usage for PM engine
+  const machineUsageByCode: Record<string, MachineCumulativeUsage> = {};
+  for (const op of opsRes.data ?? []) {
+    const code = op.machine_code || "MWS-01";
+    const cur = machineUsageByCode[code] ?? { totalHours: 0, totalAreaM2: 0 };
+    cur.totalHours += Number(op.hours ?? 0);
+    cur.totalAreaM2 += Number(op.area_m2 ?? 0);
+    machineUsageByCode[code] = cur;
+  }
+
+  // Merge wire KPIs (estimated_bead_diameter_mm, total_area_m2) by serial
+  const wireKpiBySerial = new Map<
+    string,
+    { latestBeadMm: number | null; totalAreaM2: number | null }
+  >();
+  for (const wk of wireKpisRes.data ?? []) {
+    if (wk.wire_serial) {
+      wireKpiBySerial.set(wk.wire_serial, {
+        latestBeadMm: wk.estimated_bead_diameter_mm ?? null,
+        totalAreaM2: wk.total_area_m2 ?? null,
+      });
+    }
+  }
+
+  const wires = (wiresRes.data ?? []).map((w) => {
+    const kpi = w.serial ? wireKpiBySerial.get(w.serial) : undefined;
+    return {
+      id: w.id,
+      serial: w.serial,
+      brand: null,
+      status: w.status,
+      initial_bead_mm: w.bead_diameter_initial_mm,
+      min_bead_mm: w.bead_diameter_min_mm,
+      current_bead_mm: kpi?.latestBeadMm ?? null,
+      total_area_m2: kpi?.totalAreaM2 ?? null,
+    };
+  });
+
+  const dataChecks = (checksRes.data ?? []).map((c) => ({
+    id: c.id,
+    check_name: c.field ? `Check: ${c.field}` : "Data Quality Check",
+    severity: c.severity ?? "Check",
+    message: c.message ?? "",
+    op_id: c.operation_id ?? null,
+    created_at: c.created_at ?? null,
+  }));
+
+  const pmTasks: PmTaskInput[] = (tasksRes.data ?? []).map((t) => ({
+    id: t.id,
+    code: t.code,
+    machine_code: t.machine_code,
+    title: t.title,
+    trigger_type: t.trigger_type,
+    interval_value: Number(t.interval_value ?? 0),
+    last_completed_at: t.last_completed_at,
+    last_completed_hours: Number(t.last_completed_hours ?? 0),
+    last_completed_area_m2: Number(t.last_completed_area_m2 ?? 0),
+    created_at: t.created_at,
+    status: t.status,
+  }));
+
+  const inventoryItems = (invRes.data ?? []).map((i) => ({
+    id: i.id,
+    sku: i.sku,
+    name: i.name,
+    qty_on_hand: Number(i.qty_on_hand ?? 0),
+    min_qty: Number(i.min_level ?? 0),
+    unit: i.unit,
+  }));
+
+  const openOrders = (ordersRes.data ?? []).map((o) => ({
+    id: o.id,
+    order_number: o.order_number,
+    status: o.status,
+    due_date: o.due_date,
+  }));
+
+  return buildSmartAlerts({
+    dataChecks,
+    pmTasks,
+    machineUsageByCode,
+    wires,
+    inventoryItems,
+    openOrders,
+  });
+}

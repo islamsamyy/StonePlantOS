@@ -53,19 +53,23 @@ function getServerSearchSnapshot(): string {
 export default function Header({
   profile,
   openAlerts = 0,
+  criticalAlerts = 0,
   machines = [],
   desktopSidebarOpen = true,
   mobileSidebarOpen = false,
   onToggleSidebar,
   onOpenCommandPalette,
+  onOpenAlerts,
 }: {
   profile: UserProfile;
   openAlerts?: number;
+  criticalAlerts?: number;
   machines?: string[];
   desktopSidebarOpen?: boolean;
   mobileSidebarOpen?: boolean;
   onToggleSidebar?: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenAlerts?: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -313,19 +317,29 @@ export default function Header({
         {/* Light / Dark Mode Toggle */}
         <ThemeToggle />
 
-        {/* Data Quality Notifications Link */}
-        <Link
-          href="/dashboard/data-quality"
-          aria-label={`Open Data Quality Checks${openAlerts > 0 ? ` (${openAlerts} open)` : ""}`}
-          className="relative w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:border-secondary/60 transition-colors"
+        {/* Smart Alert Center Drawer Trigger */}
+        <button
+          type="button"
+          onClick={onOpenAlerts}
+          title={`Open Smart Alert Center${openAlerts > 0 ? ` (${openAlerts} active)` : ""}`}
+          aria-label={`Open Smart Alert Center${openAlerts > 0 ? ` (${openAlerts} active)` : ""}`}
+          className="relative w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:border-secondary/60 transition-colors cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+            {criticalAlerts > 0 ? "notifications_active" : "notifications"}
+          </span>
           {openAlerts > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-error text-on-error rounded-full text-[9px] font-bold font-data-metric flex items-center justify-center">
+            <span
+              className={`absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full text-[9.5px] font-bold font-data-metric flex items-center justify-center ${
+                criticalAlerts > 0
+                  ? "bg-error text-on-error"
+                  : "bg-warning text-on-warning"
+              }`}
+            >
               {openAlerts > 99 ? "99+" : openAlerts}
             </span>
           )}
-        </Link>
+        </button>
 
         {/* Separator */}
         <div className="h-6 w-px bg-outline-variant mx-space-xs" />

@@ -2,15 +2,19 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import type { UserProfile } from "@/lib/auth";
+import type { SmartAlert } from "@/lib/alert-center";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import CommandPalette from "./CommandPalette";
+import AlertCenterDrawer from "./AlertCenterDrawer";
 
 const STORAGE_KEY = "wirecut:sidebar-open";
 
 export default function DashboardShell({
   profile,
   openAlerts,
+  criticalAlerts = 0,
+  smartAlerts = [],
   machines,
   machineCount,
   totalOperations,
@@ -19,6 +23,8 @@ export default function DashboardShell({
 }: {
   profile: UserProfile;
   openAlerts: number;
+  criticalAlerts?: number;
+  smartAlerts?: SmartAlert[];
   machines: string[];
   machineCount: number;
   totalOperations: number;
@@ -28,6 +34,7 @@ export default function DashboardShell({
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -62,6 +69,7 @@ export default function DashboardShell({
       } else if (e.key === "Escape") {
         setMobileOpen(false);
         setPaletteOpen(false);
+        setAlertsOpen(false);
       }
     };
 
@@ -121,17 +129,25 @@ export default function DashboardShell({
       <Header
         profile={profile}
         openAlerts={openAlerts}
+        criticalAlerts={criticalAlerts}
         machines={machines}
         desktopSidebarOpen={desktopOpen}
         mobileSidebarOpen={mobileOpen}
         onToggleSidebar={handleToggleSidebar}
         onOpenCommandPalette={() => setPaletteOpen(true)}
+        onOpenAlerts={() => setAlertsOpen(true)}
       />
 
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         userRole={profile.role}
+      />
+
+      <AlertCenterDrawer
+        open={alertsOpen}
+        onClose={() => setAlertsOpen(false)}
+        alerts={smartAlerts}
       />
 
       <div
