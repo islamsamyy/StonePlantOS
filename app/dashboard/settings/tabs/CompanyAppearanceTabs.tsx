@@ -287,7 +287,7 @@ export function CompanyIdentityTab({
 }
 
 const COLOR_PRESETS = [
-  { name: "WireCut Cyan (Default)", primary: "", secondary: "", tertiary: "" },
+  { name: "Vercel Monochrome (Default)", primary: "", secondary: "", tertiary: "" },
   { name: "Industrial Amber", primary: "#fef08a", secondary: "#f59e0b", tertiary: "#34d399" },
   { name: "Royal Marble Blue", primary: "#bfdbfe", secondary: "#3b82f6", tertiary: "#2dd4bf" },
   { name: "Emerald Quarry", primary: "#a7f3d0", secondary: "#10b981", tertiary: "#38bdf8" },
@@ -337,7 +337,7 @@ export function AppearanceTab({
               >
                 <span
                   className="w-3 h-3 rounded-full border border-white/20"
-                  style={{ backgroundColor: preset.secondary || "#4cd7f6" }}
+                  style={{ backgroundColor: preset.secondary || "#ededed" }}
                 />
                 {preset.name}
               </button>
@@ -364,7 +364,7 @@ export function AppearanceTab({
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={primary || "#acedff"}
+                  value={primary || "#ffffff"}
                   disabled={!isAdmin}
                   onChange={(e) => setPrimary(e.target.value)}
                   className="w-9 h-9 rounded border border-outline-variant bg-transparent cursor-pointer"
@@ -374,7 +374,7 @@ export function AppearanceTab({
                   name="brand_primary"
                   value={primary}
                   onChange={(e) => setPrimary(e.target.value)}
-                  placeholder="Default (#acedff)"
+                  placeholder="Default (#ffffff)"
                   disabled={!isAdmin}
                   className={`${INPUT_CLS} font-mono`}
                 />
@@ -386,7 +386,7 @@ export function AppearanceTab({
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={secondary || "#4cd7f6"}
+                  value={secondary || "#ededed"}
                   disabled={!isAdmin}
                   onChange={(e) => setSecondary(e.target.value)}
                   className="w-9 h-9 rounded border border-outline-variant bg-transparent cursor-pointer"
@@ -396,7 +396,7 @@ export function AppearanceTab({
                   name="brand_secondary"
                   value={secondary}
                   onChange={(e) => setSecondary(e.target.value)}
-                  placeholder="Default (#4cd7f6)"
+                  placeholder="Default (#ededed)"
                   disabled={!isAdmin}
                   className={`${INPUT_CLS} font-mono`}
                 />
@@ -408,7 +408,7 @@ export function AppearanceTab({
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={tertiary || "#6ffbbe"}
+                  value={tertiary || "#46a758"}
                   disabled={!isAdmin}
                   onChange={(e) => setTertiary(e.target.value)}
                   className="w-9 h-9 rounded border border-outline-variant bg-transparent cursor-pointer"
@@ -418,7 +418,7 @@ export function AppearanceTab({
                   name="brand_tertiary"
                   value={tertiary}
                   onChange={(e) => setTertiary(e.target.value)}
-                  placeholder="Default (#6ffbbe)"
+                  placeholder="Default (#46a758)"
                   disabled={!isAdmin}
                   className={`${INPUT_CLS} font-mono`}
                 />

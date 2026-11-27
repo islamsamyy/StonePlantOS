@@ -37,7 +37,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
     <div className="relative min-h-screen bg-surface text-on-surface flex flex-col justify-center items-center p-6 overflow-hidden">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.04] bg-[radial-gradient(#4cd7f6_1px,transparent_1px)] [background-size:24px_24px]"
+        className="pointer-events-none absolute inset-0 opacity-[0.06] bg-[radial-gradient(var(--outline)_1px,transparent_1px)] [background-size:24px_24px]"
       />
 
       <div className="fixed top-4 right-4 z-20">

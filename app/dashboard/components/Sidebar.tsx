@@ -223,14 +223,14 @@ export default function Sidebar({
                       aria-current={active ? "page" : undefined}
                       className={`relative flex items-center gap-2.5 px-3 py-2 rounded-lg transition-all text-[13.5px] leading-snug ${
                         active
-                          ? "bg-primary-container text-on-primary-container font-semibold shadow-sm"
+                          ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] font-semibold shadow-sm"
                           : "text-on-surface-variant font-medium hover:bg-surface-container-high hover:text-on-surface"
                       }`}
                     >
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-on-primary-container/80"
+                          className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-current opacity-80"
                         />
                       )}
                       <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
