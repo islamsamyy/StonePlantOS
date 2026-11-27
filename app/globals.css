@@ -61,58 +61,58 @@ html.dark,
 html.light,
 [data-theme="light"] {
   color-scheme: light;
-  --surface: #f1f5f9;
+  --surface: #fafafa;
   --surface-container: #ffffff;
-  --surface-container-low: #f8fafc;
-  --surface-container-high: #e8eef5;
-  --surface-container-highest: #dce4ee;
+  --surface-container-low: #ffffff;
+  --surface-container-high: #f2f2f2;
+  --surface-container-highest: #eaeaea;
   --surface-container-lowest: #ffffff;
-  --surface-variant: #e2e8f0;
-  --surface-dim: #e2e8f0;
+  --surface-variant: #ebebeb;
+  --surface-dim: #f5f5f5;
   --surface-bright: #ffffff;
-  --surface-tint: #0284c7;
-  --primary: #0c3554;
-  --primary-container: #0284c7;
-  --primary-fixed: #bae6fd;
-  --primary-fixed-dim: #7dd3fc;
+  --surface-tint: #171717;
+  --primary: #000000;
+  --primary-container: #171717;
+  --primary-fixed: #000000;
+  --primary-fixed-dim: #262626;
   --on-primary: #ffffff;
   --on-primary-container: #ffffff;
-  --on-primary-fixed: #001f26;
-  --on-primary-fixed-variant: #004e5c;
-  --secondary: #0369a1;
-  --secondary-container: #e0f2fe;
-  --secondary-fixed: #0284c7;
-  --secondary-fixed-dim: #38bdf8;
+  --on-primary-fixed: #ffffff;
+  --on-primary-fixed-variant: #ededed;
+  --secondary: #171717;
+  --secondary-container: #f2f2f2;
+  --secondary-fixed: #000000;
+  --secondary-fixed-dim: #2e2e2e;
   --on-secondary: #ffffff;
-  --on-secondary-container: #075985;
+  --on-secondary-container: #171717;
   --on-secondary-fixed: #ffffff;
-  --on-secondary-fixed-variant: #0c4a6e;
-  --tertiary: #047857;
-  --tertiary-container: #d1fae5;
-  --tertiary-fixed: #a7f3d0;
-  --tertiary-fixed-dim: #6ee7b7;
+  --on-secondary-fixed-variant: #444444;
+  --tertiary: #1a9338;
+  --tertiary-container: #dcfce7;
+  --tertiary-fixed: #bbf7d0;
+  --tertiary-fixed-dim: #86efac;
   --on-tertiary: #ffffff;
-  --on-tertiary-container: #065f46;
-  --on-tertiary-fixed: #022c22;
-  --on-tertiary-fixed-variant: #064e3b;
+  --on-tertiary-container: #14532d;
+  --on-tertiary-fixed: #052e16;
+  --on-tertiary-fixed-variant: #166534;
   --warning: #b45309;
-  --warning-container: rgba(245, 158, 11, 0.14);
+  --warning-container: rgba(245, 166, 35, 0.14);
   --on-warning: #ffffff;
-  --outline: #475569;
-  --outline-variant: #cbd5e1;
-  --error: #dc2626;
+  --outline: #666666;
+  --outline-variant: #e5e5e5;
+  --error: #e5484d;
   --error-container: #fee2e2;
   --on-error: #ffffff;
   --on-error-container: #991b1b;
-  --on-surface: #0f172a;
-  --on-surface-variant: #334155;
-  --background: #f1f5f9;
-  --on-background: #0f172a;
-  --inverse-surface: #0f172a;
-  --inverse-on-surface: #f8fafc;
-  --inverse-primary: #38bdf8;
-  --nav-active-bg: var(--primary-container);
-  --nav-active-fg: var(--on-primary-container);
+  --on-surface: #171717;
+  --on-surface-variant: #666666;
+  --background: #fafafa;
+  --on-background: #171717;
+  --inverse-surface: #171717;
+  --inverse-on-surface: #fafafa;
+  --inverse-primary: #ffffff;
+  --nav-active-bg: #ededed;
+  --nav-active-fg: #171717;
 }
 
 @theme inline {
@@ -332,7 +332,7 @@ html[data-text-scale="large"] {
 /* Subtle elevation for light-mode cards so hierarchy pops cleanly */
 html.light .bg-surface-container,
 [data-theme="light"] .bg-surface-container {
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 /* Custom sleek scrollbars */
