@@ -13,6 +13,8 @@ import {
   toggleOperatorActiveAction,
 } from "../operator-log/actions";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +25,12 @@ export const metadata = {
 };
 
 export default async function OperatorsPage() {
-  const [profile, supabase] = await Promise.all([
+  const [profile, supabase, locale] = await Promise.all([
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
 
   const canManage =
     profile?.role === "admin" || profile?.role === "supervisor";
@@ -77,22 +81,21 @@ export default async function OperatorsPage() {
       {/* Header Banner */}
       <PageHeroBanner
         icon="badge"
-        sectionTag="PRODUCTION"
-        title="Operators & Shift Performance"
+        sectionTag={l("PRODUCTION", "الإنتاج")}
+        title={l("Operators & Shift Performance", "أداء المشغلين والورديات")}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
-            {directory.length} REGISTERED · {operators.length} IN KPI LOGS
+            {l(
+              `${directory.length} REGISTERED · ${operators.length} IN KPI LOGS`,
+              `${directory.length} مسجل · ${operators.length} في سجلات الأداء`
+            )}
           </span>
         }
-        description={
-          <>
-            Shift-weighted production output from{" "}
-            <code className="font-mono">operator_kpis</code> SQL view (hours,
-            proportional sawn area &amp; slabs across logged shifts) plus
-            operator directory and fixed 2-shift schedule.
-          </>
-        }
+        description={l(
+          "Shift-weighted production output (hours, proportional sawn area & slabs across logged shifts) plus operator directory and fixed 2-shift schedule.",
+          "إنتاجية المشغلين الموزونة حسب الورديات (الساعات، المساحة المنشورة النسبية، والألواح) مع دليل المشغلين وجدول الورديتين الثابت."
+        )}
         actions={
           <>
             <Link
@@ -102,7 +105,7 @@ export default async function OperatorsPage() {
               <span className="material-symbols-outlined text-[15px]">
                 assignment_ind
               </span>
-              Operator Shift Form
+              {l("Operator Shift Form", "نموذج وردية المشغل")}
             </Link>
             <a
               href="/api/export?dataset=operators"
@@ -111,7 +114,7 @@ export default async function OperatorsPage() {
               <span className="material-symbols-outlined text-[15px]">
                 file_download
               </span>
-              Export Operators CSV
+              {l("Export Operators CSV", "تصدير المشغلين CSV")}
             </a>
             <Link
               href="/dashboard/settings"
@@ -120,7 +123,7 @@ export default async function OperatorsPage() {
               <span className="material-symbols-outlined text-[15px]">
                 schedule
               </span>
-              Shift Times
+              {l("Shift Times", "أوقات الورديات")}
             </Link>
           </>
         }
@@ -150,11 +153,11 @@ export default async function OperatorsPage() {
                   {sh.name}
                 </div>
                 <div className="text-[11px] font-mono text-outline">
-                  Fixed shift hours · Flexible operator rotation
+                  {l("Fixed shift hours · Flexible operator rotation", "ساعات وردية ثابتة · تناوب مرن للمشغلين")}
                 </div>
               </div>
             </div>
-            <div className="font-mono text-sm font-bold text-secondary whitespace-nowrap">
+            <div className="font-mono text-sm font-bold text-secondary whitespace-nowrap" dir="ltr">
               {formatShiftTimeShort(sh.start_time)} →{" "}
               {formatShiftTimeShort(sh.end_time)}
             </div>
@@ -165,47 +168,50 @@ export default async function OperatorsPage() {
       {/* Summary Banner */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">
-            Operator-Op Assignments
+          <span className="font-label-sm text-[10px] font-sans uppercase text-outline">
+            {l("Operator-Op Assignments", "إسنادات المشغلين للعمليات")}
           </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
             {fmtInt(totalJobs)}
           </div>
-          <span className="text-[11px] text-outline">
-            Historical flat logs without operator name are grouped under &ldquo;Unassigned&rdquo;
+          <span className="text-[11px] font-sans text-outline">
+            {l(
+              'Historical flat logs without operator name are grouped under "Unassigned"',
+              'السجلات القديمة بدون اسم مشغل تُجمع تحت "غير معيّن"'
+            )}
           </span>
         </div>
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">
-            Logged Shift Handovers
+          <span className="font-label-sm text-[10px] font-sans uppercase text-outline">
+            {l("Logged Shift Handovers", "تسليمات الورديات المسجلة")}
           </span>
           <div className="font-data-display text-data-display text-primary font-bold mt-1">
             {fmtInt(totalLoggedShifts)}
           </div>
-          <span className="text-[11px] text-outline">
-            Verified entries in <code className="font-mono">operation_operator_shifts</code>
+          <span className="text-[11px] font-sans text-outline">
+            {l("Verified entries in shift log", "سجلات موثقة في جدول الورديات")}
           </span>
         </div>
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">
-            Total Verified Sawn Area
+          <span className="font-label-sm text-[10px] font-sans uppercase text-outline">
+            {l("Total Verified Sawn Area", "إجمالي المساحة المنشورة الموثقة")}
           </span>
-          <div className="font-data-display text-data-display text-secondary font-bold mt-1">
+          <div className="font-data-display text-data-display text-secondary font-bold mt-1" dir="ltr">
             {fmt(totalArea, 1, "m²")}
           </div>
-          <span className="text-[11px] text-tertiary">
-            Across {fmt(totalHours, 1, "h")} attributed runtime
+          <span className="text-[11px] font-sans text-tertiary">
+            {l(`Across ${fmt(totalHours, 1, "h")} attributed runtime`, `عبر ${fmt(totalHours, 1, "h")} ساعات تشغيل منسوبة`)}
           </span>
         </div>
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
-          <span className="font-label-sm text-[10px] uppercase text-outline">
-            Mean Cutting Output Rate
+          <span className="font-label-sm text-[10px] font-sans uppercase text-outline">
+            {l("Mean Cutting Output Rate", "متوسط معدل إنتاج النشر")}
           </span>
-          <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
+          <div className="font-data-display text-data-display text-tertiary font-bold mt-1" dir="ltr">
             {fmt(totalHours > 0 ? totalArea / totalHours : null, 2, "m²/h")}
           </div>
-          <span className="text-[11px] text-outline">
-            Shift-weighted in SQL view
+          <span className="text-[11px] font-sans text-outline">
+            {l("Shift-weighted in SQL view", "موزون حسب الورديات")}
           </span>
         </div>
       </div>
@@ -215,10 +221,13 @@ export default async function OperatorsPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant/40">
           <div>
             <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              Operators Directory (دليل العمال)
+              {l("Operators Directory", "دليل العمال والمشغلين")}
             </h2>
             <p className="font-mono text-[11px] text-outline">
-              Registered machine operators available in the Operator Shift Log form. Any operator can work Day or Night shift.
+              {l(
+                "Registered machine operators available in the Operator Shift Log form. Any operator can work Day or Night shift.",
+                "مشغلو الماكينات المسجلون والمتاحون في نموذج سجل الورديات. يمكن لأي مشغل العمل في الوردية الصباحية أو المسائية."
+              )}
             </p>
           </div>
         </div>
@@ -229,27 +238,27 @@ export default async function OperatorsPage() {
             className="bg-surface-container-low rounded-lg p-3 border border-outline-variant/50 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end font-mono text-xs"
           >
             <div>
-              <label className="block text-[10px] uppercase text-outline mb-1">
-                Operator Name (الاسم) *
+              <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                {l("Operator Name *", "اسم المشغل *")}
               </label>
               <input
                 type="text"
                 name="name"
                 required
-                placeholder="e.g. Song / Ahmed"
+                placeholder={l("e.g. Song / Ahmed", "مثال: أحمد / سونج")}
                 className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-sans"
               />
             </div>
             <div>
-              <label className="block text-[10px] uppercase text-outline mb-1">
-                Usual Shift (اختياري)
+              <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                {l("Usual Shift (Optional)", "الوردية المعتادة (اختياري)")}
               </label>
               <select
                 name="default_shift_code"
                 defaultValue=""
-                className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+                className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-sans"
               >
-                <option value="">Flexible / Rotating (متغير)</option>
+                <option value="">{l("Flexible / Rotating", "مرن / متغير")}</option>
                 {workShifts.map((sh) => (
                   <option key={sh.code} value={sh.code}>
                     {sh.name}
@@ -258,8 +267,8 @@ export default async function OperatorsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-[10px] uppercase text-outline mb-1">
-                Employee Code
+              <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                {l("Employee Code", "كود الموظف")}
               </label>
               <input
                 type="text"
@@ -269,8 +278,8 @@ export default async function OperatorsPage() {
               />
             </div>
             <div>
-              <label className="block text-[10px] uppercase text-outline mb-1">
-                Phone
+              <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                {l("Phone", "الهاتف")}
               </label>
               <input
                 type="text"
@@ -280,36 +289,36 @@ export default async function OperatorsPage() {
               />
             </div>
             <div>
-              <label className="block text-[10px] uppercase text-outline mb-1">
-                Notes
+              <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                {l("Notes", "ملاحظات")}
               </label>
               <input
                 type="text"
                 name="notes"
-                placeholder="Optional note"
+                placeholder={l("Optional note", "ملاحظة اختيارية")}
                 className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-sans"
               />
             </div>
             <button
               type="submit"
-              className="h-9 px-4 rounded bg-secondary text-on-secondary font-bold uppercase text-[11px] hover:bg-secondary-fixed transition-colors"
+              className="h-9 px-4 rounded bg-secondary text-on-secondary font-bold uppercase text-[11px] hover:bg-secondary-fixed transition-colors cursor-pointer"
             >
-              + Add Operator
+              {l("+ Add Operator", "+ إضافة مشغل")}
             </button>
           </form>
         )}
 
         {directory.length > 0 && (
           <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-            <table className="w-full text-left border-collapse text-body-sm">
+            <table className="w-full text-start border-collapse text-body-sm">
               <thead>
                 <tr className="bg-surface-container-low text-outline font-label-sm text-[10px] uppercase tracking-wider h-9">
-                  <th className="px-3 py-2">Operator</th>
-                  <th className="px-3 py-2">Usual Shift</th>
-                  <th className="px-3 py-2">Code</th>
-                  <th className="px-3 py-2">Phone</th>
-                  <th className="px-3 py-2">Status</th>
-                  {canManage && <th className="px-3 py-2 text-right">Action</th>}
+                  <th className="px-3 py-2 text-start">{l("Operator", "المشغل")}</th>
+                  <th className="px-3 py-2 text-start">{l("Usual Shift", "الوردية المعتادة")}</th>
+                  <th className="px-3 py-2 text-start">{l("Code", "الكود")}</th>
+                  <th className="px-3 py-2 text-start">{l("Phone", "الهاتف")}</th>
+                  <th className="px-3 py-2 text-start">{l("Status", "الحالة")}</th>
+                  {canManage && <th className="px-3 py-2 text-end">{l("Action", "إجراء")}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -322,25 +331,25 @@ export default async function OperatorsPage() {
                       key={op.id ?? op.name}
                       className="hover:bg-surface-container-high/40 transition-colors"
                     >
-                      <td className="px-3 py-2 font-sans font-semibold text-on-surface">
+                      <td className="px-3 py-2 font-sans font-semibold text-on-surface text-start">
                         {op.name}
                       </td>
-                      <td className="px-3 py-2 text-[11px]">
+                      <td className="px-3 py-2 text-[11px] text-start font-sans">
                         {sh ? (
                           <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-semibold">
                             {sh.name}
                           </span>
                         ) : (
-                          <span className="text-outline">Flexible (متغير)</span>
+                          <span className="text-outline">{l("Flexible", "مرن / متغير")}</span>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-outline">
+                      <td className="px-3 py-2 text-outline text-start">
                         {op.employee_code || "—"}
                       </td>
-                      <td className="px-3 py-2 text-outline">
+                      <td className="px-3 py-2 text-outline text-start" dir="ltr">
                         {op.phone || "—"}
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2 text-start font-sans">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                             op.is_active !== false
@@ -348,11 +357,11 @@ export default async function OperatorsPage() {
                               : "bg-outline/20 text-outline"
                           }`}
                         >
-                          {op.is_active !== false ? "Active" : "Inactive"}
+                          {op.is_active !== false ? l("Active", "نشط") : l("Inactive", "غير نشط")}
                         </span>
                       </td>
                       {canManage && op.id && (
-                        <td className="px-3 py-2 text-right">
+                        <td className="px-3 py-2 text-end">
                           <form action={toggleOperatorActiveAction}>
                             <input type="hidden" name="id" value={op.id} />
                             <input
@@ -362,9 +371,9 @@ export default async function OperatorsPage() {
                             />
                             <button
                               type="submit"
-                              className="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-[10px] text-on-surface hover:border-secondary"
+                              className="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-[10px] text-on-surface hover:border-secondary cursor-pointer font-sans"
                             >
-                              {op.is_active !== false ? "Deactivate" : "Activate"}
+                              {op.is_active !== false ? l("Deactivate", "تعطيل") : l("Activate", "تفعيل")}
                             </button>
                           </form>
                         </td>
@@ -381,7 +390,8 @@ export default async function OperatorsPage() {
       {/* Operators Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-space-md">
         {operators.map((op) => {
-          const name = op.operator_name ?? "Unassigned";
+          const name = op.operator_name ?? l("Unassigned", "غير معيّن");
+          const isUnassigned = !op.operator_name || op.operator_name === "Unassigned";
           const mismatches = op.loop_mismatch_count ?? 0;
           const totalJobsForOp = op.operations_count ?? 0;
           const compliancePct =
@@ -391,7 +401,7 @@ export default async function OperatorsPage() {
 
           return (
             <div
-              key={name}
+              key={op.operator_name ?? "unassigned"}
               className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md flex flex-col justify-between hover:bg-surface-container-high transition-colors"
             >
               <div>
@@ -404,14 +414,17 @@ export default async function OperatorsPage() {
                     </div>
                     <div>
                       <h3 className="font-headline-sm text-body-lg text-on-surface font-semibold leading-tight">
-                        {name}
+                        {isUnassigned ? l("Unassigned", "غير معيّن") : name}
                       </h3>
                       <span className="font-label-sm text-[10px] text-outline uppercase block mt-0.5 font-mono">
-                        {name === "Unassigned"
-                          ? "Historical Log (Operator Blank in CSV)"
+                        {isUnassigned
+                          ? l("Historical Log (Operator Blank in CSV)", "سجل تاريخي (المشغل غير مدون في CSV)")
                           : (op.logged_shifts_count ?? 0) > 0
-                            ? `${fmtInt(op.logged_shifts_count)} Logged Shift Handovers`
-                            : "Assigned Machine Operator"}
+                            ? l(
+                                `${fmtInt(op.logged_shifts_count)} Logged Shift Handovers`,
+                                `${fmtInt(op.logged_shifts_count)} تسليم وردية مسجل`
+                              )
+                            : l("Assigned Machine Operator", "مشغل ماكينة معيّن")}
                       </span>
                     </div>
                   </div>
@@ -419,26 +432,26 @@ export default async function OperatorsPage() {
 
                 <div className="mt-4 grid grid-cols-2 gap-2 font-mono text-[11px]">
                   <div className="bg-surface-container-lowest p-2.5 rounded">
-                    <span className="text-[10px] text-outline block">
-                      OUTPUT AREA
+                    <span className="text-[10px] font-sans text-outline block">
+                      {l("OUTPUT AREA", "المساحة المنشورة")}
                     </span>
-                    <span className="text-secondary font-bold text-body-md mt-0.5 block">
+                    <span className="text-secondary font-bold text-body-md mt-0.5 block" dir="ltr">
                       {fmt(op.total_area_m2, 1, "m²")}
                     </span>
-                    <span className="text-outline text-[10px]">
-                      {fmtInt(op.operations_count)} jobs ·{" "}
-                      {fmtInt(op.total_slabs)} slabs
+                    <span className="text-outline text-[10px] font-sans">
+                      {fmtInt(op.operations_count)} {l("jobs", "عملية")} ·{" "}
+                      {fmtInt(op.total_slabs)} {l("slabs", "لوح")}
                     </span>
                   </div>
                   <div className="bg-surface-container-lowest p-2.5 rounded">
-                    <span className="text-[10px] text-outline block">
-                      AVG CUTTING SPEED
+                    <span className="text-[10px] font-sans text-outline block">
+                      {l("AVG CUTTING SPEED", "متوسط سرعة النشر")}
                     </span>
-                    <span className="text-on-surface font-bold text-body-md mt-0.5 block">
+                    <span className="text-on-surface font-bold text-body-md mt-0.5 block" dir="ltr">
                       {fmt(op.avg_rate_m2_h, 2, "m²/h")}
                     </span>
-                    <span className="text-tertiary text-[10px]">
-                      {fmt(op.total_hours, 1, "h")} worked hours
+                    <span className="text-tertiary text-[10px] font-sans">
+                      {fmt(op.total_hours, 1, "h")} {l("worked hours", "ساعات عمل")}
                     </span>
                   </div>
                 </div>
@@ -446,15 +459,15 @@ export default async function OperatorsPage() {
 
               <div className="pt-2 border-t border-outline-variant/40 flex items-center justify-between text-[11px] font-mono text-outline">
                 <span>
-                  Avg Changeover:{" "}
-                  <strong className="text-on-surface">
+                  {l("Avg Changeover:", "متوسط التبديل:")}{" "}
+                  <strong className="text-on-surface" dir="ltr">
                     {fmt(op.avg_downtime_before_h, 2, "h")}
                   </strong>
                 </span>
                 <span>
-                  Loop Match:{" "}
+                  {l("Loop Match:", "تطابق اللفات:")}{" "}
                   <strong className="text-tertiary">
-                    {fmt(compliancePct, 1)}% ({mismatches} diff)
+                    {fmt(compliancePct, 1)}% ({mismatches} {l("diff", "فارق")})
                   </strong>
                 </span>
               </div>
@@ -466,21 +479,21 @@ export default async function OperatorsPage() {
       {/* Detailed Table */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-          Operator Performance Ledger (operator_kpis SQL View)
+          {l("Operator Performance Ledger", "سجل أداء المشغلين")}
         </h2>
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-4 py-2">Operator Name</th>
-                <th className="px-4 py-2 text-center">Completed Ops</th>
-                <th className="px-4 py-2 text-center">Logged Shifts</th>
-                <th className="px-4 py-2 text-right">Total Slabs</th>
-                <th className="px-4 py-2 text-right">Total Area (m²)</th>
-                <th className="px-4 py-2 text-right">Worked Hours</th>
-                <th className="px-4 py-2 text-right">Avg Speed (m²/h)</th>
-                <th className="px-4 py-2 text-right">Avg Downtime (h)</th>
-                <th className="px-4 py-2 text-right">Loop Mismatches</th>
+                <th className="px-4 py-2 text-start">{l("Operator Name", "اسم المشغل")}</th>
+                <th className="px-4 py-2 text-center">{l("Completed Ops", "العمليات المكتملة")}</th>
+                <th className="px-4 py-2 text-center">{l("Logged Shifts", "الورديات المسجلة")}</th>
+                <th className="px-4 py-2 text-end">{l("Total Slabs", "إجمالي الألواح")}</th>
+                <th className="px-4 py-2 text-end">{l("Total Area (m²)", "إجمالي المساحة (m²)")}</th>
+                <th className="px-4 py-2 text-end">{l("Worked Hours", "ساعات العمل")}</th>
+                <th className="px-4 py-2 text-end">{l("Avg Speed (m²/h)", "متوسط السرعة (m²/h)")}</th>
+                <th className="px-4 py-2 text-end">{l("Avg Downtime (h)", "متوسط التوقف (h)")}</th>
+                <th className="px-4 py-2 text-end">{l("Loop Mismatches", "تفاوت اللفات")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -489,8 +502,8 @@ export default async function OperatorsPage() {
                   key={op.operator_name}
                   className="hover:bg-surface-container-high/40 transition-colors"
                 >
-                  <td className="px-4 py-2.5 text-on-surface font-sans font-semibold">
-                    {op.operator_name}
+                  <td className="px-4 py-2.5 text-on-surface font-sans font-semibold text-start">
+                    {op.operator_name === "Unassigned" ? l("Unassigned", "غير معيّن") : op.operator_name}
                   </td>
                   <td className="px-4 py-2.5 text-center text-on-surface font-semibold">
                     {fmtInt(op.operations_count)}
@@ -498,22 +511,22 @@ export default async function OperatorsPage() {
                   <td className="px-4 py-2.5 text-center text-secondary font-semibold">
                     {fmtInt(op.logged_shifts_count)}
                   </td>
-                  <td className="px-4 py-2.5 text-right text-on-surface">
+                  <td className="px-4 py-2.5 text-end text-on-surface">
                     {fmtInt(op.total_slabs)}
                   </td>
-                  <td className="px-4 py-2.5 text-right text-secondary font-bold">
+                  <td className="px-4 py-2.5 text-end text-secondary font-bold">
                     {fmt(op.total_area_m2, 2)}
                   </td>
-                  <td className="px-4 py-2.5 text-right text-on-surface">
+                  <td className="px-4 py-2.5 text-end text-on-surface">
                     {fmt(op.total_hours, 2, "h")}
                   </td>
-                  <td className="px-4 py-2.5 text-right text-tertiary font-bold">
+                  <td className="px-4 py-2.5 text-end text-tertiary font-bold">
                     {fmt(op.avg_rate_m2_h, 2)}
                   </td>
-                  <td className="px-4 py-2.5 text-right text-outline">
+                  <td className="px-4 py-2.5 text-end text-outline">
                     {fmt(op.avg_downtime_before_h, 2, "h")}
                   </td>
-                  <td className="px-4 py-2.5 text-right text-warning font-bold">
+                  <td className="px-4 py-2.5 text-end text-warning font-bold">
                     {fmtInt(op.loop_mismatch_count)}
                   </td>
                 </tr>

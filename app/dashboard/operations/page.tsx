@@ -4,6 +4,8 @@ import { createUserServerClient } from "@/lib/supabase/server";
 import { computeRangeStartIso, fmt, fmtDate, fmtInt } from "@/lib/kpi";
 import NewOperationDrawer from "./NewOperationDrawer";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateStatus } from "@/lib/i18n";
 
 export const metadata = {
   title: "Operations & Cut Tracking | WireCut OS",
@@ -30,10 +32,12 @@ export default async function OperationsPage({
   searchParams,
 }: OperationsPageProps) {
   const params = await searchParams;
-  const [profile, supabase] = await Promise.all([
+  const [profile, supabase, locale] = await Promise.all([
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
   const canCreateOp =
     profile?.role === "admin" ||
     profile?.role === "supervisor" ||
@@ -163,14 +167,17 @@ export default async function OperationsPage({
       {/* Header Banner */}
       <PageHeroBanner
         icon="precision_manufacturing"
-        sectionTag="PRODUCTION"
-        title="Operations & Cut Tracking"
+        sectionTag={l("PRODUCTION", "الإنتاج")}
+        title={l("Operations & Cut Tracking", "العمليات وتتبع النشر")}
         badge={
           <span className="px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary text-[11px] font-semibold">
-            {totalCount} matching operations
+            {l(`${totalCount} matching operations`, `${totalCount} عملية مطابقة`)}
           </span>
         }
-        description="Server-side database filtering & pagination across all cutting runs, stone blocks, diamond wires, and recipe steps."
+        description={l(
+          "Server-side database filtering & pagination across all cutting runs, stone blocks, diamond wires, and recipe steps.",
+          "تصفية وترقيم مباشر من قاعدة البيانات عبر جميع عمليات النشر وكتل الرخام والأسلاك الماسية وخطوات الوصفة."
+        )}
         actions={
           <>
             <a
@@ -178,14 +185,14 @@ export default async function OperationsPage({
               className="h-9 px-3 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-medium flex items-center gap-1.5 transition-colors border border-outline-variant"
             >
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
-              Export Filtered CSV
+              {l("Export Filtered CSV", "تصدير CSV المصفّى")}
             </a>
             <Link
               href="/dashboard/upload"
               className="h-9 px-3 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-medium flex items-center gap-1.5 transition-colors border border-outline-variant"
             >
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">upload_file</span>
-              Import CSV
+              {l("Import CSV", "استيراد CSV")}
             </Link>
             {canCreateOp && (
               <NewOperationDrawer
@@ -202,26 +209,26 @@ export default async function OperationsPage({
       <form
         method="GET"
         action="/dashboard/operations"
-        aria-label="Filter operations"
+        aria-label={l("Filter operations", "تصفية العمليات")}
         className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-space-sm items-end"
       >
         <div>
           <label htmlFor="ops-filter-q" className="block text-[11px] font-medium text-outline mb-1">
-            Search Op / Block / Wire
+            {l("Search Op / Block / Wire", "بحث: عملية / كتلة / سلك")}
           </label>
           <input
             id="ops-filter-q"
             type="text"
             name="q"
             defaultValue={params.q ?? ""}
-            placeholder="e.g. 108, BL60LF, Volax..."
+            placeholder={l("e.g. 108, BL60LF, Volax...", "مثال: 108، BL60LF، Volax...")}
             className="w-full h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
           />
         </div>
 
         <div>
           <label htmlFor="ops-filter-stone" className="block text-[11px] font-medium text-outline mb-1">
-            Stone Type
+            {l("Stone Type", "نوع الحجر")}
           </label>
           <select
             id="ops-filter-stone"
@@ -229,7 +236,7 @@ export default async function OperationsPage({
             defaultValue={params.stone ?? "all"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
           >
-            <option value="all">All Stones</option>
+            <option value="all">{l("All Stones", "جميع الأحجار")}</option>
             {(stonesRes.data ?? []).map((s) => (
               <option key={s.name} value={s.name}>
                 {s.name}
@@ -240,7 +247,7 @@ export default async function OperationsPage({
 
         <div>
           <label htmlFor="ops-filter-wire" className="block text-[11px] font-medium text-outline mb-1">
-            Wire Serial
+            {l("Wire Serial", "رقم السلك")}
           </label>
           <select
             id="ops-filter-wire"
@@ -248,7 +255,9 @@ export default async function OperationsPage({
             defaultValue={params.wire ?? "all"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm font-mono"
           >
-            <option value="all">All Wires ({wiresRes.data?.length ?? 0})</option>
+            <option value="all">
+              {l(`All Wires (${wiresRes.data?.length ?? 0})`, `جميع الأسلاك (${wiresRes.data?.length ?? 0})`)}
+            </option>
             {(wiresRes.data ?? []).map((w) => (
               <option key={w.serial} value={w.serial}>
                 {w.serial}
@@ -259,7 +268,7 @@ export default async function OperationsPage({
 
         <div>
           <label htmlFor="ops-filter-status" className="block text-[11px] font-medium text-outline mb-1">
-            Status
+            {l("Status", "الحالة")}
           </label>
           <select
             id="ops-filter-status"
@@ -267,16 +276,16 @@ export default async function OperationsPage({
             defaultValue={params.status ?? "all"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
           >
-            <option value="all">All Statuses</option>
-            <option value="running">Running</option>
-            <option value="completed">Completed</option>
-            <option value="aborted">Aborted / Incomplete (غير مكتملة)</option>
+            <option value="all">{l("All Statuses", "جميع الحالات")}</option>
+            <option value="running">{l("Running", "جارية")}</option>
+            <option value="completed">{l("Completed", "مكتملة")}</option>
+            <option value="aborted">{l("Aborted / Incomplete", "متوقفة / غير مكتملة")}</option>
           </select>
         </div>
 
         <div>
           <label htmlFor="ops-filter-groove" className="block text-[11px] font-medium text-outline mb-1">
-            Groove Set (1–6)
+            {l("Groove Set (1–6)", "مجموعة المجاري (1–6)")}
           </label>
           <select
             id="ops-filter-groove"
@@ -284,10 +293,10 @@ export default async function OperationsPage({
             defaultValue={params.groove ?? "all"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
           >
-            <option value="all">All Groove Sets</option>
+            <option value="all">{l("All Groove Sets", "جميع مجموعات المجاري")}</option>
             {[1, 2, 3, 4, 5, 6].map((g) => (
               <option key={g} value={String(g)}>
-                Groove Set #{g}
+                {l(`Groove Set #${g}`, `مجموعة مجاري #${g}`)}
               </option>
             ))}
           </select>
@@ -295,7 +304,7 @@ export default async function OperationsPage({
 
         <div>
           <label htmlFor="ops-filter-sort" className="block text-[11px] font-medium text-outline mb-1">
-            Sort By
+            {l("Sort By", "ترتيب حسب")}
           </label>
           <select
             id="ops-filter-sort"
@@ -303,26 +312,26 @@ export default async function OperationsPage({
             defaultValue={params.sort ?? "id_desc"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
           >
-            <option value="id_desc">Op ID (Newest First)</option>
-            <option value="started_asc">Start Date (Oldest First)</option>
-            <option value="area_desc">Sawn Area (Highest)</option>
-            <option value="rate_desc">Cutting Rate (Fastest m²/h)</option>
-            <option value="hours_desc">Duration (Longest h)</option>
+            <option value="id_desc">{l("Op ID (Newest First)", "رقم العملية (الأحدث أولاً)")}</option>
+            <option value="started_asc">{l("Start Date (Oldest First)", "تاريخ البدء (الأقدم أولاً)")}</option>
+            <option value="area_desc">{l("Sawn Area (Highest)", "المساحة المنشورة (الأعلى)")}</option>
+            <option value="rate_desc">{l("Cutting Rate (Fastest m²/h)", "معدل النشر (الأسرع m²/h)")}</option>
+            <option value="hours_desc">{l("Duration (Longest h)", "المدة (الأطول h)")}</option>
           </select>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="submit"
-            className="flex-1 h-9 px-3 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold"
+            className="flex-1 h-9 px-3 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold cursor-pointer"
           >
-            Apply Filters
+            {l("Apply Filters", "تطبيق")}
           </button>
           <Link
             href="/dashboard/operations"
             className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-outline hover:text-on-surface flex items-center justify-center font-label-sm text-label-sm uppercase"
           >
-            Reset
+            {l("Reset", "مسح")}
           </Link>
         </div>
       </form>
@@ -331,41 +340,42 @@ export default async function OperationsPage({
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="font-mono text-xs text-outline">
-            Page {page} of {totalPages} • Page Σ Area:{" "}
-            <strong className="text-secondary">{fmt(pageAreaSum, 2, "m²")}</strong> •
-            Page Σ Hours:{" "}
-            <strong className="text-on-surface">{fmt(pageHoursSum, 2, "h")}</strong>
+            {l(`Page ${page} of ${totalPages}`, `صفحة ${page} من ${totalPages}`)} •{" "}
+            {l("Page Σ Area:", "مجموع مساحة الصفحة:")}{" "}
+            <strong className="text-secondary" dir="ltr">{fmt(pageAreaSum, 2, "m²")}</strong> •{" "}
+            {l("Page Σ Hours:", "مجموع ساعات الصفحة:")}{" "}
+            <strong className="text-on-surface" dir="ltr">{fmt(pageHoursSum, 2, "h")}</strong>
           </div>
           <div className="text-xs text-outline">
-            Live production &amp; cutting ledger
+            {l("Live production & cutting ledger", "دفتر الإنتاج والنشر المباشر")}
           </div>
         </div>
 
         <div className="overflow-x-auto rounded-lg border border-outline-variant bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9 border-b border-outline-variant">
-                <th className="px-3 py-2">Op #</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">Started / Ended</th>
-                <th className="px-3 py-2">Stone(s) &amp; Block(s)</th>
-                <th className="px-3 py-2">Wire Serial</th>
-                <th className="px-3 py-2">Operator / Groove</th>
-                <th className="px-3 py-2 text-right">Slabs</th>
-                <th className="px-3 py-2 text-right">Area (m²)</th>
-                <th className="px-3 py-2 text-right">Hours</th>
-                <th className="px-3 py-2 text-right">Rate (m²/h)</th>
-                <th className="px-3 py-2 text-right">Wire (m)</th>
-                <th className="px-3 py-2 text-right">m/m²</th>
-                <th className="px-3 py-2 text-right">Downtime (h)</th>
-                <th className="px-3 py-2 text-right">Checks</th>
+                <th className="px-3 py-2 text-start">{l("Op #", "العملية #")}</th>
+                <th className="px-3 py-2 text-start">{l("Status", "الحالة")}</th>
+                <th className="px-3 py-2 text-start">{l("Started / Ended", "البداية / النهاية")}</th>
+                <th className="px-3 py-2 text-start">{l("Stone(s) & Block(s)", "الأحجار والكتل")}</th>
+                <th className="px-3 py-2 text-start">{l("Wire Serial", "رقم السلك")}</th>
+                <th className="px-3 py-2 text-start">{l("Operator / Groove", "المشغل / المجاري")}</th>
+                <th className="px-3 py-2 text-end">{l("Slabs", "الألواح")}</th>
+                <th className="px-3 py-2 text-end">{l("Area (m²)", "المساحة (m²)")}</th>
+                <th className="px-3 py-2 text-end">{l("Hours", "الساعات")}</th>
+                <th className="px-3 py-2 text-end">{l("Rate (m²/h)", "المعدل (m²/h)")}</th>
+                <th className="px-3 py-2 text-end">{l("Wire (m)", "السلك (m)")}</th>
+                <th className="px-3 py-2 text-end">m/m²</th>
+                <th className="px-3 py-2 text-end">{l("Downtime (h)", "التوقف (h)")}</th>
+                <th className="px-3 py-2 text-end">{l("Checks", "الفحوصات")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
               {operations.length === 0 ? (
                 <tr>
                   <td colSpan={14} className="px-4 py-10 text-center text-outline font-sans">
-                    No operations match the selected database filters.
+                    {l("No operations match the selected database filters.", "لا توجد عمليات مطابقة لعوامل التصفية المحددة.")}
                   </td>
                 </tr>
               ) : (
@@ -380,7 +390,7 @@ export default async function OperationsPage({
                       key={opId}
                       className="hover:bg-surface-container-high/50 transition-colors"
                     >
-                      <td className="px-3 py-2.5 text-secondary font-bold">
+                      <td className="px-3 py-2.5 text-secondary font-bold text-start">
                         <Link
                           href={`/dashboard/operations/${opId}`}
                           className="hover:underline"
@@ -388,68 +398,71 @@ export default async function OperationsPage({
                           #{opId}
                         </Link>
                       </td>
-                      <td className="px-3 py-2.5 font-sans">
+                      <td className="px-3 py-2.5 font-sans text-start">
                         {isRunning ? (
                           <span className="px-2 py-0.5 rounded bg-warning-container text-warning text-[10px] font-bold uppercase border border-warning/30">
-                            RUNNING
+                            {translateStatus("running", locale)}
                           </span>
                         ) : isAborted ? (
                           <span className="px-2 py-0.5 rounded bg-error/15 text-error text-[10px] font-bold uppercase border border-error/35">
-                            ABORTED
+                            {translateStatus("aborted", locale)}
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded bg-tertiary/15 text-tertiary text-[10px] font-bold uppercase border border-tertiary/30">
-                            COMPLETED
+                            {translateStatus("completed", locale)}
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-on-surface-variant">
+                      <td className="px-3 py-2.5 text-on-surface-variant text-start" dir="ltr">
                         <div>{fmtDate(op.started_at)}</div>
                         <div className="text-[10px] text-outline">
                           → {fmtDate(op.ended_at)}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 font-sans">
+                      <td className="px-3 py-2.5 font-sans text-start">
                         <div className="text-on-surface font-semibold">
                           {op.stone_names || "—"}
                         </div>
                         <div className="text-[11px] font-mono text-outline">
-                          Block: {op.block_nos || "—"}
+                          {l("Block:", "الكتلة:")} {op.block_nos || "—"}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 text-on-surface">
+                      <td className="px-3 py-2.5 text-on-surface text-start" dir="ltr">
                         {op.wire_serial ?? "—"}
                       </td>
-                      <td className="px-3 py-2.5 font-sans text-on-surface-variant text-xs">
+                      <td className="px-3 py-2.5 font-sans text-on-surface-variant text-xs text-start">
                         <div>{op.operator_start || "—"}</div>
                         <div className="text-[10px] font-mono text-outline">
-                          Groove: {op.groove_set ? `#${op.groove_set} (Use ${op.groove_use_no ?? "—"})` : "—"}
+                          {l("Groove:", "المجاري:")}{" "}
+                          {op.groove_set
+                            ? `#${op.groove_set} (${l("Use", "استخدام")} ${op.groove_use_no ?? "—"})`
+                            : "—"}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         {fmtInt(op.slabs)}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-secondary font-bold">
+                      <td className="px-3 py-2.5 text-end text-secondary font-bold">
                         {fmt(op.area_m2, 2)}
                       </td>
-                      <td className="px-3 py-2.5 text-right">{fmt(op.hours, 2)}</td>
-                      <td className="px-3 py-2.5 text-right text-tertiary font-semibold">
+                      <td className="px-3 py-2.5 text-end">{fmt(op.hours, 2)}</td>
+                      <td className="px-3 py-2.5 text-end text-tertiary font-semibold">
                         {fmt(op.rate_m2_h, 2)}
                       </td>
-                      <td className="px-3 py-2.5 text-right">{fmt(op.line_m, 1)}</td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">{fmt(op.line_m, 1)}</td>
+                      <td className="px-3 py-2.5 text-end">
                         {fmt(op.line_per_m2, 2)}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-outline">
+                      <td className="px-3 py-2.5 text-end text-outline">
                         {fmt(op.downtime_before_h, 2)}
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         {openIssues > 0 ? (
                           <Link
                             href={`/dashboard/operations/${opId}`}
                             className="px-2 py-0.5 rounded bg-warning-container text-warning text-[10px] font-bold border border-warning/30"
                           >
-                            {openIssues} Open
+                            {l(`${openIssues} Open`, `${openIssues} مفتوح`)}
                           </Link>
                         ) : (
                           <span className="text-outline">—</span>
@@ -466,8 +479,10 @@ export default async function OperationsPage({
         {/* Pagination Bar */}
         <div className="flex items-center justify-between pt-2 font-mono text-xs text-outline">
           <div>
-            Showing {totalCount === 0 ? 0 : from + 1} –{" "}
-            {Math.min(to + 1, totalCount)} of {totalCount} operations
+            {l(
+              `Showing ${totalCount === 0 ? 0 : from + 1} – ${Math.min(to + 1, totalCount)} of ${totalCount} operations`,
+              `عرض ${totalCount === 0 ? 0 : from + 1} – ${Math.min(to + 1, totalCount)} من أصل ${totalCount} عملية`
+            )}
           </div>
           <div className="flex items-center gap-2">
             {page > 1 && (
@@ -475,18 +490,18 @@ export default async function OperationsPage({
                 href={buildPageHref(page - 1)}
                 className="px-3 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-secondary"
               >
-                ← Previous
+                {l("← Previous", "السابق →")}
               </Link>
             )}
             <span className="px-2 text-on-surface">
-              Page {page} / {totalPages}
+              {l(`Page ${page} / ${totalPages}`, `صفحة ${page} / ${totalPages}`)}
             </span>
             {page < totalPages && (
               <Link
                 href={buildPageHref(page + 1)}
                 className="px-3 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-secondary"
               >
-                Next →
+                {l("Next →", "← التالي")}
               </Link>
             )}
           </div>

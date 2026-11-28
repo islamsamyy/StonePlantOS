@@ -48,6 +48,13 @@ import {
 import TelemetryZoomChart, {
   type TelemetryBucketClient,
 } from "./TelemetryZoomChart";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import {
+  createL,
+  translateCondition,
+  translateDowntimeCategory,
+  translateStatus,
+} from "@/lib/i18n";
 
 interface OperationDetailProps {
   params: Promise<{ id: string }>;
@@ -70,10 +77,12 @@ export default async function OperationDetailPage({
     notFound();
   }
 
-  const [profile, supabase] = await Promise.all([
+  const [profile, supabase, locale] = await Promise.all([
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
   const canResolveChecks =
     profile?.role === "admin" || profile?.role === "supervisor";
   const canEditOperation =
@@ -336,12 +345,12 @@ export default async function OperationDetailPage({
   );
   const interOpGapLabel =
     interOpGapKind === "holiday"
-      ? "Friday / Off-Shift Before Cut"
+      ? l("Friday / Off-Shift Before Cut", "الجمعة / خارج الوردية قبل القص")
       : interOpGapKind === "machine_rest"
-        ? "Downtime Before Cut"
+        ? l("Downtime Before Cut", "توقف قبل القص")
         : interOpGapKind === "overlap"
-          ? "Overlap Before Cut"
-          : "Gap Before Cut";
+          ? l("Overlap Before Cut", "تداخل قبل القص")
+          : l("Gap Before Cut", "فاصل قبل القص");
 
   const sumCalcTime = steps.reduce((a, s) => a + (s.cost_time_min ?? 0), 0);
   const sumCalcLine = steps.reduce((a, s) => a + (s.cost_line_m ?? 0), 0);
@@ -420,14 +429,14 @@ export default async function OperationDetailPage({
             href="/dashboard/operations"
             className="text-secondary hover:underline flex items-center gap-1 font-medium"
           >
-            <span className="material-symbols-outlined text-[16px]">
+            <span className="material-symbols-outlined text-[16px] rtl:rotate-180">
               arrow_back
             </span>
-            Operations Tracking
+            {l("Operations Tracking", "متابعة العمليات")}
           </Link>
           <span className="text-outline">/</span>
           <span className="text-on-surface font-mono font-semibold">
-            OP #{opId}
+            {l(`OP #${opId}`, `عملية #${opId}`)}
           </span>
           <span
             className={`px-2 py-0.5 rounded-full font-label-sm text-[10px] uppercase font-bold flex items-center gap-1 ${
@@ -439,9 +448,7 @@ export default async function OperationDetailPage({
             }`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            {op.status === "aborted"
-              ? "ABORTED · غير مكتملة"
-              : op.status?.toUpperCase()}
+            {translateStatus(op.status ?? "", locale)}
           </span>
         </div>
 
@@ -452,7 +459,7 @@ export default async function OperationDetailPage({
               className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary hover:opacity-90 font-label-sm text-label-sm uppercase font-semibold inline-flex items-center gap-1"
             >
               <span className="material-symbols-outlined text-[15px]">download</span>
-              Download Cleaned CSV
+              {l("Download Cleaned CSV", "تحميل CSV المنقّح")}
             </a>
           )}
           <Link
@@ -460,7 +467,7 @@ export default async function OperationDetailPage({
             className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface border border-outline-variant/60 font-label-sm text-label-sm uppercase inline-flex items-center gap-1"
           >
             <span className="material-symbols-outlined text-[15px]">print</span>
-            Print Job Sheet
+            {l("Print Job Sheet", "طباعة بطاقة التشغيل")}
           </Link>
           {canEditOperation && (
             <>
@@ -476,8 +483,8 @@ export default async function OperationDetailPage({
                   className="px-space-sm py-1.5 rounded bg-secondary/15 hover:bg-secondary/25 text-secondary border border-secondary/30 font-label-sm text-label-sm uppercase font-semibold cursor-pointer"
                 >
                   {op.status === "completed"
-                    ? "Reopen as Running"
-                    : "Mark Completed"}
+                    ? l("Reopen as Running", "إعادة فتح كقيد التشغيل")
+                    : l("Mark Completed", "تحديد كمكتملة")}
                 </button>
               </form>
               {op.status !== "aborted" && (
@@ -489,21 +496,21 @@ export default async function OperationDetailPage({
                   <input type="hidden" name="next_status" value="aborted" />
                   <select
                     name="abort_reason"
-                    aria-label="Abort reason"
+                    aria-label={l("Abort reason", "سبب الإلغاء")}
                     defaultValue="خروج الحجر / Stone exited"
                     className="h-8 px-2 rounded bg-surface-container-lowest border border-error/40 text-on-surface text-[11px]"
                   >
-                    <option value="خروج الحجر / Stone exited">خروج الحجر (Stone Exited)</option>
-                    <option value="كسر البلوك / Block cracked">كسر البلوك (Block Cracked)</option>
-                    <option value="قطع السلك / Wire break">قطع السلك (Wire Break)</option>
-                    <option value="عطل ماكينة / Machine fault">عطل ماكينة (Machine Fault)</option>
-                    <option value="انقطاع كهرباء / Power outage">انقطاع كهرباء (Power Outage)</option>
+                    <option value="خروج الحجر / Stone exited">{l("Stone Exited", "خروج الحجر")}</option>
+                    <option value="كسر البلوك / Block cracked">{l("Block Cracked", "كسر البلوك")}</option>
+                    <option value="قطع السلك / Wire break">{l("Wire Break", "قطع السلك")}</option>
+                    <option value="عطل ماكينة / Machine fault">{l("Machine Fault", "عطل ماكينة")}</option>
+                    <option value="انقطاع كهرباء / Power outage">{l("Power Outage", "انقطاع كهرباء")}</option>
                   </select>
                   <button
                     type="submit"
                     className="px-space-sm py-1.5 rounded bg-error/15 hover:bg-error/25 text-error border border-error/40 font-label-sm text-label-sm uppercase font-semibold cursor-pointer"
                   >
-                    Mark Aborted
+                    {l("Mark Aborted", "تحديد كملغاة")}
                   </button>
                 </form>
               )}
@@ -513,13 +520,13 @@ export default async function OperationDetailPage({
             href={`/dashboard/operations/${Math.max(1, opId - 1)}`}
             className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase"
           >
-            ← Prev Op
+            {l("← Prev Op", "→ العملية السابقة")}
           </Link>
           <Link
             href={`/dashboard/operations/${opId + 1}`}
             className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase"
           >
-            Next Op →
+            {l("Next Op →", "العملية التالية ←")}
           </Link>
         </div>
       </div>
@@ -532,15 +539,16 @@ export default async function OperationDetailPage({
             </span>
             <div>
               <span className="font-semibold text-error">
-                Aborted / Incomplete Operation (عملية غير مكتملة):{" "}
+                {l("Aborted / Incomplete Operation:", "عملية ملغاة / غير مكتملة:")}{" "}
               </span>
               <span className="text-on-surface">
-                {opMetaRes?.data?.abort_reason || "Stone exited or cut stopped before completion."}
+                {opMetaRes?.data?.abort_reason ||
+                  l("Stone exited or cut stopped before completion.", "خروج الحجر أو توقف القص قبل الاكتمال.")}
               </span>
             </div>
           </div>
           <span className="text-[11px] font-mono text-outline shrink-0">
-            Excluded from Completed KPI averages
+            {l("Excluded from Completed KPI averages", "مستبعدة من متوسطات مؤشرات العمليات المكتملة")}
           </span>
         </div>
       )}
@@ -549,38 +557,54 @@ export default async function OperationDetailPage({
       <div className="bg-surface-container rounded-xl p-space-md grid grid-cols-2 lg:grid-cols-6 gap-space-md text-body-sm border border-outline-variant/60">
         <div>
           <span className="font-label-sm text-[10px] uppercase text-outline block">
-            Machine &amp; Groove
+            {l("Machine & Groove", "الماكينة والأخدود")}
           </span>
           <div className="font-data-metric text-on-surface font-semibold mt-0.5">
             {op.machine_code ?? "MWS-01"}
           </div>
           <span className="font-label-sm text-[10px] text-outline">
-            Groove Set: {op.groove_set ? `#${op.groove_set} (Use #${op.groove_use_no ?? "—"})` : "—"}
+            {l("Groove Set:", "مجموعة الأخاديد:")}{" "}
+            {op.groove_set
+              ? l(
+                  `#${op.groove_set} (Use #${op.groove_use_no ?? "—"})`,
+                  `#${op.groove_set} (استخدام #${op.groove_use_no ?? "—"})`
+                )
+              : "—"}
           </span>
         </div>
 
         <div>
           <span className="font-label-sm text-[10px] uppercase text-outline block">
-            Wire Serial
+            {l("Wire Serial", "رقم السلك")}
           </span>
           <div className="font-data-metric text-secondary font-mono font-semibold mt-0.5">
             {op.wire_serial ?? "—"}
           </div>
           <span className="font-label-sm text-[10px] text-tertiary">
-            {op.wire_state ?? "—"} • {op.cutting_direction ?? "—"}
+            {op.wire_state === "First use"
+              ? l("First use", "استخدام أول")
+              : op.wire_state === "Second use"
+                ? l("Second use", "استخدام ثانٍ")
+                : op.wire_state ?? "—"}{" "}
+            •{" "}
+            {op.cutting_direction === "From A1 to A2"
+              ? l("From A1 to A2", "من A1 إلى A2")
+              : op.cutting_direction === "From A2 to A1"
+                ? l("From A2 to A1", "من A2 إلى A1")
+                : op.cutting_direction ?? "—"}
           </span>
         </div>
 
         <div>
           <span className="font-label-sm text-[10px] uppercase text-outline block">
-            Duration &amp; Window
+            {l("Duration & Window", "المدة والنافذة الزمنية")}
           </span>
           <div className="font-data-metric text-on-surface font-semibold mt-0.5 font-mono">
             {fmt(op.hours, 2, "h")}
             {plan?.planned_hours ? (
               <span className="text-outline text-[11px]">
                 {" "}
-                / {fmt(plan.planned_hours, 2, "h plan")}
+                / {fmt(plan.planned_hours, 2, l("h plan", "h مخطط"))}
               </span>
             ) : null}
           </div>
@@ -591,7 +615,7 @@ export default async function OperationDetailPage({
 
         <div>
           <span className="font-label-sm text-[10px] uppercase text-outline block">
-            Wire Consumed
+            {l("Wire Consumed", "استهلاك السلك")}
           </span>
           <div className="font-data-metric text-on-surface font-semibold mt-0.5 font-mono">
             {fmt(effectiveWireM, 2, "m")}{" "}
@@ -600,34 +624,34 @@ export default async function OperationDetailPage({
             </span>
           </div>
           <span className="font-label-sm text-[10px] text-outline font-mono">
-            Spool A1: {fmt(initA1, 1, "m")} → {fmt(endA1, 1, "m")} | A2:{" "}
+            {l("Spool A1:", "بكرة A1:")} {fmt(initA1, 1, "m")} → {fmt(endA1, 1, "m")} | A2:{" "}
             {fmt(initA2, 1, "m")} → {fmt(endA2, 1, "m")}
           </span>
         </div>
 
         <div>
           <span className="font-label-sm text-[10px] uppercase text-outline block">
-            Sawn Area &amp; Rate
+            {l("Sawn Area & Rate", "المساحة والمعدل")}
           </span>
           <div className="font-data-display text-[20px] leading-tight text-secondary font-bold mt-0.5 font-mono">
             {fmt(op.area_m2, 2, "m²")}
           </div>
           <span className="font-label-sm text-[10px] text-tertiary font-mono">
-            Rate: {fmt(op.rate_m2_h, 2, "m²/h")} • {fmtInt(op.slabs, "slabs")}
+            {l("Rate:", "المعدل:")} {fmt(op.rate_m2_h, 2, "m²/h")} • {fmtInt(op.slabs, l("slabs", "لوح"))}
           </span>
         </div>
 
         <div>
           <div className="flex items-center justify-between gap-2">
             <span className="font-label-sm text-[10px] uppercase text-outline block">
-              Operators, Stops &amp; Energy
+              {l("Operators, Stops & Energy", "المشغلون والتوقفات والطاقة")}
             </span>
             {canEditOperation && (
               <Link
                 href={`/dashboard/operator-log?operationId=${opId}`}
                 className="font-mono text-[10px] text-secondary hover:underline font-semibold"
               >
-                + Log Shift
+                {l("+ Log Shift", "+ تسجيل وردية")}
               </Link>
             )}
           </div>
@@ -648,19 +672,25 @@ export default async function OperationDetailPage({
                     </span>
                     <span className="text-secondary font-bold">
                       {entry.hasActiveShift && entry.totalHours === 0
-                        ? "Active"
+                        ? l("Active", "نشط")
                         : fmt(entry.totalHours, 1, "h")}
                     </span>
                     <span className="text-[9px] text-outline">
-                      ({entry.shiftCount}sh)
+                      ({entry.shiftCount}{l("sh", "و")})
                     </span>
                   </span>
                 ))}
               </div>
               <span className="font-mono text-[9px] text-outline block">
                 {operatorBreakdown.mode === "logged"
-                  ? `Logged shifts (${operatorBreakdown.shiftCount} shifts · ${fmt(operatorBreakdown.totalHours, 1, "h")})`
-                  : `Est. across ${operatorBreakdown.shiftCount} shift${operatorBreakdown.shiftCount === 1 ? "" : "s"} (${workShifts.map((s) => `${formatShiftTimeShort(s.start_time)}–${formatShiftTimeShort(s.end_time)}`).join(" / ")})`}
+                  ? l(
+                      `Logged shifts (${operatorBreakdown.shiftCount} shifts · ${fmt(operatorBreakdown.totalHours, 1, "h")})`,
+                      `ورديات مسجلة (${operatorBreakdown.shiftCount} وردية · ${fmt(operatorBreakdown.totalHours, 1, "h")})`
+                    )
+                  : l(
+                      `Est. across ${operatorBreakdown.shiftCount} shift${operatorBreakdown.shiftCount === 1 ? "" : "s"} (${workShifts.map((s) => `${formatShiftTimeShort(s.start_time)}–${formatShiftTimeShort(s.end_time)}`).join(" / ")})`,
+                      `تقديري عبر ${operatorBreakdown.shiftCount} وردية (${workShifts.map((s) => `${formatShiftTimeShort(s.start_time)}–${formatShiftTimeShort(s.end_time)}`).join(" / ")})`
+                    )}
               </span>
             </div>
           ) : (
@@ -669,16 +699,19 @@ export default async function OperationDetailPage({
             </div>
           )}
           <span className="font-label-sm text-[10px] text-outline font-mono block mt-1">
-            Energy: {fmt(op.power_per_m2_kwh, 2, "kWh/m²")} • {interOpGapLabel}:{" "}
+            {l("Energy:", "الطاقة:")} {fmt(op.power_per_m2_kwh, 2, "kWh/m²")} • {interOpGapLabel}:{" "}
             {fmt(resolvedBeforeGap.netDowntimeH, 1, "h")}
             {resolvedBeforeGap.weekendExcludedH > 0
-              ? ` (Fri off: ${fmt(resolvedBeforeGap.weekendExcludedH, 1, "h")})`
+              ? l(
+                  ` (Fri off: ${fmt(resolvedBeforeGap.weekendExcludedH, 1, "h")})`,
+                  ` (عطلة الجمعة: ${fmt(resolvedBeforeGap.weekendExcludedH, 1, "h")})`
+                )
               : ""}
           </span>
           {telemetryBuckets.length > 0 && (
             <span className="font-label-sm text-[10px] text-warning font-mono block">
-              In-Op Stops (Speed=0): {fmt(stopAnalysis.in_operation_stop_minutes, 0, "min")} (
-              {stopAnalysis.in_operation_stops.length} stops)
+              {l("In-Op Stops (Speed=0):", "توقفات أثناء القص (سرعة=0):")} {fmt(stopAnalysis.in_operation_stop_minutes, 0, "min")} (
+              {stopAnalysis.in_operation_stops.length} {l("stops", "توقفات")})
             </span>
           )}
         </div>
@@ -693,14 +726,23 @@ export default async function OperationDetailPage({
             </span>
             <div>
               <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                Operator Shift Hours &amp; Handover Log (ساعات العمال واستلام الورديات)
+                {l("Operator Shift Hours & Handover Log", "ساعات ورديات المشغلين وسجل الاستلام والتسليم")}
               </h3>
               <p className="font-mono text-[11px] text-outline">
                 {operatorBreakdown.mode === "logged"
-                  ? `Showing ${operatorBreakdown.shiftCount} verified operator shift log(s) totaling ${fmt(operatorBreakdown.totalHours, 2, "h")}.`
+                  ? l(
+                      `Showing ${operatorBreakdown.shiftCount} verified operator shift log(s) totaling ${fmt(operatorBreakdown.totalHours, 2, "h")}.`,
+                      `عرض ${operatorBreakdown.shiftCount} سجل وردية موثّق بإجمالي ${fmt(operatorBreakdown.totalHours, 2, "h")}.`
+                    )
                   : operatorBreakdown.mode === "estimated"
-                    ? `Auto-estimated across ${operatorBreakdown.shiftCount} fixed shift window(s). Record actual shift handovers for exact power/wire readings.`
-                    : "No operator shift logs recorded for this operation yet."}
+                    ? l(
+                        `Auto-estimated across ${operatorBreakdown.shiftCount} fixed shift window(s). Record actual shift handovers for exact power/wire readings.`,
+                        `تقدير تلقائي عبر ${operatorBreakdown.shiftCount} نافذة وردية ثابتة. سجّل استلامات الورديات الفعلية للحصول على قراءات دقيقة للطاقة والسلك.`
+                      )
+                    : l(
+                        "No operator shift logs recorded for this operation yet.",
+                        "لم تُسجل ورديات مشغلين لهذه العملية بعد."
+                      )}
               </p>
             </div>
           </div>
@@ -714,8 +756,8 @@ export default async function OperationDetailPage({
               }`}
             >
               {operatorBreakdown.mode === "logged"
-                ? "Verified Shift Logs"
-                : "Shift Schedule Estimate"}
+                ? l("Verified Shift Logs", "سجلات ورديات موثّقة")
+                : l("Shift Schedule Estimate", "تقدير جدول الورديات")}
             </span>
             {canEditOperation && (
               <Link
@@ -725,7 +767,7 @@ export default async function OperationDetailPage({
                 <span className="material-symbols-outlined text-[15px]">
                   assignment_ind
                 </span>
-                Log / Edit Operator Shift
+                {l("Log / Edit Operator Shift", "تسجيل / تعديل وردية مشغل")}
               </Link>
             )}
           </div>
@@ -748,17 +790,20 @@ export default async function OperationDetailPage({
                     {entry.operatorName}
                   </span>
                   <span className="text-[10px] text-outline">
-                    {entry.shiftCount} shift{entry.shiftCount === 1 ? "" : "s"}
+                    {l(
+                      `${entry.shiftCount} shift${entry.shiftCount === 1 ? "" : "s"}`,
+                      `${entry.shiftCount} وردية`
+                    )}
                   </span>
                 </div>
                 <div className="mt-1 flex items-baseline justify-between gap-2">
                   <span className="text-lg font-bold text-secondary">
                     {entry.hasActiveShift && entry.totalHours === 0
-                      ? "Active"
+                      ? l("Active", "نشط")
                       : fmt(entry.totalHours, 2, "h")}
                   </span>
                   <span className="text-[11px] text-tertiary font-semibold">
-                    {fmt(entry.pctOfTotal, 1)}% of cut
+                    {fmt(entry.pctOfTotal, 1)}% {l("of cut", "من القص")}
                   </span>
                 </div>
                 <div className="mt-1.5 h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
@@ -775,20 +820,20 @@ export default async function OperationDetailPage({
         {/* Shift-by-Shift Timeline Table */}
         {operatorBreakdown.segments.length > 0 && (
           <div className="overflow-x-auto rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-            <table className="w-full text-left border-collapse font-mono text-[11px]">
+            <table className="w-full text-start border-collapse font-mono text-[11px]">
               <thead>
                 <tr className="bg-surface-container-low text-outline uppercase text-[10px]">
                   <th className="px-3 py-2">#</th>
-                  <th className="px-3 py-2">Shift</th>
-                  <th className="px-3 py-2">Operator</th>
-                  <th className="px-3 py-2">Start → End</th>
-                  <th className="px-3 py-2 text-right">Hours</th>
+                  <th className="px-3 py-2">{l("Shift", "الوردية")}</th>
+                  <th className="px-3 py-2">{l("Operator", "المشغل")}</th>
+                  <th className="px-3 py-2">{l("Start → End", "البدء ← الانتهاء")}</th>
+                  <th className="px-3 py-2 text-end">{l("Hours", "الساعات")}</th>
                   {operatorBreakdown.mode === "logged" && (
                     <>
-                      <th className="px-3 py-2">Power (kWh)</th>
-                      <th className="px-3 py-2">Wire A1/A2 &amp; Depth</th>
-                      <th className="px-3 py-2">Condition &amp; Notes</th>
-                      {canEditOperation && <th className="px-3 py-2 text-right">Del</th>}
+                      <th className="px-3 py-2">{l("Power (kWh)", "الكهرباء (kWh)")}</th>
+                      <th className="px-3 py-2">{l("Wire A1/A2 & Depth", "السلك A1/A2 والعمق")}</th>
+                      <th className="px-3 py-2">{l("Condition & Notes", "الحالة والملاحظات")}</th>
+                      {canEditOperation && <th className="px-3 py-2 text-end">{l("Del", "حذف")}</th>}
                     </>
                   )}
                 </tr>
@@ -825,10 +870,10 @@ export default async function OperationDetailPage({
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap text-on-surface">
                         {fmtDate(seg.startedAt)} →{" "}
-                        {seg.endedAt ? fmtDate(seg.endedAt) : "Active"}
+                        {seg.endedAt ? fmtDate(seg.endedAt) : l("Active", "نشطة")}
                       </td>
-                      <td className="px-3 py-2 text-right font-bold text-tertiary whitespace-nowrap">
-                        {seg.isActive ? "Active" : fmt(seg.hours, 2, "h")}
+                      <td className="px-3 py-2 text-end font-bold text-tertiary whitespace-nowrap">
+                        {seg.isActive ? l("Active", "نشطة") : fmt(seg.hours, 2, "h")}
                       </td>
                       {operatorBreakdown.mode === "logged" && (
                         <>
@@ -857,19 +902,21 @@ export default async function OperationDetailPage({
                             )}
                             {seg.cutDepthMm != null && (
                               <div className="text-[10px] text-tertiary">
-                                Depth: {fmt(seg.cutDepthMm, 1, "mm")}
+                                {l("Depth:", "العمق:")} {fmt(seg.cutDepthMm, 1, "mm")}
                               </div>
                             )}
                           </td>
                           <td className="px-3 py-2 font-sans max-w-[260px]">
                             {seg.machineCondition && (
                               <div className="text-[11px] text-on-surface">
-                                <span className="text-outline">M:</span> {seg.machineCondition}
+                                <span className="text-outline">{l("M:", "الماكينة:")}</span>{" "}
+                                {translateCondition(seg.machineCondition, locale)}
                               </div>
                             )}
                             {seg.stoneCondition && (
                               <div className="text-[11px] text-on-surface">
-                                <span className="text-outline">S:</span> {seg.stoneCondition}
+                                <span className="text-outline">{l("S:", "الحجر:")}</span>{" "}
+                                {translateCondition(seg.stoneCondition, locale)}
                               </div>
                             )}
                             {seg.handoverNotes && (
@@ -882,14 +929,14 @@ export default async function OperationDetailPage({
                               !seg.handoverNotes && <span className="text-outline">—</span>}
                           </td>
                           {canEditOperation && (
-                            <td className="px-3 py-2 text-right">
+                            <td className="px-3 py-2 text-end">
                               {seg.id && (
                                 <form action={deleteOperatorShiftAction}>
                                   <input type="hidden" name="shift_id" value={seg.id} />
                                   <input type="hidden" name="operation_id" value={opId} />
                                   <button
                                     type="submit"
-                                    title="Delete shift log"
+                                    title={l("Delete shift log", "حذف سجل الوردية")}
                                     className="px-1.5 py-0.5 rounded bg-error/15 text-error text-[10px] font-bold hover:bg-error/25"
                                   >
                                     ×
@@ -918,20 +965,20 @@ export default async function OperationDetailPage({
                 compare_arrows
               </span>
               <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                Native Machine Log Plan vs Actual (`plan_vs_actual`)
+                {l("Native Machine Log Plan vs Actual", "المخطط مقابل الفعلي من سجل الماكينة")} (`plan_vs_actual`)
               </h3>
             </div>
             <div className="flex items-center gap-3">
               <span className="font-mono text-xs text-secondary">
-                Cutting Start: {plan.cutting_start_time ?? "—"} • Cut Window:{" "}
-                {startPosMm} → {endPosMm ?? "—"} mm
+                {l("Cutting Start:", "بدء القص:")} {plan.cutting_start_time ?? "—"} •{" "}
+                {l("Cut Window:", "نافذة القص:")} {startPosMm} → {endPosMm ?? "—"} mm
               </span>
               {batchInfo?.storage_path && (
                 <a
                   href={`/api/ingest/download?batchId=${batchInfo.id}`}
                   className="px-2.5 py-1 rounded bg-secondary text-on-secondary font-mono text-[11px] font-bold uppercase hover:opacity-90"
                 >
-                  Download Cleaned CSV
+                  {l("Download Cleaned CSV", "تحميل CSV المنقّح")}
                 </a>
               )}
             </div>
@@ -940,7 +987,7 @@ export default async function OperationDetailPage({
           <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-space-sm font-mono text-xs">
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Cut Depth Window
+                {l("Cut Depth Window", "نطاق عمق القص")}
               </span>
               <span className="text-on-surface font-bold">
                 {startPosMm} → {endPosMm ?? "—"} mm
@@ -948,7 +995,7 @@ export default async function OperationDetailPage({
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Initial Spools (A1 / A2)
+                {l("Initial Spools (A1 / A2)", "البكرات المبدئية (A1 / A2)")}
               </span>
               <span className="text-secondary font-bold">
                 {fmt(initA1, 1, "m")} / {fmt(initA2, 1, "m")}
@@ -956,7 +1003,7 @@ export default async function OperationDetailPage({
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Final Spools (A1 / A2)
+                {l("Final Spools (A1 / A2)", "البكرات النهائية (A1 / A2)")}
               </span>
               <span className="text-on-surface font-bold block">
                 {fmt(endA1, 1, "m")} / {fmt(endA2, 1, "m")}
@@ -969,7 +1016,7 @@ export default async function OperationDetailPage({
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Actual Wire Used (A1/A2)
+                {l("Actual Wire Used (A1/A2)", "استهلاك السلك الفعلي (A1/A2)")}
               </span>
               <span className="text-tertiary font-bold block">
                 {fmt(spoolWireDeltaM, 2, "m")}
@@ -979,20 +1026,23 @@ export default async function OperationDetailPage({
                   {fmt(actualWirePerM2, 3, "m/m²")}
                   {wireVsPlanPct !== null && (
                     <span className={wireVsPlanPct > 10 ? "text-warning" : "text-tertiary"}>
-                      {" "}({wireVsPlanPct > 0 ? "+" : ""}{fmt(wireVsPlanPct, 1)}% vs plan)
+                      {" "}({wireVsPlanPct > 0 ? "+" : ""}{fmt(wireVsPlanPct, 1)}% {l("vs plan", "مقارنة بالمخطط")})
                     </span>
                   )}
                 </span>
               )}
               {cuttingDirection.direction_changed && (
                 <span className="text-[10px] text-warning block mt-0.5">
-                  Summed across {wireUsedAcross.segments.length} direction segments (net A1 Δ {fmt(netSpoolDeltaM, 1, "m")})
+                  {l(
+                    `Summed across ${wireUsedAcross.segments.length} direction segments (net A1 Δ ${fmt(netSpoolDeltaM, 1, "m")})`,
+                    `مجموع عبر ${wireUsedAcross.segments.length} مقاطع اتجاه (صافي تغير A1: ${fmt(netSpoolDeltaM, 1, "m")})`
+                  )}
                 </span>
               )}
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Planned Time Need
+                {l("Planned Time Need", "الوقت المخطط المطلوب")}
               </span>
               <span className="text-on-surface font-bold">
                 {fmt(plan.planned_minutes, 0, "min")} ({fmt(plan.planned_hours, 2, "h")})
@@ -1000,20 +1050,20 @@ export default async function OperationDetailPage({
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Planned Wire Cost
+                {l("Planned Wire Cost", "تكلفة السلك المخططة")}
               </span>
               <span className="text-tertiary font-bold block">
                 {fmt(plan.planned_line_cost_m, 2, "m")} ({fmt(plannedWirePerM2, 3, "m/m²")})
               </span>
               {op.area_m2 !== null && op.area_m2 > 0 && plan.planned_line_cost_avg_m_m2 !== null && (
                 <span className="text-[10px] text-outline block mt-0.5">
-                  On true {fmt(op.area_m2, 1)} m² (PLC: {fmt(plan.planned_line_cost_avg_m_m2, 3)})
+                  {l("On true", "على المساحة الفعلية")} {fmt(op.area_m2, 1)} m² (PLC: {fmt(plan.planned_line_cost_avg_m_m2, 3)})
                 </span>
               )}
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Spool Wire Coverage
+                {l("Spool Wire Coverage", "تغطية السلك على البكرة")}
               </span>
               <span className="text-on-surface font-bold">
                 {fmt(plan.wire_coverage_pct, 1, "%")}
@@ -1021,7 +1071,7 @@ export default async function OperationDetailPage({
             </div>
             <div className="bg-surface-container-low p-2.5 rounded">
               <span className="text-outline text-[10px] block uppercase">
-                Reversal (Plan / Actual)
+                {l("Reversal (Plan / Actual)", "عكس الاتجاه (مخطط / فعلي)")}
               </span>
               <span
                 className={
@@ -1030,7 +1080,7 @@ export default async function OperationDetailPage({
                     : "text-tertiary font-bold block"
                 }
               >
-                Plan: {plan.reversal_needed ? "YES (2nd Pass)" : "NO"}
+                {l("Plan:", "المخطط:")} {plan.reversal_needed ? l("YES (2nd Pass)", "نعم (شوط ثانٍ)") : l("NO", "لا")}
               </span>
               <span
                 className={
@@ -1039,11 +1089,14 @@ export default async function OperationDetailPage({
                     : "text-[10px] text-outline block mt-0.5"
                 }
               >
-                Actual:{" "}
+                {l("Actual:", "الفعلي:")}{" "}
                 {cuttingDirection.direction_changed
-                  ? `YES — Reversed (${cuttingDirection.segments.length} segments)`
+                  ? l(
+                      `YES — Reversed (${cuttingDirection.segments.length} segments)`,
+                      `نعم — تم العكس (${cuttingDirection.segments.length} مقاطع)`
+                    )
                   : cuttingDirection.dominant
-                    ? `NO (${cuttingDirection.dominant})`
+                    ? `${l("NO", "لا")} (${cuttingDirection.dominant})`
                     : "—"}
               </span>
             </div>
@@ -1059,10 +1112,13 @@ export default async function OperationDetailPage({
               <span className="material-symbols-outlined text-[18px]">
                 edit_note
               </span>
-              Feed / Update Data for Operation #{opId} (Metadata, Stone Blocks &amp; Recipe Steps Form)
+              {l(
+                `Feed / Update Data for Operation #${opId} (Metadata, Stone Blocks & Recipe Steps Form)`,
+                `تغذية / تحديث بيانات العملية #${opId} (البيانات الأساسية وبلوكات الرخام وخطوات الوصفة)`
+              )}
             </span>
             <span className="font-mono text-[11px] text-outline uppercase">
-              Click to expand
+              {l("Click to expand", "انقر للتوسيع")}
             </span>
           </summary>
           <div className="p-space-md pt-0">
@@ -1088,32 +1144,35 @@ export default async function OperationDetailPage({
                   view_in_ar
                 </span>
                 <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                  Raw Marble Blocks Sawn (`operation_stones`)
+                  {l("Raw Marble Blocks Sawn", "بلوكات الرخام الخام المقصوصة")} (`operation_stones`)
                 </h3>
               </div>
               <span className="font-label-sm text-[10px] uppercase text-outline bg-surface-container-high px-2 py-0.5 rounded font-mono">
-                {stones.length} STONE LINES • CM SCALE
+                {stones.length} {l("STONE LINES • CM SCALE", "صفوف بلوكات • مقياس cm")}
               </span>
             </div>
 
             <div className="overflow-x-auto mt-2">
-              <table className="w-full text-left border-collapse text-body-sm">
+              <table className="w-full text-start border-collapse text-body-sm">
                 <thead>
                   <tr className="bg-surface-container-low text-outline font-label-sm text-[10px] uppercase tracking-wider h-8">
-                    <th className="px-3 py-1">Block #</th>
-                    <th className="px-3 py-1">Stone Type</th>
-                    <th className="px-3 py-1">Dimensions (L × W × H cm)</th>
-                    <th className="px-3 py-1 text-center">Slabs</th>
-                    <th className="px-3 py-1 text-center">Factor</th>
-                    <th className="px-3 py-1 text-right">Generated Area (m²)</th>
-                    <th className="px-3 py-1 text-right">Wire (m/m²)</th>
+                    <th className="px-3 py-1">{l("Block #", "رقم البلوك")}</th>
+                    <th className="px-3 py-1">{l("Stone Type", "نوع الحجر")}</th>
+                    <th className="px-3 py-1">{l("Dimensions (L × W × H cm)", "الأبعاد (طول × عرض × ارتفاع cm)")}</th>
+                    <th className="px-3 py-1 text-center">{l("Slabs", "الألواح")}</th>
+                    <th className="px-3 py-1 text-center">{l("Factor", "المعامل")}</th>
+                    <th className="px-3 py-1 text-end">{l("Generated Area (m²)", "المساحة الناتجة (m²)")}</th>
+                    <th className="px-3 py-1 text-end">{l("Wire (m/m²)", "السلك (m/m²)")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container-high/40 font-mono text-xs">
                   {stones.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-3 py-6 text-center text-outline font-sans">
-                        No stone lines logged (native machine logs do not create operation_stones until operator note is entered).
+                        {l(
+                          "No stone lines logged (native machine logs do not create operation_stones until operator note is entered).",
+                          "لم تُسجل بلوكات رخام (سجلات الماكينة لا تنشئ operation_stones حتى يُدخل المشغل بيانات البلوكات)."
+                        )}
                       </td>
                     </tr>
                   ) : (
@@ -1141,10 +1200,10 @@ export default async function OperationDetailPage({
                         <td className="px-3 py-2 text-center text-outline">
                           {fmtInt(st.slab_factor)}
                         </td>
-                        <td className="px-3 py-2 text-right text-secondary font-bold">
+                        <td className="px-3 py-2 text-end text-secondary font-bold">
                           {fmt(st.area_m2, 2, "m²")}
                         </td>
-                        <td className="px-3 py-2 text-right text-tertiary font-bold">
+                        <td className="px-3 py-2 text-end text-tertiary font-bold">
                           {fmt(effectiveWirePerM2, 3, "m/m²")}
                           {blockWireM !== null && (
                             <span className="block text-[10px] text-outline font-normal">
@@ -1161,12 +1220,12 @@ export default async function OperationDetailPage({
             </div>
 
             <div className="mt-2.5 pt-2 border-t border-outline-variant/30 flex items-center justify-between text-[11px] text-outline font-sans">
-              <span>Formula: L(m) × W(m) × H(m) × 52 = Area (m²)</span>
-              <span className="font-mono">Block dimensions measured in cm</span>
+              <span>{l("Formula: L(m) × W(m) × H(m) × 52 = Area (m²)", "المعادلة: الطول(m) × العرض(m) × الارتفاع(m) × 52 = المساحة (m²)")}</span>
+              <span className="font-mono">{l("Block dimensions measured in cm", "أبعاد البلوكات مقاسة بالسنتيمتر cm")}</span>
             </div>
           </div>
 
-          {/* Planned vs. Actual Recipe Execution Table & Chart (مقارنة الـ Planned Recipe بالتنفيذ الفعلي خطوة بخطوة) */}
+          {/* Planned vs. Actual Recipe Execution Table & Chart */}
           <div className="bg-surface-container rounded-xl p-space-md border border-secondary/40 space-y-space-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant/40">
               <div className="flex items-center gap-2">
@@ -1175,10 +1234,13 @@ export default async function OperationDetailPage({
                 </span>
                 <div>
                   <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                    Planned vs. Actual Recipe Execution (مقارنة الـ Recipe المخطط بالتنفيذ الفعلي)
+                    {l("Planned vs. Actual Recipe Execution", "مقارنة وصفة القص المخططة بالتنفيذ الفعلي")}
                   </h3>
                   <span className="font-mono text-[10px] text-outline block">
-                    Matched by Feed Position mm, Feed Velocity mm/min, Feed Cutting Position &amp; Feed abs Position
+                    {l(
+                      "Matched by Feed Position mm, Feed Velocity mm/min, Feed Cutting Position & Feed abs Position",
+                      "المطابقة حسب موضع النزول mm وسرعة النزول mm/min وموضع القص والموضع المطلق"
+                    )}
                   </span>
                 </div>
               </div>
@@ -1191,9 +1253,9 @@ export default async function OperationDetailPage({
                         : "bg-warning-container text-warning"
                     }`}
                   >
-                    ADHERENCE: {fmt(recipeComparison.adherence_pct, 1, "%")} (
+                    {l("ADHERENCE:", "الالتزام:")} {fmt(recipeComparison.adherence_pct, 1, "%")} (
                     {recipeComparison.steps_matched}/
-                    {recipeComparison.active_steps_planned} MATCHED)
+                    {recipeComparison.active_steps_planned} {l("MATCHED", "مطابق")})
                   </span>
                 )}
               </div>
@@ -1201,7 +1263,10 @@ export default async function OperationDetailPage({
 
             {steps.length === 0 ? (
               <div className="py-6 text-center text-outline text-body-sm">
-                Upload a native machine log or recipe steps to compare Planned vs. Actual execution.
+                {l(
+                  "Upload a native machine log or recipe steps to compare Planned vs. Actual execution.",
+                  "ارفع سجل الماكينة أو خطوات الوصفة لمقارنة المخطط بالتنفيذ الفعلي."
+                )}
               </div>
             ) : (
               <>
@@ -1209,31 +1274,31 @@ export default async function OperationDetailPage({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
                   <div className="bg-surface-container-low p-2.5 rounded">
                     <span className="text-outline text-[10px] block uppercase">
-                      Steps Reached / Planned
+                      {l("Steps Reached / Planned", "الخطوات المنجزة / المخططة")}
                     </span>
                     <span className="text-secondary font-bold">
                       {recipeComparison.steps_reached} /{" "}
-                      {recipeComparison.active_steps_planned} active steps
+                      {recipeComparison.active_steps_planned} {l("active steps", "خطوة نشطة")}
                     </span>
                     <span className="text-[10px] text-outline block">
-                      {recipeComparison.steps_matched} matched •{" "}
-                      {recipeComparison.steps_deviated} deviated
+                      {recipeComparison.steps_matched} {l("matched", "مطابقة")} •{" "}
+                      {recipeComparison.steps_deviated} {l("deviated", "منحرفة")}
                     </span>
                   </div>
                   <div className="bg-surface-container-low p-2.5 rounded">
                     <span className="text-outline text-[10px] block uppercase">
-                      Feed Cutting Position
+                      {l("Feed Cutting Position", "موضع قص النزول")}
                     </span>
                     <span className="text-on-surface font-bold">
                       0 → {fmt(recipeComparison.actual_max_cut_pos_mm, 1, "mm")}
                     </span>
                     <span className="text-[10px] text-outline block">
-                      Planned End: {fmt(recipeComparison.planned_end_pos_mm, 0, "mm")}
+                      {l("Planned End:", "النهاية المخططة:")} {fmt(recipeComparison.planned_end_pos_mm, 0, "mm")}
                     </span>
                   </div>
                   <div className="bg-surface-container-low p-2.5 rounded">
                     <span className="text-outline text-[10px] block uppercase">
-                      Feed abs Position Window
+                      {l("Feed abs Position Window", "نطاق الموضع المطلق")}
                     </span>
                     <span className="text-tertiary font-bold">
                       {fmt(recipeComparison.actual_start_abs_pos_mm, 1)} →{" "}
@@ -1256,32 +1321,32 @@ export default async function OperationDetailPage({
                   </div>
                   <div className="bg-surface-container-low p-2.5 rounded">
                     <span className="text-outline text-[10px] block uppercase">
-                      Planned vs Actual Active Time
+                      {l("Planned vs Actual Active Time", "الوقت النشط المخطط مقابل الفعلي")}
                     </span>
                     <span className="text-on-surface font-bold">
-                      {fmt(recipeComparison.planned_total_time_min, 0, "m")} vs{" "}
+                      {fmt(recipeComparison.planned_total_time_min, 0, "m")} {l("vs", "مقابل")}{" "}
                       {fmt(recipeComparison.actual_active_time_min, 0, "m")}
                     </span>
                     <span className="text-[10px] text-warning block">
-                      + {fmt(recipeComparison.actual_stop_time_min, 0, "m")} in-step stops
+                      + {fmt(recipeComparison.actual_stop_time_min, 0, "m")} {l("in-step stops", "توقفات ضمن الخطوات")}
                     </span>
                   </div>
                 </div>
 
                 {/* Step-by-Step Planned vs Actual Comparison Table */}
                 <div className="overflow-x-auto mt-2 rounded bg-surface-container-lowest border border-outline-variant/40">
-                  <table className="w-full text-left border-collapse text-body-sm">
+                  <table className="w-full text-start border-collapse text-body-sm">
                     <thead>
                       <tr className="bg-surface-container-low text-outline font-label-sm text-[10px] uppercase tracking-wider h-8">
-                        <th className="px-2 py-1">Step</th>
-                        <th className="px-2 py-1">Planned Depth (mm)</th>
-                        <th className="px-2 py-1">Actual Cut Pos (mm)</th>
-                        <th className="px-2 py-1">Actual Abs Pos (mm)</th>
-                        <th className="px-2 py-1">Plan vs Actual Feed Vel</th>
-                        <th className="px-2 py-1">Line m/s</th>
-                        <th className="px-2 py-1">For / Back (m)</th>
-                        <th className="px-2 py-1 text-right">Plan vs Actual Time</th>
-                        <th className="px-2 py-1">Verdict (الحالة)</th>
+                        <th className="px-2 py-1">{l("Step", "الخطوة")}</th>
+                        <th className="px-2 py-1">{l("Planned Depth (mm)", "العمق المخطط (mm)")}</th>
+                        <th className="px-2 py-1">{l("Actual Cut Pos (mm)", "موضع القص الفعلي (mm)")}</th>
+                        <th className="px-2 py-1">{l("Actual Abs Pos (mm)", "الموضع المطلق (mm)")}</th>
+                        <th className="px-2 py-1">{l("Plan vs Actual Feed Vel", "سرعة النزول (مخطط/فعلي)")}</th>
+                        <th className="px-2 py-1">{l("Line m/s", "سرعة السلك m/s")}</th>
+                        <th className="px-2 py-1">{l("For / Back (m)", "أمامي / خلفي (m)")}</th>
+                        <th className="px-2 py-1 text-end">{l("Plan vs Actual Time", "الوقت (مخطط/فعلي)")}</th>
+                        <th className="px-2 py-1">{l("Verdict", "التقييم")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-surface-container-high/40 font-mono text-[11px]">
@@ -1298,14 +1363,14 @@ export default async function OperationDetailPage({
                                   : "bg-surface-container-high text-outline/60";
                         const badgeLabel =
                           rs.status === "matched"
-                            ? "MATCHED (مطابق)"
+                            ? l("MATCHED", "مطابق")
                             : rs.status === "deviated"
-                              ? "DEVIATED (اختلاف)"
+                              ? l("DEVIATED", "اختلاف")
                               : rs.status === "partial"
-                                ? `PARTIAL (${fmt(rs.completion_pct, 0)}%)`
+                                ? `${l("PARTIAL", "جزئي")} (${fmt(rs.completion_pct, 0)}%)`
                                 : rs.status === "baseline"
-                                  ? "START (0 mm)"
-                                  : "NOT REACHED";
+                                  ? l("START (0 mm)", "البداية (0 mm)")
+                                  : l("NOT REACHED", "لم يُصل إليه");
 
                         return (
                           <tr
@@ -1363,7 +1428,7 @@ export default async function OperationDetailPage({
                               </span>
                               {rs.feed_vel_diff_pct !== null &&
                                 rs.feed_vel_diff_pct !== 0 && (
-                                  <span className="ml-1 text-[10px] text-warning">
+                                  <span className="ms-1 text-[10px] text-warning">
                                     ({rs.feed_vel_diff_pct > 0 ? "+" : ""}
                                     {fmt(rs.feed_vel_diff_pct, 1)}%)
                                   </span>
@@ -1383,7 +1448,7 @@ export default async function OperationDetailPage({
                                   )}`
                                 : "—"}
                             </td>
-                            <td className="px-2 py-1.5 text-right">
+                            <td className="px-2 py-1.5 text-end">
                               <span className="text-on-surface">
                                 {fmt(rs.planned_time_min, 1, "m")}
                               </span>{" "}
@@ -1393,7 +1458,7 @@ export default async function OperationDetailPage({
                               </span>
                               {(rs.actual_stop_time_min ?? 0) > 0 && (
                                 <span className="block text-[10px] text-warning">
-                                  +{fmt(rs.actual_stop_time_min, 1, "m stop")}
+                                  +{fmt(rs.actual_stop_time_min, 1, l("m stop", "m توقف"))}
                                 </span>
                               )}
                             </td>
@@ -1459,35 +1524,35 @@ export default async function OperationDetailPage({
                   format_list_numbered
                 </span>
                 <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                  Recipe Steps: Calculated vs Machine/Recorded (`operation_steps_calc`)
+                  {l("Recipe Steps: Calculated vs Machine/Recorded", "خطوات الوصفة: المحسوب مقابل الماكينة/المسجل")} (`operation_steps_calc`)
                 </h3>
               </div>
               <span className="font-label-sm text-[10px] text-tertiary bg-tertiary/10 px-2 py-0.5 rounded uppercase font-mono">
-                Σ Calc Line: {fmt(sumCalcLine, 2, "m")} • Σ Calc Time:{" "}
+                {l("Σ Calc Line:", "مجموع السلك المحسوب:")} {fmt(sumCalcLine, 2, "m")} • {l("Σ Calc Time:", "مجموع الوقت المحسوب:")}{" "}
                 {fmt(sumCalcTime, 1, "min")}
               </span>
             </div>
 
             <div className="overflow-x-auto mt-2">
-              <table className="w-full text-left border-collapse text-body-sm">
+              <table className="w-full text-start border-collapse text-body-sm">
                 <thead>
                   <tr className="bg-surface-container-low text-outline font-label-sm text-[10px] uppercase tracking-wider h-8">
-                    <th className="px-2 py-1">Step</th>
-                    <th className="px-2 py-1">Feed Pos</th>
-                    <th className="px-2 py-1">Feed Vel</th>
-                    <th className="px-2 py-1">Line m/s</th>
-                    <th className="px-2 py-1">For / Back (m)</th>
-                    <th className="px-2 py-1 text-right">Calc Time</th>
-                    <th className="px-2 py-1 text-right">Calc AvgLine</th>
-                    <th className="px-2 py-1 text-right">Calc CostLine</th>
-                    <th className="px-2 py-1 text-right">Machine/Rec Line</th>
+                    <th className="px-2 py-1">{l("Step", "الخطوة")}</th>
+                    <th className="px-2 py-1">{l("Feed Pos", "موضع النزول")}</th>
+                    <th className="px-2 py-1">{l("Feed Vel", "سرعة النزول")}</th>
+                    <th className="px-2 py-1">{l("Line m/s", "سرعة السلك")}</th>
+                    <th className="px-2 py-1">{l("For / Back (m)", "أمامي / خلفي (m)")}</th>
+                    <th className="px-2 py-1 text-end">{l("Calc Time", "الوقت المحسوب")}</th>
+                    <th className="px-2 py-1 text-end">{l("Calc AvgLine", "متوسط السلك")}</th>
+                    <th className="px-2 py-1 text-end">{l("Calc CostLine", "السلك المحسوب")}</th>
+                    <th className="px-2 py-1 text-end">{l("Machine/Rec Line", "سلك الماكينة/المسجل")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container-high/40 font-mono text-[11px]">
                   {steps.length === 0 ? (
                     <tr>
                       <td colSpan={9} className="px-3 py-6 text-center text-outline font-sans">
-                        No recipe steps uploaded for this operation yet.
+                        {l("No recipe steps uploaded for this operation yet.", "لم تُرفع خطوات وصفة لهذه العملية بعد.")}
                       </td>
                     </tr>
                   ) : (
@@ -1508,16 +1573,16 @@ export default async function OperationDetailPage({
                         <td className="px-2 py-1.5 text-outline">
                           {fmt(s.for_length_m, 0)} / {fmt(s.back_length_m, 0)}
                         </td>
-                        <td className="px-2 py-1.5 text-right text-on-surface">
+                        <td className="px-2 py-1.5 text-end text-on-surface">
                           {fmt(s.cost_time_min, 2, "m")}
                         </td>
-                        <td className="px-2 py-1.5 text-right text-outline">
+                        <td className="px-2 py-1.5 text-end text-outline">
                           {fmt(s.avg_line_m, 2)}
                         </td>
-                        <td className="px-2 py-1.5 text-right text-tertiary font-semibold">
+                        <td className="px-2 py-1.5 text-end text-tertiary font-semibold">
                           {fmt(s.cost_line_m, 2, "m")}
                         </td>
-                        <td className="px-2 py-1.5 text-right text-secondary">
+                        <td className="px-2 py-1.5 text-end text-secondary">
                           {fmt(
                             s.machine_cost_line_m ?? s.recorded_cost_line_m,
                             2,
@@ -1543,11 +1608,11 @@ export default async function OperationDetailPage({
                     thermostat
                   </span>
                   <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
-                    Motor Peak Temp &amp; Torque (OP #{opId})
+                    {l(`Motor Peak Temp & Torque (OP #${opId})`, `ذروة حرارة وعزم المحركات (عملية #${opId})`)}
                   </h3>
                 </div>
                 <span className="font-mono text-[10px] uppercase text-outline">
-                  Max °C · Peak |N·m|
+                  {l("Max °C · Peak |N·m|", "أقصى °C · ذروة |N·m|")}
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1565,7 +1630,7 @@ export default async function OperationDetailPage({
                         {m.motor}
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-outline">Temp</span>
+                        <span className="text-[10px] text-outline">{l("Temp", "الحرارة")}</span>
                         <span className={`font-bold ${hot ? "text-warning" : "text-secondary"}`}>
                           {m.maxTempC !== null ? `${fmt(m.maxTempC, 1)} °C` : "—"}
                         </span>
@@ -1573,14 +1638,14 @@ export default async function OperationDetailPage({
                       {m.maxTorquePct !== null && (
                         <>
                           <div className="flex items-center justify-between mt-0.5">
-                            <span className="text-[10px] text-outline">Peak Tq</span>
+                            <span className="text-[10px] text-outline">{l("Peak Tq", "أقصى عزم")}</span>
                             <span className={`font-bold ${highTq ? "text-warning" : "text-tertiary"}`}>
                               {fmt(m.maxTorquePct, 1)} N·m
                             </span>
                           </div>
                           {m.avgTorquePct !== null && (
                             <div className="flex items-center justify-between text-[10px] text-outline">
-                              <span>Avg</span>
+                              <span>{l("Avg", "متوسط")}</span>
                               <span>{fmt(m.avgTorquePct, 1)} N·m</span>
                             </div>
                           )}
@@ -1598,14 +1663,14 @@ export default async function OperationDetailPage({
             <div className="flex items-center justify-between pb-2 border-b border-outline-variant/40">
               <div>
                 <span className="font-label-sm text-[10px] uppercase text-outline">
-                  TELEMETRY STREAM (60s MEAN BUCKETS)
+                  {l("TELEMETRY STREAM (60s MEAN BUCKETS)", "تدفق القياسات (متوسط كل 60 ثانية)")}
                 </span>
                 <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                  Interactive Telemetry &amp; Zoom (`public.telemetry`)
+                  {l("Interactive Telemetry & Zoom", "القياسات التفاعلية والتكبير")} (`public.telemetry`)
                 </h3>
               </div>
               <span className="px-2 py-0.5 rounded bg-surface-container-high text-secondary font-mono text-[10px]">
-                {telemetryBuckets.length} BUCKETS
+                {telemetryBuckets.length} {l("BUCKETS", "نقطة")}
               </span>
             </div>
 
@@ -1623,22 +1688,25 @@ export default async function OperationDetailPage({
                 </span>
                 <div>
                   <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                    In-Operation Stops vs Machine Rest / Holiday
+                    {l("In-Operation Stops vs Machine Rest / Holiday", "التوقفات أثناء العملية مقابل راحة الماكينة / الإجازة")}
                   </h3>
                   <span className="font-mono text-[10px] text-outline block">
-                    توقفات أثناء العملية (وقف وبدأ امتى + سبب التوقف) مقابل راحة المكنة أو الإجازة
+                    {l(
+                      "In-cut pauses (stopped/resumed timestamps + stop reason) vs inter-operation machine rest or Friday holiday",
+                      "توقفات أثناء العملية (أوقات التوقف والاستئناف + سبب التوقف) مقابل راحة الماكينة أو إجازة الجمعة"
+                    )}
                   </span>
                 </div>
               </div>
               <span className="px-2 py-0.5 rounded bg-warning-container text-warning font-mono text-[10px] font-bold">
-                {mergedStops.length} IN-OP STOPS • {fmt(effectiveInOpStopMin, 1, "min")}
+                {mergedStops.length} {l("IN-OP STOPS", "توقفات")} • {fmt(effectiveInOpStopMin, 1, "min")}
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
               <div className="bg-surface-container-low p-2.5 rounded">
                 <span className="text-outline text-[10px] block uppercase">
-                  Active Cutting Time
+                  {l("Active Cutting Time", "زمن القص النشط")}
                 </span>
                 <span className="text-tertiary font-bold">
                   {effectiveActiveCutMin !== null
@@ -1652,7 +1720,7 @@ export default async function OperationDetailPage({
               </div>
               <div className="bg-surface-container-low p-2.5 rounded">
                 <span className="text-outline text-[10px] block uppercase">
-                  In-Op Stop (Speed = 0)
+                  {l("In-Op Stop (Speed = 0)", "توقف أثناء القص (سرعة = 0)")}
                 </span>
                 <span className="text-warning font-bold">
                   {mergedStops.length > 0 || telemetryBuckets.length > 0
@@ -1666,7 +1734,7 @@ export default async function OperationDetailPage({
               </div>
               <div className="bg-surface-container-low p-2.5 rounded">
                 <span className="text-outline text-[10px] block uppercase">
-                  Active Efficiency
+                  {l("Active Efficiency", "كفاءة التشغيل النشط")}
                 </span>
                 <span className="text-secondary font-bold">
                   {fmt(effectiveActiveEffPct, 1, "%")}
@@ -1675,8 +1743,8 @@ export default async function OperationDetailPage({
               <div className="bg-surface-container-low p-2.5 rounded">
                 <span className="text-outline text-[10px] block uppercase">
                   {interOpGapKind === "holiday"
-                    ? "Holiday / Off-Shift"
-                    : "Machine Rest Before Cut"}
+                    ? l("Holiday / Off-Shift", "إجازة / خارج الوردية")
+                    : l("Machine Rest Before Cut", "راحة الماكينة قبل القص")}
                 </span>
                 <span
                   className={
@@ -1692,18 +1760,21 @@ export default async function OperationDetailPage({
 
             {mergedStops.length === 0 ? (
               <div className="py-4 text-center text-outline text-xs font-mono">
-                No in-operation stops recorded for OP #{opId} yet. Use the form below to log any stop during this operation.
+                {l(
+                  `No in-operation stops recorded for OP #${opId} yet. Use the form below to log any stop during this operation.`,
+                  `لم تُسجل توقفات أثناء العملية للعملية #${opId} بعد. استخدم النموذج أدناه لتسجيل أي توقف أثناء القص.`
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto rounded bg-surface-container-lowest border border-outline-variant/40">
-                <table className="w-full text-left border-collapse font-mono text-[11px]">
+                <table className="w-full text-start border-collapse font-mono text-[11px]">
                   <thead>
                     <tr className="bg-surface-container-low text-outline uppercase text-[10px]">
-                      <th className="px-2 py-1.5">Stop #</th>
-                      <th className="px-2 py-1.5">Stopped → Resumed</th>
-                      <th className="px-2 py-1.5 text-right">Duration</th>
-                      <th className="px-2 py-1.5 text-right">Depth</th>
-                      <th className="px-2 py-1.5">Category &amp; Reason (سبب التوقف)</th>
+                      <th className="px-2 py-1.5">{l("Stop #", "توقف #")}</th>
+                      <th className="px-2 py-1.5">{l("Stopped → Resumed", "توقف ← استئناف")}</th>
+                      <th className="px-2 py-1.5 text-end">{l("Duration", "المدة")}</th>
+                      <th className="px-2 py-1.5 text-end">{l("Depth", "العمق")}</th>
+                      <th className="px-2 py-1.5">{l("Category & Reason", "الفئة وسبب التوقف")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-container-high/40">
@@ -1715,7 +1786,9 @@ export default async function OperationDetailPage({
                         <td className="px-2 py-2 text-secondary font-bold whitespace-nowrap">
                           #{st.stop_no}
                           <span className="block text-[9px] text-outline uppercase font-normal">
-                            {st.source}
+                            {st.source === "telemetry"
+                              ? l("telemetry", "قياسات")
+                              : l("manual", "يدوي")}
                           </span>
                         </td>
                         <td className="px-2 py-2 whitespace-nowrap">
@@ -1727,10 +1800,10 @@ export default async function OperationDetailPage({
                             {st.resumed_at}
                           </span>
                         </td>
-                        <td className="px-2 py-2 text-right text-on-surface font-bold whitespace-nowrap">
+                        <td className="px-2 py-2 text-end text-on-surface font-bold whitespace-nowrap">
                           {fmt(st.duration_min, 1, "min")}
                         </td>
-                        <td className="px-2 py-2 text-right text-outline whitespace-nowrap">
+                        <td className="px-2 py-2 text-end text-outline whitespace-nowrap">
                           {st.feed_pos_mm !== null
                             ? `${fmt(st.feed_pos_mm, 1)} mm`
                             : "—"}
@@ -1760,7 +1833,7 @@ export default async function OperationDetailPage({
                                 >
                                   {IN_OP_STOP_CATEGORIES.map((c) => (
                                     <option key={c} value={c}>
-                                      {c}
+                                      {translateDowntimeCategory(c, locale)}
                                     </option>
                                   ))}
                                 </select>
@@ -1768,14 +1841,14 @@ export default async function OperationDetailPage({
                                   type="text"
                                   name="reason"
                                   defaultValue={st.reason ?? ""}
-                                  placeholder="سبب التوقف..."
+                                  placeholder={l("Stop reason...", "سبب التوقف...")}
                                   className="flex-1 min-w-[90px] bg-surface-container border border-outline-variant rounded px-1.5 py-0.5 text-[10px] text-on-surface font-sans"
                                 />
                                 <button
                                   type="submit"
                                   className="px-2 py-0.5 rounded bg-secondary text-on-secondary text-[9px] font-bold uppercase hover:opacity-90"
                                 >
-                                  Save
+                                  {l("Save", "حفظ")}
                                 </button>
                               </form>
                               {st.source === "manual" && (
@@ -1784,7 +1857,7 @@ export default async function OperationDetailPage({
                                   <input type="hidden" name="stop_no" value={st.stop_no} />
                                   <button
                                     type="submit"
-                                    title="Delete manual stop"
+                                    title={l("Delete manual stop", "حذف التوقف اليدوي")}
                                     className="px-1.5 py-0.5 rounded bg-error/15 text-error text-[9px] font-bold uppercase hover:bg-error/25"
                                   >
                                     ×
@@ -1794,7 +1867,7 @@ export default async function OperationDetailPage({
                             </div>
                           ) : (
                             <span className="font-sans text-[11px] text-on-surface">
-                              {st.category}
+                              {translateDowntimeCategory(st.category, locale)}
                               {st.reason ? ` — ${st.reason}` : ""}
                             </span>
                           )}
@@ -1814,17 +1887,20 @@ export default async function OperationDetailPage({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-secondary uppercase">
-                    + Record In-Operation Stop (تسجيل توقف أثناء العملية #{opId})
+                    {l(
+                      `+ Record In-Operation Stop (OP #${opId})`,
+                      `+ تسجيل توقف أثناء العملية (#${opId})`
+                    )}
                   </span>
                   <span className="text-[10px] text-outline">
-                    Duration auto-calculated if left blank
+                    {l("Duration auto-calculated if left blank", "تُحسب المدة تلقائيًا إذا تُركت فارغة")}
                   </span>
                 </div>
                 <input type="hidden" name="operation_id" value={opId} />
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <div>
                     <label className="block text-[9px] uppercase text-outline mb-0.5">
-                      Stopped At (وقف امتى) *
+                      {l("Stopped At *", "وقت التوقف *")}
                     </label>
                     <input
                       type="time"
@@ -1836,7 +1912,7 @@ export default async function OperationDetailPage({
                   </div>
                   <div>
                     <label className="block text-[9px] uppercase text-outline mb-0.5">
-                      Resumed At (بدأ امتى) *
+                      {l("Resumed At *", "وقت الاستئناف *")}
                     </label>
                     <input
                       type="time"
@@ -1848,27 +1924,27 @@ export default async function OperationDetailPage({
                   </div>
                   <div>
                     <label className="block text-[9px] uppercase text-outline mb-0.5">
-                      Duration (min)
+                      {l("Duration (min)", "المدة (min)")}
                     </label>
                     <input
                       type="number"
                       step="0.1"
                       min="0"
                       name="duration_min"
-                      placeholder="Auto"
+                      placeholder={l("Auto", "تلقائي")}
                       className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
                     />
                   </div>
                   <div>
                     <label className="block text-[9px] uppercase text-outline mb-0.5">
-                      Cut Depth (mm)
+                      {l("Cut Depth (mm)", "عمق القص (mm)")}
                     </label>
                     <input
                       type="number"
                       step="0.1"
                       min="0"
                       name="feed_pos_mm"
-                      placeholder="Optional"
+                      placeholder={l("Optional", "اختياري")}
                       className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
                     />
                   </div>
@@ -1881,21 +1957,21 @@ export default async function OperationDetailPage({
                   >
                     {IN_OP_STOP_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {translateDowntimeCategory(c, locale)}
                       </option>
                     ))}
                   </select>
                   <input
                     type="text"
                     name="reason"
-                    placeholder="Reason / operator note (سبب التوقف)..."
+                    placeholder={l("Reason / operator note...", "سبب التوقف / ملاحظة المشغل...")}
                     className="flex-1 min-w-[160px] bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface font-sans"
                   />
                   <button
                     type="submit"
                     className="px-3 py-1 rounded bg-warning text-on-primary font-bold text-[10px] uppercase hover:opacity-90"
                   >
-                    + Save Stop
+                    {l("+ Save Stop", "+ حفظ التوقف")}
                   </button>
                 </div>
               </form>
@@ -1910,31 +1986,34 @@ export default async function OperationDetailPage({
                   rule
                 </span>
                 <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                  Data Quality Checks (`data_checks`)
+                  {l("Data Quality Checks", "فحوصات جودة البيانات")} (`data_checks`)
                 </h3>
               </div>
               <span className="font-label-sm text-[10px] text-secondary bg-secondary/10 px-2 py-0.5 rounded font-mono">
-                {checks.length} CHECKS
+                {checks.length} {l("CHECKS", "فحص")}
               </span>
             </div>
 
             <div className="space-y-2.5 mt-3">
               {checks.length === 0 ? (
                 <div className="py-6 text-center text-outline text-body-sm">
-                  0 validation issues raised for Operation #{opId}.
+                  {l(
+                    `0 validation issues raised for Operation #${opId}.`,
+                    `لا توجد ملاحظات تدقيق مسجلة للعملية #${opId}.`
+                  )}
                 </div>
               ) : (
                 checks.map((chk) => (
                   <div
                     key={chk.id}
-                    className="bg-surface-container-low p-3 rounded border-l-2 border-l-secondary text-body-sm space-y-1.5"
+                    className="bg-surface-container-low p-3 rounded border-s-2 border-s-secondary text-body-sm space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-label-sm text-[11px] font-bold text-secondary font-mono">
                         [{chk.severity.toUpperCase()}] {chk.field}
                       </span>
                       <span className="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface font-mono text-[10px]">
-                        {chk.status}
+                        {translateStatus(chk.status, locale)}
                       </span>
                     </div>
                     <p className="text-[12px] text-on-surface-variant">
@@ -1942,7 +2021,7 @@ export default async function OperationDetailPage({
                     </p>
                     {chk.value && (
                       <div className="font-mono text-[11px] text-outline">
-                        Logged value: <code className="text-on-surface">{chk.value}</code>
+                        {l("Logged value:", "القيمة المسجلة:")} <code className="text-on-surface">{chk.value}</code>
                       </div>
                     )}
 
@@ -1963,7 +2042,7 @@ export default async function OperationDetailPage({
                                 disabled={chk.status === st}
                                 className="px-2 py-0.5 rounded bg-surface-container-highest hover:bg-secondary hover:text-on-secondary text-[10px] font-mono uppercase disabled:opacity-40 transition-colors"
                               >
-                                {st}
+                                {translateStatus(st, locale)}
                               </button>
                             </form>
                           )

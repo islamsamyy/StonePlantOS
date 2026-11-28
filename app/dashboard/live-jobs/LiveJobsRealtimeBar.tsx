@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { usePlatformConfig } from "@/app/components/PlatformConfigProvider";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 export default function LiveJobsRealtimeBar() {
   const router = useRouter();
   const { config } = usePlatformConfig();
+  const { l } = useLocale();
   const pollSec = Math.max(5, config.erp_config.live_poll_interval_sec || 30);
 
   const [paused, setPaused] = useState(false);
@@ -110,18 +112,19 @@ export default function LiveJobsRealtimeBar() {
             }`}
           />
           {paused
-            ? "PAUSED"
+            ? l("PAUSED", "متوقف مؤقتاً")
             : realtimeConnected
-            ? "REALTIME STREAM"
-            : `AUTO-REFRESH (${pollSec}s)`}
+              ? l("REALTIME STREAM", "بث لحظي مباشر")
+              : l(`AUTO-REFRESH (${pollSec}s)`, `تحديث تلقائي (${pollSec}s)`)}
         </span>
         <span className="text-outline text-[11px]">
-          Last sync: <strong className="text-on-surface">{lastSyncIso}</strong>
+          {l("Last sync:", "آخر مزامنة:")}{" "}
+          <strong className="text-on-surface" dir="ltr">{lastSyncIso}</strong>
           {!paused && (
             <>
               {" "}
-              · Next poll in{" "}
-              <strong className="text-secondary">{secondsLeft}s</strong>
+              · {l("Next poll in", "التحديث التالي خلال")}{" "}
+              <strong className="text-secondary" dir="ltr">{secondsLeft}s</strong>
             </>
           )}
         </span>
@@ -133,7 +136,7 @@ export default function LiveJobsRealtimeBar() {
           onClick={() => setPaused((p) => !p)}
           className="px-2.5 py-1 rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-secondary text-[11px] text-on-surface cursor-pointer"
         >
-          {paused ? "Resume Live" : "Pause"}
+          {paused ? l("Resume Live", "استئناف البث") : l("Pause", "إيقاف مؤقت")}
         </button>
         <button
           type="button"
@@ -141,7 +144,7 @@ export default function LiveJobsRealtimeBar() {
           className="px-2.5 py-1 rounded-lg bg-secondary text-on-secondary text-[11px] font-bold uppercase inline-flex items-center gap-1 hover:bg-secondary-fixed cursor-pointer"
         >
           <span className="material-symbols-outlined text-[14px]">refresh</span>
-          Refresh Now
+          {l("Refresh Now", "تحديث الآن")}
         </button>
       </div>
     </div>

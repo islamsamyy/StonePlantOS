@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import OperationDataForm from "./OperationDataForm";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 export default function NewOperationDrawer({
   nextSuggestedOpId,
@@ -13,6 +14,7 @@ export default function NewOperationDrawer({
   stoneOptions: string[];
   wireOptions: string[];
 }) {
+  const { l } = useLocale();
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
@@ -32,12 +34,12 @@ export default function NewOperationDrawer({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="h-9 px-3.5 rounded bg-secondary text-on-secondary text-xs font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
+        className="h-9 px-3.5 rounded bg-secondary text-on-secondary text-xs font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors cursor-pointer"
       >
         <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
           add_circle
         </span>
-        <span>New Operation</span>
+        <span>{l("New Operation", "عملية جديدة")}</span>
       </button>
 
       {open && (
@@ -53,7 +55,7 @@ export default function NewOperationDrawer({
             aria-hidden="true"
           />
 
-          <div className="relative z-10 w-full max-w-4xl h-full bg-surface border-l border-outline-variant shadow-2xl flex flex-col overflow-hidden">
+          <div className="relative z-10 w-full max-w-4xl h-full bg-surface border-s border-outline-variant shadow-2xl flex flex-col overflow-hidden">
             <div className="px-6 py-4 bg-surface-container-low border-b border-outline-variant flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-lg bg-secondary/15 text-secondary flex items-center justify-center">
@@ -66,10 +68,13 @@ export default function NewOperationDrawer({
                     id="new-op-drawer-title"
                     className="font-headline-sm text-headline-sm font-semibold text-on-surface"
                   >
-                    Log New Cutting Operation
+                    {l("Log New Cutting Operation", "تسجيل عملية نشر جديدة")}
                   </h2>
                   <p className="text-xs text-outline">
-                    Enter cut details, stone blocks, and recipe steps directly without leaving the Operations page.
+                    {l(
+                      "Enter cut details, stone blocks, and recipe steps directly without leaving the Operations page.",
+                      "أدخل تفاصيل النشر وكتل الحجر وخطوات الوصفة مباشرةً دون مغادرة صفحة العمليات."
+                    )}
                   </p>
                 </div>
               </div>
@@ -77,8 +82,8 @@ export default function NewOperationDrawer({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close new operation drawer"
-                className="w-9 h-9 rounded-lg bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-secondary flex items-center justify-center transition-colors"
+                aria-label={l("Close new operation drawer", "إغلاق نافذة العملية الجديدة")}
+                className="w-9 h-9 rounded-lg bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-secondary flex items-center justify-center transition-colors cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
                   close

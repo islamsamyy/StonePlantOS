@@ -11,6 +11,8 @@ import {
   WireInlineEditForm,
   type RawWireRecord,
 } from "./WireManagerPanel";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateStatus } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +31,12 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
   const search = params.q?.trim() ?? "";
   const statusFilter = params.status?.trim() ?? "";
 
-  const [profile, supabase] = await Promise.all([
+  const [profile, supabase, locale] = await Promise.all([
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
   const canManage =
     profile?.role === "admin" || profile?.role === "supervisor";
 
@@ -112,18 +116,17 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
         {/* Header Banner */}
         <PageHeroBanner
           icon="cable"
-          sectionTag="PRODUCTION"
-          title="Diamond Wire Management & Wear Ledger"
+          sectionTag={l("PRODUCTION", "الإنتاج")}
+          title={l("Diamond Wire Management & Wear Ledger", "إدارة الأسلاك الماسية وسجل التآكل")}
           badge={
             <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-              {allWires.length} REGISTERED WIRE SERIALS
+              {l(`${allWires.length} REGISTERED WIRE SERIALS`, `${allWires.length} سلك مسجل`)}
             </span>
           }
-          description={
-            <>
-              Live telemetry from <code className="font-mono">wire_kpis</code> SQL view: cumulative area cut, cutting hours, estimated bead diameter, and m/m² wear rate.
-            </>
-          }
+          description={l(
+            "Live telemetry from wire_kpis: cumulative area cut, cutting hours, estimated bead diameter, and m/m² wear rate.",
+            "قياسات حية للأسلاك الماسية: المساحة التراكمية المنشورة، ساعات النشر، قطر الخرز المقدر، ومعدل التآكل m/m²."
+          )}
           actions={
             <>
               <a
@@ -133,7 +136,7 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                 <span className="material-symbols-outlined text-[15px]">
                   file_download
                 </span>
-                Export Wires CSV
+                {l("Export Wires CSV", "تصدير الأسلاك CSV")}
               </a>
               <Link
                 href="/dashboard/inventory"
@@ -142,7 +145,7 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                 <span className="material-symbols-outlined text-[15px]">
                   inventory_2
                 </span>
-                Wire Inventory
+                {l("Wire Inventory", "مخزون الأسلاك")}
               </Link>
             </>
           }
@@ -153,8 +156,8 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
           {/* Card 1 */}
           <div className="bg-surface-container rounded p-space-md flex flex-col justify-between border border-outline-variant/30">
             <div className="flex items-center justify-between">
-              <span className="font-label-sm text-label-sm uppercase text-outline">
-                Registered Diamond Wires
+              <span className="font-label-sm text-label-sm uppercase text-outline font-sans">
+                {l("Registered Diamond Wires", "الأسلاك الماسية المسجلة")}
               </span>
               <span className="material-symbols-outlined text-[18px] text-secondary">
                 cable
@@ -164,16 +167,19 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
               <span className="font-data-display text-data-display text-on-surface font-bold tabular-nums">
                 {fmtInt(allWires.length)}
               </span>
-              <span className="font-label-md text-label-md text-outline">
-                WIRE SETS
+              <span className="font-label-md text-label-md text-outline font-sans">
+                {l("WIRE SETS", "طقم سلك")}
               </span>
             </div>
             <div className="flex items-center justify-between font-label-sm text-label-sm">
               <span className="text-on-surface-variant font-data-metric">
-                {activeWires.length} Active · {inspectionWires.length} Inspection
+                {l(
+                  `${activeWires.length} Active · ${inspectionWires.length} Inspection`,
+                  `${activeWires.length} نشط · ${inspectionWires.length} فحص`
+                )}
               </span>
               <span className="text-tertiary font-data-metric font-semibold">
-                {retiredWires.length} Retired
+                {l(`${retiredWires.length} Retired`, `${retiredWires.length} متقاعد`)}
               </span>
             </div>
           </div>
@@ -181,27 +187,27 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
           {/* Card 2 */}
           <div className="bg-surface-container rounded p-space-md flex flex-col justify-between border border-outline-variant/30">
             <div className="flex items-center justify-between">
-              <span className="font-label-sm text-label-sm uppercase text-outline">
-                Avg Output per Wire Set
+              <span className="font-label-sm text-label-sm uppercase text-outline font-sans">
+                {l("Avg Output per Wire Set", "متوسط الإنتاج لكل طقم سلك")}
               </span>
               <span className="material-symbols-outlined text-[18px] text-tertiary">
                 square_foot
               </span>
             </div>
-            <div className="my-space-xs flex items-baseline gap-2">
+            <div className="my-space-xs flex items-baseline gap-2" dir="ltr">
               <span className="font-data-display text-data-display text-on-surface font-bold tabular-nums">
                 {fmt(avgAreaPerWire, 1)}
               </span>
               <span className="font-label-md text-label-md text-outline">
-                m² / wire
+                {l("m² / wire", "m² / سلك")}
               </span>
             </div>
             <div className="flex items-center justify-between font-label-sm text-label-sm">
               <span className="text-outline font-data-metric">
-                Total Area: {fmt(totalAreaSawnM2, 0, "m²")}
+                {l("Total Area:", "إجمالي المساحة:")} <span dir="ltr">{fmt(totalAreaSawnM2, 0, "m²")}</span>
               </span>
               <span className="text-tertiary font-data-metric bg-tertiary-container/10 px-1 rounded font-semibold">
-                VERIFIED
+                {l("VERIFIED", "موثّق")}
               </span>
             </div>
           </div>
@@ -209,14 +215,14 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
           {/* Card 3 */}
           <div className="bg-surface-container rounded p-space-md flex flex-col justify-between border border-outline-variant/30">
             <div className="flex items-center justify-between">
-              <span className="font-label-sm text-label-sm uppercase text-outline">
-                Line Cost per m² (Recipe Logs)
+              <span className="font-label-sm text-label-sm uppercase text-outline font-sans">
+                {l("Line Cost per m² (Recipe Logs)", "استهلاك السلك لكل m² (سجل الوصفة)")}
               </span>
               <span className="material-symbols-outlined text-[18px] text-primary">
                 speed
               </span>
             </div>
-            <div className="my-space-xs flex items-baseline gap-2">
+            <div className="my-space-xs flex items-baseline gap-2" dir="ltr">
               <span className="font-data-display text-data-display text-on-surface font-bold tabular-nums">
                 {fmt(fleetAvgLinePerM2, 2)}
               </span>
@@ -225,9 +231,9 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
               </span>
             </div>
             <div className="flex items-center justify-between font-label-sm text-label-sm text-outline">
-              <span>Logged line: {fmt(totalLineUsedM, 0, "m")}</span>
-              <span className="font-data-metric text-on-surface font-semibold">
-                Rate: {formatMoney(wirePricePerM, loc, { decimals: 2 })}/m
+              <span>{l("Logged line:", "السلك المسجل:")} <span dir="ltr">{fmt(totalLineUsedM, 0, "m")}</span></span>
+              <span className="font-data-metric text-on-surface font-semibold" dir="ltr">
+                {l("Rate:", "السعر:")} {formatMoney(wirePricePerM, loc, { decimals: 2 })}/m
               </span>
             </div>
           </div>
@@ -235,8 +241,8 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
           {/* Card 4 */}
           <div className="bg-surface-container rounded p-space-md flex flex-col justify-between border border-error/30">
             <div className="flex items-center justify-between">
-              <span className="font-label-sm text-label-sm uppercase text-error">
-                Inspection &amp; Retirement Queue
+              <span className="font-label-sm text-label-sm uppercase text-error font-sans">
+                {l("Inspection & Retirement Queue", "قائمة الفحص والإحالة للتقاعد")}
               </span>
               <span className="material-symbols-outlined text-[18px] text-error">
                 warning
@@ -246,36 +252,35 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
               <span className="font-data-display text-data-display text-error font-bold tabular-nums">
                 {fmtInt(inspectionWires.length + retiredWires.length)}
               </span>
-              <span className="font-label-md text-label-md text-outline">
-                WIRES FLAGGED
+              <span className="font-label-md text-label-md text-outline font-sans">
+                {l("WIRES FLAGGED", "أسلاك مميزة")}
               </span>
             </div>
             <div className="flex items-center justify-between font-label-sm text-label-sm">
               <span className="text-outline font-data-metric">
-                {inspectionWires.length} Inspection (&lt;6.15 mm)
+                {l(`${inspectionWires.length} Inspection (<6.15 mm)`, `${inspectionWires.length} فحص (<6.15 mm)`)}
               </span>
               <span className="text-error font-data-metric font-semibold bg-error-container/20 px-1 rounded">
-                {retiredWires.length} Retired (&lt;5.80 mm)
+                {l(`${retiredWires.length} Retired (<5.80 mm)`, `${retiredWires.length} متقاعد (<5.80 mm)`)}
               </span>
             </div>
           </div>
         </div>
 
-        {/* MIDDLE SECTION: TOP WIRES BY CUMULATIVE AREA & BEAD DIAMETER DISTRIBUTION */}
+        {/* MIDDLE SECTION */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
-          {/* Left 7 Cols: Cumulative Area Cut by Wire */}
           <div className="lg:col-span-7 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                  Top Diamond Wires by Cumulative Area Cut
+                  {l("Top Diamond Wires by Cumulative Area Cut", "أعلى الأسلاك الماسية حسب المساحة المنشورة التراكمية")}
                 </h2>
                 <p className="text-[11px] font-mono text-outline">
-                  Calculated in <code className="text-secondary">wire_kpis</code> from completed operations
+                  {l("Calculated from completed operations", "محسوبة تلقائياً من العمليات المكتملة")}
                 </p>
               </div>
               <span className="font-mono text-[11px] text-tertiary">
-                Top {topWiresByArea.length} of {allWires.length}
+                {l(`Top ${topWiresByArea.length} of ${allWires.length}`, `أعلى ${topWiresByArea.length} من ${allWires.length}`)}
               </span>
             </div>
 
@@ -291,14 +296,15 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                           w.wire_serial ?? ""
                         )}`}
                         className="text-secondary hover:underline font-bold"
+                        dir="ltr"
                       >
                         {w.wire_serial}
                       </Link>
                       <div className="flex items-center gap-3">
                         <span className="text-outline">
-                          {fmtInt(w.operations_count)} ops · {fmt(w.total_hours, 1)} h
+                          {fmtInt(w.operations_count)} {l("ops", "عملية")} · {fmt(w.total_hours, 1)} h
                         </span>
-                        <span className="text-on-surface font-bold">
+                        <span className="text-on-surface font-bold" dir="ltr">
                           {fmt(w.total_area_m2, 1, "m²")}
                         </span>
                       </div>
@@ -315,14 +321,16 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
             </div>
           </div>
 
-          {/* Right 5 Cols: Bead Diameter Degradation Summary */}
           <div className="lg:col-span-5 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 flex flex-col justify-between space-y-3">
             <div>
               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                Estimated Bead Diameter &amp; Lifecycle Status
+                {l("Estimated Bead Diameter & Lifecycle Status", "قطر الخرز المقدر وحالة دورة الحياة")}
               </h2>
               <p className="text-[11px] font-mono text-outline mt-0.5">
-                Nominal new bead: 7.30 mm · Inspection: &lt; 6.15 mm · Retirement: &lt; 5.80 mm
+                {l(
+                  "Nominal new bead: 7.30 mm · Inspection: < 6.15 mm · Retirement: < 5.80 mm",
+                  "القطر القياسي الجديد: 7.30 mm · الفحص: < 6.15 mm · الإحالة: < 5.80 mm"
+                )}
               </p>
 
               <div className="mt-4 space-y-2 font-mono text-[12px]">
@@ -338,19 +346,19 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                       className="p-2 rounded bg-surface-container-lowest border border-outline-variant/40 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="font-bold text-on-surface truncate">
+                        <div className="font-bold text-on-surface truncate" dir="ltr">
                           {w.wire_serial}
                         </div>
                         <div className="text-[10px] text-outline">
-                          Last use: {fmtDate(w.last_use_at)}
+                          {l("Last use:", "آخر استخدام:")} <span dir="ltr">{fmtDate(w.last_use_at)}</span>
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="font-bold text-tertiary">
+                      <div className="text-end shrink-0">
+                        <div className="font-bold text-tertiary" dir="ltr">
                           Ø {fmt(w.estimated_bead_diameter_mm, 2, "mm")}
                         </div>
                         <div className="text-[10px] text-outline">
-                          {fmt(lifePct, 0)}% Est. Bead Life
+                          {l(`${fmt(lifePct, 0)}% Est. Bead Life`, `متبقي ${fmt(lifePct, 0)}% من العمر`)}
                         </div>
                       </div>
                     </div>
@@ -360,9 +368,9 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
             </div>
 
             <div className="pt-2 border-t border-outline-variant/30 flex items-center justify-between text-[11px] font-mono text-outline">
-              <span>Click any wire serial to inspect all operations</span>
+              <span>{l("Click any wire serial to inspect all operations", "اضغط على رقم أي سلك لعرض عملياته")}</span>
               <Link href="/dashboard/operations" className="text-secondary hover:underline">
-                Operations Filter →
+                {l("Operations Filter →", "تصفية العمليات ←")}
               </Link>
             </div>
           </div>
@@ -381,10 +389,13 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                Master Diamond Wire Ledger (wire_kpis SQL View)
+                {l("Master Diamond Wire Ledger", "السجل الرئيسي للأسلاك الماسية")}
               </h2>
               <span className="font-mono text-[11px] text-outline">
-                Showing {filteredWires.length} of {allWires.length} registered wires
+                {l(
+                  `Showing ${filteredWires.length} of ${allWires.length} registered wires`,
+                  `عرض ${filteredWires.length} من أصل ${allWires.length} سلك مسجل`
+                )}
               </span>
             </div>
 
@@ -393,7 +404,7 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                 type="text"
                 name="q"
                 defaultValue={search}
-                placeholder="Filter wire serial..."
+                placeholder={l("Filter wire serial...", "بحث برقم السلك...")}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1 text-on-surface focus:border-secondary focus:outline-none"
               />
               <select
@@ -401,42 +412,42 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                 defaultValue={statusFilter || "ALL"}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1 text-on-surface focus:border-secondary focus:outline-none"
               >
-                <option value="ALL">All Statuses</option>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="INSPECTION">INSPECTION</option>
-                <option value="RETIRED">RETIRED</option>
+                <option value="ALL">{l("All Statuses", "جميع الحالات")}</option>
+                <option value="ACTIVE">{l("ACTIVE", "نشط")}</option>
+                <option value="INSPECTION">{l("INSPECTION", "فحص")}</option>
+                <option value="RETIRED">{l("RETIRED", "متقاعد")}</option>
               </select>
               <button
                 type="submit"
-                className="px-3 py-1 rounded bg-secondary text-on-secondary font-semibold uppercase"
+                className="px-3 py-1 rounded bg-secondary text-on-secondary font-semibold uppercase cursor-pointer"
               >
-                Apply
+                {l("Apply", "تطبيق")}
               </button>
             </form>
           </div>
 
           <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-            <table className="w-full text-left border-collapse text-body-sm">
+            <table className="w-full text-start border-collapse text-body-sm">
               <thead>
                 <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                  <th className="px-4 py-2">Wire Serial</th>
-                  <th className="px-4 py-2 text-center">Ops Count</th>
-                  <th className="px-4 py-2 text-right">Total Area (m²)</th>
-                  <th className="px-4 py-2 text-right">Cutting Hours</th>
-                  <th className="px-4 py-2 text-right">Line Used (m)</th>
-                  <th className="px-4 py-2 text-right">Wear (m/m²)</th>
-                  <th className="px-4 py-2 text-right">Est. Bead Ø</th>
-                  <th className="px-4 py-2 text-right">Est. Rem. Life</th>
-                  <th className="px-4 py-2">First → Last Use</th>
-                  <th className="px-4 py-2 text-right">Status</th>
-                  {canManage && <th className="px-4 py-2 text-right">Manage (Init/Min Ø · Status)</th>}
+                  <th className="px-4 py-2 text-start">{l("Wire Serial", "رقم السلك")}</th>
+                  <th className="px-4 py-2 text-center">{l("Ops Count", "العمليات")}</th>
+                  <th className="px-4 py-2 text-end">{l("Total Area (m²)", "المساحة (m²)")}</th>
+                  <th className="px-4 py-2 text-end">{l("Cutting Hours", "ساعات النشر")}</th>
+                  <th className="px-4 py-2 text-end">{l("Line Used (m)", "السلك المستخدم (m)")}</th>
+                  <th className="px-4 py-2 text-end">{l("Wear (m/m²)", "التآكل (m/m²)")}</th>
+                  <th className="px-4 py-2 text-end">{l("Est. Bead Ø", "قطر الخرز Ø")}</th>
+                  <th className="px-4 py-2 text-end">{l("Est. Rem. Life", "العمر المتبقي")}</th>
+                  <th className="px-4 py-2 text-start">{l("First → Last Use", "أول ← آخر استخدام")}</th>
+                  <th className="px-4 py-2 text-end">{l("Status", "الحالة")}</th>
+                  {canManage && <th className="px-4 py-2 text-end">{l("Manage (Init/Min Ø · Status)", "إدارة (القطر · الحالة)")}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
                 {filteredWires.length === 0 ? (
                   <tr>
-                    <td colSpan={canManage ? 11 : 10} className="px-4 py-8 text-center text-outline">
-                      No diamond wires match your filter criteria.
+                    <td colSpan={canManage ? 11 : 10} className="px-4 py-8 text-center text-outline font-sans">
+                      {l("No diamond wires match your filter criteria.", "لا توجد أسلاك ماسية مطابقة لمعايير البحث.")}
                     </td>
                   </tr>
                 ) : (
@@ -459,15 +470,15 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                       w.wire_status === "RETIRED" || pred.urgency === "retire"
                         ? "text-error bg-error/10 border-error/30"
                         : w.wire_status === "INSPECTION" || pred.urgency === "inspect"
-                        ? "text-warning bg-warning/10 border-warning/30"
-                        : "text-tertiary bg-tertiary/10 border-tertiary/30";
+                          ? "text-warning bg-warning/10 border-warning/30"
+                          : "text-tertiary bg-tertiary/10 border-tertiary/30";
 
                     return (
                       <tr
                         key={w.wire_serial}
                         className="hover:bg-surface-container-high/40 transition-colors"
                       >
-                        <td className="px-4 py-2.5 text-secondary font-bold">
+                        <td className="px-4 py-2.5 text-secondary font-bold text-start" dir="ltr">
                           <Link
                             href={`/dashboard/operations?wire=${encodeURIComponent(
                               w.wire_serial ?? ""
@@ -480,43 +491,43 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                         <td className="px-4 py-2.5 text-center text-on-surface font-semibold">
                           {fmtInt(w.operations_count)}
                         </td>
-                        <td className="px-4 py-2.5 text-right text-secondary font-bold">
+                        <td className="px-4 py-2.5 text-end text-secondary font-bold">
                           {fmt(w.total_area_m2, 2)}
                         </td>
-                        <td className="px-4 py-2.5 text-right text-on-surface">
+                        <td className="px-4 py-2.5 text-end text-on-surface">
                           {fmt(w.total_hours, 2, "h")}
                         </td>
-                        <td className="px-4 py-2.5 text-right text-outline">
+                        <td className="px-4 py-2.5 text-end text-outline">
                           {fmt(w.total_line_used_m, 1)}
                         </td>
-                        <td className="px-4 py-2.5 text-right text-tertiary font-semibold">
+                        <td className="px-4 py-2.5 text-end text-tertiary font-semibold">
                           {fmt(w.line_per_m2, 2)}
                         </td>
-                        <td className="px-4 py-2.5 text-right text-on-surface font-bold">
+                        <td className="px-4 py-2.5 text-end text-on-surface font-bold" dir="ltr">
                           {fmt(w.estimated_bead_diameter_mm, 2, "mm")}
                         </td>
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="px-4 py-2.5 text-end">
                           <div className="font-bold text-on-surface">
                             {fmt(pred.lifeRemainingPct, 0)}%
                           </div>
-                          <div className="text-[10px] text-outline">
+                          <div className="text-[10px] text-outline font-sans">
                             {pred.estimatedRemainingM2 !== null
-                              ? `~${fmt(pred.estimatedRemainingM2, 0)} m² left`
-                              : "Insufficient wear"}
+                              ? l(`~${fmt(pred.estimatedRemainingM2, 0)} m² left`, `~${fmt(pred.estimatedRemainingM2, 0)} m² متبقي`)
+                              : l("Insufficient wear", "بيانات تآكل غير كافية")}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 text-outline text-[11px]">
+                        <td className="px-4 py-2.5 text-outline text-[11px] text-start" dir="ltr">
                           {fmtDate(w.first_use_at)} → {fmtDate(w.last_use_at)}
                         </td>
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="px-4 py-2.5 text-end font-sans">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold border ${statusBadge}`}
                           >
-                            {w.wire_status ?? "ACTIVE"}
+                            {translateStatus(w.wire_status ?? "ACTIVE", locale)}
                           </span>
                         </td>
                         {canManage && (
-                          <td className="px-4 py-2.5 text-right">
+                          <td className="px-4 py-2.5 text-end">
                             {rawWire ? <WireInlineEditForm wire={rawWire} /> : "—"}
                           </td>
                         )}

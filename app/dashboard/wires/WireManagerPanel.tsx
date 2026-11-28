@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/app/components/ToastProvider";
+import { useLocale } from "@/app/components/LocaleProvider";
 import type { ActionResult } from "@/lib/platform-config";
 import { createWireAction, updateWireAction } from "./actions";
 
@@ -40,6 +41,7 @@ export function RegisterWireForm({
   defaultBeadInitialMm: number;
   defaultBeadMinMm: number;
 }) {
+  const { l } = useLocale();
   const { state, formAction, isPending } = useActionToast(createWireAction);
 
   return (
@@ -50,10 +52,13 @@ export function RegisterWireForm({
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Register New Diamond Wire Spool (public.wires)
+            {l("Register New Diamond Wire Spool", "تسجيل بكرة سلك ماسي جديدة")}
           </h2>
           <p className="font-mono text-[11px] text-outline">
-            Add a new wire serial with nominal bead diameter and spool length for lifecycle tracking
+            {l(
+              "Add a new wire serial with nominal bead diameter and spool length for lifecycle tracking",
+              "أضف رقماً تسلسلياً جديداً للسلك مع القطر القياسي للخرز وطول البكرة لتتبع دورة الحياة"
+            )}
           </p>
         </div>
         <button
@@ -62,7 +67,7 @@ export function RegisterWireForm({
           className="px-4 py-1.5 rounded-lg bg-secondary text-on-secondary text-xs font-bold uppercase inline-flex items-center gap-1.5 hover:bg-secondary-fixed disabled:opacity-50 cursor-pointer"
         >
           <span className="material-symbols-outlined text-[15px]">add_circle</span>
-          {isPending ? "Registering..." : "Register Wire"}
+          {isPending ? l("Registering...", "جارٍ التسجيل...") : l("Register Wire", "تسجيل السلك")}
         </button>
       </div>
 
@@ -74,8 +79,8 @@ export function RegisterWireForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 font-mono text-xs">
         <div>
-          <label className="block text-[10px] uppercase text-outline mb-1">
-            Wire Serial *
+          <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+            {l("Wire Serial *", "رقم السلك التسلسلي *")}
           </label>
           <input
             type="text"
@@ -86,20 +91,20 @@ export function RegisterWireForm({
           />
         </div>
         <div>
-          <label className="block text-[10px] uppercase text-outline mb-1">
-            Initial Length (m)
+          <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+            {l("Initial Length (m)", "الطول الابتدائي (m)")}
           </label>
           <input
             type="number"
             step="1"
             name="initialLengthM"
-            placeholder="e.g. 12500"
+            placeholder="12500"
             className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface"
           />
         </div>
         <div>
-          <label className="block text-[10px] uppercase text-outline mb-1">
-            New Bead Ø (mm)
+          <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+            {l("New Bead Ø (mm)", "قطر الخرز الجديد Ø (mm)")}
           </label>
           <input
             type="number"
@@ -111,8 +116,8 @@ export function RegisterWireForm({
           />
         </div>
         <div>
-          <label className="block text-[10px] uppercase text-outline mb-1">
-            Min Retire Ø (mm)
+          <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+            {l("Min Retire Ø (mm)", "حد الإحالة للتقاعد Ø (mm)")}
           </label>
           <input
             type="number"
@@ -124,17 +129,17 @@ export function RegisterWireForm({
           />
         </div>
         <div>
-          <label className="block text-[10px] uppercase text-outline mb-1">
-            Lifecycle Status
+          <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+            {l("Lifecycle Status", "حالة دورة الحياة")}
           </label>
           <select
             name="status"
             defaultValue="active"
-            className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface"
+            className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface font-sans"
           >
-            <option value="active">active</option>
-            <option value="warning">warning (inspect)</option>
-            <option value="retired">retired</option>
+            <option value="active">{l("active", "نشط")}</option>
+            <option value="warning">{l("warning (inspect)", "تحذير (يحتاج فحص)")}</option>
+            <option value="retired">{l("retired", "متقاعد")}</option>
           </select>
         </div>
       </div>
@@ -143,6 +148,7 @@ export function RegisterWireForm({
 }
 
 export function WireInlineEditForm({ wire }: { wire: RawWireRecord }) {
+  const { l } = useLocale();
   const { formAction, isPending } = useActionToast(updateWireAction);
 
   return (
@@ -153,16 +159,16 @@ export function WireInlineEditForm({ wire }: { wire: RawWireRecord }) {
         step="0.05"
         name="beadInitialMm"
         defaultValue={wire.bead_diameter_initial_mm}
-        title="Initial Bead Ø (mm)"
-        className="w-14 bg-surface-container border border-outline-variant rounded px-1 py-0.5 text-[11px] text-right"
+        title={l("Initial Bead Ø (mm)", "قطر الخرز الابتدائي (mm)")}
+        className="w-14 bg-surface-container border border-outline-variant rounded px-1 py-0.5 text-[11px] text-end"
       />
       <input
         type="number"
         step="0.05"
         name="beadMinMm"
         defaultValue={wire.bead_diameter_min_mm}
-        title="Min Retire Ø (mm)"
-        className="w-14 bg-surface-container border border-outline-variant rounded px-1 py-0.5 text-[11px] text-right"
+        title={l("Min Retire Ø (mm)", "حد الإحالة للتقاعد (mm)")}
+        className="w-14 bg-surface-container border border-outline-variant rounded px-1 py-0.5 text-[11px] text-end"
       />
       <input
         type="hidden"
@@ -172,19 +178,19 @@ export function WireInlineEditForm({ wire }: { wire: RawWireRecord }) {
       <select
         name="status"
         defaultValue={wire.status}
-        title="Wire Lifecycle Status"
-        className="bg-surface-container border border-outline-variant rounded px-1.5 py-0.5 text-[11px] text-on-surface"
+        title={l("Wire Lifecycle Status", "حالة السلك")}
+        className="bg-surface-container border border-outline-variant rounded px-1.5 py-0.5 text-[11px] text-on-surface font-sans"
       >
-        <option value="active">active</option>
-        <option value="warning">warning</option>
-        <option value="retired">retired</option>
+        <option value="active">{l("active", "نشط")}</option>
+        <option value="warning">{l("warning", "تحذير")}</option>
+        <option value="retired">{l("retired", "متقاعد")}</option>
       </select>
       <button
         type="submit"
         disabled={isPending}
         className="px-2 py-0.5 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase disabled:opacity-50 cursor-pointer"
       >
-        {isPending ? "..." : "Save"}
+        {isPending ? "..." : l("Save", "حفظ")}
       </button>
     </form>
   );

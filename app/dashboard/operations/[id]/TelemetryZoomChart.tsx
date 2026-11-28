@@ -1,23 +1,36 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 export interface TelemetryBucketClient {
   ts: string;
   channels: Record<string, number>;
 }
 
-const CHANNEL_GROUPS: Record<string, string[]> = {
-  "Velocity & Feed": ["Feed Velocity", "Line Velocity", "Feed Cutting Position"],
-  "Main Drive Torque (N·m)": ["Main1 Torque", "Main2 Torque", "Main3 Torque", "Main4 Torque"],
-  "Wire Tensions & Dancers": ["Tension A1", "Tension A2", "Dancer A1", "Dancer A2"],
-  "Bearing & Motor Temps": [
-    "Main1 Bearing Temp1",
-    "Main2 Bearing Temp1",
-    "Main1 Motor Temp",
-    "Main3 Motor Temp",
-    "Main3 Motor Temp (2)",
-  ],
+const CHANNEL_GROUPS: Record<string, { ar: string; channels: string[] }> = {
+  "Velocity & Feed": {
+    ar: "السرعة والتغذية",
+    channels: ["Feed Velocity", "Line Velocity", "Feed Cutting Position"],
+  },
+  "Main Drive Torque (N·m)": {
+    ar: "عزم المحركات الرئيسية (N·m)",
+    channels: ["Main1 Torque", "Main2 Torque", "Main3 Torque", "Main4 Torque"],
+  },
+  "Wire Tensions & Dancers": {
+    ar: "شد السلك والراقصات (Dancers)",
+    channels: ["Tension A1", "Tension A2", "Dancer A1", "Dancer A2"],
+  },
+  "Bearing & Motor Temps": {
+    ar: "حرارة الرولمان بلي والمحركات",
+    channels: [
+      "Main1 Bearing Temp1",
+      "Main2 Bearing Temp1",
+      "Main1 Motor Temp",
+      "Main3 Motor Temp",
+      "Main3 Motor Temp (2)",
+    ],
+  },
 };
 
 export default function TelemetryZoomChart({
@@ -25,6 +38,7 @@ export default function TelemetryZoomChart({
 }: {
   buckets: TelemetryBucketClient[];
 }) {
+  const { l } = useLocale();
   const [groupKey, setGroupKey] = useState<string>("Velocity & Feed");
   const [zoomStart, setZoomStart] = useState(0);
   const [zoomEnd, setZoomEnd] = useState(Math.max(0, buckets.length - 1));
@@ -32,7 +46,10 @@ export default function TelemetryZoomChart({
   if (buckets.length === 0) {
     return (
       <div className="py-10 text-center text-outline font-body-sm">
-        No telemetry time-series recorded for this operation (only native machine logs include 5s/60s telemetry streams).
+        {l(
+          "No telemetry time-series recorded for this operation (only native machine logs include 5s/60s telemetry streams).",
+          "لا توجد سلسلة زمنية للقياسات المسجلة لهذه العملية (تتوفر القياسات كل 5s/60s فقط في سجلات الماكينة الأصلية)."
+        )}
       </div>
     );
   }
@@ -40,48 +57,49 @@ export default function TelemetryZoomChart({
   const safeStart = Math.max(0, Math.min(zoomStart, buckets.length - 1));
   const safeEnd = Math.max(safeStart, Math.min(zoomEnd, buckets.length - 1));
   const visible = buckets.slice(safeStart, safeEnd + 1);
-  const selectedChannels = CHANNEL_GROUPS[groupKey] ?? CHANNEL_GROUPS["Velocity & Feed"];
+  const selectedChannels =
+    (CHANNEL_GROUPS[groupKey] ?? CHANNEL_GROUPS["Velocity & Feed"]).channels;
 
   return (
     <div className="space-y-space-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1">
-          {Object.keys(CHANNEL_GROUPS).map((g) => (
+          {Object.entries(CHANNEL_GROUPS).map(([g, meta]) => (
             <button
               key={g}
               type="button"
               onClick={() => setGroupKey(g)}
-              className={`px-2.5 py-1 rounded font-label-sm text-[11px] uppercase transition-colors ${
+              className={`px-2.5 py-1 rounded font-label-sm text-[11px] uppercase transition-colors cursor-pointer ${
                 groupKey === g
                   ? "bg-secondary text-on-secondary font-semibold"
                   : "bg-surface-container-low text-outline hover:text-on-surface"
               }`}
             >
-              {g}
+              {l(g, meta.ar)}
             </button>
           ))}
         </div>
 
         {/* Zoom Controls */}
         <div className="flex items-center gap-2 font-mono text-xs text-outline">
-          <span>Zoom Window:</span>
+          <span className="font-sans">{l("Zoom Window:", "نطاق التكبير:")}</span>
           <input
             type="number"
             min={0}
             max={Math.max(0, buckets.length - 1)}
             value={safeStart}
             onChange={(e) => setZoomStart(Number(e.target.value))}
-            aria-label="Zoom start bucket"
+            aria-label={l("Zoom start bucket", "بداية نطاق التكبير")}
             className="w-14 h-7 px-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-center"
           />
-          <span>to</span>
+          <span className="font-sans">{l("to", "إلى")}</span>
           <input
             type="number"
             min={0}
             max={Math.max(0, buckets.length - 1)}
             value={safeEnd}
             onChange={(e) => setZoomEnd(Number(e.target.value))}
-            aria-label="Zoom end bucket"
+            aria-label={l("Zoom end bucket", "نهاية نطاق التكبير")}
             className="w-14 h-7 px-1.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-center"
           />
           <button
@@ -90,21 +108,23 @@ export default function TelemetryZoomChart({
               setZoomStart(0);
               setZoomEnd(buckets.length - 1);
             }}
-            className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface hover:text-secondary"
+            className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface hover:text-secondary cursor-pointer font-sans"
           >
-            Reset
+            {l("Reset", "إعادة ضبط")}
           </button>
         </div>
       </div>
 
-      {/* Telemetry Bucket Table / Spark Bars */}
+      {/* Telemetry Bucket Table */}
       <div className="overflow-x-auto rounded border border-outline-variant bg-surface-container-lowest">
-        <table className="w-full text-left border-collapse font-mono text-[11px]">
+        <table className="w-full text-start border-collapse font-mono text-[11px]">
           <thead>
             <tr className="bg-surface-container-low text-outline uppercase h-8 border-b border-outline-variant">
-              <th className="px-3 py-1">Bucket Timestamp (60s Mean)</th>
+              <th className="px-3 py-1 text-start font-sans">
+                {l("Bucket Timestamp (60s Mean)", "الطابع الزمني (متوسط 60s)")}
+              </th>
               {selectedChannels.map((ch) => (
-                <th key={ch} className="px-3 py-1 text-right">
+                <th key={ch} className="px-3 py-1 text-end" dir="ltr">
                   {ch}
                 </th>
               ))}
@@ -113,13 +133,13 @@ export default function TelemetryZoomChart({
           <tbody className="divide-y divide-surface-container-high/40">
             {visible.map((b) => (
               <tr key={b.ts} className="hover:bg-surface-container-high/40">
-                <td className="px-3 py-1.5 text-secondary font-semibold">
+                <td className="px-3 py-1.5 text-secondary font-semibold text-start" dir="ltr">
                   {b.ts.replace("T", " ")}
                 </td>
                 {selectedChannels.map((ch) => {
                   const val = b.channels[ch];
                   return (
-                    <td key={ch} className="px-3 py-1.5 text-right text-on-surface">
+                    <td key={ch} className="px-3 py-1.5 text-end text-on-surface">
                       {val !== undefined && Number.isFinite(val)
                         ? val.toFixed(2)
                         : "—"}
@@ -134,4 +154,3 @@ export default function TelemetryZoomChart({
     </div>
   );
 }
-

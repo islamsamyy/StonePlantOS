@@ -13,6 +13,8 @@ import OperatorLogWorkspace, {
   type EnrichedShiftLog,
 } from "./OperatorLogWorkspace";
 import type { OperationChoice } from "./OperatorShiftForm";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -36,10 +38,12 @@ export default async function OperatorLogPage({
       ? initialOpIdNum
       : undefined;
 
-  const [profile, supabase] = await Promise.all([
+  const [profile, supabase, locale] = await Promise.all([
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
 
   const canEdit =
     profile?.role === "admin" ||
@@ -111,15 +115,21 @@ export default async function OperatorLogPage({
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       <PageHeroBanner
         icon="assignment_ind"
-        sectionTag="OPERATOR PORTAL"
-        title="Operator Shift & Handover Log (نموذج تسجيل وردية العامل)"
+        sectionTag={l("OPERATOR PORTAL", "بوابة المشغل")}
+        title={l("Operator Shift & Handover Log", "سجل الورديات وتسليم المشغلين")}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
-            {workShifts.length} FIXED SHIFTS · {operators.filter((o) => o.is_active !== false).length} OPERATORS
+            {l(
+              `${workShifts.length} FIXED SHIFTS · ${operators.filter((o) => o.is_active !== false).length} OPERATORS`,
+              `${workShifts.length} وردية ثابتة · ${operators.filter((o) => o.is_active !== false).length} مشغل`
+            )}
           </span>
         }
-        description="Dedicated floor entry form for machine operators to log shift start/end times, electricity meter & wire spool handover readings, machine & stone condition, and shift handover notes."
+        description={l(
+          "Dedicated floor entry form for machine operators to log shift start/end times, electricity meter & wire spool handover readings, machine & stone condition, and shift handover notes.",
+          "نموذج ميداني مخصص لمشغلي الماكينات لتسجيل أوقات بداية ونهاية الوردية، قراءات عداد الكهرباء وبكرات السلك عند التسليم، حالة الماكينة والحجر، وملاحظات التسليم."
+        )}
         actions={
           <>
             <Link
@@ -127,7 +137,7 @@ export default async function OperatorLogPage({
               className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/60 transition-colors"
             >
               <span className="material-symbols-outlined text-[15px]">badge</span>
-              Operators Analytics
+              {l("Operators Analytics", "تحليلات المشغلين")}
             </Link>
             <Link
               href="/dashboard/operations"
@@ -136,7 +146,7 @@ export default async function OperatorLogPage({
               <span className="material-symbols-outlined text-[15px]">
                 precision_manufacturing
               </span>
-              Operations Log
+              {l("Operations Log", "سجل العمليات")}
             </Link>
           </>
         }
@@ -166,11 +176,11 @@ export default async function OperatorLogPage({
                   {sh.name}
                 </div>
                 <div className="text-[11px] font-mono text-outline">
-                  Fixed shift schedule · Any operator may cover this shift
+                  {l("Fixed shift schedule · Any operator may cover this shift", "جدول وردية ثابت · يمكن لأي مشغل تغطية هذه الوردية")}
                 </div>
               </div>
             </div>
-            <div className="font-mono text-sm font-bold text-secondary whitespace-nowrap">
+            <div className="font-mono text-sm font-bold text-secondary whitespace-nowrap" dir="ltr">
               {formatShiftTimeShort(sh.start_time)} →{" "}
               {formatShiftTimeShort(sh.end_time)}
             </div>

@@ -35,6 +35,12 @@ export type Translator = (
   vars?: Record<string, string | number>
 ) => string;
 
+export type BilingualPicker = (en: string, ar: string) => string;
+
+export function createL(locale: Locale): BilingualPicker {
+  return (en, ar) => (locale === "ar" ? ar : en);
+}
+
 export function createTranslator(locale: Locale): Translator {
   const dict = DICTIONARIES[locale] ?? DICTIONARIES.en;
   return (key, vars) => {

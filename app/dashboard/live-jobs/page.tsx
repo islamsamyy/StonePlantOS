@@ -11,6 +11,8 @@ import {
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import LiveJobsRealtimeBar from "./LiveJobsRealtimeBar";
 import { parseGlobalFilters, type GlobalFilterParams } from "@/lib/filters";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateStatus } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +27,12 @@ export default async function LiveJobsPage({
 }: {
   searchParams: Promise<GlobalFilterParams>;
 }) {
-  const [rawParams, supabase] = await Promise.all([
+  const [rawParams, supabase, locale] = await Promise.all([
     searchParams,
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
   const filters = parseGlobalFilters(rawParams);
 
   let runningQuery = supabase
@@ -120,15 +124,21 @@ export default async function LiveJobsPage({
       {/* Ribbon Header */}
       <PageHeroBanner
         icon="timelapse"
-        sectionTag="PRODUCTION"
-        title="Live Saw Operations & Running Jobs"
+        sectionTag={l("PRODUCTION", "الإنتاج")}
+        title={l("Live Saw Operations & Running Jobs", "الوظائف الحية وعمليات النشر الجارية")}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
-            {runningJobs.length} ACTIVE CUT{runningJobs.length === 1 ? "" : "S"} IN PROGRESS
+            {l(
+              `${runningJobs.length} ACTIVE CUT${runningJobs.length === 1 ? "" : "S"} IN PROGRESS`,
+              `${runningJobs.length} عملية نشر نشطة حالياً`
+            )}
           </span>
         }
-        description="Real-time multi-wire diamond saw feed positions, downfeed telemetry, recipe step execution, and live cut supervision."
+        description={l(
+          "Real-time multi-wire diamond saw feed positions, downfeed telemetry, recipe step execution, and live cut supervision.",
+          "متابعة حية لموضع التغذية وقياسات النزول وتنفيذ خطوات الوصفة والإشراف المباشر على مناشير السلك الماسي."
+        )}
         actions={
           <>
             <Link
@@ -138,14 +148,14 @@ export default async function LiveJobsPage({
               <span className="material-symbols-outlined text-secondary text-[16px]">
                 upload_file
               </span>
-              <span>Upload Native Log.CSV</span>
+              <span>{l("Upload Native Log.CSV", "رفع سجل الماكينة Log.CSV")}</span>
             </Link>
             <Link
               href="/dashboard/operations"
               className="px-space-sm py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
             >
               <span className="material-symbols-outlined text-[16px]">view_timeline</span>
-              Operations History
+              {l("Operations History", "سجل العمليات")}
             </Link>
           </>
         }
@@ -161,10 +171,13 @@ export default async function LiveJobsPage({
             hourglass_empty
           </span>
           <div className="font-headline-sm text-on-surface font-semibold">
-            No Running Operations Currently Active
+            {l("No Running Operations Currently Active", "لا توجد عمليات نشر جارية حالياً")}
           </div>
           <p className="text-body-sm text-outline max-w-md mx-auto">
-            Upload a native machine <code className="font-mono">log.CSV</code> without an end time to monitor a live multi-wire cut in real time.
+            {l(
+              "Upload a native machine log.CSV without an end time to monitor a live multi-wire cut in real time.",
+              "ارفع ملف سجل الماكينة الأصلي (log.CSV) بدون وقت انتهاء لمتابعة عملية النشر الحية مباشرة."
+            )}
           </p>
         </div>
       ) : (
@@ -209,26 +222,29 @@ export default async function LiveJobsPage({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-headline-sm text-headline-sm text-secondary font-mono font-bold">
+                        <span className="font-headline-sm text-headline-sm text-secondary font-mono font-bold" dir="ltr">
                           OP #{opId}
                         </span>
                         <span className="px-2 py-0.5 rounded font-label-sm text-[10px] uppercase font-bold flex items-center gap-1 text-tertiary bg-tertiary/10">
                           <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
-                          RUNNING
+                          {translateStatus("running", locale)}
                         </span>
                         {anomalyCount > 0 && (
                           <span className="px-2 py-0.5 rounded font-label-sm text-[10px] uppercase font-bold text-warning bg-warning/15 border border-warning/30">
-                            {anomalyCount} OPEN CHECK{anomalyCount === 1 ? "" : "S"}
+                            {l(
+                              `${anomalyCount} OPEN CHECK${anomalyCount === 1 ? "" : "S"}`,
+                              `${anomalyCount} فحص مفتوح`
+                            )}
                           </span>
                         )}
                       </div>
                       <div className="font-body-sm text-on-surface-variant mt-0.5 font-mono text-[12px]">
-                        Cut Start {pva?.cutting_start_time ?? "—"} • Started{" "}
-                        {fmtDate(job.started_at)}
+                        {l("Cut Start", "بدء النشر")} {pva?.cutting_start_time ?? "—"} • {l("Started", "البداية")}{" "}
+                        <span dir="ltr">{fmtDate(job.started_at)}</span>
                       </div>
                     </div>
-                    <div className="text-right font-mono text-primary font-bold text-body-sm">
-                      {fmtInt(plannedMin, "min planned")}
+                    <div className="text-end font-mono text-primary font-bold text-body-sm">
+                      {fmtInt(plannedMin, l("min planned", "دقيقة مخططة"))}
                     </div>
                   </div>
 
@@ -236,13 +252,13 @@ export default async function LiveJobsPage({
                   <div className="mt-3 space-y-1">
                     <div className="flex justify-between font-mono text-[11px] text-outline">
                       <span>
-                        Z-POSITION: {fmt(currentPosMm, 2, "mm")} /{" "}
-                        {fmtInt(targetHeightMm, "mm")}
+                        {l("Z-POSITION:", "عمق النشر Z:")}{" "}
+                        <span dir="ltr">{fmt(currentPosMm, 2, "mm")} / {fmtInt(targetHeightMm, "mm")}</span>
                       </span>
                       <span className="text-secondary font-bold">
                         {pva?.planned_area_m2 != null
-                          ? `PLANNED AREA: ${fmt(pva.planned_area_m2, 2, "m²")}`
-                          : `PLANNED WIRE: ${fmt(pva?.planned_line_cost_m, 1, "m")}`}
+                          ? `${l("PLANNED AREA:", "المساحة المخططة:")} ${fmt(pva.planned_area_m2, 2, "m²")}`
+                          : `${l("PLANNED WIRE:", "السلك المخطط:")} ${fmt(pva?.planned_line_cost_m, 1, "m")}`}
                       </span>
                     </div>
                     <div className="w-full bg-surface-container-lowest h-2 rounded-full overflow-hidden">
@@ -252,7 +268,7 @@ export default async function LiveJobsPage({
                           width: `${Math.min(100, Math.max(2, progressPct))}%`,
                         }}
                       >
-                        <div className="absolute right-0 top-0 bottom-0 w-2 bg-white/40 animate-pulse" />
+                        <div className="absolute end-0 top-0 bottom-0 w-2 bg-white/40 animate-pulse" />
                       </div>
                     </div>
                   </div>
@@ -263,24 +279,24 @@ export default async function LiveJobsPage({
                       <span className="material-symbols-outlined text-outline text-[16px]">
                         view_in_ar
                       </span>
-                      <span className="font-bold text-on-surface">
+                      <span className="font-bold text-on-surface" dir="ltr">
                         {pva?.marble_length_mm != null
                           ? `${fmtInt(pva.marble_length_mm)}×${fmtInt(pva.marble_width_mm)}×${fmtInt(targetHeightMm)} mm`
-                          : `Cut Window: 0 → ${fmtInt(targetHeightMm, "mm")}`}
+                          : `${l("Cut Window:", "نطاق النشر:")} 0 → ${fmtInt(targetHeightMm, "mm")}`}
                       </span>
-                      <span className="text-outline truncate">
-                        ({job.stone_names || "Stone Unassigned in Native Log"})
+                      <span className="text-outline truncate font-sans">
+                        ({job.stone_names || l("Stone Unassigned in Native Log", "الحجر غير محدد في سجل الماكينة")})
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
                       <span className="px-1.5 py-0.5 rounded bg-surface-container-highest text-secondary font-bold">
-                        Spools: {fmt(pva?.line_length_a1_m, 0, "m")} /{" "}
+                        {l("Spools:", "البكرات:")} {fmt(pva?.line_length_a1_m, 0, "m")} /{" "}
                         {fmt(pva?.line_length_a2_m, 0, "m")}
                       </span>
                       <span className="text-tertiary font-bold">
                         {activeStep
-                          ? `Step ${activeStep.step_no} of ${steps.length}`
-                          : `${steps.length} Recipe Steps`}
+                          ? l(`Step ${activeStep.step_no} of ${steps.length}`, `الخطوة ${activeStep.step_no} من ${steps.length}`)
+                          : l(`${steps.length} Recipe Steps`, `${steps.length} خطوة وصفة`)}
                       </span>
                     </div>
                   </div>
@@ -290,10 +306,10 @@ export default async function LiveJobsPage({
                 <div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center bg-surface-container-lowest p-2.5 rounded font-mono text-[11px]">
                     <div className="flex flex-col">
-                      <span className="text-[10px] text-outline uppercase">
-                        Downfeed Speed
+                      <span className="text-[10px] font-sans text-outline uppercase">
+                        {l("Downfeed Speed", "سرعة النزول")}
                       </span>
-                      <span className="text-secondary font-bold mt-0.5">
+                      <span className="text-secondary font-bold mt-0.5" dir="ltr">
                         {fmt(
                           ch["Down_Feed_Speed"] ?? activeStep?.feed_vel_mm_min,
                           2,
@@ -302,27 +318,27 @@ export default async function LiveJobsPage({
                       </span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] text-outline uppercase">
-                        Tension A1 / A2
+                      <span className="text-[10px] font-sans text-outline uppercase">
+                        {l("Tension A1 / A2", "شد السلك A1 / A2")}
                       </span>
-                      <span className="text-on-surface font-bold mt-0.5">
+                      <span className="text-on-surface font-bold mt-0.5" dir="ltr">
                         {fmt(ch["Tension_Display_A1"], 1)} /{" "}
                         {fmt(ch["Tension_Display_A2"], 1)} N
                       </span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] text-outline uppercase">
-                        Main1 Torque
+                      <span className="text-[10px] font-sans text-outline uppercase">
+                        {l("Main1 Torque", "عزم المحرك Main1")}
                       </span>
-                      <span className="text-tertiary font-bold mt-0.5">
+                      <span className="text-tertiary font-bold mt-0.5" dir="ltr">
                         {fmt(ch["Main1_Actual_Torque"], 2, " N·m")}
                       </span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] text-outline uppercase">
-                        Max Bearing Temp
+                      <span className="text-[10px] font-sans text-outline uppercase">
+                        {l("Max Bearing Temp", "أعلى حرارة رولمان")}
                       </span>
-                      <span className="text-on-surface font-bold mt-0.5">
+                      <span className="text-on-surface font-bold mt-0.5" dir="ltr">
                         {fmt(ch["Max_Bearing_Temp"], 1, "°C")}
                       </span>
                     </div>
@@ -331,12 +347,12 @@ export default async function LiveJobsPage({
                   {/* Actions */}
                   <div className="mt-3 flex items-center justify-between pt-2 border-t border-outline-variant/40">
                     <div className="font-mono text-[11px] text-outline truncate">
-                      Wire:{" "}
-                      <strong className="text-on-surface">
+                      {l("Wire:", "السلك:")}{" "}
+                      <strong className="text-on-surface" dir="ltr">
                         {job.wire_serial ?? "—"}
                       </strong>{" "}
-                      • Spools A1/A2:{" "}
-                      <span className="text-on-surface">
+                      • {l("Spools A1/A2:", "بكرات A1/A2:")}{" "}
+                      <span className="text-on-surface" dir="ltr">
                         {fmt(pva?.line_length_a1_m, 0)}m /{" "}
                         {fmt(pva?.line_length_a2_m, 0)}m
                       </span>
@@ -348,7 +364,7 @@ export default async function LiveJobsPage({
                       <span className="material-symbols-outlined text-[14px]">
                         tune
                       </span>
-                      Deep Diagnostics
+                      {l("Deep Diagnostics", "تشخيص تفصيلي")}
                     </Link>
                   </div>
                 </div>
@@ -362,28 +378,28 @@ export default async function LiveJobsPage({
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex items-center justify-between">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Recently Completed Operations (operation_kpis)
+            {l("Recently Completed Operations", "أحدث العمليات المكتملة")}
           </h2>
           <Link
             href="/dashboard/operations"
             className="font-mono text-[11px] text-secondary hover:underline"
           >
-            View All Operations →
+            {l("View All Operations →", "عرض جميع العمليات ←")}
           </Link>
         </div>
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-4 py-2">Op #</th>
-                <th className="px-4 py-2">Start → End</th>
-                <th className="px-4 py-2">Stone Variety</th>
-                <th className="px-4 py-2">Wire Serial</th>
-                <th className="px-4 py-2 text-right">Duration</th>
-                <th className="px-4 py-2 text-right">Area Sawn</th>
-                <th className="px-4 py-2 text-right">Rate (m²/h)</th>
-                <th className="px-4 py-2 text-right">Wire Wear (m/m²)</th>
+                <th className="px-4 py-2 text-start">{l("Op #", "العملية #")}</th>
+                <th className="px-4 py-2 text-start">{l("Start → End", "البداية ← النهاية")}</th>
+                <th className="px-4 py-2 text-start">{l("Stone Variety", "نوع الحجر")}</th>
+                <th className="px-4 py-2 text-start">{l("Wire Serial", "رقم السلك")}</th>
+                <th className="px-4 py-2 text-end">{l("Duration", "المدة")}</th>
+                <th className="px-4 py-2 text-end">{l("Area Sawn", "المساحة")}</th>
+                <th className="px-4 py-2 text-end">{l("Rate (m²/h)", "المعدل (m²/h)")}</th>
+                <th className="px-4 py-2 text-end">{l("Wire Wear (m/m²)", "استهلاك السلك (m/m²)")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -392,7 +408,7 @@ export default async function LiveJobsPage({
                   key={op.operation_id}
                   className="hover:bg-surface-container-high/40 transition-colors"
                 >
-                  <td className="px-4 py-2.5 text-secondary font-bold">
+                  <td className="px-4 py-2.5 text-secondary font-bold text-start">
                     <Link
                       href={`/dashboard/operations/${op.operation_id}`}
                       className="hover:underline"
@@ -400,25 +416,25 @@ export default async function LiveJobsPage({
                       OP #{op.operation_id}
                     </Link>
                   </td>
-                  <td className="px-4 py-2.5 text-outline text-[11px]">
+                  <td className="px-4 py-2.5 text-outline text-[11px] text-start" dir="ltr">
                     {fmtDate(op.started_at)} → {fmtDate(op.ended_at)}
                   </td>
-                  <td className="px-4 py-2.5 text-on-surface font-sans font-medium">
+                  <td className="px-4 py-2.5 text-on-surface font-sans font-medium text-start">
                     {op.stone_names || "—"}
                   </td>
-                  <td className="px-4 py-2.5 text-on-surface-variant">
+                  <td className="px-4 py-2.5 text-on-surface-variant text-start" dir="ltr">
                     {op.wire_serial || "—"}
                   </td>
-                  <td className="px-4 py-2.5 text-right text-on-surface">
+                  <td className="px-4 py-2.5 text-end text-on-surface">
                     {fmt(op.hours, 2, "h")}
                   </td>
-                  <td className="px-4 py-2.5 text-right text-secondary font-bold">
+                  <td className="px-4 py-2.5 text-end text-secondary font-bold">
                     {fmt(op.area_m2, 2, "m²")}
                   </td>
-                  <td className="px-4 py-2.5 text-right text-tertiary font-bold">
+                  <td className="px-4 py-2.5 text-end text-tertiary font-bold">
                     {fmt(op.rate_m2_h, 2)}
                   </td>
-                  <td className="px-4 py-2.5 text-right text-on-surface">
+                  <td className="px-4 py-2.5 text-end text-on-surface">
                     {fmt(op.line_per_m2, 2)}
                   </td>
                 </tr>

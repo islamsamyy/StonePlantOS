@@ -15,6 +15,8 @@ import {
   type WorkShiftConfig,
 } from "@/lib/operator-shifts";
 import { saveOperatorShiftAction } from "./actions";
+import { useLocale } from "@/app/components/LocaleProvider";
+import { translateStatus } from "@/lib/i18n";
 
 export interface OperationChoice {
   operation_id: number;
@@ -62,6 +64,7 @@ export default function OperatorShiftForm({
   onClearEdit?: () => void;
 }) {
   const router = useRouter();
+  const { locale, l } = useLocale();
 
   const defaultOpId =
     editingShift?.operation_id ??
@@ -245,11 +248,14 @@ export default function OperatorShiftForm({
           <div>
             <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
               {editingShift
-                ? `Edit / Complete Shift #${editingShift.id} (تعديل / إنهاء الوردية)`
-                : "Operator Shift & Handover Form (نموذج تسجيل وردية العامل)"}
+                ? l(`Edit / Complete Shift #${editingShift.id}`, `تعديل / إنهاء الوردية #${editingShift.id}`)
+                : l("Operator Shift & Handover Form", "نموذج تسجيل وردية العامل والاستلام والتسليم")}
             </h2>
             <p className="text-[11px] text-outline">
-              Record operator start/end times, power &amp; wire readings at handover, machine/stone status, and notes.
+              {l(
+                "Record operator start/end times, power & wire readings at handover, machine/stone status, and notes.",
+                "سجّل أوقات بداية ونهاية الوردية، قراءات عداد الكهرباء وبكرات السلك عند التسليم، حالة الماكينة والحجر، والملاحظات."
+              )}
             </p>
           </div>
         </div>
@@ -257,20 +263,20 @@ export default function OperatorShiftForm({
         <div className="flex items-center gap-2">
           {liveHours !== null ? (
             <span className="px-2.5 py-1 rounded-full bg-tertiary/15 text-tertiary font-mono text-xs font-bold">
-              {liveHours.toFixed(2)} h worked
+              {l(`${liveHours.toFixed(2)} h worked`, `${liveHours.toFixed(2)} h عمل`)}
             </span>
           ) : (
             <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 font-mono text-xs font-bold">
-              Active / In-Progress (وردية جارية)
+              {l("Active / In-Progress", "وردية جارية")}
             </span>
           )}
           {editingShift && onClearEdit && (
             <button
               type="button"
               onClick={onClearEdit}
-              className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-xs font-mono text-on-surface hover:border-secondary"
+              className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-xs font-mono text-on-surface hover:border-secondary cursor-pointer"
             >
-              Cancel Edit
+              {l("Cancel Edit", "إلغاء التعديل")}
             </button>
           )}
         </div>
@@ -280,7 +286,7 @@ export default function OperatorShiftForm({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <label className="block font-label-sm text-[11px] uppercase text-outline font-mono">
-            Operation / Stone Block (العملية / الحجر) *
+            {l("Operation / Stone Block *", "العملية / الكتلة *")}
           </label>
           <select
             value={operationId}
@@ -288,29 +294,31 @@ export default function OperatorShiftForm({
             required
             className="w-full h-10 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-mono text-xs focus:border-secondary focus:outline-none"
           >
-            <option value="">-- Select Operation / اختر العملية --</option>
+            <option value="">{l("-- Select Operation --", "-- اختر العملية --")}</option>
             {operations.map((op) => (
               <option key={op.operation_id} value={String(op.operation_id)}>
-                #{op.operation_id} [{op.status.toUpperCase()}] ·{" "}
-                {op.stone_names || "Unknown Stone"}
-                {op.block_nos ? ` (Block ${op.block_nos})` : ""} ·{" "}
+                #{op.operation_id} [{translateStatus(op.status, locale)}] ·{" "}
+                {op.stone_names || l("Unknown Stone", "حجر غير محدد")}
+                {op.block_nos ? ` (${l("Block", "كتلة")} ${op.block_nos})` : ""} ·{" "}
                 {op.started_at ? op.started_at.replace("T", " ").slice(0, 16) : "—"}
               </option>
             ))}
           </select>
           {selectedOp && (
             <div className="text-[11px] font-mono text-outline flex flex-wrap gap-3 pt-0.5">
-              <span>Saw: {selectedOp.machine_code}</span>
-              {selectedOp.wire_serial && <span>Wire: {selectedOp.wire_serial}</span>}
+              <span>{l("Saw:", "المنشار:")} {selectedOp.machine_code}</span>
+              {selectedOp.wire_serial && <span>{l("Wire:", "السلك:")} {selectedOp.wire_serial}</span>}
               <span>
-                Op Window:{" "}
-                {selectedOp.started_at
-                  ? selectedOp.started_at.replace("T", " ").slice(0, 16)
-                  : "—"}{" "}
-                →{" "}
-                {selectedOp.ended_at
-                  ? selectedOp.ended_at.replace("T", " ").slice(0, 16)
-                  : "Running"}
+                {l("Op Window:", "نطاق العملية:")}{" "}
+                <span dir="ltr">
+                  {selectedOp.started_at
+                    ? selectedOp.started_at.replace("T", " ").slice(0, 16)
+                    : "—"}{" "}
+                  →{" "}
+                  {selectedOp.ended_at
+                    ? selectedOp.ended_at.replace("T", " ").slice(0, 16)
+                    : l("Running", "جارية")}
+                </span>
               </span>
             </div>
           )}
@@ -318,14 +326,14 @@ export default function OperatorShiftForm({
 
         <div className="space-y-1.5">
           <label className="block font-label-sm text-[11px] uppercase text-outline font-mono">
-            Operator Name (اسم العامل) *
+            {l("Operator Name *", "اسم المشغل *")}
           </label>
           <input
             type="text"
             list="operator-directory-options"
             value={operatorName}
             onChange={(e) => setOperatorName(e.target.value)}
-            placeholder="Select or type operator name (مثال: Song / Tao / أحمد)..."
+            placeholder={l("Select or type operator name...", "اختر أو اكتب اسم المشغل...")}
             required
             className="w-full h-10 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface text-sm focus:border-secondary focus:outline-none"
           />
@@ -344,7 +352,7 @@ export default function OperatorShiftForm({
                     key={op.name}
                     type="button"
                     onClick={() => setOperatorName(op.name)}
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-mono border transition-colors ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-mono border transition-colors cursor-pointer ${
                       isSelected
                         ? "bg-secondary text-on-secondary border-secondary font-bold"
                         : "bg-surface-container-low text-on-surface-variant border-outline-variant/60 hover:border-secondary"
@@ -363,7 +371,7 @@ export default function OperatorShiftForm({
       <div className="bg-surface-container-low rounded-lg p-3.5 border border-outline-variant/50 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-label-sm text-[11px] uppercase text-secondary font-bold font-mono">
-            Shift &amp; Time Window (الوردية ووقت البدء والانتهاء)
+            {l("Shift & Time Window", "الوردية ووقت البدء والانتهاء")}
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             {workShifts.map((sh) => (
@@ -371,18 +379,23 @@ export default function OperatorShiftForm({
                 key={sh.code}
                 type="button"
                 onClick={() => applyFixedShiftPreset(sh.code)}
-                className="px-2.5 py-1 rounded bg-surface-container-highest hover:bg-secondary hover:text-on-secondary text-[10px] font-mono border border-outline-variant/60 transition-colors"
+                className="px-2.5 py-1 rounded bg-surface-container-highest hover:bg-secondary hover:text-on-secondary text-[10px] font-mono border border-outline-variant/60 transition-colors cursor-pointer"
               >
-                Fill {sh.code === "day" ? "Day" : sh.code === "night" ? "Night" : sh.code}{" "}
+                {l("Fill", "تعبئة")}{" "}
+                {sh.code === "day"
+                  ? l("Day", "صباحية")
+                  : sh.code === "night"
+                    ? l("Night", "مسائية")
+                    : sh.code}{" "}
                 ({formatShiftTimeShort(sh.start_time)}–{formatShiftTimeShort(sh.end_time)})
               </button>
             ))}
             <button
               type="button"
               onClick={() => setEndedAt(nowDatetimeLocal())}
-              className="px-2.5 py-1 rounded bg-tertiary/15 text-tertiary hover:bg-tertiary hover:text-on-tertiary text-[10px] font-mono font-bold transition-colors"
+              className="px-2.5 py-1 rounded bg-tertiary/15 text-tertiary hover:bg-tertiary hover:text-on-tertiary text-[10px] font-mono font-bold transition-colors cursor-pointer"
             >
-              End Now (إنهاء الآن)
+              {l("End Now", "إنهاء الآن")}
             </button>
           </div>
         </div>
@@ -390,7 +403,7 @@ export default function OperatorShiftForm({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block font-label-sm text-[10px] uppercase text-outline mb-1 font-mono">
-              Shift (الوردية)
+              {l("Shift", "الوردية")}
             </label>
             <select
               value={shiftCode}
@@ -408,7 +421,7 @@ export default function OperatorShiftForm({
 
           <div>
             <label className="block font-label-sm text-[10px] uppercase text-outline mb-1 font-mono">
-              Shift Start Time (وقت البدء) *
+              {l("Shift Start Time *", "وقت بدء الوردية *")}
             </label>
             <input
               type="datetime-local"
@@ -421,7 +434,7 @@ export default function OperatorShiftForm({
 
           <div>
             <label className="block font-label-sm text-[10px] uppercase text-outline mb-1 font-mono">
-              Shift End Time (وقت الانتهاء — اختياري لو لسه شغال)
+              {l("Shift End Time (optional if still active)", "وقت الانتهاء (اختياري إذا كانت الوردية جارية)")}
             </label>
             <input
               type="datetime-local"
@@ -433,14 +446,14 @@ export default function OperatorShiftForm({
         </div>
       </div>
 
-      {/* Section 3: Handover Readings (Power, Wire Spools, Cut Depth) */}
+      {/* Section 3: Handover Readings */}
       <div className="bg-surface-container-low rounded-lg p-3.5 border border-outline-variant/50 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-label-sm text-[11px] uppercase text-tertiary font-bold font-mono">
-            Handover Readings — Power &amp; Wire (قراءة عداد الكهرباء والسلك وقت التسليم)
+            {l("Handover Readings — Power & Wire", "قراءات التسليم — عداد الكهرباء وبكرات السلك")}
           </span>
           {livePowerDelta !== null && (
-            <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary font-mono text-[11px] font-bold">
+            <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary font-mono text-[11px] font-bold" dir="ltr">
               Δ Power: {livePowerDelta.toFixed(1)} kWh
             </span>
           )}
@@ -448,8 +461,8 @@ export default function OperatorShiftForm({
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 font-mono text-xs">
           <div>
-            <label className="block text-[10px] uppercase text-outline mb-1">
-              Power Start (عداد استلام)
+            <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+              {l("Power Start (kWh)", "عداد الاستلام (kWh)")}
             </label>
             <input
               type="number"
@@ -462,8 +475,8 @@ export default function OperatorShiftForm({
             />
           </div>
           <div>
-            <label className="block text-[10px] uppercase text-outline mb-1">
-              Power End (عداد تسليم)
+            <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+              {l("Power End (kWh)", "عداد التسليم (kWh)")}
             </label>
             <input
               type="number"
@@ -476,8 +489,8 @@ export default function OperatorShiftForm({
             />
           </div>
           <div>
-            <label className="block text-[10px] uppercase text-outline mb-1">
-              Wire A1 End (بكر A1 م)
+            <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+              {l("Wire A1 End (m)", "بكرة A1 عند التسليم (m)")}
             </label>
             <input
               type="number"
@@ -485,13 +498,13 @@ export default function OperatorShiftForm({
               min="0"
               value={wireA1End}
               onChange={(e) => setWireA1End(e.target.value)}
-              placeholder="meters"
+              placeholder="m"
               className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
             />
           </div>
           <div>
-            <label className="block text-[10px] uppercase text-outline mb-1">
-              Wire A2 End (بكر A2 م)
+            <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+              {l("Wire A2 End (m)", "بكرة A2 عند التسليم (m)")}
             </label>
             <input
               type="number"
@@ -499,13 +512,13 @@ export default function OperatorShiftForm({
               min="0"
               value={wireA2End}
               onChange={(e) => setWireA2End(e.target.value)}
-              placeholder="meters"
+              placeholder="m"
               className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
             />
           </div>
           <div className="col-span-2 sm:col-span-1">
-            <label className="block text-[10px] uppercase text-outline mb-1">
-              Cut Depth (عمق القطع mm)
+            <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+              {l("Cut Depth (mm)", "عمق النشر (mm)")}
             </label>
             <input
               type="number"
@@ -524,7 +537,7 @@ export default function OperatorShiftForm({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block font-label-sm text-[11px] uppercase text-outline mb-1 font-mono">
-            Machine Condition (حالة الماكينة)
+            {l("Machine Condition", "حالة الماكينة")}
           </label>
           <select
             value={machineCondition}
@@ -541,7 +554,7 @@ export default function OperatorShiftForm({
 
         <div>
           <label className="block font-label-sm text-[11px] uppercase text-outline mb-1 font-mono">
-            Stone / Block Condition (حالة الحجر / البلوك)
+            {l("Stone / Block Condition", "حالة الحجر / الكتلة")}
           </label>
           <select
             value={stoneCondition}
@@ -558,13 +571,16 @@ export default function OperatorShiftForm({
 
         <div className="md:col-span-2">
           <label className="block font-label-sm text-[11px] uppercase text-outline mb-1 font-mono">
-            Shift Handover Notes (ملاحظات استلام / تسليم الوردية)
+            {l("Shift Handover Notes", "ملاحظات استلام / تسليم الوردية")}
           </label>
           <textarea
             rows={2}
             value={handoverNotes}
             onChange={(e) => setHandoverNotes(e.target.value)}
-            placeholder="أي ملاحظات للعامل اللي بعدك (شد السلك، التبريد، سرعة النزول، توقفات...)"
+            placeholder={l(
+              "Notes for the next operator (wire tension, coolant, feed speed, stoppages...)",
+              "أي ملاحظات للمشغل التالي (شد السلك، التبريد، سرعة النزول، التوقفات...)"
+            )}
             className="w-full p-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface text-sm focus:border-secondary focus:outline-none"
           />
         </div>
@@ -579,13 +595,16 @@ export default function OperatorShiftForm({
       {savedOpId && (
         <div className="p-3 rounded-lg bg-tertiary/15 border border-tertiary/40 text-tertiary font-mono text-xs flex flex-wrap items-center justify-between gap-2">
           <span>
-            ✅ Shift log saved for Operation #{savedOpId} (تم حفظ بيانات الوردية بنجاح)
+            {l(
+              `Shift log saved for Operation #${savedOpId}`,
+              `تم حفظ بيانات الوردية للعملية #${savedOpId} بنجاح`
+            )}
           </span>
           <Link
             href={`/dashboard/operations/${savedOpId}`}
             className="px-3 py-1 rounded bg-secondary text-on-secondary font-bold"
           >
-            View Operation #{savedOpId} →
+            {l(`View Operation #${savedOpId} →`, `عرض العملية #${savedOpId} ←`)}
           </Link>
         </div>
       )}
@@ -594,14 +613,14 @@ export default function OperatorShiftForm({
         <button
           type="submit"
           disabled={submitting}
-          className="px-5 py-2.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-bold flex items-center gap-2 hover:bg-secondary-fixed transition-colors disabled:opacity-50"
+          className="px-5 py-2.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-bold flex items-center gap-2 hover:bg-secondary-fixed transition-colors disabled:opacity-50 cursor-pointer"
         >
           <span className="material-symbols-outlined text-[18px]">save</span>
           {submitting
-            ? "Saving..."
+            ? l("Saving...", "جارٍ الحفظ...")
             : editingShift
-              ? "Update Shift Log (حفظ التعديل)"
-              : "Save Operator Shift (تسجيل الوردية)"}
+              ? l("Update Shift Log", "حفظ تعديل الوردية")
+              : l("Save Operator Shift", "تسجيل الوردية")}
         </button>
       </div>
     </form>

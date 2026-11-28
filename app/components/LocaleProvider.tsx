@@ -13,9 +13,11 @@ import {
 import { useRouter } from "next/navigation";
 import {
   LOCALE_COOKIE,
+  createL,
   createTranslator,
   getDir,
   isLocale,
+  type BilingualPicker,
   type Locale,
   type Translator,
 } from "@/lib/i18n";
@@ -29,9 +31,11 @@ interface LocaleContextValue {
   toggleLocale: () => void;
   syncPlantDefault: (plantLocale: Locale) => void;
   t: Translator;
+  l: BilingualPicker;
 }
 
 const defaultTranslator = createTranslator("en");
+const defaultPicker = createL("en");
 
 const LocaleContext = createContext<LocaleContextValue>({
   locale: "en",
@@ -42,6 +46,7 @@ const LocaleContext = createContext<LocaleContextValue>({
   toggleLocale: () => {},
   syncPlantDefault: () => {},
   t: defaultTranslator,
+  l: defaultPicker,
 });
 
 function readCookieLocale(): Locale | null {
@@ -120,6 +125,7 @@ export function LocaleProvider({
   }, [toggleLocale]);
 
   const t = useMemo(() => createTranslator(locale), [locale]);
+  const l = useMemo(() => createL(locale), [locale]);
   const dir = getDir(locale);
 
   const value = useMemo<LocaleContextValue>(
@@ -132,8 +138,9 @@ export function LocaleProvider({
       toggleLocale,
       syncPlantDefault,
       t,
+      l,
     }),
-    [locale, dir, isPending, setLocale, toggleLocale, syncPlantDefault, t]
+    [locale, dir, isPending, setLocale, toggleLocale, syncPlantDefault, t, l]
   );
 
   return (
