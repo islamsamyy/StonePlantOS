@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 interface ReimportButtonProps {
   batchId: string;
@@ -10,6 +11,7 @@ interface ReimportButtonProps {
 
 export default function ReimportButton({ batchId, kind }: ReimportButtonProps) {
   const router = useRouter();
+  const { l } = useLocale();
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -27,13 +29,13 @@ export default function ReimportButton({ batchId, kind }: ReimportButtonProps) {
       });
       const json = await res.json();
       if (!res.ok) {
-        setMsg(json.error ?? "Re-import failed");
+        setMsg(json.error ?? l("Re-import failed", "فشل إعادة الاستيراد"));
       } else {
-        setMsg("Re-imported OK");
+        setMsg(l("Re-imported OK", "تمت إعادة الاستيراد"));
         router.refresh();
       }
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Network error");
+      setMsg(e instanceof Error ? e.message : l("Network error", "خطأ في الشبكة"));
     } finally {
       setLoading(false);
     }
@@ -47,7 +49,7 @@ export default function ReimportButton({ batchId, kind }: ReimportButtonProps) {
         disabled={loading}
         className="px-2 py-0.5 rounded bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-[10px] font-bold uppercase transition-colors disabled:opacity-50"
       >
-        {loading ? "Running..." : "Re-Run"}
+        {loading ? l("Running...", "جارٍ التشغيل...") : l("Re-Run", "إعادة تشغيل")}
       </button>
       {msg && <span className="text-[10px] text-tertiary">{msg}</span>}
     </div>

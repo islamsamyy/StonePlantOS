@@ -7,6 +7,7 @@ import OperationDataForm, {
   type OperationFormInitialData,
 } from "../operations/OperationDataForm";
 import OperatorSheetForm from "./OperatorSheetForm";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 import type { RecipeComparisonSummary } from "@/lib/machine-log";
 
@@ -104,6 +105,7 @@ export default function UploadClientForm({
   wireOptions?: string[];
 }) {
   const router = useRouter();
+  const { l } = useLocale();
   const [activeTab, setActiveTab] = useState<
     "file" | "paste" | "manual" | "sheet"
   >("file");
@@ -134,11 +136,11 @@ export default function UploadClientForm({
 
   const handlePreviewMachineLog = async () => {
     if (activeTab === "file" && files.length === 0) {
-      setErrorMsg("Please select a Machine Log CSV file first.");
+      setErrorMsg(l("Please select a Machine Log CSV file first.", "يرجى اختيار ملف سجل الماكينة CSV أولاً."));
       return;
     }
     if (activeTab === "paste" && !pastedCsv.trim()) {
-      setErrorMsg("Please paste a Machine Log CSV first.");
+      setErrorMsg(l("Please paste a Machine Log CSV first.", "يرجى لصق محتوى سجل الماكينة CSV أولاً."));
       return;
     }
 
@@ -380,7 +382,7 @@ export default function UploadClientForm({
           <span className="material-symbols-outlined text-[16px]">
             upload_file
           </span>
-          Upload .CSV File(s)
+          {l("Upload .CSV File(s)", "رفع ملفات .CSV")}
         </button>
         <button
           type="button"
@@ -397,7 +399,7 @@ export default function UploadClientForm({
           <span className="material-symbols-outlined text-[16px]">
             content_paste
           </span>
-          Paste CSV / Table Data
+          {l("Paste CSV / Table Data", "لصق بيانات CSV / جدول")}
         </button>
         <button
           type="button"
@@ -414,7 +416,7 @@ export default function UploadClientForm({
           <span className="material-symbols-outlined text-[16px]">
             edit_note
           </span>
-          Manual Operation &amp; Steps Form
+          {l("Manual Operation & Steps Form", "إدخال العملية والخطوات يدويًا")}
         </button>
         <button
           type="button"
@@ -431,7 +433,7 @@ export default function UploadClientForm({
           <span className="material-symbols-outlined text-[16px]">
             assignment
           </span>
-          Operator Sheet (نموذج التشغيل)
+          {l("Operator Sheet", "نموذج التشغيل الورقي")}
         </button>
       </div>
 
@@ -465,15 +467,20 @@ export default function UploadClientForm({
             <div>
               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
                 {activeTab === "file"
-                  ? "Multi-Format CSV Ingestion Dropzone"
-                  : "Direct CSV / Spreadsheet Text Ingestor"}
+                  ? l("Multi-Format CSV Ingestion Dropzone", "منطقة رفع ملفات CSV متعددة التنسيقات")
+                  : l("Direct CSV / Spreadsheet Text Ingestor", "مستورد نصوص CSV وجداول البيانات المباشر")}
               </h2>
               <p className="text-[12px] text-outline mt-0.5">
-                Auto-detects Native Machine Log (<code className="font-mono">log.CSV</code>), Flat Operations Log (<code className="font-mono">Operation ID,Stone Name,...</code>), or Flat Recipe Steps Log (<code className="font-mono">Operation ID,Steps,FeedPos(mm),...</code>).
+                {l("Auto-detects Native Machine Log", "يكتشف تلقائيًا سجل الماكينة الأصلي")} (
+                <code className="font-mono">log.CSV</code>)
+                {l(
+                  ", Flat Operations Log, or Flat Recipe Steps Log.",
+                  "، أو سجل العمليات، أو سجل خطوات الوصفة."
+                )}
               </p>
             </div>
             <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary font-mono text-[10px] font-bold uppercase">
-              Max 25 MB / Batch • Atomic RPC
+              {l("Max 25 MB / Batch • Atomic RPC", "الحد 25 MB / دفعة • RPC ذري")}
             </span>
           </div>
 
@@ -491,20 +498,23 @@ export default function UploadClientForm({
               </span>
               <div className="font-headline-sm text-on-surface font-semibold mt-1">
                 {files.length > 0
-                  ? `${files.length} file(s) staged: ${files
+                  ? `${files.length} ${l("file(s) staged:", "ملف جاهز:")} ${files
                       .map((f) => `${f.name} (${(f.size / 1024).toFixed(1)} KB)`)
                       .join(", ")}`
-                  : "Click to select one or more .CSV log files"}
+                  : l("Click to select one or more .CSV log files", "انقر لاختيار ملف .CSV أو أكثر")}
               </div>
               <div className="font-mono text-[11px] text-outline mt-1">
-                Original raw files are archived untouched in private Storage bucket &ldquo;raw-logs&rdquo;
+                {l(
+                  'Original raw files are archived untouched in private Storage bucket "raw-logs"',
+                  'تُحفظ الملفات الخام الأصلية دون تعديل في مخزن "raw-logs" الخاص'
+                )}
               </div>
             </label>
           ) : (
             <div className="space-y-3">
               <div>
                 <label className="block font-mono text-[10px] uppercase text-outline mb-1">
-                  Batch Archive Filename
+                  {l("Batch Archive Filename", "اسم ملف أرشيف الدفعة")}
                 </label>
                 <input
                   type="text"
@@ -515,7 +525,7 @@ export default function UploadClientForm({
               </div>
               <div>
                 <label className="block font-mono text-[10px] uppercase text-outline mb-1">
-                  Paste Raw CSV or Spreadsheet Rows (Include Header Row)
+                  {l("Paste Raw CSV or Spreadsheet Rows (Include Header Row)", "الصق صفوف CSV أو الجدول الخام (مع صف العناوين)")}
                 </label>
                 <textarea
                   rows={10}
@@ -532,7 +542,10 @@ export default function UploadClientForm({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md bg-surface-container-low p-space-md rounded-lg border border-outline-variant/40 font-mono text-xs">
             <div>
               <label className="block text-[10px] uppercase text-outline mb-1">
-                Cutting Date (Required for Native Machine log.CSV — file has time-only rows)
+                {l(
+                  "Cutting Date (Required for Native Machine log.CSV — file has time-only rows)",
+                  "تاريخ القص (مطلوب لسجل الماكينة log.CSV لأن الملف يحتوي على الوقت فقط)"
+                )}
               </label>
               <input
                 type="date"
@@ -544,14 +557,20 @@ export default function UploadClientForm({
             </div>
             <div>
               <label className="block text-[10px] uppercase text-outline mb-1">
-                Target Operation ID for Native Machine Log (Leave blank to auto-create #{suggestedId})
+                {l(
+                  `Target Operation ID for Native Machine Log (Leave blank to auto-create #${suggestedId})`,
+                  `رقم العملية المستهدف لسجل الماكينة (اتركه فارغًا للإنشاء التلقائي #${suggestedId})`
+                )}
               </label>
               <input
                 type="number"
                 min={1}
                 value={operationId}
                 onChange={(e) => setOperationId(e.target.value)}
-                placeholder={`Auto: #${suggestedId} (or enter existing ID to overwrite)`}
+                placeholder={l(
+                  `Auto: #${suggestedId} (or enter existing ID to overwrite)`,
+                  `تلقائي: #${suggestedId} (أو أدخل رقم عملية قائمة للكتابة فوقها)`
+                )}
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded px-3 py-1.5 text-on-surface"
               />
             </div>
@@ -578,8 +597,8 @@ export default function UploadClientForm({
                 fact_check
               </span>
               {previewing
-                ? "Validating Strict Machine Schema..."
-                : "Parse Machine Log & Auto-Fill Form (Strict)"}
+                ? l("Validating Strict Machine Schema...", "جارٍ التحقق من مخطط الماكينة...")
+                : l("Parse Machine Log & Auto-Fill Form (Strict)", "تحليل سجل الماكينة وتعبئة النموذج تلقائيًا")}
             </button>
             <button
               type="submit"
@@ -594,10 +613,10 @@ export default function UploadClientForm({
                 cloud_upload
               </span>
               {submitting
-                ? "Archiving & Running Atomic Import RPC..."
+                ? l("Archiving & Running Atomic Import RPC...", "جارٍ الأرشفة وتشغيل الاستيراد الذري...")
                 : activeTab === "paste"
-                  ? "Ingest Pasted CSV Directly"
-                  : "Ingest Selected CSV Directly"}
+                  ? l("Ingest Pasted CSV Directly", "استيراد النص الملصوق مباشرة")
+                  : l("Ingest Selected CSV Directly", "استيراد ملف CSV المحدد مباشرة")}
             </button>
           </div>
         </form>
@@ -611,7 +630,7 @@ export default function UploadClientForm({
               <span className="material-symbols-outlined text-[20px]">
                 check_circle
               </span>
-              <span>Ingestion Complete — Structured Batch Report</span>
+              <span>{l("Ingestion Complete — Structured Batch Report", "اكتمل الاستيراد — تقرير الدفعة التفصيلي")}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
               {reports[0]?.operation_id && (
@@ -619,26 +638,26 @@ export default function UploadClientForm({
                   href={`/dashboard/operations/${reports[0].operation_id}`}
                   className="px-3 py-1 rounded bg-secondary text-on-secondary font-bold hover:bg-secondary-fixed transition-colors"
                 >
-                  Inspect Operation #{reports[0].operation_id} →
+                  {l(`Inspect Operation #${reports[0].operation_id} →`, `فحص العملية #${reports[0].operation_id} ←`)}
                 </Link>
               )}
               <Link
                 href="/dashboard/live-jobs"
                 className="px-3 py-1 rounded bg-surface-container-high border border-outline-variant text-on-surface hover:border-secondary transition-colors"
               >
-                Live Jobs →
+                {l("Live Jobs →", "العمليات الحية ←")}
               </Link>
               <Link
                 href="/dashboard/machine-health"
                 className="px-3 py-1 rounded bg-surface-container-high border border-outline-variant text-on-surface hover:border-secondary transition-colors"
               >
-                Machine Health →
+                {l("Machine Health →", "صحة الماكينة ←")}
               </Link>
               <Link
                 href="/dashboard/data-quality"
                 className="px-3 py-1 rounded bg-surface-container-high border border-outline-variant text-secondary hover:underline"
               >
-                Data Checks →
+                {l("Data Checks →", "فحوصات البيانات ←")}
               </Link>
             </div>
           </div>
@@ -651,18 +670,18 @@ export default function UploadClientForm({
               >
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-9 gap-2">
                   <div>
-                    <span className="text-[10px] text-outline block">FILE</span>
+                    <span className="text-[10px] text-outline block">{l("FILE", "الملف")}</span>
                     <span className="text-on-surface font-bold truncate block">
                       {rep.filename}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-outline block">FORMAT</span>
+                    <span className="text-[10px] text-outline block">{l("FORMAT", "التنسيق")}</span>
                     <span className="text-secondary font-bold">{rep.kind}</span>
                   </div>
                   <div>
                     <span className="text-[10px] text-outline block">
-                      TARGET OP #
+                      {l("TARGET OP #", "العملية #")}
                     </span>
                     {rep.operation_id ? (
                       <Link
@@ -680,7 +699,7 @@ export default function UploadClientForm({
                   </div>
                   <div>
                     <span className="text-[10px] text-outline block">
-                      ROWS ACCEPTED
+                      {l("ROWS ACCEPTED", "صفوف مقبولة")}
                     </span>
                     <span className="text-tertiary font-bold">
                       {rep.rows_accepted} / {rep.rows_read}
@@ -688,13 +707,13 @@ export default function UploadClientForm({
                   </div>
                   <div>
                     <span className="text-[10px] text-outline block">
-                      REJECTED
+                      {l("REJECTED", "مرفوض")}
                     </span>
                     <span className="text-on-surface">{rep.rows_rejected}</span>
                   </div>
                   <div>
                     <span className="text-[10px] text-outline block">
-                      OPS UPSERTED
+                      {l("OPS UPSERTED", "عمليات محدثة")}
                     </span>
                     <span className="text-on-surface font-bold">
                       {rep.operations_upserted}
@@ -702,7 +721,7 @@ export default function UploadClientForm({
                   </div>
                   <div>
                     <span className="text-[10px] text-outline block">
-                      STEPS / STONES
+                      {l("STEPS / STONES", "خطوات / بلوكات")}
                     </span>
                     <span className="text-on-surface">
                       {rep.steps_upserted} / {rep.stones_inserted}
@@ -710,7 +729,7 @@ export default function UploadClientForm({
                   </div>
                   <div>
                     <span className="text-[10px] text-outline block">
-                      TELEMETRY (60s)
+                      {l("TELEMETRY (60s)", "قياسات (60ث)")}
                     </span>
                     <span className="text-on-surface">
                       {rep.telemetry_points}
@@ -718,7 +737,7 @@ export default function UploadClientForm({
                   </div>
                   <div>
                     <span className="text-[10px] text-outline block">
-                      CHECKS RAISED
+                      {l("CHECKS RAISED", "فحوصات")}
                     </span>
                     <span className="text-warning font-bold">
                       {rep.checks_raised}
@@ -730,7 +749,10 @@ export default function UploadClientForm({
                   <div className="bg-secondary/10 border border-secondary/30 px-3 py-2.5 rounded space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-secondary text-[11px] font-semibold">
-                        Cleaned Machine Log Ready (1 Row/Min Telemetry • False PLC Headers Stripped • In-Operation Stops Included)
+                        {l(
+                          "Cleaned Machine Log Ready (1 Row/Min Telemetry • False PLC Headers Stripped • In-Operation Stops Included)",
+                          "سجل الماكينة المنقّح جاهز (صف كل دقيقة • حذف ترويسات PLC الخاطئة • شمول التوقفات أثناء القص)"
+                        )}
                       </span>
                       <button
                         type="button"
@@ -739,28 +761,28 @@ export default function UploadClientForm({
                         }
                         className="px-3 py-1 rounded bg-secondary text-on-secondary font-bold text-[11px] uppercase hover:opacity-90"
                       >
-                        Download Cleaned CSV (1-Min)
+                        {l("Download Cleaned CSV (1-Min)", "تحميل CSV المنقّح (دقيقة)")}
                       </button>
                     </div>
                     {(typeof rep.active_cutting_minutes === "number" ||
                       typeof rep.in_operation_stop_minutes === "number") && (
                       <div className="flex flex-wrap items-center gap-4 text-[11px] text-on-surface-variant pt-1 border-t border-secondary/20">
                         <span>
-                          Active Cutting:{" "}
+                          {l("Active Cutting:", "القص النشط:")}{" "}
                           <strong className="text-tertiary">
                             {rep.active_cutting_minutes ?? 0} min
                           </strong>
                         </span>
                         <span>
-                          In-Operation Stops (Speed = 0):{" "}
+                          {l("In-Operation Stops (Speed = 0):", "توقفات أثناء العملية (سرعة = 0):")}{" "}
                           <strong className="text-warning">
                             {rep.in_operation_stop_minutes ?? 0} min (
-                            {rep.in_operation_stops?.length ?? 0} stops)
+                            {rep.in_operation_stops?.length ?? 0} {l("stops", "توقف")})
                           </strong>
                         </span>
                         {(rep.retraction_minutes ?? 0) > 0 && (
                           <span>
-                            Retraction:{" "}
+                            {l("Retraction:", "الرجوع:")}{" "}
                             <strong className="text-on-surface">
                               {rep.retraction_minutes} min
                             </strong>
@@ -770,14 +792,14 @@ export default function UploadClientForm({
                     )}
                     {rep.in_operation_stops && rep.in_operation_stops.length > 0 && (
                       <div className="overflow-x-auto rounded bg-surface-container-lowest border border-outline-variant/40 mt-1">
-                        <table className="w-full text-left border-collapse text-[11px]">
+                        <table className="w-full text-start border-collapse text-[11px]">
                           <thead>
                             <tr className="bg-surface-container-low text-outline uppercase">
-                              <th className="px-2.5 py-1">Stop #</th>
-                              <th className="px-2.5 py-1">Stopped At (وقف امتى)</th>
-                              <th className="px-2.5 py-1">Resumed At (بدأ امتى)</th>
-                              <th className="px-2.5 py-1 text-right">Duration</th>
-                              <th className="px-2.5 py-1 text-right">Cut Depth</th>
+                              <th className="px-2.5 py-1">{l("Stop #", "توقف #")}</th>
+                              <th className="px-2.5 py-1">{l("Stopped At", "وقت التوقف")}</th>
+                              <th className="px-2.5 py-1">{l("Resumed At", "وقت الاستئناف")}</th>
+                              <th className="px-2.5 py-1 text-end">{l("Duration", "المدة")}</th>
+                              <th className="px-2.5 py-1 text-end">{l("Cut Depth", "عمق القص")}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-surface-container-high/40">
@@ -792,10 +814,10 @@ export default function UploadClientForm({
                                 <td className="px-2.5 py-1 text-tertiary font-semibold">
                                   {st.resumed_at}
                                 </td>
-                                <td className="px-2.5 py-1 text-right text-on-surface font-bold">
+                                <td className="px-2.5 py-1 text-end text-on-surface font-bold">
                                   {st.duration_min} min
                                 </td>
-                                <td className="px-2.5 py-1 text-right text-outline">
+                                <td className="px-2.5 py-1 text-end text-outline">
                                   {st.feed_pos_mm !== null
                                     ? `${st.feed_pos_mm} mm`
                                     : "—"}
@@ -811,28 +833,28 @@ export default function UploadClientForm({
                         <div className="space-y-1.5 pt-2 border-t border-secondary/20">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                             <span className="font-bold text-on-surface">
-                              Planned vs. Actual Recipe Verification (مقارنة الـ Recipe المخطط بالفعلي)
+                              {l("Planned vs. Actual Recipe Verification", "التحقق من وصفة القص المخططة مقابل الفعلية")}
                             </span>
                             <span className="text-tertiary font-bold">
-                              Adherence:{" "}
+                              {l("Adherence:", "الالتزام:")}{" "}
                               {rep.recipe_comparison.adherence_pct ?? 100}% (
                               {rep.recipe_comparison.steps_matched}/
                               {rep.recipe_comparison.active_steps_planned}{" "}
-                              matched •{" "}
-                              {rep.recipe_comparison.steps_deviated} deviated)
+                              {l("matched", "مطابق")} •{" "}
+                              {rep.recipe_comparison.steps_deviated} {l("deviated", "منحرف")})
                             </span>
                           </div>
                           <div className="overflow-x-auto rounded bg-surface-container-lowest border border-outline-variant/40">
-                            <table className="w-full text-left border-collapse text-[11px]">
+                            <table className="w-full text-start border-collapse text-[11px]">
                               <thead>
                                 <tr className="bg-surface-container-low text-outline uppercase">
-                                  <th className="px-2 py-1">Step</th>
-                                  <th className="px-2 py-1">Planned Depth</th>
-                                  <th className="px-2 py-1">Actual Cut Pos</th>
-                                  <th className="px-2 py-1">Actual Abs Pos</th>
-                                  <th className="px-2 py-1">Plan → Actual Feed Vel</th>
-                                  <th className="px-2 py-1">Plan → Actual Time</th>
-                                  <th className="px-2 py-1">Status</th>
+                                  <th className="px-2 py-1">{l("Step", "الخطوة")}</th>
+                                  <th className="px-2 py-1">{l("Planned Depth", "العمق المخطط")}</th>
+                                  <th className="px-2 py-1">{l("Actual Cut Pos", "موضع القص الفعلي")}</th>
+                                  <th className="px-2 py-1">{l("Actual Abs Pos", "الموضع المطلق")}</th>
+                                  <th className="px-2 py-1">{l("Plan → Actual Feed Vel", "سرعة النزول (مخطط ← فعلي)")}</th>
+                                  <th className="px-2 py-1">{l("Plan → Actual Time", "الوقت (مخطط ← فعلي)")}</th>
+                                  <th className="px-2 py-1">{l("Status", "الحالة")}</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-surface-container-high/40">
@@ -881,7 +903,7 @@ export default function UploadClientForm({
                                         {rs.actual_active_time_min ?? "—"}m
                                       </strong>
                                       {(rs.actual_stop_time_min ?? 0) > 0
-                                        ? ` (+${rs.actual_stop_time_min}m stop)`
+                                        ? ` (+${rs.actual_stop_time_min}m ${l("stop", "توقف")})`
                                         : ""}
                                     </td>
                                     <td className="px-2 py-1 uppercase font-bold">
@@ -910,7 +932,7 @@ export default function UploadClientForm({
                 {rep.issues && rep.issues.length > 0 && (
                   <div className="border-t border-outline-variant/30 pt-2 space-y-1">
                     <div className="text-[10px] uppercase text-outline font-bold">
-                      Validation Checks Raised ({rep.issues.length})
+                      {l("Validation Checks Raised", "فحوصات التحقق المسجلة")} ({rep.issues.length})
                     </div>
                     {rep.issues.slice(0, 6).map((iss, idx) => (
                       <div

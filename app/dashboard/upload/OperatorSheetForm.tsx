@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 interface SheetBlockRow {
   stone_name: string;
@@ -59,6 +60,7 @@ export default function OperatorSheetForm({
   onSaved?: (opId: number) => void;
 }) {
   const router = useRouter();
+  const { l: tr } = useLocale();
   const [cutDate, setCutDate] = useState(() =>
     new Date().toISOString().slice(0, 10)
   );
@@ -403,14 +405,20 @@ export default function OperatorSheetForm({
       <div className="border-b border-outline-variant/40 pb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Operator Single-Cut Sheet (نموذج تسجيل عملية قطع واحدة — مكينة السلك 1)
+            {tr(
+              "Operator Single-Cut Sheet (Multi-Wire Saw 1)",
+              "نموذج تسجيل عملية قطع واحدة — مكينة السلك 1"
+            )}
           </h2>
           <p className="text-[12px] text-outline mt-0.5">
-            Digitized version of the factory paper sheet. All fields save directly into Supabase.
+            {tr(
+              "Digitized version of the factory paper sheet. All fields save directly into Supabase.",
+              "نسخة رقمية من نموذج التشغيل الورقي بالمصنع. تُحفظ جميع الحقول مباشرة في قاعدة البيانات."
+            )}
           </p>
         </div>
         <span className="px-2.5 py-1 rounded bg-secondary/15 text-secondary font-mono text-[10px] font-bold uppercase">
-          Bilingual Paper-to-DB Form
+          {tr("Paper-to-DB Form", "نموذج ورقي رقمي")}
         </span>
       </div>
 
@@ -602,7 +610,7 @@ export default function OperatorSheetForm({
             onClick={() => setBlocks((prev) => [...prev, emptyBlock()])}
             className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-on-surface font-mono text-[11px] hover:border-secondary"
           >
-            + Add Block
+            {tr("+ Add Block", "+ إضافة بلوك")}
           </button>
         </div>
 
@@ -753,7 +761,7 @@ export default function OperatorSheetForm({
                   }
                   className="h-8 px-2.5 rounded bg-error/15 text-error hover:bg-error/25 text-[11px]"
                 >
-                  Remove
+                  {tr("Remove", "حذف")}
                 </button>
               </div>
             </div>
@@ -828,12 +836,12 @@ export default function OperatorSheetForm({
             }
             className="px-2.5 py-1 rounded bg-surface-container-high border border-outline-variant text-on-surface font-mono text-[11px] hover:border-tertiary"
           >
-            + Add Step Row
+            {tr("+ Add Step Row", "+ إضافة خطوة")}
           </button>
         </div>
 
         <div className="overflow-x-auto rounded border border-outline-variant/50 bg-surface-container-lowest">
-          <table className="w-full text-left font-mono text-[11px]">
+          <table className="w-full text-start font-mono text-[11px]">
             <thead>
               <tr className="bg-surface-container-low text-outline uppercase text-[10px]">
                 <th className="p-2">#</th>
@@ -1101,13 +1109,16 @@ export default function OperatorSheetForm({
       {savedId && (
         <div className="p-3 rounded bg-tertiary/15 border border-tertiary/40 text-tertiary font-mono text-xs flex flex-wrap items-center justify-between gap-2">
           <span>
-            ✅ Saved Operator Paper Sheet as Operation #{savedId} to Supabase!
+            {tr(
+              `✅ Saved Operator Paper Sheet as Operation #${savedId} to Supabase!`,
+              `✅ تم حفظ نموذج التشغيل كعملية #${savedId} في قاعدة البيانات!`
+            )}
           </span>
           <Link
             href={`/dashboard/operations/${savedId}`}
             className="px-3 py-1 rounded bg-secondary text-on-secondary font-bold"
           >
-            Inspect Operation #{savedId} →
+            {tr(`Inspect Operation #${savedId} →`, `فحص العملية #${savedId} ←`)}
           </Link>
         </div>
       )}
@@ -1119,7 +1130,7 @@ export default function OperatorSheetForm({
           className="px-4 py-2.5 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label-sm text-label-sm uppercase font-bold flex items-center gap-2 hover:border-secondary transition-colors"
         >
           <span className="material-symbols-outlined text-[18px]">print</span>
-          Print Sheet (طباعة النموذج)
+          {tr("Print Sheet", "طباعة النموذج")}
         </button>
         <button
           type="submit"
@@ -1130,8 +1141,8 @@ export default function OperatorSheetForm({
             fact_check
           </span>
           {submitting
-            ? "Saving Operator Sheet..."
-            : "Save Operator Paper Sheet to System"}
+            ? tr("Saving Operator Sheet...", "جارٍ حفظ نموذج التشغيل...")
+            : tr("Save Operator Paper Sheet to System", "حفظ نموذج التشغيل في النظام")}
         </button>
       </div>
     </form>

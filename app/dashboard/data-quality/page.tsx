@@ -7,6 +7,8 @@ import {
   bulkResolveChecksAction,
 } from "./actions";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateStatus } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +30,12 @@ export default async function DataQualityPage({
   const severityFilter = params.severity?.trim() || "ALL";
   const opFilter = params.op?.trim() || "";
 
-  const [profile, supabase] = await Promise.all([
+  const [profile, supabase, locale] = await Promise.all([
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
 
   const canResolve =
     profile?.role === "admin" || profile?.role === "supervisor";
@@ -65,20 +69,30 @@ export default async function DataQualityPage({
     (scoreRow?.fixed_count ?? 0) +
     (scoreRow?.ignored_count ?? 0);
 
+  const severityLabel = (sev: string) => {
+    if (sev === "Error") return l("Error", "خطأ");
+    if (sev === "Check") return l("Check", "تحقق");
+    if (sev === "Info") return l("Info", "معلومة");
+    return sev;
+  };
+
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Header Banner */}
       <PageHeroBanner
         icon="verified"
-        sectionTag="DATA QUALITY"
-        title="Data Quality & Integrity Hub"
+        sectionTag={l("DATA QUALITY", "جودة البيانات")}
+        title={l("Data Quality & Integrity Hub", "مركز جودة وسلامة البيانات")}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
-            INTEGRITY SCORE: {fmt(scoreRow?.score_pct, 2)}%
+            {l("INTEGRITY SCORE:", "درجة السلامة:")} {fmt(scoreRow?.score_pct, 2)}%
           </span>
         }
-        description="Automated validation against AGENTS22.md §4 rules: never silently fix data; track Open → Confirmed / Fixed / Ignored."
+        description={l(
+          "Automated validation rules: never silently fix data; track every discrepancy from Open → Confirmed / Fixed / Ignored.",
+          "قواعد تحقق آلية: لا تُعدّل البيانات بصمت مطلقًا؛ تتبّع كل ملاحظة من مفتوح ← مؤكّد / تم الإصلاح / متجاهل."
+        )}
         actions={
           <>
             <a
@@ -88,7 +102,7 @@ export default async function DataQualityPage({
               <span className="material-symbols-outlined text-[15px]">
                 file_download
               </span>
-              Export Checks CSV
+              {l("Export Checks CSV", "تصدير الفحوصات CSV")}
             </a>
 
             {canResolve && (
@@ -101,25 +115,25 @@ export default async function DataQualityPage({
                   defaultValue="ALL"
                   className="bg-surface-container border border-outline-variant rounded-lg px-2 py-1 text-on-surface"
                 >
-                  <option value="ALL">All Open Checks</option>
-                  <option value="Check">Severity: Check</option>
-                  <option value="Info">Severity: Info</option>
-                  <option value="Error">Severity: Error</option>
+                  <option value="ALL">{l("All Open Checks", "كل الفحوصات المفتوحة")}</option>
+                  <option value="Check">{l("Severity: Check", "الخطورة: تحقق")}</option>
+                  <option value="Info">{l("Severity: Info", "الخطورة: معلومة")}</option>
+                  <option value="Error">{l("Severity: Error", "الخطورة: خطأ")}</option>
                 </select>
                 <select
                   name="status"
                   defaultValue="Confirmed"
                   className="bg-surface-container border border-outline-variant rounded-lg px-2 py-1 text-on-surface"
                 >
-                  <option value="Confirmed">Mark Confirmed</option>
-                  <option value="Fixed">Mark Fixed</option>
-                  <option value="Ignored">Mark Ignored</option>
+                  <option value="Confirmed">{l("Mark Confirmed", "تحديد كمؤكد")}</option>
+                  <option value="Fixed">{l("Mark Fixed", "تحديد كتم الإصلاح")}</option>
+                  <option value="Ignored">{l("Mark Ignored", "تحديد كمتجاهل")}</option>
                 </select>
                 <button
                   type="submit"
                   className="px-3 py-1 rounded-lg bg-secondary text-on-secondary font-bold uppercase hover:bg-secondary-fixed transition-colors cursor-pointer"
                 >
-                  Bulk Apply
+                  {l("Bulk Apply", "تطبيق جماعي")}
                 </button>
               </form>
             )}
@@ -131,19 +145,19 @@ export default async function DataQualityPage({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Data Quality Score (data_quality_score)
+            {l("Data Quality Score", "درجة جودة البيانات")} (data_quality_score)
           </span>
           <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
             {fmt(scoreRow?.score_pct, 2)}%
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Formula: 1 − (3E + 1C) / (3 × {fmtInt(scoreRow?.total_operations)} Ops)
+            {l("Formula:", "المعادلة:")} 1 − (3E + 1C) / (3 × {fmtInt(scoreRow?.total_operations)} {l("Ops", "عملية")})
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Open Checks Pending Review
+            {l("Open Checks Pending Review", "فحوصات مفتوحة بانتظار المراجعة")}
           </span>
           <div className="font-data-display text-data-display text-warning font-bold mt-1">
             {fmtInt(
@@ -153,35 +167,35 @@ export default async function DataQualityPage({
             )}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            {fmtInt(scoreRow?.open_errors)} Errors ·{" "}
-            {fmtInt(scoreRow?.open_checks)} Checks ·{" "}
-            {fmtInt(scoreRow?.open_infos)} Info
+            {fmtInt(scoreRow?.open_errors)} {l("Errors", "أخطاء")} ·{" "}
+            {fmtInt(scoreRow?.open_checks)} {l("Checks", "تحقق")} ·{" "}
+            {fmtInt(scoreRow?.open_infos)} {l("Info", "معلومة")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Resolved Checks (Confirmed / Fixed / Ignored)
+            {l("Resolved Checks (Confirmed / Fixed / Ignored)", "الفحوصات المحلولة (مؤكد / مصلح / متجاهل)")}
           </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
             {fmtInt(resolvedCount)}
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            {fmtInt(scoreRow?.confirmed_count)} Confirmed ·{" "}
-            {fmtInt(scoreRow?.fixed_count)} Fixed ·{" "}
-            {fmtInt(scoreRow?.ignored_count)} Ignored
+            {fmtInt(scoreRow?.confirmed_count)} {l("Confirmed", "مؤكد")} ·{" "}
+            {fmtInt(scoreRow?.fixed_count)} {l("Fixed", "تم الإصلاح")} ·{" "}
+            {fmtInt(scoreRow?.ignored_count)} {l("Ignored", "متجاهل")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Open Critical Errors
+            {l("Open Critical Errors", "أخطاء حرجة مفتوحة")}
           </span>
           <div className="font-data-display text-data-display text-error font-bold mt-1">
             {fmtInt(scoreRow?.open_errors)}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Zero silent mutations on import
+            {l("Zero silent mutations on import", "صفر تعديلات صامتة أثناء الاستيراد")}
           </span>
         </div>
       </div>
@@ -191,10 +205,13 @@ export default async function DataQualityPage({
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <div>
             <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              Validation Ledger (data_checks Table)
+              {l("Validation Ledger", "دفتر فحوصات التحقق")} (data_checks)
             </h2>
             <span className="font-mono text-[11px] text-outline">
-              Showing {checks.length} records • Workflow: Open → Confirmed | Fixed | Ignored
+              {l(
+                `Showing ${checks.length} records • Workflow: Open → Confirmed | Fixed | Ignored`,
+                `عرض ${checks.length} سجل • سير العمل: مفتوح ← مؤكد | تم الإصلاح | متجاهل`
+              )}
             </span>
           </div>
 
@@ -203,7 +220,7 @@ export default async function DataQualityPage({
               type="text"
               name="op"
               defaultValue={opFilter}
-              placeholder="Op ID (e.g. 111)"
+              placeholder={l("Op ID (e.g. 111)", "رقم العملية (111)")}
               className="w-28 bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-on-surface"
             />
             <select
@@ -211,42 +228,42 @@ export default async function DataQualityPage({
               defaultValue={severityFilter}
               className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-on-surface"
             >
-              <option value="ALL">All Severities</option>
-              <option value="Error">Error</option>
-              <option value="Check">Check</option>
-              <option value="Info">Info</option>
+              <option value="ALL">{l("All Severities", "كل درجات الخطورة")}</option>
+              <option value="Error">{l("Error", "خطأ")}</option>
+              <option value="Check">{l("Check", "تحقق")}</option>
+              <option value="Info">{l("Info", "معلومة")}</option>
             </select>
             <select
               name="status"
               defaultValue={statusFilter}
               className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-on-surface"
             >
-              <option value="ALL">All Statuses</option>
-              <option value="Open">Open</option>
-              <option value="Confirmed">Confirmed</option>
-              <option value="Fixed">Fixed</option>
-              <option value="Ignored">Ignored</option>
+              <option value="ALL">{l("All Statuses", "كل الحالات")}</option>
+              <option value="Open">{l("Open", "مفتوح")}</option>
+              <option value="Confirmed">{l("Confirmed", "مؤكد")}</option>
+              <option value="Fixed">{l("Fixed", "تم الإصلاح")}</option>
+              <option value="Ignored">{l("Ignored", "متجاهل")}</option>
             </select>
             <button
               type="submit"
               className="px-3 py-1 rounded bg-secondary text-on-secondary font-semibold uppercase"
             >
-              Filter
+              {l("Filter", "تصفية")}
             </button>
           </form>
         </div>
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">Check ID</th>
-                <th className="px-3 py-2">Operation</th>
-                <th className="px-3 py-2 text-center">Severity</th>
-                <th className="px-3 py-2">Field &amp; Discrepancy</th>
-                <th className="px-3 py-2">Diagnostic Message</th>
-                <th className="px-3 py-2 text-center">Status</th>
-                {canResolve && <th className="px-3 py-2 text-right">Actions</th>}
+                <th className="px-3 py-2">{l("Check ID", "معرّف الفحص")}</th>
+                <th className="px-3 py-2">{l("Operation", "العملية")}</th>
+                <th className="px-3 py-2 text-center">{l("Severity", "الخطورة")}</th>
+                <th className="px-3 py-2">{l("Field & Discrepancy", "الحقل والقيمة")}</th>
+                <th className="px-3 py-2">{l("Diagnostic Message", "رسالة التشخيص")}</th>
+                <th className="px-3 py-2 text-center">{l("Status", "الحالة")}</th>
+                {canResolve && <th className="px-3 py-2 text-end">{l("Actions", "إجراءات")}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -256,7 +273,7 @@ export default async function DataQualityPage({
                     colSpan={canResolve ? 7 : 6}
                     className="px-4 py-8 text-center text-outline"
                   >
-                    No data checks match the selected filters.
+                    {l("No data checks match the selected filters.", "لا توجد فحوصات تطابق الفلاتر المحددة.")}
                   </td>
                 </tr>
               ) : (
@@ -289,7 +306,7 @@ export default async function DataQualityPage({
                             href={`/dashboard/operations/${chk.operation_id}`}
                             className="text-secondary hover:underline font-mono"
                           >
-                            OP #{chk.operation_id}
+                            {l(`OP #${chk.operation_id}`, `عملية #${chk.operation_id}`)}
                           </Link>
                         ) : (
                           "—"
@@ -299,7 +316,7 @@ export default async function DataQualityPage({
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold border ${sevBadge}`}
                         >
-                          {chk.severity}
+                          {severityLabel(chk.severity)}
                         </span>
                       </td>
                       <td className="px-3 py-2.5">
@@ -317,11 +334,11 @@ export default async function DataQualityPage({
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold ${statusBadge}`}
                         >
-                          {chk.status}
+                          {translateStatus(chk.status, locale)}
                         </span>
                       </td>
                       {canResolve && (
-                        <td className="px-3 py-2.5 text-right font-sans">
+                        <td className="px-3 py-2.5 text-end font-sans">
                           <div className="inline-flex items-center justify-end gap-1">
                             {(["Confirmed", "Fixed", "Ignored"] as const).map(
                               (nextSt) => (
@@ -359,7 +376,7 @@ export default async function DataQualityPage({
                                         : "bg-surface-container-high text-on-surface hover:bg-surface-container-highest"
                                     }`}
                                   >
-                                    {nextSt}
+                                    {translateStatus(nextSt, locale)}
                                   </button>
                                 </form>
                               )

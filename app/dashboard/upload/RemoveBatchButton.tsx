@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 export function RemoveBatchButton({
   batchId,
@@ -11,10 +12,18 @@ export function RemoveBatchButton({
   filename: string;
 }) {
   const router = useRouter();
+  const { l } = useLocale();
   const [removing, setRemoving] = useState(false);
 
   async function handleRemove() {
-    if (!window.confirm(`Remove "${filename}" from upload batches and raw storage?`)) {
+    if (
+      !window.confirm(
+        l(
+          `Remove "${filename}" from upload batches and raw storage?`,
+          `هل تريد حذف "${filename}" من دفعات الرفع والتخزين الخام؟`
+        )
+      )
+    ) {
       return;
     }
     setRemoving(true);
@@ -24,7 +33,7 @@ export function RemoveBatchButton({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(data.error ?? "Failed to remove batch.");
+        alert(data.error ?? l("Failed to remove batch.", "فشل حذف الدفعة."));
         return;
       }
       router.refresh();
@@ -40,7 +49,7 @@ export function RemoveBatchButton({
       disabled={removing}
       className="text-error hover:underline text-[11px] font-bold disabled:opacity-50 cursor-pointer"
     >
-      {removing ? "Removing..." : "Remove"}
+      {removing ? l("Removing...", "جارٍ الحذف...") : l("Remove", "حذف")}
     </button>
   );
 }

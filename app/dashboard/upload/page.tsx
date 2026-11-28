@@ -4,6 +4,8 @@ import { fmtInt, fmtDate } from "@/lib/kpi";
 import UploadClientForm from "./UploadClientForm";
 import { RemoveBatchButton } from "./RemoveBatchButton";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +16,11 @@ export const metadata = {
 };
 
 export default async function UploadPage() {
-  const supabase = await createUserServerClient();
+  const [supabase, locale] = await Promise.all([
+    createUserServerClient(),
+    getDashboardLocale(),
+  ]);
+  const l = createL(locale);
 
   const [maxOpRes, batchesRes, stonesRes, wiresRes] = await Promise.all([
     supabase
@@ -43,17 +49,22 @@ export default async function UploadPage() {
         {/* Top Action Breadcrumb & Pipeline Bar */}
         <PageHeroBanner
           icon="upload_file"
-          sectionTag="DATA ETL"
-          title="ETL Pipeline & CSV Log Ingestor"
+          sectionTag={l("DATA ETL", "استيراد البيانات ETL")}
+          title={l("ETL Pipeline & CSV Log Ingestor", "خط معالجة البيانات واستيراد ملفات CSV")}
           badge={
             <span className="px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase flex items-center gap-1.5 font-mono font-bold">
               <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
-              ATOMIC IMPORT_LOG_PAYLOAD RPC
+              {l("ATOMIC IMPORT_LOG_PAYLOAD RPC", "استيراد ذري IMPORT_LOG_PAYLOAD RPC")}
             </span>
           }
           description={
             <>
-              Upload Native Machine Log (<code className="font-mono">log.CSV</code>), Operations Log, or Recipe Steps Log. Enforces all cleaning and validation rules from AGENTS22.md §3 &amp; §4.
+              {l("Upload Native Machine Log", "ارفع سجل الماكينة الأصلي")} (
+              <code className="font-mono">log.CSV</code>)
+              {l(
+                ", Operations Log, or Recipe Steps Log. Enforces all cleaning and validation rules automatically.",
+                "، أو سجل العمليات، أو سجل خطوات الوصفة. يطبّق قواعد التنظيف والتحقق تلقائيًا."
+              )}
             </>
           }
           actions={
@@ -64,7 +75,7 @@ export default async function UploadPage() {
               <span className="material-symbols-outlined text-[16px]">
                 history
               </span>
-              Full Import History
+              {l("Full Import History", "سجل الاستيراد الكامل")}
             </Link>
           }
         />
@@ -80,26 +91,35 @@ export default async function UploadPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-space-md font-mono text-xs">
           <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-1.5">
             <div className="text-secondary font-bold uppercase">
-              1. Native Machine Log (log.CSV)
+              {l("1. Native Machine Log (log.CSV)", "1. سجل الماكينة الأصلي (log.CSV)")}
             </div>
             <p className="text-outline text-[11px] font-sans">
-              Parses header metadata (<code className="font-mono">Cutting Number</code>, block L×W×H, hardness, planned time, max slices, A1/A2 wire spools, 10 recipe steps) and downsamples 20-second telemetry rows into 60-second mean buckets. Never creates <code className="font-mono">operation_stones</code> rows.
+              {l(
+                "Parses header metadata (Cutting Number, block L×W×H, hardness, planned time, max slices, A1/A2 wire spools, 10 recipe steps) and downsamples 20-second telemetry rows into 60-second mean buckets. Never creates operation_stones rows.",
+                "يحلل ترويسة السجل (رقم القص، الأبعاد، الصلابة، الوقت المخطط، البكرات A1/A2، و10 خطوات وصفة) ويجمع صفوف القياس كل 20 ثانية إلى متوسطات دقيقة واحدة. لا ينشئ صفوف operation_stones."
+              )}
             </p>
           </div>
           <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-1.5">
             <div className="text-tertiary font-bold uppercase">
-              2. Operations Log (Flat CSV)
+              {l("2. Operations Log (Flat CSV)", "2. سجل العمليات (ملف CSV مسطح)")}
             </div>
             <p className="text-outline text-[11px] font-sans">
-              Groups multi-block rows by <code className="font-mono">Operation ID</code>, converts Arabic-Indic digits (<code className="font-mono">٠-٩</code>), strips unit suffixes, resolves stone spelling aliases, and checks timestamp order, overlaps, power meter monotonicity, and slab-vs-loop totals.
+              {l(
+                "Groups multi-block rows by Operation ID, converts Arabic-Indic digits (٠-٩), strips unit suffixes, resolves stone spelling aliases, and checks timestamp order, overlaps, power meter monotonicity, and slab-vs-loop totals.",
+                "يجمع صفوف البلوكات حسب رقم العملية، ويحوّل الأرقام العربية (٠-٩)، ويزيل الوحدات، ويوحّد أسماء الحجر، ويفحص ترتيب التوقيتات والتداخلات وتزايد عداد الكهرباء."
+              )}
             </p>
           </div>
           <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-1.5">
             <div className="text-primary font-bold uppercase">
-              3. Recipe Steps Log (Flat CSV)
+              {l("3. Recipe Steps Log (Flat CSV)", "3. سجل خطوات الوصفة (CSV)")}
             </div>
             <p className="text-outline text-[11px] font-sans">
-              Imports up to 10 recipe steps per operation and compares machine-reported <code className="font-mono">Cost Time</code>, <code className="font-mono">Avg Line</code>, and <code className="font-mono">Cost Line</code> against calculated formulas in <code className="font-mono">operation_steps_calc</code>.
+              {l(
+                "Imports up to 10 recipe steps per operation and compares machine-reported Cost Time, Avg Line, and Cost Line against calculated formulas in operation_steps_calc.",
+                "يستورد حتى 10 خطوات وصفة لكل عملية ويقارن الوقت والسلك المسجلين من الماكينة بالمعادلات المحسوبة في operation_steps_calc."
+              )}
             </p>
           </div>
         </div>
@@ -108,27 +128,27 @@ export default async function UploadPage() {
         <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
           <div className="flex items-center justify-between">
             <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              Recent Ingestion Batches (upload_batches)
+              {l("Recent Ingestion Batches", "أحدث دفعات الاستيراد")} (upload_batches)
             </h2>
             <Link
               href="/dashboard/import-history"
               className="font-mono text-xs text-secondary hover:underline"
             >
-              View All Batches →
+              {l("View All Batches →", "عرض كل الدفعات ←")}
             </Link>
           </div>
 
           <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-            <table className="w-full text-left border-collapse text-body-sm">
+            <table className="w-full text-start border-collapse text-body-sm">
               <thead>
                 <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                  <th className="px-3 py-2">Batch ID</th>
-                  <th className="px-3 py-2">Filename</th>
-                  <th className="px-3 py-2">Detected Format</th>
-                  <th className="px-3 py-2">Uploaded At</th>
-                  <th className="px-3 py-2 text-center">Accepted / Read</th>
-                  <th className="px-3 py-2 text-center">Checks Raised</th>
-                  <th className="px-3 py-2 text-right">Raw File</th>
+                  <th className="px-3 py-2">{l("Batch ID", "معرّف الدفعة")}</th>
+                  <th className="px-3 py-2">{l("Filename", "اسم الملف")}</th>
+                  <th className="px-3 py-2">{l("Detected Format", "التنسيق المكتشف")}</th>
+                  <th className="px-3 py-2">{l("Uploaded At", "وقت الرفع")}</th>
+                  <th className="px-3 py-2 text-center">{l("Accepted / Read", "المقبول / المقروء")}</th>
+                  <th className="px-3 py-2 text-center">{l("Checks Raised", "فحوصات التدقيق")}</th>
+                  <th className="px-3 py-2 text-end">{l("Raw File", "الملف الخام")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -153,14 +173,14 @@ export default async function UploadPage() {
                     <td className="px-3 py-2 text-center text-warning font-bold">
                       {fmtInt(b.checks_raised)}
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2 text-end">
                       <div className="inline-flex items-center gap-3">
                         {b.storage_path ? (
                           <a
                             href={`/api/ingest/download?batchId=${b.id}`}
                             className="text-secondary hover:underline text-[11px] font-bold"
                           >
-                            Download CSV
+                            {l("Download CSV", "تحميل CSV")}
                           </a>
                         ) : (
                           "—"
