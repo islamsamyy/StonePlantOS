@@ -31,6 +31,8 @@ import {
   type AlertRuleRow,
   type AuditEventRow,
 } from "./tabs/ModulesSystemTabs";
+import { useLocale } from "@/app/components/LocaleProvider";
+import { translateRole } from "@/lib/i18n";
 
 type TabId =
   | "company"
@@ -90,6 +92,26 @@ export default function SettingsWorkbench({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { locale, l } = useLocale();
+
+  const localizedTabs: Array<{
+    id: TabId;
+    label: string;
+    shortDesc: string;
+    icon: string;
+    adminOnly?: boolean;
+  }> = [
+    { id: "company", label: l("Company & Identity", "الشركة والهوية"), shortDesc: l("Brand, logo, legal info", "العلامة، الشعار، البيانات القانونية"), icon: "apartment", adminOnly: true },
+    { id: "appearance", label: l("Branding & Theme", "المظهر والألوان"), shortDesc: l("Colors, density, mode", "الألوان، الكثافة، الوضع"), icon: "palette", adminOnly: true },
+    { id: "localization", label: l("Currency & Locale", "العملة واللغة"), shortDesc: l("EGP/USD, timezone, RTL", "العملة، المنطقة الزمنية، RTL"), icon: "language", adminOnly: true },
+    { id: "machines", label: l("Machines & Grooves", "الماكينات والأخاديد"), shortDesc: l("Saw fleet & sets 1–6", "أسطول المناشير والمجموعات 1–6"), icon: "precision_manufacturing" },
+    { id: "shifts", label: l("Shifts & Holidays", "الورديات والعطلات"), shortDesc: l("Work shifts & weekend", "الورديات وعطلة الأسبوع"), icon: "schedule" },
+    { id: "calibration", label: l("KPI Calibration", "معايرة مؤشرات KPI"), shortDesc: l("Slab factor & SLA targets", "معامل الألواح والمستهدفات"), icon: "calculate" },
+    { id: "erp", label: l("Costing & ERP Rules", "التكاليف وقواعد ERP"), shortDesc: l("Rates, stone prices, rules", "الأسعار، تكاليف الحجر، القواعد"), icon: "request_quote" },
+    { id: "lookups", label: l("Dropdowns & Lists", "القوائم المنسدلة"), shortDesc: l("Categories & units", "الفئات ووحدات القياس"), icon: "list_alt" },
+    { id: "modules", label: l("Modules & Alerts", "الوحدات والتنبيهات"), shortDesc: l("Flags, rules, webhooks", "تفعيل الوحدات والقواعد"), icon: "apps", adminOnly: true },
+    { id: "system", label: l("System & Backup", "النظام والنسخ الاحتياطي"), shortDesc: l("JSON export/import, audit", "تصدير/استيراد JSON والتدقيق"), icon: "cloud_sync", adminOnly: true },
+  ];
 
   const isAdmin = userRole === "admin";
   const canManageOps = userRole === "admin" || userRole === "supervisor";
@@ -113,32 +135,32 @@ export default function SettingsWorkbench({
   };
 
   const filteredTabs = filterQuery.trim()
-    ? TABS.filter(
+    ? localizedTabs.filter(
         (t) =>
           t.label.toLowerCase().includes(filterQuery.toLowerCase()) ||
           t.shortDesc.toLowerCase().includes(filterQuery.toLowerCase())
       )
-    : TABS;
+    : localizedTabs;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-md items-start">
-      {/* Left Navigation Rail (Desktop) / Scrollable Pills (Mobile) */}
+      {/* Navigation Rail (Desktop) / Scrollable Pills (Mobile) */}
       <aside className="lg:col-span-3 xl:col-span-3 bg-surface-container rounded-xl border border-outline-variant/60 p-3 space-y-2.5 lg:sticky lg:top-20">
         <div className="relative">
-          <span className="material-symbols-outlined text-outline text-[16px] absolute left-2.5 top-1/2 -translate-y-1/2">
+          <span className="material-symbols-outlined text-outline text-[16px] absolute start-2.5 top-1/2 -translate-y-1/2">
             search
           </span>
           <input
             type="text"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
-            placeholder="Filter settings..."
-            className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs text-on-surface placeholder:text-outline focus:border-secondary focus:outline-none"
+            placeholder={l("Filter settings...", "تصفية الإعدادات...")}
+            className="w-full h-8 ps-8 pe-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs text-on-surface placeholder:text-outline focus:border-secondary focus:outline-none"
           />
         </div>
 
         <nav
-          aria-label="Platform settings sections"
+          aria-label={l("Platform settings sections", "أقسام إعدادات المنصة")}
           className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-x-visible pb-1 lg:pb-0"
         >
           {filteredTabs.map((tab) => {
@@ -148,7 +170,7 @@ export default function SettingsWorkbench({
                 key={tab.id}
                 type="button"
                 onClick={() => selectTab(tab.id)}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors shrink-0 lg:w-full cursor-pointer ${
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-start transition-colors shrink-0 lg:w-full cursor-pointer ${
                   active
                     ? "bg-primary-container text-on-primary-container font-semibold shadow-xs"
                     : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
@@ -163,7 +185,7 @@ export default function SettingsWorkbench({
                     {tab.adminOnly && !isAdmin && (
                       <span
                         className="material-symbols-outlined text-[12px] opacity-70"
-                        title="Admin write access"
+                        title={l("Admin write access", "يتطلب صلاحية مدير")}
                       >
                         lock
                       </span>
@@ -183,8 +205,10 @@ export default function SettingsWorkbench({
         </nav>
 
         <div className="hidden lg:flex items-center justify-between pt-2 border-t border-outline-variant/40 text-[10px] font-mono text-outline px-1">
-          <span>Access Level</span>
-          <span className="uppercase text-secondary font-bold">{userRole}</span>
+          <span>{l("Access Level", "مستوى الصلاحية")}</span>
+          <span className="uppercase text-secondary font-bold">
+            {translateRole(userRole, locale)}
+          </span>
         </div>
       </aside>
 

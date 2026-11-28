@@ -8,6 +8,8 @@ import {
   type WorkShiftRecord,
 } from "@/lib/platform-config";
 import { fmt, fmtDate, fmtInt, type RollerGrooveKpiRow } from "@/lib/kpi";
+import { useLocale } from "@/app/components/LocaleProvider";
+import { translateDayOfWeek, translateStatus } from "@/lib/i18n";
 import {
   createPlantHolidayAction,
   deleteMachineAction,
@@ -35,10 +37,11 @@ function GrooveRowForm({
   canManage: boolean;
 }) {
   const { formAction, isPending } = useSettingsAction(updateRollerGrooveAction);
+  const { locale, l } = useLocale();
   if (!canManage) {
     return (
       <span>
-        {groove.status} — {groove.notes ?? "—"}
+        {translateStatus(groove.status ?? "", locale)} — {groove.notes ?? "—"}
       </span>
     );
   }
@@ -50,21 +53,21 @@ function GrooveRowForm({
         defaultValue={groove.status ?? "active"}
         className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
       >
-        <option value="active">active</option>
-        <option value="worn">worn</option>
-        <option value="re-grooving">re-grooving</option>
+        <option value="active">{translateStatus("active", locale)}</option>
+        <option value="worn">{translateStatus("worn", locale)}</option>
+        <option value="re-grooving">{translateStatus("re-grooving", locale)}</option>
       </select>
       <input
         type="number"
         name="maxUses"
         defaultValue={groove.max_uses ?? 50}
-        className="w-16 bg-surface-container border border-outline-variant rounded px-1.5 py-1 text-[11px] text-right"
+        className="w-16 bg-surface-container border border-outline-variant rounded px-1.5 py-1 text-[11px] text-end"
       />
       <input
         type="text"
         name="notes"
         defaultValue={groove.notes ?? ""}
-        placeholder="Notes..."
+        placeholder={l("Notes...", "ملاحظات...")}
         className="flex-1 min-w-[130px] bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] font-sans"
       />
       <button
@@ -72,7 +75,7 @@ function GrooveRowForm({
         disabled={isPending}
         className="px-2.5 py-1 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase disabled:opacity-50 cursor-pointer"
       >
-        {isPending ? "..." : "Update"}
+        {isPending ? "..." : l("Update", "تحديث")}
       </button>
     </form>
   );
@@ -80,16 +83,17 @@ function GrooveRowForm({
 
 function DeleteMachineButton({ code }: { code: string }) {
   const { formAction, isPending } = useSettingsAction(deleteMachineAction);
+  const { l } = useLocale();
   return (
     <form action={formAction}>
       <input type="hidden" name="code" value={code} />
       <button
         type="submit"
         disabled={isPending}
-        title={`Remove ${code}`}
+        title={l(`Remove ${code}`, `إزالة ${code}`)}
         className="px-2 py-1 rounded border border-error/40 text-error hover:bg-error/10 text-[10px] font-bold uppercase disabled:opacity-50 cursor-pointer"
       >
-        {isPending ? "..." : "Remove"}
+        {isPending ? "..." : l("Remove", "إزالة")}
       </button>
     </form>
   );
@@ -107,32 +111,36 @@ export function MachinesGroovesTab({
   isAdmin: boolean;
 }) {
   const { state, formAction, isPending } = useSettingsAction(upsertMachineAction);
+  const { locale, l } = useLocale();
 
   return (
     <div className="space-y-space-md">
       <SettingsSectionCard
         icon="precision_manufacturing"
-        title="Multi-Wire Saw Fleet Registry (public.machines)"
-        subtitle="Register and configure every cutting machine across the plant. Machines added here automatically populate header filters, operations, and maintenance dropdowns."
+        title={l("Multi-Wire Saw Fleet Registry (public.machines)", "سجل أسطول مناشير السلك المتعدد (public.machines)")}
+        subtitle={l(
+          "Register and configure every cutting machine across the plant. Machines added here automatically populate header filters, operations, and maintenance dropdowns.",
+          "سجّل واضبط جميع ماكينات النشر في المصنع. الماكينات المضافة هنا تظهر تلقائياً في مرشحات الشريط العلوي والعمليات وقوائم الصيانة."
+        )}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary text-[10px] font-mono font-bold uppercase">
-            {machines.length} {machines.length === 1 ? "SAW" : "SAWS"}
+            {machines.length} {machines.length === 1 ? l("SAW", "منشار") : l("SAWS", "مناشير")}
           </span>
         }
       >
         <ActionStatusBanner state={state} />
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-start border-collapse text-xs">
             <thead>
               <tr className="bg-surface-container-low text-outline text-[10px] uppercase tracking-wider h-9 font-mono">
-                <th className="px-3 py-2">Code</th>
-                <th className="px-3 py-2">Machine Name / Model</th>
-                <th className="px-3 py-2 text-center">Wires</th>
-                <th className="px-3 py-2 text-center">Max Block (mm)</th>
-                <th className="px-3 py-2 text-center">Power</th>
-                <th className="px-3 py-2 text-center">Status</th>
-                {isAdmin && <th className="px-3 py-2 text-right">Actions</th>}
+                <th className="px-3 py-2">{l("Code", "الرمز")}</th>
+                <th className="px-3 py-2">{l("Machine Name / Model", "اسم الماكينة / الموديل")}</th>
+                <th className="px-3 py-2 text-center">{l("Wires", "الأسلاك")}</th>
+                <th className="px-3 py-2 text-center">{l("Max Block (mm)", "أقصى بلوك (mm)")}</th>
+                <th className="px-3 py-2 text-center">{l("Power", "القدرة")}</th>
+                <th className="px-3 py-2 text-center">{l("Status", "الحالة")}</th>
+                {isAdmin && <th className="px-3 py-2 text-end">{l("Actions", "الإجراءات")}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono">
@@ -141,8 +149,8 @@ export function MachinesGroovesTab({
                   <td className="px-3 py-2.5 font-bold text-secondary">
                     {m.code}
                     {m.is_default && (
-                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-tertiary/15 text-tertiary text-[9px] uppercase">
-                        DEFAULT
+                      <span className="ms-1.5 px-1.5 py-0.5 rounded bg-tertiary/15 text-tertiary text-[9px] uppercase">
+                        {l("DEFAULT", "افتراضي")}
                       </span>
                     )}
                   </td>
@@ -157,7 +165,7 @@ export function MachinesGroovesTab({
                   <td className="px-3 py-2.5 text-center">
                     {m.wire_count ? `${m.wire_count}w` : "—"}
                   </td>
-                  <td className="px-3 py-2.5 text-center text-outline">
+                  <td className="px-3 py-2.5 text-center text-outline" dir="ltr">
                     {m.max_block_l_mm || m.max_block_w_mm || m.max_block_h_mm
                       ? `${m.max_block_l_mm ?? "—"}×${m.max_block_w_mm ?? "—"}×${m.max_block_h_mm ?? "—"}`
                       : "—"}
@@ -175,11 +183,11 @@ export function MachinesGroovesTab({
                           : "bg-surface-container-high text-outline"
                       }`}
                     >
-                      {m.status}
+                      {translateStatus(m.status, locale)}
                     </span>
                   </td>
                   {isAdmin && (
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="px-3 py-2.5 text-end">
                       <DeleteMachineButton code={m.code} />
                     </td>
                   )}
@@ -196,80 +204,80 @@ export function MachinesGroovesTab({
           >
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-on-surface">
-                Add or Update Saw (enter existing code to update)
+                {l("Add or Update Saw (enter existing code to update)", "إضافة أو تحديث منشار (أدخل رمزاً قائماً للتحديث)")}
               </h3>
-              <SaveButton pending={isPending} label="Save Machine" icon="add_circle" />
+              <SaveButton pending={isPending} label={l("Save Machine", "حفظ الماكينة")} icon="add_circle" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label className={LABEL_CLS}>Machine Code *</label>
+                <label className={LABEL_CLS}>{l("Machine Code *", "رمز الماكينة *")}</label>
                 <input
                   type="text"
                   name="code"
                   required
-                  placeholder="e.g. MWS-02"
+                  placeholder={l("e.g. MWS-02", "مثال: MWS-02")}
                   className={`${INPUT_CLS} font-mono uppercase`}
                 />
               </div>
               <div>
-                <label className={LABEL_CLS}>Display Name *</label>
+                <label className={LABEL_CLS}>{l("Display Name *", "اسم العرض *")}</label>
                 <input
                   type="text"
                   name="name"
                   required
-                  placeholder="Multi-Wire Saw #02"
+                  placeholder={l("Multi-Wire Saw #02", "منشار سلك متعدد #02")}
                   className={INPUT_CLS}
                 />
               </div>
               <div>
-                <label className={LABEL_CLS}>Manufacturer</label>
+                <label className={LABEL_CLS}>{l("Manufacturer", "الشركة المصنعة")}</label>
                 <input
                   type="text"
                   name="manufacturer"
-                  placeholder="e.g. Pedrini / Breton"
+                  placeholder={l("e.g. Pedrini / Breton", "مثال: Pedrini / Breton")}
                   className={INPUT_CLS}
                 />
               </div>
               <div>
-                <label className={LABEL_CLS}>Model</label>
+                <label className={LABEL_CLS}>{l("Model", "الموديل")}</label>
                 <input
                   type="text"
                   name="model"
-                  placeholder="e.g. MWS-72"
+                  placeholder={l("e.g. MWS-72", "مثال: MWS-72")}
                   className={INPUT_CLS}
                 />
               </div>
               <div>
-                <label className={LABEL_CLS}>Wire Count</label>
+                <label className={LABEL_CLS}>{l("Wire Count", "عدد الأسلاك")}</label>
                 <input
                   type="number"
                   name="wire_count"
-                  placeholder="e.g. 60"
+                  placeholder={l("e.g. 60", "مثال: 60")}
                   className={`${INPUT_CLS} font-mono`}
                 />
               </div>
               <div>
-                <label className={LABEL_CLS}>Power Rating (kW)</label>
+                <label className={LABEL_CLS}>{l("Power Rating (kW)", "القدرة المقننة (kW)")}</label>
                 <input
                   type="number"
                   step="0.5"
                   name="power_rating_kw"
-                  placeholder="e.g. 160"
+                  placeholder={l("e.g. 160", "مثال: 160")}
                   className={`${INPUT_CLS} font-mono`}
                 />
               </div>
               <div>
-                <label className={LABEL_CLS}>Status</label>
+                <label className={LABEL_CLS}>{l("Status", "الحالة")}</label>
                 <select name="status" defaultValue="active" className={INPUT_CLS}>
-                  <option value="active">active</option>
-                  <option value="maintenance">maintenance</option>
-                  <option value="retired">retired</option>
+                  <option value="active">{translateStatus("active", locale)}</option>
+                  <option value="maintenance">{translateStatus("maintenance", locale)}</option>
+                  <option value="retired">{translateStatus("retired", locale)}</option>
                 </select>
               </div>
               <div className="flex items-end pb-1">
                 <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer">
                   <input type="checkbox" name="is_default" className="accent-secondary" />
-                  Set as Default Plant Saw
+                  {l("Set as Default Plant Saw", "تعيين كمنشار المصنع الافتراضي")}
                 </label>
               </div>
             </div>
@@ -280,41 +288,44 @@ export function MachinesGroovesTab({
       {/* Roller Groove Sets */}
       <SettingsSectionCard
         icon="tire_repair"
-        title="Guide Roller Groove Sets 1–6 (roller_groove_kpis)"
-        subtitle="Track cumulative sawn area, cutting hours, wear status, and max-use replacement thresholds per guide roller groove set."
+        title={l("Guide Roller Groove Sets 1–6 (roller_groove_kpis)", "مجموعات مجاري البكرات التوجيهية 1–6 (roller_groove_kpis)")}
+        subtitle={l(
+          "Track cumulative sawn area, cutting hours, wear status, and max-use replacement thresholds per guide roller groove set.",
+          "تتبّع المساحة التراكمية المنشورة وساعات النشر وحالة التآكل وحدود الاستبدال لكل مجموعة مجاري على البكرات التوجيهية."
+        )}
       >
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-start border-collapse text-xs">
             <thead>
               <tr className="bg-surface-container-low text-outline text-[10px] uppercase tracking-wider h-9 font-mono">
-                <th className="px-3 py-2">Groove Set</th>
-                <th className="px-3 py-2 text-center">Ops Used</th>
-                <th className="px-3 py-2 text-right">Total Area (m²)</th>
-                <th className="px-3 py-2 text-right">Cutting Hours</th>
-                <th className="px-3 py-2">Last Used At</th>
-                <th className="px-3 py-2 text-right">Current / Max</th>
-                <th className="px-3 py-2">Status, Max Uses &amp; Notes</th>
+                <th className="px-3 py-2">{l("Groove Set", "مجموعة المجاري")}</th>
+                <th className="px-3 py-2 text-center">{l("Ops Used", "العمليات")}</th>
+                <th className="px-3 py-2 text-end">{l("Total Area (m²)", "إجمالي المساحة (m²)")}</th>
+                <th className="px-3 py-2 text-end">{l("Cutting Hours", "ساعات النشر")}</th>
+                <th className="px-3 py-2">{l("Last Used At", "آخر استخدام")}</th>
+                <th className="px-3 py-2 text-end">{l("Current / Max", "الحالي / الأقصى")}</th>
+                <th className="px-3 py-2">{l("Status, Max Uses & Notes", "الحالة والحد الأقصى والملاحظات")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono">
               {grooves.map((g) => (
                 <tr key={g.groove_set} className="hover:bg-surface-container-high/30">
                   <td className="px-3 py-2.5 text-secondary font-bold">
-                    Set #{g.groove_set}
+                    {l(`Set #${g.groove_set}`, `مجموعة #${g.groove_set}`)}
                   </td>
                   <td className="px-3 py-2.5 text-center font-semibold">
                     {fmtInt(g.logged_operations)}
                   </td>
-                  <td className="px-3 py-2.5 text-right text-secondary font-bold">
+                  <td className="px-3 py-2.5 text-end text-secondary font-bold">
                     {fmt(g.total_area_m2, 1)}
                   </td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className="px-3 py-2.5 text-end">
                     {fmt(g.total_hours, 1, "h")}
                   </td>
                   <td className="px-3 py-2.5 text-outline text-[11px]">
                     {fmtDate(g.last_used_at)}
                   </td>
-                  <td className="px-3 py-2.5 text-right text-outline">
+                  <td className="px-3 py-2.5 text-end text-outline">
                     {fmtInt(g.current_uses)} / {fmtInt(g.max_uses)}
                   </td>
                   <td className="px-3 py-2">
@@ -332,6 +343,7 @@ export function MachinesGroovesTab({
 
 function DeleteShiftButton({ id }: { id: number }) {
   const { formAction, isPending } = useSettingsAction(deleteWorkShiftAction);
+  const { l } = useLocale();
   return (
     <form action={formAction}>
       <input type="hidden" name="id" value={id} />
@@ -340,7 +352,7 @@ function DeleteShiftButton({ id }: { id: number }) {
         disabled={isPending}
         className="px-2 py-1 rounded border border-error/40 text-error hover:bg-error/10 text-[10px] font-bold uppercase cursor-pointer"
       >
-        {isPending ? "..." : "Delete"}
+        {isPending ? "..." : l("Delete", "حذف")}
       </button>
     </form>
   );
@@ -348,6 +360,7 @@ function DeleteShiftButton({ id }: { id: number }) {
 
 function DeleteHolidayButton({ id }: { id: number }) {
   const { formAction, isPending } = useSettingsAction(deletePlantHolidayAction);
+  const { l } = useLocale();
   return (
     <form action={formAction}>
       <input type="hidden" name="id" value={id} />
@@ -356,7 +369,7 @@ function DeleteHolidayButton({ id }: { id: number }) {
         disabled={isPending}
         className="px-2 py-1 rounded border border-error/40 text-error hover:bg-error/10 text-[10px] font-bold uppercase cursor-pointer"
       >
-        {isPending ? "..." : "Delete"}
+        {isPending ? "..." : l("Delete", "حذف")}
       </button>
     </form>
   );
@@ -378,6 +391,7 @@ export function ShiftsHolidaysTab({
   const schedAction = useSettingsAction(updateScheduleConfigAction);
   const shiftAction = useSettingsAction(upsertWorkShiftAction);
   const holidayAction = useSettingsAction(createPlantHolidayAction);
+  const { locale, l } = useLocale();
 
   const sched = config.schedule_config;
 
@@ -387,11 +401,14 @@ export function ShiftsHolidaysTab({
       <form action={schedAction.formAction}>
         <SettingsSectionCard
           icon="weekend"
-          title="Weekly Off-Shift / Weekend Downtime Exclusion"
-          subtitle="Inter-operation gaps overlapping this recurring weekly window are excluded from countable machine downtime in both SQL views and dashboard utilization."
+          title={l("Weekly Off-Shift / Weekend Downtime Exclusion", "استبعاد عطلة نهاية الأسبوع / خارج الوردية من التوقفات")}
+          subtitle={l(
+            "Inter-operation gaps overlapping this recurring weekly window are excluded from countable machine downtime in both SQL views and dashboard utilization.",
+            "الفجوات بين العمليات المتداخلة مع هذه الفترة الأسبوعية المتكررة تُستبعد تلقائياً من التوقفات المحتسبة في عروض SQL ونسب الاستغلال."
+          )}
           rightSlot={
             canManage && (
-              <SaveButton pending={schedAction.isPending} label="Save Weekend Rule" />
+              <SaveButton pending={schedAction.isPending} label={l("Save Weekend Rule", "حفظ قاعدة العطلة")} />
             )
           }
         >
@@ -407,12 +424,12 @@ export function ShiftsHolidaysTab({
                 className="accent-secondary"
               />
               <span className="text-xs font-semibold text-on-surface">
-                Exclude Weekly Off-Shift
+                {l("Exclude Weekly Off-Shift", "استبعاد العطلة الأسبوعية")}
               </span>
             </label>
 
             <div>
-              <label className={LABEL_CLS}>Start Day of Week</label>
+              <label className={LABEL_CLS}>{l("Start Day of Week", "يوم بداية العطلة")}</label>
               <select
                 name="weekend_start_dow"
                 defaultValue={String(sched.weekend_start_dow)}
@@ -421,14 +438,14 @@ export function ShiftsHolidaysTab({
               >
                 {DAY_OF_WEEK_OPTIONS.map((d) => (
                   <option key={d.value} value={d.value}>
-                    {d.label}
+                    {translateDayOfWeek(d.value, locale)}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Start Hour (0–23)</label>
+              <label className={LABEL_CLS}>{l("Start Hour (0–23)", "ساعة البداية (0–23)")}</label>
               <input
                 type="number"
                 min={0}
@@ -442,7 +459,7 @@ export function ShiftsHolidaysTab({
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Duration (Hours)</label>
+              <label className={LABEL_CLS}>{l("Duration (Hours)", "المدة (ساعات)")}</label>
               <input
                 type="number"
                 min={0}
@@ -456,7 +473,10 @@ export function ShiftsHolidaysTab({
             </div>
           </div>
           <p className="text-[11px] font-mono text-outline">
-            Default Maadi Marble schedule: Friday @ 00:00 for 32 hours (until Saturday 08:00 AM).
+            {l(
+              "Default Maadi Marble schedule: Friday @ 00:00 for 32 hours (until Saturday 08:00 AM).",
+              "الجدول الافتراضي لمصنع المعادي للرخام: الجمعة الساعة 00:00 لمدة 32 ساعة (حتى السبت 08:00 صباحاً)."
+            )}
           </p>
         </SettingsSectionCard>
       </form>
@@ -464,29 +484,35 @@ export function ShiftsHolidaysTab({
       {/* Work Shifts */}
       <SettingsSectionCard
         icon="schedule"
-        title="Plant Work Shifts (public.work_shifts)"
-        subtitle="Define fixed factory shifts (e.g., 2×12h Day/Night or 3×8h shifts) used by operator shift logs and shift KPI attribution."
+        title={l("Plant Work Shifts (public.work_shifts)", "ورديات عمل المصنع (public.work_shifts)")}
+        subtitle={l(
+          "Define fixed factory shifts (e.g., 2×12h Day/Night or 3×8h shifts) used by operator shift logs and shift KPI attribution.",
+          "عرّف ورديات المصنع الثابتة (مثل ورديتين × 12 ساعة صباحي/ليلي أو 3 ورديات × 8 ساعات) المستخدمة في سجلات المشغلين ومؤشرات الورديات."
+        )}
       >
         <ActionStatusBanner state={shiftAction.state} />
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-          <table className="w-full text-left border-collapse text-xs font-mono">
+          <table className="w-full text-start border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-surface-container-low text-outline text-[10px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">Code</th>
-                <th className="px-3 py-2">Shift Name</th>
-                <th className="px-3 py-2">Start</th>
-                <th className="px-3 py-2">End</th>
-                <th className="px-3 py-2 text-center">Order</th>
-                <th className="px-3 py-2 text-center">Active</th>
-                {canManage && <th className="px-3 py-2 text-right">Action</th>}
+                <th className="px-3 py-2">{l("Code", "الرمز")}</th>
+                <th className="px-3 py-2">{l("Shift Name", "اسم الوردية")}</th>
+                <th className="px-3 py-2">{l("Start", "البداية")}</th>
+                <th className="px-3 py-2">{l("End", "النهاية")}</th>
+                <th className="px-3 py-2 text-center">{l("Order", "الترتيب")}</th>
+                <th className="px-3 py-2 text-center">{l("Active", "نشط")}</th>
+                {canManage && <th className="px-3 py-2 text-end">{l("Action", "إجراء")}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40">
               {shifts.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-3 py-4 text-center text-outline">
-                    No shifts configured yet. Add Day and Night shifts below.
+                    {l(
+                      "No shifts configured yet. Add Day and Night shifts below.",
+                      "لم تُضبط أي ورديات بعد. أضف الوردية الصباحية والليلية أدناه."
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -507,11 +533,11 @@ export function ShiftsHolidaysTab({
                             : "bg-surface-container-high text-outline"
                         }`}
                       >
-                        {s.is_active ? "Active" : "Disabled"}
+                        {s.is_active ? l("Active", "نشط") : l("Disabled", "معطل")}
                       </span>
                     </td>
                     {canManage && (
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         <DeleteShiftButton id={s.id} />
                       </td>
                     )}
@@ -528,7 +554,7 @@ export function ShiftsHolidaysTab({
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant/60 items-end"
           >
             <div>
-              <label className={LABEL_CLS}>Code *</label>
+              <label className={LABEL_CLS}>{l("Code *", "الرمز *")}</label>
               <input
                 type="text"
                 name="code"
@@ -538,17 +564,17 @@ export function ShiftsHolidaysTab({
               />
             </div>
             <div className="lg:col-span-2">
-              <label className={LABEL_CLS}>Shift Name *</label>
+              <label className={LABEL_CLS}>{l("Shift Name *", "اسم الوردية *")}</label>
               <input
                 type="text"
                 name="name"
                 required
-                placeholder="Day Shift (صباحي)"
+                placeholder={l("Day Shift (صباحي)", "الوردية الصباحية (Day Shift)")}
                 className={INPUT_CLS}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Start Time *</label>
+              <label className={LABEL_CLS}>{l("Start Time *", "وقت البداية *")}</label>
               <input
                 type="time"
                 name="start_time"
@@ -558,7 +584,7 @@ export function ShiftsHolidaysTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>End Time *</label>
+              <label className={LABEL_CLS}>{l("End Time *", "وقت النهاية *")}</label>
               <input
                 type="time"
                 name="end_time"
@@ -571,9 +597,9 @@ export function ShiftsHolidaysTab({
               <input type="hidden" name="sort_order" value={shifts.length + 1} />
               <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                 <input type="checkbox" name="is_active" defaultChecked className="accent-secondary" />
-                Active
+                {l("Active", "نشط")}
               </label>
-              <SaveButton pending={shiftAction.isPending} label="Save" icon="add" />
+              <SaveButton pending={shiftAction.isPending} label={l("Save", "حفظ")} icon="add" />
             </div>
           </form>
         )}
@@ -582,28 +608,34 @@ export function ShiftsHolidaysTab({
       {/* Plant Holidays */}
       <SettingsSectionCard
         icon="event_busy"
-        title="Plant Holidays & Planned Shutdowns (public.plant_holidays)"
-        subtitle="Public holidays (e.g., Eid, National Day) or planned plant shutdowns automatically excluded from downtime calculations."
+        title={l("Plant Holidays & Planned Shutdowns (public.plant_holidays)", "إجازات المصنع والتوقفات المخططة (public.plant_holidays)")}
+        subtitle={l(
+          "Public holidays (e.g., Eid, National Day) or planned plant shutdowns automatically excluded from downtime calculations.",
+          "الإجازات الرسمية (مثل الأعياد) أو التوقفات المخططة للمصنع تُستبعد تلقائياً من حسابات التوقف."
+        )}
       >
         <ActionStatusBanner state={holidayAction.state} />
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-          <table className="w-full text-left border-collapse text-xs font-mono">
+          <table className="w-full text-start border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-surface-container-low text-outline text-[10px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">Holiday / Shutdown</th>
-                <th className="px-3 py-2">Start Date</th>
-                <th className="px-3 py-2">End Date</th>
-                <th className="px-3 py-2">Scope</th>
-                <th className="px-3 py-2">Notes</th>
-                {canManage && <th className="px-3 py-2 text-right">Action</th>}
+                <th className="px-3 py-2">{l("Holiday / Shutdown", "الإجازة / التوقف")}</th>
+                <th className="px-3 py-2">{l("Start Date", "تاريخ البداية")}</th>
+                <th className="px-3 py-2">{l("End Date", "تاريخ النهاية")}</th>
+                <th className="px-3 py-2">{l("Scope", "النطاق")}</th>
+                <th className="px-3 py-2">{l("Notes", "ملاحظات")}</th>
+                {canManage && <th className="px-3 py-2 text-end">{l("Action", "إجراء")}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40">
               {holidays.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-3 py-4 text-center text-outline">
-                    No holidays registered. Add upcoming holidays below to exclude them automatically.
+                    {l(
+                      "No holidays registered. Add upcoming holidays below to exclude them automatically.",
+                      "لا توجد إجازات مسجلة. أضف الإجازات القادمة أدناه لاستبعادها تلقائياً."
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -615,13 +647,13 @@ export function ShiftsHolidaysTab({
                     <td className="px-3 py-2.5 text-secondary">{h.start_date}</td>
                     <td className="px-3 py-2.5 text-secondary">{h.end_date}</td>
                     <td className="px-3 py-2.5">
-                      {h.machine_code ?? "All Saws"}
+                      {h.machine_code ?? l("All Saws", "جميع المناشير")}
                     </td>
                     <td className="px-3 py-2.5 font-sans text-outline">
                       {h.notes ?? "—"}
                     </td>
                     {canManage && (
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         <DeleteHolidayButton id={h.id} />
                       </td>
                     )}
@@ -638,27 +670,27 @@ export function ShiftsHolidaysTab({
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant/60 items-end"
           >
             <div className="lg:col-span-2">
-              <label className={LABEL_CLS}>Holiday / Shutdown Name *</label>
+              <label className={LABEL_CLS}>{l("Holiday / Shutdown Name *", "اسم الإجازة / التوقف *")}</label>
               <input
                 type="text"
                 name="name"
                 required
-                placeholder="e.g. Eid Al-Fitr Holiday"
+                placeholder={l("e.g. Eid Al-Fitr Holiday", "مثال: إجازة عيد الفطر")}
                 className={INPUT_CLS}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Start Date *</label>
+              <label className={LABEL_CLS}>{l("Start Date *", "تاريخ البداية *")}</label>
               <input type="date" name="start_date" required className={`${INPUT_CLS} font-mono`} />
             </div>
             <div>
-              <label className={LABEL_CLS}>End Date *</label>
+              <label className={LABEL_CLS}>{l("End Date *", "تاريخ النهاية *")}</label>
               <input type="date" name="end_date" required className={`${INPUT_CLS} font-mono`} />
             </div>
             <div>
-              <label className={LABEL_CLS}>Machine Scope</label>
+              <label className={LABEL_CLS}>{l("Machine Scope", "نطاق الماكينة")}</label>
               <select name="machine_code" defaultValue="" className={INPUT_CLS}>
-                <option value="">All Saws (Plant-wide)</option>
+                <option value="">{l("All Saws (Plant-wide)", "جميع المناشير (كامل المصنع)")}</option>
                 {machines.map((m) => (
                   <option key={m.code} value={m.code}>
                     {m.code} — {m.name}
@@ -667,7 +699,7 @@ export function ShiftsHolidaysTab({
               </select>
             </div>
             <div className="flex justify-end">
-              <SaveButton pending={holidayAction.isPending} label="Add Holiday" icon="event" />
+              <SaveButton pending={holidayAction.isPending} label={l("Add Holiday", "إضافة إجازة")} icon="event" />
             </div>
           </form>
         )}

@@ -6,6 +6,7 @@ import {
   formatMoney,
   type PlatformConfig,
 } from "@/lib/platform-config";
+import { useLocale } from "@/app/components/LocaleProvider";
 import {
   updateKpiCalibrationAction,
   updateLocalizationAction,
@@ -30,6 +31,7 @@ export function LocalizationTab({
   const { state, formAction, isPending } = useSettingsAction(
     updateLocalizationAction
   );
+  const { l } = useLocale();
 
   const loc = config.localization_config;
   const [currencyCode, setCurrencyCode] = useState(loc.currency_code);
@@ -53,10 +55,13 @@ export function LocalizationTab({
       <form action={formAction} className="space-y-space-md">
         <SettingsSectionCard
           icon="language"
-          title="Localization, Currency & Units"
-          subtitle="Controls currency symbol and formatting across Costing, Energy, Inventory, Wires, and Orders, plus timezone, locale direction, and block dimension defaults."
+          title={l("Localization, Currency & Units", "التوطين والعملة والوحدات")}
+          subtitle={l(
+            "Controls currency symbol and formatting across Costing, Energy, Inventory, Wires, and Orders, plus timezone, plant-default locale, and block dimension defaults.",
+            "يتحكم في رمز العملة وتنسيقها في التكاليف والطاقة والمخزون والأسلاك والطلبات، بالإضافة إلى المنطقة الزمنية ولغة المصنع الافتراضية ووحدات قياس البلوكات."
+          )}
           rightSlot={
-            isAdmin && <SaveButton pending={isPending} label="Save Localization" />
+            isAdmin && <SaveButton pending={isPending} label={l("Save Localization", "حفظ التوطين")} />
           }
         >
           <ActionStatusBanner state={state} />
@@ -86,8 +91,8 @@ export function LocalizationTab({
               ))}
             </div>
             <div className="font-mono text-xs text-outline">
-              Live Format:{" "}
-              <span className="text-secondary font-bold text-sm">
+              {l("Live Format:", "التنسيق المباشر:")}{" "}
+              <span className="text-secondary font-bold text-sm" dir="ltr">
                 {previewSample}
               </span>
             </div>
@@ -95,7 +100,7 @@ export function LocalizationTab({
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className={LABEL_CLS}>Currency Code (ISO)</label>
+              <label className={LABEL_CLS}>{l("Currency Code (ISO)", "رمز العملة (ISO)")}</label>
               <input
                 type="text"
                 name="currency_code"
@@ -103,12 +108,13 @@ export function LocalizationTab({
                 onChange={(e) => setCurrencyCode(e.target.value.toUpperCase())}
                 maxLength={8}
                 disabled={!isAdmin}
+                dir="ltr"
                 className={`${INPUT_CLS} font-mono uppercase`}
               />
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Currency Symbol</label>
+              <label className={LABEL_CLS}>{l("Currency Symbol", "علامة العملة")}</label>
               <input
                 type="text"
                 name="currency_symbol"
@@ -121,7 +127,7 @@ export function LocalizationTab({
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Symbol Placement</label>
+              <label className={LABEL_CLS}>{l("Symbol Placement", "موضع علامة العملة")}</label>
               <select
                 name="currency_position"
                 value={currencyPosition}
@@ -131,13 +137,13 @@ export function LocalizationTab({
                 disabled={!isAdmin}
                 className={INPUT_CLS}
               >
-                <option value="prefix">Prefix ($1,250.00)</option>
-                <option value="suffix">Suffix (1,250.00 EGP)</option>
+                <option value="prefix">{l("Prefix ($1,250.00)", "بادئة ($1,250.00)")}</option>
+                <option value="suffix">{l("Suffix (1,250.00 EGP)", "لاحقة (1,250.00 EGP)")}</option>
               </select>
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Exchange Rate (per 1 USD)</label>
+              <label className={LABEL_CLS}>{l("Exchange Rate (per 1 USD)", "سعر الصرف (لكل 1 USD)")}</label>
               <input
                 type="number"
                 step="0.0001"
@@ -150,7 +156,9 @@ export function LocalizationTab({
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Interface Locale / Direction</label>
+              <label className={LABEL_CLS}>
+                {l("Plant Default Locale / Direction", "لغة واتجاه المصنع الافتراضي")}
+              </label>
               <select
                 name="locale"
                 defaultValue={loc.locale}
@@ -160,10 +168,16 @@ export function LocalizationTab({
                 <option value="en">English (LTR)</option>
                 <option value="ar">Arabic — العربية (RTL)</option>
               </select>
+              <span className="text-[10px] text-outline block mt-1">
+                {l(
+                  "Users can override anytime via the EN / عربي header switcher.",
+                  "يمكن لكل مستخدم التبديل في أي وقت عبر زر EN / عربي في الشريط العلوي."
+                )}
+              </span>
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Plant Timezone</label>
+              <label className={LABEL_CLS}>{l("Plant Timezone", "المنطقة الزمنية للمصنع")}</label>
               <select
                 name="timezone"
                 defaultValue={loc.timezone}
@@ -179,7 +193,7 @@ export function LocalizationTab({
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Date &amp; Time Format</label>
+              <label className={LABEL_CLS}>{l("Date & Time Format", "تنسيق التاريخ والوقت")}</label>
               <select
                 name="date_format"
                 defaultValue={loc.date_format}
@@ -193,7 +207,7 @@ export function LocalizationTab({
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Monetary Decimal Precision</label>
+              <label className={LABEL_CLS}>{l("Monetary Decimal Precision", "دقة المنازل العشرية للعملة")}</label>
               <select
                 name="number_decimals"
                 value={decimals}
@@ -201,22 +215,22 @@ export function LocalizationTab({
                 disabled={!isAdmin}
                 className={`${INPUT_CLS} font-mono`}
               >
-                <option value={0}>0 decimals (1,250)</option>
-                <option value={2}>2 decimals (1,250.00)</option>
-                <option value={3}>3 decimals (1,250.000)</option>
+                <option value={0}>{l("0 decimals (1,250)", "0 منازل عشرية (1,250)")}</option>
+                <option value={2}>{l("2 decimals (1,250.00)", "منزلتان عشريتان (1,250.00)")}</option>
+                <option value={3}>{l("3 decimals (1,250.000)", "3 منازل عشرية (1,250.000)")}</option>
               </select>
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Default Block Entry Unit</label>
+              <label className={LABEL_CLS}>{l("Default Block Entry Unit", "وحدة إدخال أبعاد البلوك الافتراضية")}</label>
               <select
                 name="dimension_unit"
                 defaultValue={loc.dimension_unit}
                 disabled={!isAdmin}
                 className={`${INPUT_CLS} font-mono`}
               >
-                <option value="mm">Millimeters (mm)</option>
-                <option value="cm">Centimeters (cm)</option>
+                <option value="mm">{l("Millimeters (mm)", "ملليمتر (mm)")}</option>
+                <option value="cm">{l("Centimeters (cm)", "سنتيمتر (cm)")}</option>
               </select>
             </div>
           </div>
@@ -236,6 +250,7 @@ export function CalibrationTab({
   const { state, formAction, isPending } = useSettingsAction(
     updateKpiCalibrationAction
   );
+  const { l } = useLocale();
 
   const kpi = config.kpi_config;
 
@@ -243,10 +258,13 @@ export function CalibrationTab({
     <form action={formAction} className="space-y-space-md">
       <SettingsSectionCard
         icon="calculate"
-        title="SQL Mathematical Constants & KPI Targets"
-        subtitle="Authoritative cutting area formula constants, telemetry downsampling interval, diamond bead defaults, and plant SLA benchmark targets."
+        title={l("SQL Mathematical Constants & KPI Targets", "ثوابت المعادلات (SQL) وأهداف مؤشرات الأداء (KPI)")}
+        subtitle={l(
+          "Authoritative cutting area formula constants, telemetry downsampling interval, diamond bead defaults, and plant SLA benchmark targets.",
+          "ثوابت معادلة حساب مساحة النشر، وفاصل تجميع القياسات اللحظية، وافتراضيات خرز السلك الماسي، وأهداف أداء المصنع."
+        )}
         rightSlot={
-          canManage && <SaveButton pending={isPending} label="Save Calibration" />
+          canManage && <SaveButton pending={isPending} label={l("Save Calibration", "حفظ المعايرة")} />
         }
       >
         <ActionStatusBanner state={state} />
@@ -256,16 +274,17 @@ export function CalibrationTab({
             info
           </span>
           <span>
-            Updating <code className="font-mono font-semibold">slab_factor</code> fires{" "}
-            <code className="font-mono">trg_sync_slab_factor</code> in PostgreSQL, automatically recalculating{" "}
-            <code className="font-mono">operation_stones.area_m2</code> across historical records.
+            {l(
+              "Updating slab_factor fires trg_sync_slab_factor in PostgreSQL, automatically recalculating operation_stones.area_m2 across historical records.",
+              "تحديث معامل الألواح (slab_factor) يُفعّل المُشغّل trg_sync_slab_factor في PostgreSQL، ما يعيد تلقائياً حساب operation_stones.area_m2 لجميع السجلات التاريخية."
+            )}
           </span>
         </div>
 
         {/* Core SQL Constants */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="p-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60">
-            <label className={LABEL_CLS}>Slab Factor (slab_factor)</label>
+            <label className={LABEL_CLS}>{l("Slab Factor (slab_factor)", "معامل الألواح (slab_factor)")}</label>
             <input
               type="number"
               step="0.1"
@@ -275,12 +294,15 @@ export function CalibrationTab({
               className={`${INPUT_CLS} font-mono`}
             />
             <span className="text-[11px] text-outline block mt-1.5">
-              Slices per meter of width: Area = L × W × H × factor / 10⁹
+              {l(
+                "Slices per meter of width: Area = L × W × H × factor / 10⁹",
+                "عدد الشرائح لكل متر عرض: المساحة = الطول × العرض × الارتفاع × المعامل / 10⁹"
+              )}
             </span>
           </div>
 
           <div className="p-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60">
-            <label className={LABEL_CLS}>Reversal Overhead (min)</label>
+            <label className={LABEL_CLS}>{l("Reversal Overhead (min)", "زمن الانعكاس الإضافي (دقيقة)")}</label>
             <input
               type="number"
               step="0.05"
@@ -290,25 +312,31 @@ export function CalibrationTab({
               className={`${INPUT_CLS} font-mono`}
             />
             <span className="text-[11px] text-outline block mt-1.5">
-              Minutes added per cycle in <code className="font-mono">operation_steps_calc</code>
+              {l(
+                "Minutes added per cycle in operation_steps_calc",
+                "الدقائق المضافة لكل دورة في حسابات خطوات العملية (operation_steps_calc)"
+              )}
             </span>
           </div>
 
           <div className="p-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60">
-            <label className={LABEL_CLS}>Telemetry Down-Sample Interval (sec)</label>
+            <label className={LABEL_CLS}>{l("Telemetry Down-Sample Interval (sec)", "فاصل تجميع القياسات اللحظية (ثانية)")}</label>
             <select
               name="telemetrySamplingSec"
               defaultValue={String(config.telemetry_sampling_sec)}
               disabled={!canManage}
               className={`${INPUT_CLS} font-mono`}
             >
-              <option value="20">20 seconds (High-Res PLC)</option>
-              <option value="30">30 seconds</option>
-              <option value="60">60 seconds (Default 1-Min Mean)</option>
-              <option value="120">120 seconds</option>
+              <option value="20">{l("20 seconds (High-Res PLC)", "20 ثانية (دقة PLC عالية)")}</option>
+              <option value="30">{l("30 seconds", "30 ثانية")}</option>
+              <option value="60">{l("60 seconds (Default 1-Min Mean)", "60 ثانية (متوسط دقيقة افتراضي)")}</option>
+              <option value="120">{l("120 seconds", "120 ثانية")}</option>
             </select>
             <span className="text-[11px] text-outline block mt-1.5">
-              Bucket interval for Block C CSV telemetry ingestion
+              {l(
+                "Bucket interval for Block C CSV telemetry ingestion",
+                "فاصل التجميع الزمني لاستيعاب قياسات ملفات CSV (Block C)"
+              )}
             </span>
           </div>
         </div>
@@ -316,11 +344,11 @@ export function CalibrationTab({
         {/* Plant KPI SLA Targets & Wire Defaults */}
         <div className="pt-3 border-t border-outline-variant/40">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-secondary mb-3">
-            Target Benchmarks, Wire Bead Defaults &amp; Stop Detection
+            {l("Target Benchmarks, Wire Bead Defaults & Stop Detection", "المعايير المستهدفة وافتراضيات خرز السلك وكشف التوقفات")}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className={LABEL_CLS}>Recipe Adherence Target (%)</label>
+              <label className={LABEL_CLS}>{l("Recipe Adherence Target (%)", "هدف الالتزام بالوصفة (%)")}</label>
               <input
                 type="number"
                 step="1"
@@ -331,7 +359,7 @@ export function CalibrationTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Working Utilization Target (%)</label>
+              <label className={LABEL_CLS}>{l("Working Utilization Target (%)", "هدف نسبة استغلال التشغيل (%)")}</label>
               <input
                 type="number"
                 step="1"
@@ -342,7 +370,7 @@ export function CalibrationTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Target Output Rate (m²/h)</label>
+              <label className={LABEL_CLS}>{l("Target Output Rate (m²/h)", "معدل الإنتاج المستهدف (m²/h)")}</label>
               <input
                 type="number"
                 step="0.5"
@@ -353,7 +381,7 @@ export function CalibrationTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Max Wire Consumption Warning (m/m²)</label>
+              <label className={LABEL_CLS}>{l("Max Wire Consumption Warning (m/m²)", "حد تحذير استهلاك السلك (m/m²)")}</label>
               <input
                 type="number"
                 step="0.5"
@@ -364,7 +392,7 @@ export function CalibrationTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Max Energy Intensity Warning (kWh/m²)</label>
+              <label className={LABEL_CLS}>{l("Max Energy Intensity Warning (kWh/m²)", "حد تحذير كثافة الطاقة (kWh/m²)")}</label>
               <input
                 type="number"
                 step="0.5"
@@ -375,7 +403,7 @@ export function CalibrationTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>New Wire Bead Diameter (mm)</label>
+              <label className={LABEL_CLS}>{l("New Wire Bead Diameter (mm)", "قطر خرز السلك الجديد (mm)")}</label>
               <input
                 type="number"
                 step="0.1"
@@ -386,7 +414,7 @@ export function CalibrationTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Wire Retirement Bead Diameter (mm)</label>
+              <label className={LABEL_CLS}>{l("Wire Retirement Bead Diameter (mm)", "قطر خرز إيقاف السلك (mm)")}</label>
               <input
                 type="number"
                 step="0.1"
@@ -397,7 +425,7 @@ export function CalibrationTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>In-Op Stop Velocity Threshold (m/s)</label>
+              <label className={LABEL_CLS}>{l("In-Op Stop Velocity Threshold (m/s)", "عتبة سرعة التوقف أثناء العملية (m/s)")}</label>
               <input
                 type="number"
                 step="0.01"
@@ -408,7 +436,7 @@ export function CalibrationTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Min Stop Duration to Log (min)</label>
+              <label className={LABEL_CLS}>{l("Min Stop Duration to Log (min)", "الحد الأدنى لمدة التوقف للتسجيل (دقيقة)")}</label>
               <input
                 type="number"
                 step="0.5"

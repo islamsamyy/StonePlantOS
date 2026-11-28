@@ -8,6 +8,8 @@ import {
   type PlatformConfig,
 } from "@/lib/platform-config";
 import { fmtDate } from "@/lib/kpi";
+import { useLocale } from "@/app/components/LocaleProvider";
+import { translateRole } from "@/lib/i18n";
 import {
   importPlatformConfigJsonAction,
   resetSettingsSectionAction,
@@ -44,22 +46,25 @@ export interface AuditEventRow {
   created_at: string;
 }
 
-const MODULE_LABELS: Record<ModuleKey, { label: string; group: string }> = {
-  live_jobs: { label: "Live Jobs Telemetry", group: "PRODUCTION" },
-  wires: { label: "Wires & Diamond Wear", group: "PRODUCTION" },
-  stones: { label: "Stones & Blocks", group: "PRODUCTION" },
-  operators: { label: "Operators & Shifts", group: "PRODUCTION" },
-  machine_health: { label: "Machine Health", group: "ANALYTICS" },
-  energy: { label: "Energy & Power", group: "ANALYTICS" },
-  downtime: { label: "Downtime Analysis", group: "ANALYTICS" },
-  upload: { label: "Upload Log & CSV ETL", group: "DATA" },
-  import_history: { label: "Import History", group: "DATA" },
-  data_quality: { label: "Data Quality", group: "DATA" },
-  inventory: { label: "Inventory & Spares", group: "ERP" },
-  maintenance: { label: "Maintenance & WOs", group: "ERP" },
-  costing: { label: "Costing & Margins", group: "ERP" },
-  orders: { label: "Orders & Customers", group: "ERP" },
-  audit_log: { label: "Audit Log", group: "ADMIN" },
+const MODULE_LABELS: Record<
+  ModuleKey,
+  { labelEn: string; labelAr: string; groupEn: string; groupAr: string }
+> = {
+  live_jobs: { labelEn: "Live Jobs Telemetry", labelAr: "التشغيل المباشر والقياسات", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
+  wires: { labelEn: "Wires & Diamond Wear", labelAr: "الأسلاك وتآكل الماس", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
+  stones: { labelEn: "Stones & Blocks", labelAr: "الأحجار والبلوكات", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
+  operators: { labelEn: "Operators & Shifts", labelAr: "المشغلون والورديات", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
+  machine_health: { labelEn: "Machine Health", labelAr: "صحة الماكينة", groupEn: "ANALYTICS", groupAr: "التحليلات" },
+  energy: { labelEn: "Energy & Power", labelAr: "الطاقة والقدرة", groupEn: "ANALYTICS", groupAr: "التحليلات" },
+  downtime: { labelEn: "Downtime Analysis", labelAr: "تحليل التوقفات", groupEn: "ANALYTICS", groupAr: "التحليلات" },
+  upload: { labelEn: "Upload Log & CSV ETL", labelAr: "رفع السجلات وملفات CSV", groupEn: "DATA", groupAr: "البيانات" },
+  import_history: { labelEn: "Import History", labelAr: "سجل الاستيراد", groupEn: "DATA", groupAr: "البيانات" },
+  data_quality: { labelEn: "Data Quality", labelAr: "جودة البيانات", groupEn: "DATA", groupAr: "البيانات" },
+  inventory: { labelEn: "Inventory & Spares", labelAr: "المخزون وقطع الغيار", groupEn: "ERP", groupAr: "نظام ERP" },
+  maintenance: { labelEn: "Maintenance & WOs", labelAr: "الصيانة وأوامر العمل", groupEn: "ERP", groupAr: "نظام ERP" },
+  costing: { labelEn: "Costing & Margins", labelAr: "التكاليف والهوامش", groupEn: "ERP", groupAr: "نظام ERP" },
+  orders: { labelEn: "Orders & Customers", labelAr: "الطلبات والعملاء", groupEn: "ERP", groupAr: "نظام ERP" },
+  audit_log: { labelEn: "Audit Log", labelAr: "سجل التدقيق", groupEn: "ADMIN", groupAr: "الإدارة" },
 };
 
 function AlertRuleRowForm({
@@ -72,6 +77,7 @@ function AlertRuleRowForm({
   const { formAction, isPending } = useSettingsAction(
     upsertAlertRuleFromSettingsAction
   );
+  const { l } = useLocale();
 
   return (
     <form
@@ -89,7 +95,7 @@ function AlertRuleRowForm({
           className={`${INPUT_CLS} font-sans`}
         />
         <span className="text-[10px] text-outline block mt-0.5">
-          key: {rule.metric_key}
+          {l("key:", "المفتاح:")} {rule.metric_key}
         </span>
       </div>
       <div className="md:col-span-2">
@@ -97,7 +103,7 @@ function AlertRuleRowForm({
           type="text"
           name="unit"
           defaultValue={rule.unit ?? ""}
-          placeholder="unit"
+          placeholder={l("unit", "الوحدة")}
           disabled={!canManage}
           className={INPUT_CLS}
         />
@@ -109,7 +115,7 @@ function AlertRuleRowForm({
           name="warn_threshold"
           defaultValue={rule.warn_threshold}
           disabled={!canManage}
-          className={`${INPUT_CLS} text-right`}
+          className={`${INPUT_CLS} text-end`}
         />
       </div>
       <div className="md:col-span-2">
@@ -119,7 +125,7 @@ function AlertRuleRowForm({
           name="crit_threshold"
           defaultValue={rule.crit_threshold}
           disabled={!canManage}
-          className={`${INPUT_CLS} text-right`}
+          className={`${INPUT_CLS} text-end`}
         />
       </div>
       <div className="md:col-span-2 flex items-center justify-end gap-2">
@@ -131,7 +137,7 @@ function AlertRuleRowForm({
             disabled={!canManage}
             className="accent-secondary"
           />
-          On
+          {l("On", "مفعل")}
         </label>
         {canManage && (
           <button
@@ -139,7 +145,7 @@ function AlertRuleRowForm({
             disabled={isPending}
             className="px-2.5 py-1 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase cursor-pointer"
           >
-            {isPending ? "..." : "Save"}
+            {isPending ? "..." : l("Save", "حفظ")}
           </button>
         )}
       </div>
@@ -161,6 +167,7 @@ export function ModulesAlertsTab({
   const modAction = useSettingsAction(updateModulesAndIntegrationsAction);
   const webhookTest = useSettingsAction(testWebhookAction);
   const newRuleAction = useSettingsAction(upsertAlertRuleFromSettingsAction);
+  const { l } = useLocale();
 
   const [webhookUrl, setWebhookUrl] = useState(
     config.integrations_config.webhook_url
@@ -177,13 +184,16 @@ export function ModulesAlertsTab({
       <form action={modAction.formAction} className="space-y-space-md">
         <SettingsSectionCard
           icon="apps"
-          title="Module Feature Flags & Platform Capabilities"
-          subtitle="Enable or hide optional ERP and analytics modules from the Sidebar without deleting data. Core Dashboard, Operations, Users, and Settings always remain accessible."
+          title={l("Module Feature Flags & Platform Capabilities", "تفعيل الوحدات وقدرات المنصة")}
+          subtitle={l(
+            "Enable or hide optional ERP and analytics modules from the Sidebar without deleting data. Core Dashboard, Operations, Users, and Settings always remain accessible.",
+            "فعّل أو أخفِ وحدات ERP والتحليلات الاختيارية من الشريط الجانبي دون حذف أي بيانات. تظل لوحة التحكم والعمليات والمستخدمون والإعدادات متاحة دائماً."
+          )}
           rightSlot={
             isAdmin && (
               <SaveButton
                 pending={modAction.isPending}
-                label="Save Modules & Webhooks"
+                label={l("Save Modules & Webhooks", "حفظ الوحدات والربط")}
               />
             )
           }
@@ -200,10 +210,10 @@ export function ModulesAlertsTab({
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-on-surface truncate">
-                      {meta.label}
+                      {l(meta.labelEn, meta.labelAr)}
                     </div>
                     <div className="text-[10px] font-mono text-outline">
-                      {meta.group}
+                      {l(meta.groupEn, meta.groupAr)}
                     </div>
                   </div>
                   <input
@@ -227,7 +237,7 @@ export function ModulesAlertsTab({
                 disabled={!isAdmin}
                 className="accent-secondary"
               />
-              <span>Show Advanced Telemetry KPIs</span>
+              <span>{l("Show Advanced Telemetry KPIs", "إظهار مؤشرات القياسات المتقدمة")}</span>
             </label>
             <label className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-xs cursor-pointer">
               <input
@@ -237,7 +247,7 @@ export function ModulesAlertsTab({
                 disabled={!isAdmin}
                 className="accent-secondary"
               />
-              <span>Allow Direct CSV Paste</span>
+              <span>{l("Allow Direct CSV Paste", "السماح بلصق CSV مباشرة")}</span>
             </label>
             <label className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-xs cursor-pointer">
               <input
@@ -247,7 +257,7 @@ export function ModulesAlertsTab({
                 disabled={!isAdmin}
                 className="accent-secondary"
               />
-              <span>Allow Editing Operation ID</span>
+              <span>{l("Allow Editing Operation ID", "السماح بتعديل رقم العملية")}</span>
             </label>
             <label className="flex items-center gap-2 p-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/60 text-xs cursor-pointer">
               <input
@@ -257,19 +267,22 @@ export function ModulesAlertsTab({
                 disabled={!isAdmin}
                 className="accent-secondary"
               />
-              <span>Enable Shift Handover Logs</span>
+              <span>{l("Enable Shift Handover Logs", "تفعيل سجلات تسليم الورديات")}</span>
             </label>
           </div>
 
           {/* Webhook & Alert Triggers */}
           <div className="pt-3 border-t border-outline-variant/40 space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-secondary">
-              Notifications, Webhooks &amp; Audit Retention
+              {l("Notifications, Webhooks & Audit Retention", "الإشعارات والـ Webhooks والاحتفاظ بسجلات التدقيق")}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="md:col-span-2">
                 <label className={LABEL_CLS}>
-                  Webhook Endpoint URL (Slack / Teams / WhatsApp Gateway — HTTPS)
+                  {l(
+                    "Webhook Endpoint URL (Slack / Teams / WhatsApp Gateway — HTTPS)",
+                    "رابط Webhook للإشعارات (بوابة Slack / Teams / WhatsApp — HTTPS)"
+                  )}
                 </label>
                 <input
                   type="url"
@@ -278,18 +291,20 @@ export function ModulesAlertsTab({
                   onChange={(e) => setWebhookUrl(e.target.value)}
                   placeholder="https://hooks.example.com/wirecut-alerts"
                   disabled={!isAdmin}
+                  dir="ltr"
                   className={`${INPUT_CLS} font-mono`}
                 />
               </div>
               <div>
-                <label className={LABEL_CLS}>Webhook Secret Header</label>
+                <label className={LABEL_CLS}>{l("Webhook Secret Header", "ترويسة سر الـ Webhook")}</label>
                 <input
                   type="password"
                   name="webhook_secret_header"
                   value={webhookSecret}
                   onChange={(e) => setWebhookSecret(e.target.value)}
-                  placeholder="Optional X-WireCut-Secret"
+                  placeholder={l("Optional X-WireCut-Secret", "اختياري X-WireCut-Secret")}
                   disabled={!isAdmin}
+                  dir="ltr"
                   className={`${INPUT_CLS} font-mono`}
                 />
               </div>
@@ -303,7 +318,7 @@ export function ModulesAlertsTab({
                   disabled={!isAdmin}
                   className="accent-secondary"
                 />
-                <span>Webhook Enabled</span>
+                <span>{l("Webhook Enabled", "تفعيل الـ Webhook")}</span>
               </label>
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <input
@@ -313,7 +328,7 @@ export function ModulesAlertsTab({
                   disabled={!isAdmin}
                   className="accent-secondary"
                 />
-                <span>Critical Health Alerts</span>
+                <span>{l("Critical Health Alerts", "تنبيهات الصحة الحرجة")}</span>
               </label>
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <input
@@ -323,7 +338,7 @@ export function ModulesAlertsTab({
                   disabled={!isAdmin}
                   className="accent-secondary"
                 />
-                <span>Low Stock Alerts</span>
+                <span>{l("Low Stock Alerts", "تنبيهات انخفاض المخزون")}</span>
               </label>
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <input
@@ -333,10 +348,10 @@ export function ModulesAlertsTab({
                   disabled={!isAdmin}
                   className="accent-secondary"
                 />
-                <span>Data Quality Errors</span>
+                <span>{l("Data Quality Errors", "أخطاء جودة البيانات")}</span>
               </label>
               <div>
-                <label className={LABEL_CLS}>Audit Retention (Days)</label>
+                <label className={LABEL_CLS}>{l("Audit Retention (Days)", "مدة حفظ التدقيق (أيام)")}</label>
                 <input
                   type="number"
                   min={30}
@@ -361,11 +376,14 @@ export function ModulesAlertsTab({
           <input type="hidden" name="webhook_url" value={webhookUrl} />
           <input type="hidden" name="webhook_secret_header" value={webhookSecret} />
           <span className="text-xs text-on-surface-variant">
-            Verify external webhook delivery with a signed test JSON payload:
+            {l(
+              "Verify external webhook delivery with a signed test JSON payload:",
+              "تحقق من وصول الـ Webhook الخارجي بإرسال حمولة JSON تجريبية موقّعة:"
+            )}
           </span>
           <SaveButton
             pending={webhookTest.isPending}
-            label="Send Test Webhook"
+            label={l("Send Test Webhook", "إرسال Webhook تجريبي")}
             icon="send"
           />
         </form>
@@ -374,16 +392,19 @@ export function ModulesAlertsTab({
       {/* Machine Alert Rules */}
       <SettingsSectionCard
         icon="notifications_active"
-        title="Machine Telemetry Alert Rules (machine_alert_rules)"
-        subtitle="Configure warning and critical sensor thresholds evaluated on Machine Health."
+        title={l("Machine Telemetry Alert Rules (machine_alert_rules)", "قواعد تنبيهات قياسات الماكينة (machine_alert_rules)")}
+        subtitle={l(
+          "Configure warning and critical sensor thresholds evaluated on Machine Health.",
+          "اضبط عتبات التحذير والحالة الحرجة للمستشعرات المُقيّمة في صفحة صحة الماكينة."
+        )}
       >
         <div className="rounded-lg bg-surface-container-lowest border border-outline-variant/40 divide-y divide-surface-container-high/40">
           <div className="hidden md:grid grid-cols-12 gap-2 px-3 py-2 bg-surface-container-low text-outline text-[10px] font-mono uppercase">
-            <div className="col-span-4">Label / Metric Key</div>
-            <div className="col-span-2">Unit</div>
-            <div className="col-span-2 text-right">Warn Threshold</div>
-            <div className="col-span-2 text-right">Crit Threshold</div>
-            <div className="col-span-2 text-right">State / Save</div>
+            <div className="col-span-4">{l("Label / Metric Key", "التسمية / مفتاح المؤشر")}</div>
+            <div className="col-span-2">{l("Unit", "الوحدة")}</div>
+            <div className="col-span-2 text-end">{l("Warn Threshold", "عتبة التحذير")}</div>
+            <div className="col-span-2 text-end">{l("Crit Threshold", "العتبة الحرجة")}</div>
+            <div className="col-span-2 text-end">{l("State / Save", "الحالة / حفظ")}</div>
           </div>
           {alertRules.map((rule) => (
             <AlertRuleRowForm
@@ -400,40 +421,41 @@ export function ModulesAlertsTab({
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant/60 items-end font-mono"
           >
             <div>
-              <label className={LABEL_CLS}>Metric Key *</label>
+              <label className={LABEL_CLS}>{l("Metric Key *", "مفتاح المؤشر *")}</label>
               <input
                 type="text"
                 name="metric_key"
                 required
-                placeholder="e.g. main1_torque"
+                placeholder={l("e.g. main1_torque", "مثال: main1_torque")}
+                dir="ltr"
                 className={INPUT_CLS}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Display Label *</label>
+              <label className={LABEL_CLS}>{l("Display Label *", "تسمية العرض *")}</label>
               <input
                 type="text"
                 name="label"
                 required
-                placeholder="Main 1 Motor Torque"
+                placeholder={l("Main 1 Motor Torque", "عزم المحرك الرئيسي 1")}
                 className={`${INPUT_CLS} font-sans`}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Unit</label>
+              <label className={LABEL_CLS}>{l("Unit", "الوحدة")}</label>
               <input type="text" name="unit" placeholder="% / °C / N" className={INPUT_CLS} />
             </div>
             <div>
-              <label className={LABEL_CLS}>Warn *</label>
+              <label className={LABEL_CLS}>{l("Warn *", "تحذير *")}</label>
               <input type="number" step="0.1" name="warn_threshold" required placeholder="75" className={INPUT_CLS} />
             </div>
             <div>
-              <label className={LABEL_CLS}>Critical *</label>
+              <label className={LABEL_CLS}>{l("Critical *", "حرج *")}</label>
               <input type="number" step="0.1" name="crit_threshold" required placeholder="90" className={INPUT_CLS} />
             </div>
             <div className="flex items-center justify-between gap-2">
               <input type="hidden" name="enabled" value="on" />
-              <SaveButton pending={newRuleAction.isPending} label="Add Rule" icon="add" />
+              <SaveButton pending={newRuleAction.isPending} label={l("Add Rule", "إضافة قاعدة")} icon="add" />
             </div>
           </form>
         )}
@@ -444,6 +466,7 @@ export function ModulesAlertsTab({
 
 function ResetSectionButton({ section, label }: { section: string; label: string }) {
   const { formAction, isPending } = useSettingsAction(resetSettingsSectionAction);
+  const { l } = useLocale();
   return (
     <form action={formAction}>
       <input type="hidden" name="section" value={section} />
@@ -452,7 +475,7 @@ function ResetSectionButton({ section, label }: { section: string; label: string
         disabled={isPending}
         className="px-3 py-1.5 rounded-lg border border-outline-variant hover:border-warning hover:text-warning text-xs font-mono text-on-surface-variant transition-colors cursor-pointer disabled:opacity-50"
       >
-        {isPending ? "Resetting..." : `Reset ${label}`}
+        {isPending ? l("Resetting...", "جارٍ إعادة التعيين...") : l(`Reset ${label}`, `إعادة تعيين ${label}`)}
       </button>
     </form>
   );
@@ -474,6 +497,7 @@ export function SystemBackupTab({
   holidayCount: number;
 }) {
   const importAction = useSettingsAction(importPlatformConfigJsonAction);
+  const { locale, l } = useLocale();
   const [importText, setImportText] = useState("");
 
   const handleDownloadJson = () => {
@@ -495,8 +519,11 @@ export function SystemBackupTab({
       {/* Live Snapshot Stats & Export */}
       <SettingsSectionCard
         icon="cloud_sync"
-        title="Platform Configuration Snapshot, Backup & Restore"
-        subtitle="Export the complete platform configuration as validated JSON for disaster recovery or cloning across plants."
+        title={l("Platform Configuration Snapshot, Backup & Restore", "نسخة إعدادات المنصة والنسخ الاحتياطي والاستعادة")}
+        subtitle={l(
+          "Export the complete platform configuration as validated JSON for disaster recovery or cloning across plants.",
+          "صدّر كامل إعدادات المنصة بصيغة JSON مُتحقق منها للنسخ الاحتياطي أو الاستنساخ بين المصانع."
+        )}
         rightSlot={
           <button
             type="button"
@@ -504,27 +531,27 @@ export function SystemBackupTab({
             className="px-3.5 py-1.5 rounded-lg bg-secondary text-on-secondary text-xs font-bold uppercase inline-flex items-center gap-1.5 hover:bg-secondary-fixed cursor-pointer"
           >
             <span className="material-symbols-outlined text-[15px]">download</span>
-            Export Config JSON
+            {l("Export Config JSON", "تصدير الإعدادات JSON")}
           </button>
         }
       >
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
           <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60">
-            <span className="text-[10px] uppercase text-outline block">Last Settings Update</span>
+            <span className="text-[10px] uppercase text-outline block">{l("Last Settings Update", "آخر تحديث للإعدادات")}</span>
             <span className="text-on-surface font-semibold mt-1 block">
               {fmtDate(config.updated_at)}
             </span>
           </div>
           <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60">
-            <span className="text-[10px] uppercase text-outline block">Registered Saws</span>
+            <span className="text-[10px] uppercase text-outline block">{l("Registered Saws", "المناشير المسجلة")}</span>
             <span className="text-secondary font-bold text-base mt-0.5 block">{machineCount}</span>
           </div>
           <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60">
-            <span className="text-[10px] uppercase text-outline block">Configured Shifts</span>
+            <span className="text-[10px] uppercase text-outline block">{l("Configured Shifts", "الورديات المضبوطة")}</span>
             <span className="text-tertiary font-bold text-base mt-0.5 block">{shiftCount}</span>
           </div>
           <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/60">
-            <span className="text-[10px] uppercase text-outline block">Plant Holidays</span>
+            <span className="text-[10px] uppercase text-outline block">{l("Plant Holidays", "إجازات المصنع")}</span>
             <span className="text-on-surface font-bold text-base mt-0.5 block">{holidayCount}</span>
           </div>
         </div>
@@ -533,20 +560,27 @@ export function SystemBackupTab({
           <form action={importAction.formAction} className="space-y-2.5 pt-2 border-t border-outline-variant/40">
             <ActionStatusBanner state={importAction.state} />
             <label className={LABEL_CLS}>
-              Restore / Import Configuration JSON (Zod-validated before commit)
+              {l(
+                "Restore / Import Configuration JSON (Zod-validated before commit)",
+                "استعادة / استيراد إعدادات JSON (يُتحقق عبر Zod قبل الحفظ)"
+              )}
             </label>
             <textarea
               name="config_json"
               rows={5}
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
-              placeholder='Paste exported JSON snapshot here (e.g. {"company_name": "...", "localization_config": {...}})'
+              placeholder={l(
+                'Paste exported JSON snapshot here (e.g. {"company_name": "...", "localization_config": {...}})',
+                'الصق نسخة JSON المُصدَّرة هنا (مثال: {"company_name": "...", "localization_config": {...}})'
+              )}
+              dir="ltr"
               className={`${INPUT_CLS} font-mono`}
             />
             <div className="flex justify-end">
               <SaveButton
                 pending={importAction.isPending}
-                label="Validate & Import JSON"
+                label={l("Validate & Import JSON", "تحقق واستورد JSON")}
                 icon="upload"
               />
             </div>
@@ -556,17 +590,17 @@ export function SystemBackupTab({
         {isAdmin && (
           <div className="pt-3 border-t border-outline-variant/40 space-y-2">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-outline">
-              Reset Individual Sections to Factory Defaults
+              {l("Reset Individual Sections to Factory Defaults", "إعادة تعيين الأقسام الفردية لإعدادات المصنع")}
             </div>
             <div className="flex flex-wrap gap-2">
-              <ResetSectionButton section="branding" label="Branding" />
-              <ResetSectionButton section="appearance" label="Theme" />
-              <ResetSectionButton section="localization" label="Currency/Locale" />
-              <ResetSectionButton section="kpi" label="KPI Calibration" />
-              <ResetSectionButton section="schedule" label="Weekend Window" />
-              <ResetSectionButton section="erp" label="ERP Rules" />
-              <ResetSectionButton section="lookups" label="Dropdowns" />
-              <ResetSectionButton section="modules" label="Modules & Flags" />
+              <ResetSectionButton section="branding" label={l("Branding", "الهوية")} />
+              <ResetSectionButton section="appearance" label={l("Theme", "المظهر")} />
+              <ResetSectionButton section="localization" label={l("Currency/Locale", "العملة واللغة")} />
+              <ResetSectionButton section="kpi" label={l("KPI Calibration", "معايرة KPI")} />
+              <ResetSectionButton section="schedule" label={l("Weekend Window", "العطلة الأسبوعية")} />
+              <ResetSectionButton section="erp" label={l("ERP Rules", "قواعد ERP")} />
+              <ResetSectionButton section="lookups" label={l("Dropdowns", "القوائم")} />
+              <ResetSectionButton section="modules" label={l("Modules & Flags", "الوحدات")} />
             </div>
           </div>
         )}
@@ -575,33 +609,36 @@ export function SystemBackupTab({
       {/* Recent Settings Audit Trail */}
       <SettingsSectionCard
         icon="policy"
-        title="Recent Configuration Audit Trail"
-        subtitle="Every configuration mutation is captured automatically by PostgreSQL audit triggers."
+        title={l("Recent Configuration Audit Trail", "سجل تدقيق الإعدادات الأخير")}
+        subtitle={l(
+          "Every configuration mutation is captured automatically by PostgreSQL audit triggers.",
+          "يُوثّق كل تعديل على الإعدادات تلقائياً بواسطة مشغلات التدقيق في PostgreSQL."
+        )}
         rightSlot={
           <Link
             href="/dashboard/audit-log?table=settings"
             className="px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-secondary text-xs text-on-surface font-medium"
           >
-            Open Full Audit Log
+            {l("Open Full Audit Log", "فتح سجل التدقيق الكامل")}
           </Link>
         }
       >
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-          <table className="w-full text-left border-collapse text-xs font-mono">
+          <table className="w-full text-start border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-surface-container-low text-outline text-[10px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">Timestamp</th>
-                <th className="px-3 py-2">Table</th>
-                <th className="px-3 py-2">Action</th>
-                <th className="px-3 py-2">Row ID</th>
-                <th className="px-3 py-2">Actor Role</th>
+                <th className="px-3 py-2">{l("Timestamp", "الطابع الزمني")}</th>
+                <th className="px-3 py-2">{l("Table", "الجدول")}</th>
+                <th className="px-3 py-2">{l("Action", "الإجراء")}</th>
+                <th className="px-3 py-2">{l("Row ID", "معرف الصف")}</th>
+                <th className="px-3 py-2">{l("Actor Role", "دور المنفذ")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40">
               {auditEvents.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-3 py-4 text-center text-outline">
-                    No configuration audit events logged yet.
+                    {l("No configuration audit events logged yet.", "لم تُسجّل أحداث تدقيق للإعدادات بعد.")}
                   </td>
                 </tr>
               ) : (
@@ -611,7 +648,9 @@ export function SystemBackupTab({
                     <td className="px-3 py-2 text-secondary font-semibold">{ev.table_name}</td>
                     <td className="px-3 py-2">{ev.action}</td>
                     <td className="px-3 py-2 text-outline">{ev.row_id ?? "—"}</td>
-                    <td className="px-3 py-2 uppercase">{ev.actor_role ?? "system"}</td>
+                    <td className="px-3 py-2 uppercase">
+                      {ev.actor_role ? translateRole(ev.actor_role, locale) : l("system", "النظام")}
+                    </td>
                   </tr>
                 ))
               )}

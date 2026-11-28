@@ -5,6 +5,8 @@ import { createUserServerClient } from "@/lib/supabase/server";
 import { fmtDate } from "@/lib/kpi";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import AuditDiffViewer from "./AuditDiffViewer";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateRole } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +28,11 @@ interface AuditLogPageProps {
 }
 
 export default async function AuditLogPage({ searchParams }: AuditLogPageProps) {
-  const profile = await getCurrentProfile();
+  const [profile, locale] = await Promise.all([
+    getCurrentProfile(),
+    getDashboardLocale(),
+  ]);
+  const l = createL(locale);
   if (!profile || !["admin", "supervisor"].includes(profile.role)) {
     redirect("/dashboard");
   }
@@ -118,21 +124,24 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
     <main className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       <PageHeroBanner
         icon="policy"
-        sectionTag="ADMIN AUDIT"
-        title="Audit Log & Change Trail (audit_log)"
+        sectionTag={l("ADMIN AUDIT", "تدقيق الإدارة")}
+        title={l("Audit Log & Change Trail (audit_log)", "سجل التدقيق وتتبع التغييرات (audit_log)")}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {totalCount} EVENTS
+            {totalCount} {l("EVENTS", "حدث")}
           </span>
         }
-        description="Automatic Postgres trigger ledger tracking every INSERT, UPDATE, and DELETE with actor role and before/after JSON snapshots."
+        description={l(
+          "Automatic Postgres trigger ledger tracking every INSERT, UPDATE, and DELETE with actor role and before/after JSON snapshots.",
+          "سجل تدقيق تلقائي يتتبع كل عملية إضافة وتعديل وحذف مع دور المنفّذ ولقطات القيم قبل وبعد التغيير."
+        )}
         actions={
           <a
             href="/api/export?dataset=audit_log"
             className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 transition-colors border border-outline-variant"
           >
             <span className="material-symbols-outlined text-[16px]">download</span>
-            Export CSV
+            {l("Export CSV", "تصدير CSV")}
           </a>
         }
       />
@@ -145,26 +154,26 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
       >
         <div>
           <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
-            Search Row ID / Table / Role
+            {l("Search Row ID / Table / Role", "بحث بالمعرّف / الجدول / الدور")}
           </label>
           <input
             type="text"
             name="q"
             defaultValue={params.q ?? ""}
-            placeholder="e.g. 111, operations..."
+            placeholder={l("e.g. 111, operations...", "مثال: 111, operations...")}
             className="w-full h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
           />
         </div>
         <div>
           <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
-            Table Name
+            {l("Table Name", "اسم الجدول")}
           </label>
           <select
             name="table"
             defaultValue={params.table ?? "all"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm font-mono"
           >
-            <option value="all">All Tables</option>
+            <option value="all">{l("All Tables", "كل الجداول")}</option>
             {commonTables.map((t) => (
               <option key={t} value={t}>
                 {t}
@@ -174,14 +183,14 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
         </div>
         <div>
           <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
-            Action
+            {l("Action", "الإجراء")}
           </label>
           <select
             name="action"
             defaultValue={params.action ?? "all"}
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
           >
-            <option value="all">All Actions</option>
+            <option value="all">{l("All Actions", "كل الإجراءات")}</option>
             <option value="INSERT">INSERT</option>
             <option value="UPDATE">UPDATE</option>
             <option value="DELETE">DELETE</option>
@@ -189,7 +198,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
         </div>
         <div>
           <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
-            From Date
+            {l("From Date", "من تاريخ")}
           </label>
           <input
             type="date"
@@ -200,7 +209,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
         </div>
         <div>
           <label className="block font-label-sm text-[10px] uppercase text-outline mb-1">
-            To Date
+            {l("To Date", "إلى تاريخ")}
           </label>
           <input
             type="date"
@@ -214,13 +223,13 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
             type="submit"
             className="flex-1 h-9 px-3 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold"
           >
-            Filter
+            {l("Filter", "تصفية")}
           </button>
           <Link
             href="/dashboard/audit-log"
             className="h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-outline hover:text-on-surface flex items-center justify-center font-label-sm text-label-sm uppercase"
           >
-            Reset
+            {l("Reset", "إعادة ضبط")}
           </Link>
         </div>
       </form>
@@ -228,22 +237,22 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
       {/* Ledger Table */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="overflow-x-auto rounded-lg border border-outline-variant bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9 border-b border-outline-variant">
-                <th className="px-3 py-2">Timestamp</th>
-                <th className="px-3 py-2">Action</th>
-                <th className="px-3 py-2">Table</th>
-                <th className="px-3 py-2">Row ID</th>
-                <th className="px-3 py-2">Actor Role</th>
-                <th className="px-3 py-2">Payload Diff (Old → New)</th>
+                <th className="px-3 py-2">{l("Timestamp", "الوقت")}</th>
+                <th className="px-3 py-2">{l("Action", "الإجراء")}</th>
+                <th className="px-3 py-2">{l("Table", "الجدول")}</th>
+                <th className="px-3 py-2">{l("Row ID", "معرّف الصف")}</th>
+                <th className="px-3 py-2">{l("Actor Role", "المنفّذ")}</th>
+                <th className="px-3 py-2">{l("Payload Diff (Old → New)", "فروقات البيانات (قبل ← بعد)")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
               {logs.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-outline font-sans">
-                    No audit events match the selected filters.
+                    {l("No audit events match the selected filters.", "لا توجد أحداث تدقيق تطابق الفلاتر المحددة.")}
                   </td>
                 </tr>
               ) : (
@@ -279,11 +288,13 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
                               actorMap.get(log.actor_id)?.email}
                           </div>
                           <div className="uppercase text-[10px] text-secondary">
-                            {log.actor_role ?? "user"}
+                            {log.actor_role ? translateRole(log.actor_role, locale) : l("user", "مستخدم")}
                           </div>
                         </div>
                       ) : (
-                        <span className="uppercase">{log.actor_role ?? "system"}</span>
+                        <span className="uppercase">
+                          {log.actor_role ? translateRole(log.actor_role, locale) : l("system", "النظام")}
+                        </span>
                       )}
                     </td>
                     <td className="px-3 py-2.5 max-w-xl">
@@ -291,6 +302,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
                         action={log.action}
                         oldData={log.old_data}
                         newData={log.new_data}
+                        locale={locale}
                       />
                     </td>
                   </tr>
@@ -302,7 +314,10 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
 
         <div className="flex items-center justify-between pt-2 font-mono text-xs text-outline">
           <div>
-            Page {page} of {totalPages} ({totalCount} total events)
+            {l(
+              `Page ${page} of ${totalPages} (${totalCount} total events)`,
+              `صفحة ${page} من ${totalPages} (إجمالي ${totalCount} حدث)`
+            )}
           </div>
           <div className="flex items-center gap-2">
             {page > 1 && (
@@ -310,7 +325,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
                 href={buildPageHref(page - 1)}
                 className="px-3 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
               >
-                ← Prev
+                {l("← Prev", "→ السابق")}
               </Link>
             )}
             {page < totalPages && (
@@ -318,7 +333,7 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
                 href={buildPageHref(page + 1)}
                 className="px-3 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
               >
-                Next →
+                {l("Next →", "التالي ←")}
               </Link>
             )}
           </div>

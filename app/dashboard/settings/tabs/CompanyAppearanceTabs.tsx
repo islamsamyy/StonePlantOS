@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PlatformConfig } from "@/lib/platform-config";
 import { useToast } from "@/app/components/ToastProvider";
+import { useLocale } from "@/app/components/LocaleProvider";
 import MaadiLogo from "@/app/components/MaadiLogo";
 import {
   updateAppearanceAction,
@@ -29,6 +30,7 @@ export function CompanyIdentityTab({
   const { state, formAction, isPending } = useSettingsAction(
     updateCompanyBrandingAction
   );
+  const { l } = useLocale();
   const { pushToast } = useToast();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -48,14 +50,14 @@ export function CompanyIdentityTab({
       const res = await fetch("/api/settings/logo", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        pushToast(data.message ?? "Logo upload failed.", "error");
+        pushToast(data.message ?? l("Logo upload failed.", "فشل رفع الشعار."), "error");
       } else {
         setLogoUrl(data.url);
-        pushToast(data.message ?? "Brand logo updated.", "success");
+        pushToast(data.message ?? l("Brand logo updated.", "تم تحديث شعار العلامة التجارية."), "success");
         router.refresh();
       }
     } catch {
-      pushToast("Network error while uploading logo.", "error");
+      pushToast(l("Network error while uploading logo.", "خطأ في الشبكة أثناء رفع الشعار."), "error");
     } finally {
       setUploading(false);
     }
@@ -68,10 +70,13 @@ export function CompanyIdentityTab({
       <form action={formAction} className="space-y-space-md">
         <SettingsSectionCard
           icon="apartment"
-          title="Company, Plant & Platform Identity"
-          subtitle="Controls the brand name, plant badge, browser tab titles, printable headers, and company logo across the entire ERP."
+          title={l("Company, Plant & Platform Identity", "هوية الشركة والمصنع والمنصة")}
+          subtitle={l(
+            "Controls the brand name, plant badge, browser tab titles, printable headers, and company logo across the entire ERP.",
+            "يتحكم في اسم العلامة التجارية وشارة المصنع وعناوين التبويب وترويسات الطباعة وشعار الشركة عبر نظام ERP بالكامل."
+          )}
           rightSlot={
-            isAdmin && <SaveButton pending={isPending} label="Save Identity" />
+            isAdmin && <SaveButton pending={isPending} label={l("Save Identity", "حفظ الهوية")} />
           }
         >
           <ActionStatusBanner state={state} />
@@ -80,7 +85,7 @@ export function CompanyIdentityTab({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 rounded-xl bg-surface-container-lowest border border-outline-variant/60">
             <div className="lg:col-span-5 flex flex-col justify-between gap-3">
               <span className="text-[10px] font-mono uppercase tracking-wider text-outline">
-                Live Sidebar &amp; Header Preview
+                {l("Live Sidebar & Header Preview", "معاينة حية للشريط الجانبي والترويسة")}
               </span>
               <div className="p-3 rounded-lg bg-surface-container-low border border-outline-variant/60 space-y-2">
                 <div className="flex items-center gap-3">
@@ -94,20 +99,22 @@ export function CompanyIdentityTab({
                       {titlePreview || "WireCut OS"}
                     </div>
                     <div className="text-[11px] text-outline truncate mt-0.5">
-                      {subtitlePreview || "Multi-Wire Saw ERP"}
+                      {subtitlePreview || l("Multi-Wire Saw ERP", "نظام ERP لمناشير السلك المتعدد")}
                     </div>
                   </div>
                 </div>
                 <div className="pt-2 border-t border-outline-variant/40 flex items-center gap-1.5 text-[10px] uppercase font-mono text-on-surface-variant">
                   <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
-                  <span>{plantPreview || "Plant"}</span>
+                  <span>{plantPreview || l("Plant", "المصنع")}</span>
                 </div>
               </div>
             </div>
 
             <div className="lg:col-span-7 flex flex-col justify-between gap-3">
               <div>
-                <label className={LABEL_CLS}>Brand Logo Upload (PNG / SVG / WebP, max 2 MB)</label>
+                <label className={LABEL_CLS}>
+                  {l("Brand Logo Upload (PNG / SVG / WebP, max 2 MB)", "رفع شعار الشركة (PNG / SVG / WebP، بحد أقصى 2 MB)")}
+                </label>
                 <div className="flex flex-wrap items-center gap-2 mt-1">
                   <input
                     ref={fileRef}
@@ -126,7 +133,9 @@ export function CompanyIdentityTab({
                     <span className="material-symbols-outlined text-[16px]">
                       {uploading ? "progress_activity" : "upload"}
                     </span>
-                    {uploading ? "Uploading..." : "Upload Logo to Supabase Storage"}
+                    {uploading
+                      ? l("Uploading...", "جارٍ الرفع...")
+                      : l("Upload Logo to Supabase Storage", "رفع الشعار إلى تخزين Supabase")}
                   </button>
                   <button
                     type="button"
@@ -134,18 +143,21 @@ export function CompanyIdentityTab({
                     onClick={() => setLogoUrl("/maadi-logo.png")}
                     className="px-2.5 py-2 rounded-lg border border-outline-variant/60 text-xs text-outline hover:text-on-surface disabled:opacity-50 cursor-pointer"
                   >
-                    Use Default Logo
+                    {l("Use Default Logo", "استخدام الشعار الافتراضي")}
                   </button>
                 </div>
               </div>
               <div>
-                <label className={LABEL_CLS}>Logo URL (Auto-filled on upload or custom URL)</label>
+                <label className={LABEL_CLS}>
+                  {l("Logo URL (Auto-filled on upload or custom URL)", "رابط الشعار (يُعبّأ تلقائياً عند الرفع أو رابط مخصص)")}
+                </label>
                 <input
                   type="text"
                   name="logo_url"
                   value={logoUrl}
                   onChange={(e) => setLogoUrl(e.target.value)}
                   disabled={!isAdmin}
+                  dir="ltr"
                   className={`${INPUT_CLS} font-mono`}
                 />
               </div>
@@ -154,7 +166,7 @@ export function CompanyIdentityTab({
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className={LABEL_CLS}>Company Legal Name</label>
+              <label className={LABEL_CLS}>{l("Company Legal Name", "الاسم القانوني للشركة")}</label>
               <input
                 type="text"
                 name="company_name"
@@ -165,7 +177,7 @@ export function CompanyIdentityTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Plant / Factory Site Name</label>
+              <label className={LABEL_CLS}>{l("Plant / Factory Site Name", "اسم المصنع / الموقع")}</label>
               <input
                 type="text"
                 name="plant_name"
@@ -177,7 +189,7 @@ export function CompanyIdentityTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Platform Title</label>
+              <label className={LABEL_CLS}>{l("Platform Title", "عنوان المنصة")}</label>
               <input
                 type="text"
                 name="platform_title"
@@ -189,7 +201,7 @@ export function CompanyIdentityTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Platform Subtitle</label>
+              <label className={LABEL_CLS}>{l("Platform Subtitle", "الوصف الفرعي للمنصة")}</label>
               <input
                 type="text"
                 name="platform_subtitle"
@@ -203,78 +215,84 @@ export function CompanyIdentityTab({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-outline-variant/30">
             <div>
-              <label className={LABEL_CLS}>Contact Email</label>
+              <label className={LABEL_CLS}>{l("Contact Email", "البريد الإلكتروني للتواصل")}</label>
               <input
                 type="email"
                 name="email"
                 defaultValue={config.company_meta.email}
                 placeholder="ops@maadimarble.com"
                 disabled={!isAdmin}
+                dir="ltr"
                 className={INPUT_CLS}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Factory Phone</label>
+              <label className={LABEL_CLS}>{l("Factory Phone", "هاتف المصنع")}</label>
               <input
                 type="text"
                 name="phone"
                 defaultValue={config.company_meta.phone}
                 placeholder="+20 2 ..."
                 disabled={!isAdmin}
+                dir="ltr"
                 className={INPUT_CLS}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Website</label>
+              <label className={LABEL_CLS}>{l("Website", "الموقع الإلكتروني")}</label>
               <input
                 type="text"
                 name="website"
                 defaultValue={config.company_meta.website}
                 placeholder="https://maadimarble.com"
                 disabled={!isAdmin}
+                dir="ltr"
                 className={INPUT_CLS}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Tax ID / VAT Registration</label>
+              <label className={LABEL_CLS}>{l("Tax ID / VAT Registration", "الرقم الضريبي / تسجيل VAT")}</label>
               <input
                 type="text"
                 name="tax_id"
                 defaultValue={config.company_meta.tax_id}
-                placeholder="e.g. 100-234-567"
+                placeholder={l("e.g. 100-234-567", "مثال: 100-234-567")}
                 disabled={!isAdmin}
                 className={`${INPUT_CLS} font-mono`}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Commercial Reg. No.</label>
+              <label className={LABEL_CLS}>{l("Commercial Reg. No.", "رقم السجل التجاري")}</label>
               <input
                 type="text"
                 name="commercial_reg_no"
                 defaultValue={config.company_meta.commercial_reg_no}
-                placeholder="e.g. CR-98231"
+                placeholder={l("e.g. CR-98231", "مثال: CR-98231")}
                 disabled={!isAdmin}
                 className={`${INPUT_CLS} font-mono`}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Document Footer Note</label>
+              <label className={LABEL_CLS}>{l("Document Footer Note", "ملاحظة تذييل المستندات")}</label>
               <input
                 type="text"
                 name="footer_note"
                 defaultValue={config.company_meta.footer_note}
-                placeholder="Printed from WireCut OS"
+                placeholder={l("Printed from WireCut OS", "مطبوع من نظام WireCut OS")}
                 disabled={!isAdmin}
                 className={INPUT_CLS}
               />
             </div>
             <div className="md:col-span-3">
-              <label className={LABEL_CLS}>Factory Address</label>
+              <label className={LABEL_CLS}>{l("Factory Address", "عنوان المصنع")}</label>
               <input
                 type="text"
                 name="address"
                 defaultValue={config.company_meta.address}
-                placeholder="Shaq El-Thoban Industrial Zone, Maadi, Cairo, Egypt"
+                placeholder={l(
+                  "Shaq El-Thoban Industrial Zone, Maadi, Cairo, Egypt",
+                  "المنطقة الصناعية شق الثعبان، المعادي، القاهرة، مصر"
+                )}
                 disabled={!isAdmin}
                 className={INPUT_CLS}
               />
@@ -287,10 +305,10 @@ export function CompanyIdentityTab({
 }
 
 const COLOR_PRESETS = [
-  { name: "Vercel Monochrome (Default)", primary: "", secondary: "", tertiary: "" },
-  { name: "Industrial Amber", primary: "#fef08a", secondary: "#f59e0b", tertiary: "#34d399" },
-  { name: "Royal Marble Blue", primary: "#bfdbfe", secondary: "#3b82f6", tertiary: "#2dd4bf" },
-  { name: "Emerald Quarry", primary: "#a7f3d0", secondary: "#10b981", tertiary: "#38bdf8" },
+  { nameEn: "Vercel Monochrome (Default)", nameAr: "أحادي اللون (افتراضي)", primary: "", secondary: "", tertiary: "" },
+  { nameEn: "Industrial Amber", nameAr: "كهرماني صناعي", primary: "#fef08a", secondary: "#f59e0b", tertiary: "#34d399" },
+  { nameEn: "Royal Marble Blue", nameAr: "أزرق رخامي ملكي", primary: "#bfdbfe", secondary: "#3b82f6", tertiary: "#2dd4bf" },
+  { nameEn: "Emerald Quarry", nameAr: "زمردي للمحاجر", primary: "#a7f3d0", secondary: "#10b981", tertiary: "#38bdf8" },
 ];
 
 export function AppearanceTab({
@@ -303,6 +321,7 @@ export function AppearanceTab({
   const { state, formAction, isPending } = useSettingsAction(
     updateAppearanceAction
   );
+  const { l } = useLocale();
 
   const [primary, setPrimary] = useState(config.appearance_config.brand_primary ?? "");
   const [secondary, setSecondary] = useState(config.appearance_config.brand_secondary ?? "");
@@ -314,10 +333,13 @@ export function AppearanceTab({
       <form action={formAction} className="space-y-space-md">
         <SettingsSectionCard
           icon="palette"
-          title="Branding Palette, Theme & Density"
-          subtitle="Customize global accent colors (applied live via CSS tokens), default dark/light mode, table density, and hero watermark."
+          title={l("Branding Palette, Theme & Density", "لوحة الألوان والمظهر وكثافة العرض")}
+          subtitle={l(
+            "Customize global accent colors (applied live via CSS tokens), default dark/light mode, table density, and hero watermark.",
+            "خصّص الألوان الرئيسية (تُطبّق فورياً عبر متغيرات CSS) والوضع الداكن/الفاتح الافتراضي وكثافة الجداول والعلامة المائية."
+          )}
           rightSlot={
-            isAdmin && <SaveButton pending={isPending} label="Save Theme" />
+            isAdmin && <SaveButton pending={isPending} label={l("Save Theme", "حفظ المظهر")} />
           }
         >
           <ActionStatusBanner state={state} />
@@ -325,7 +347,7 @@ export function AppearanceTab({
           <div className="flex flex-wrap gap-2">
             {COLOR_PRESETS.map((preset) => (
               <button
-                key={preset.name}
+                key={preset.nameEn}
                 type="button"
                 disabled={!isAdmin}
                 onClick={() => {
@@ -339,28 +361,28 @@ export function AppearanceTab({
                   className="w-3 h-3 rounded-full border border-white/20"
                   style={{ backgroundColor: preset.secondary || "#ededed" }}
                 />
-                {preset.name}
+                {l(preset.nameEn, preset.nameAr)}
               </button>
             ))}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
-              <label className={LABEL_CLS}>Default Color Mode</label>
+              <label className={LABEL_CLS}>{l("Default Color Mode", "وضع الألوان الافتراضي")}</label>
               <select
                 name="default_theme"
                 defaultValue={config.appearance_config.default_theme}
                 disabled={!isAdmin}
                 className={INPUT_CLS}
               >
-                <option value="dark">Dark (Industrial Cockpit)</option>
-                <option value="light">Light (Office / Print)</option>
-                <option value="system">System Preference</option>
+                <option value="dark">{l("Dark (Industrial Cockpit)", "داكن (لوحة تحكم صناعية)")}</option>
+                <option value="light">{l("Light (Office / Print)", "فاتح (مكتبي / للطباعة)")}</option>
+                <option value="system">{l("System Preference", "حسب إعدادات النظام")}</option>
               </select>
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Primary Brand Hex</label>
+              <label className={LABEL_CLS}>{l("Primary Brand Hex", "اللون الرئيسي (Hex)")}</label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -374,15 +396,16 @@ export function AppearanceTab({
                   name="brand_primary"
                   value={primary}
                   onChange={(e) => setPrimary(e.target.value)}
-                  placeholder="Default (#ffffff)"
+                  placeholder={l("Default (#ffffff)", "افتراضي (#ffffff)")}
                   disabled={!isAdmin}
+                  dir="ltr"
                   className={`${INPUT_CLS} font-mono`}
                 />
               </div>
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Secondary Accent Hex</label>
+              <label className={LABEL_CLS}>{l("Secondary Accent Hex", "اللون الثانوي (Hex)")}</label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -396,15 +419,16 @@ export function AppearanceTab({
                   name="brand_secondary"
                   value={secondary}
                   onChange={(e) => setSecondary(e.target.value)}
-                  placeholder="Default (#ededed)"
+                  placeholder={l("Default (#ededed)", "افتراضي (#ededed)")}
                   disabled={!isAdmin}
+                  dir="ltr"
                   className={`${INPUT_CLS} font-mono`}
                 />
               </div>
             </div>
 
             <div>
-              <label className={LABEL_CLS}>Success / Tertiary Hex</label>
+              <label className={LABEL_CLS}>{l("Success / Tertiary Hex", "لون النجاح / الثالثي (Hex)")}</label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -418,8 +442,9 @@ export function AppearanceTab({
                   name="brand_tertiary"
                   value={tertiary}
                   onChange={(e) => setTertiary(e.target.value)}
-                  placeholder="Default (#46a758)"
+                  placeholder={l("Default (#46a758)", "افتراضي (#46a758)")}
                   disabled={!isAdmin}
+                  dir="ltr"
                   className={`${INPUT_CLS} font-mono`}
                 />
               </div>
@@ -437,10 +462,13 @@ export function AppearanceTab({
               />
               <div>
                 <div className="text-xs font-semibold text-on-surface">
-                  Show Logo Watermark in Banners
+                  {l("Show Logo Watermark in Banners", "إظهار العلامة المائية للشعار في اللافتات")}
                 </div>
                 <div className="text-[11px] text-outline">
-                  Displays subtle company watermark on dashboard hero headers
+                  {l(
+                    "Displays subtle company watermark on dashboard hero headers",
+                    "يعرض علامة مائية خفيفة للشعار في ترويسات صفحات لوحة التحكم"
+                  )}
                 </div>
               </div>
             </label>
@@ -455,10 +483,13 @@ export function AppearanceTab({
               />
               <div>
                 <div className="text-xs font-semibold text-on-surface">
-                  Compact Data Table Density
+                  {l("Compact Data Table Density", "كثافة مدمجة لجداول البيانات")}
                 </div>
                 <div className="text-[11px] text-outline">
-                  Tighter row spacing for high-density ERP ledger screens
+                  {l(
+                    "Tighter row spacing for high-density ERP ledger screens",
+                    "مسافات صفوف أضيق لشاشات سجلات ERP عالية الكثافة"
+                  )}
                 </div>
               </div>
             </label>
@@ -473,10 +504,13 @@ export function AppearanceTab({
               />
               <div>
                 <div className="text-xs font-semibold text-on-surface">
-                  Start With Collapsed Sidebar
+                  {l("Start With Collapsed Sidebar", "البدء بشريط جانبي مطوي")}
                 </div>
                 <div className="text-[11px] text-outline">
-                  Maximizes screen width on factory floor displays (Ctrl+B toggles)
+                  {l(
+                    "Maximizes screen width on factory floor displays (Ctrl+B toggles)",
+                    "يزيد عرض الشاشة على شاشات أرضية المصنع (Ctrl+B للتبديل)"
+                  )}
                 </div>
               </div>
             </label>

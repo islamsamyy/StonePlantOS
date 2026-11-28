@@ -5,6 +5,7 @@ import {
   type MachineRecord,
   type PlatformConfig,
 } from "@/lib/platform-config";
+import { useLocale } from "@/app/components/LocaleProvider";
 import {
   deleteStoneCostInputAction,
   updateErpConfigAction,
@@ -37,6 +38,7 @@ export interface StoneOption {
 
 function DeleteCostOverrideBtn({ id }: { id: number }) {
   const { formAction, isPending } = useSettingsAction(deleteStoneCostInputAction);
+  const { l } = useLocale();
   return (
     <form action={formAction}>
       <input type="hidden" name="id" value={id} />
@@ -45,7 +47,7 @@ function DeleteCostOverrideBtn({ id }: { id: number }) {
         disabled={isPending}
         className="px-2 py-1 rounded border border-error/40 text-error hover:bg-error/10 text-[10px] font-bold uppercase cursor-pointer"
       >
-        {isPending ? "..." : "Remove"}
+        {isPending ? "..." : l("Remove", "إزالة")}
       </button>
     </form>
   );
@@ -69,6 +71,7 @@ export function ErpCostingTab({
   const erpAction = useSettingsAction(updateErpConfigAction);
   const globalCostAction = useSettingsAction(upsertCostInputAction);
   const stoneCostAction = useSettingsAction(upsertCostInputAction);
+  const { l } = useLocale();
 
   const erp = config.erp_config;
   const loc = config.localization_config;
@@ -82,11 +85,14 @@ export function ErpCostingTab({
       <form action={erpAction.formAction}>
         <SettingsSectionCard
           icon="tune"
-          title="ERP Operational Rules & Document Numbering"
-          subtitle="Default saw, document prefixes, standard slab thickness, CSV upload limits, live polling, and workflow enforcement toggles."
+          title={l("ERP Operational Rules & Document Numbering", "قواعد تشغيل ERP وترقيم المستندات")}
+          subtitle={l(
+            "Default saw, document prefixes, standard slab thickness, CSV upload limits, live polling, and workflow enforcement toggles.",
+            "المنشار الافتراضي وبادئات المستندات وسُمك اللوح القياسي وحدود رفع CSV ومعدل التحديث المباشر وخيارات ضبط سير العمل."
+          )}
           rightSlot={
             canManageErp && (
-              <SaveButton pending={erpAction.isPending} label="Save ERP Rules" />
+              <SaveButton pending={erpAction.isPending} label={l("Save ERP Rules", "حفظ قواعد ERP")} />
             )
           }
         >
@@ -94,7 +100,7 @@ export function ErpCostingTab({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className={LABEL_CLS}>Default Machine Code</label>
+              <label className={LABEL_CLS}>{l("Default Machine Code", "رمز الماكينة الافتراضي")}</label>
               <select
                 name="default_machine_code"
                 defaultValue={erp.default_machine_code}
@@ -109,27 +115,29 @@ export function ErpCostingTab({
               </select>
             </div>
             <div>
-              <label className={LABEL_CLS}>Sales Order Prefix</label>
+              <label className={LABEL_CLS}>{l("Sales Order Prefix", "بادئة طلب البيع")}</label>
               <input
                 type="text"
                 name="order_prefix"
                 defaultValue={erp.order_prefix}
                 disabled={!canManageErp}
+                dir="ltr"
                 className={`${INPUT_CLS} font-mono`}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Work Order Prefix</label>
+              <label className={LABEL_CLS}>{l("Work Order Prefix", "بادئة أمر العمل")}</label>
               <input
                 type="text"
                 name="work_order_prefix"
                 defaultValue={erp.work_order_prefix}
                 disabled={!canManageErp}
+                dir="ltr"
                 className={`${INPUT_CLS} font-mono`}
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Default Slab Thickness (mm)</label>
+              <label className={LABEL_CLS}>{l("Default Slab Thickness (mm)", "سُمك اللوح الافتراضي (mm)")}</label>
               <input
                 type="number"
                 step="1"
@@ -140,7 +148,7 @@ export function ErpCostingTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Max CSV Upload Size (MB)</label>
+              <label className={LABEL_CLS}>{l("Max CSV Upload Size (MB)", "الحد الأقصى لرفع CSV (MB)")}</label>
               <input
                 type="number"
                 min={1}
@@ -152,7 +160,7 @@ export function ErpCostingTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Live Jobs Refresh Interval (sec)</label>
+              <label className={LABEL_CLS}>{l("Live Jobs Refresh Interval (sec)", "فاصل تحديث التشغيل المباشر (ثانية)")}</label>
               <input
                 type="number"
                 min={5}
@@ -174,10 +182,10 @@ export function ErpCostingTab({
                 />
                 <div>
                   <div className="text-xs font-semibold text-on-surface">
-                    Auto-Deduct Wire Inventory
+                    {l("Auto-Deduct Wire Inventory", "خصم مخزون السلك تلقائياً")}
                   </div>
                   <div className="text-[11px] text-outline">
-                    Flag wire usage for stock movement sync
+                    {l("Flag wire usage for stock movement sync", "تعليم استهلاك السلك لمزامنة حركة المخزون")}
                   </div>
                 </div>
               </label>
@@ -191,10 +199,10 @@ export function ErpCostingTab({
                 />
                 <div>
                   <div className="text-xs font-semibold text-on-surface">
-                    Require QC Before Fulfilling
+                    {l("Require QC Before Fulfilling", "اشتراط فحص الجودة قبل الإغلاق")}
                   </div>
                   <div className="text-[11px] text-outline">
-                    Enforce quality inspection before closing orders
+                    {l("Enforce quality inspection before closing orders", "فرض فحص الجودة قبل تسليم وإغلاق الطلبات")}
                   </div>
                 </div>
               </label>
@@ -214,11 +222,17 @@ export function ErpCostingTab({
       <form action={globalCostAction.formAction}>
         <SettingsSectionCard
           icon="request_quote"
-          title={`Global Unit Costing Rates (${loc.currency_code} — cost_inputs)`}
-          subtitle="Plant-wide default rates feeding operation_cost_kpis, Energy, and Wires pages."
+          title={l(
+            `Global Unit Costing Rates (${loc.currency_code} — cost_inputs)`,
+            `أسعار التكاليف العامة للوحدة (${loc.currency_code} — cost_inputs)`
+          )}
+          subtitle={l(
+            "Plant-wide default rates feeding operation_cost_kpis, Energy, and Wires pages.",
+            "الأسعار الافتراضية على مستوى المصنع التي تغذي حسابات التكلفة والطاقة والأسلاك."
+          )}
           rightSlot={
             canManageCosting && (
-              <SaveButton pending={globalCostAction.isPending} label="Save Global Rates" />
+              <SaveButton pending={globalCostAction.isPending} label={l("Save Global Rates", "حفظ الأسعار العامة")} />
             )
           }
         >
@@ -226,7 +240,7 @@ export function ErpCostingTab({
           <input type="hidden" name="stone_id" value="" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 font-mono">
             <div>
-              <label className={LABEL_CLS}>Wire ({loc.currency_symbol}/m)</label>
+              <label className={LABEL_CLS}>{l(`Wire (${loc.currency_symbol}/m)`, `السلك (${loc.currency_symbol}/m)`)}</label>
               <input
                 type="number"
                 step="0.01"
@@ -237,7 +251,7 @@ export function ErpCostingTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Electricity ({loc.currency_symbol}/kWh)</label>
+              <label className={LABEL_CLS}>{l(`Electricity (${loc.currency_symbol}/kWh)`, `الكهرباء (${loc.currency_symbol}/kWh)`)}</label>
               <input
                 type="number"
                 step="0.001"
@@ -248,7 +262,7 @@ export function ErpCostingTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Labour ({loc.currency_symbol}/h)</label>
+              <label className={LABEL_CLS}>{l(`Labour (${loc.currency_symbol}/h)`, `العمالة (${loc.currency_symbol}/h)`)}</label>
               <input
                 type="number"
                 step="0.1"
@@ -259,7 +273,7 @@ export function ErpCostingTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Depreciation ({loc.currency_symbol}/h)</label>
+              <label className={LABEL_CLS}>{l(`Depreciation (${loc.currency_symbol}/h)`, `الإهلاك (${loc.currency_symbol}/h)`)}</label>
               <input
                 type="number"
                 step="0.1"
@@ -270,7 +284,7 @@ export function ErpCostingTab({
               />
             </div>
             <div>
-              <label className={LABEL_CLS}>Selling ({loc.currency_symbol}/m²)</label>
+              <label className={LABEL_CLS}>{l(`Selling (${loc.currency_symbol}/m²)`, `البيع (${loc.currency_symbol}/m²)`)}</label>
               <input
                 type="number"
                 step="0.1"
@@ -287,44 +301,50 @@ export function ErpCostingTab({
       {/* Per-Stone Costing Overrides Matrix */}
       <SettingsSectionCard
         icon="view_in_ar"
-        title="Per-Stone Costing & Selling Price Overrides"
-        subtitle="Override wire wear cost, tariff, or target selling price for specific marble/granite varieties (area-weighted automatically in operation_cost_kpis)."
+        title={l("Per-Stone Costing & Selling Price Overrides", "تخصيص التكلفة وسعر البيع حسب نوع الرخام")}
+        subtitle={l(
+          "Override wire wear cost, tariff, or target selling price for specific marble/granite varieties (area-weighted automatically in operation_cost_kpis).",
+          "خصّص تكلفة تآكل السلك أو تعريفة الكهرباء أو سعر البيع المستهدف لأصناف معينة من الرخام/الجرانيت (يُحسب المرجّح بالمساحة تلقائياً)."
+        )}
       >
         <ActionStatusBanner state={stoneCostAction.state} />
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-          <table className="w-full text-left border-collapse text-xs font-mono">
+          <table className="w-full text-start border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-surface-container-low text-outline text-[10px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">Stone Type</th>
-                <th className="px-3 py-2 text-right">Wire / m</th>
-                <th className="px-3 py-2 text-right">Power / kWh</th>
-                <th className="px-3 py-2 text-right">Labour / h</th>
-                <th className="px-3 py-2 text-right">Depr. / h</th>
-                <th className="px-3 py-2 text-right">Selling / m²</th>
-                {canManageCosting && <th className="px-3 py-2 text-right">Action</th>}
+                <th className="px-3 py-2">{l("Stone Type", "نوع الرخام")}</th>
+                <th className="px-3 py-2 text-end">{l("Wire / m", "السلك / m")}</th>
+                <th className="px-3 py-2 text-end">{l("Power / kWh", "الطاقة / kWh")}</th>
+                <th className="px-3 py-2 text-end">{l("Labour / h", "العمالة / h")}</th>
+                <th className="px-3 py-2 text-end">{l("Depr. / h", "الإهلاك / h")}</th>
+                <th className="px-3 py-2 text-end">{l("Selling / m²", "البيع / m²")}</th>
+                {canManageCosting && <th className="px-3 py-2 text-end">{l("Action", "إجراء")}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40">
               {stoneOverrides.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-3 py-4 text-center text-outline">
-                    No per-stone overrides configured. All stones currently inherit the global rates above.
+                    {l(
+                      "No per-stone overrides configured. All stones currently inherit the global rates above.",
+                      "لا توجد تخصيصات حسب نوع الرخام. تعتمد جميع الأصناف حالياً الأسعار العامة أعلاه."
+                    )}
                   </td>
                 </tr>
               ) : (
                 stoneOverrides.map((row) => (
                   <tr key={row.id}>
                     <td className="px-3 py-2.5 font-sans font-semibold text-on-surface">
-                      {row.stone_id ? stoneMap.get(row.stone_id) ?? `Stone #${row.stone_id}` : "Global"}
+                      {row.stone_id ? stoneMap.get(row.stone_id) ?? l(`Stone #${row.stone_id}`, `رخام #${row.stone_id}`) : l("Global", "عام")}
                     </td>
-                    <td className="px-3 py-2.5 text-right">{formatMoney(row.wire_price_per_m, loc)}</td>
-                    <td className="px-3 py-2.5 text-right">{formatMoney(row.electricity_price_per_kwh, loc, { decimals: 3 })}</td>
-                    <td className="px-3 py-2.5 text-right">{formatMoney(row.labour_rate_per_h, loc)}</td>
-                    <td className="px-3 py-2.5 text-right">{formatMoney(row.depreciation_per_h, loc)}</td>
-                    <td className="px-3 py-2.5 text-right text-tertiary font-bold">{formatMoney(row.selling_price_per_m2, loc)}</td>
+                    <td className="px-3 py-2.5 text-end">{formatMoney(row.wire_price_per_m, loc)}</td>
+                    <td className="px-3 py-2.5 text-end">{formatMoney(row.electricity_price_per_kwh, loc, { decimals: 3 })}</td>
+                    <td className="px-3 py-2.5 text-end">{formatMoney(row.labour_rate_per_h, loc)}</td>
+                    <td className="px-3 py-2.5 text-end">{formatMoney(row.depreciation_per_h, loc)}</td>
+                    <td className="px-3 py-2.5 text-end text-tertiary font-bold">{formatMoney(row.selling_price_per_m2, loc)}</td>
                     {canManageCosting && (
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         <DeleteCostOverrideBtn id={row.id} />
                       </td>
                     )}
@@ -341,9 +361,9 @@ export function ErpCostingTab({
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant/60 items-end font-mono"
           >
             <div>
-              <label className={LABEL_CLS}>Stone *</label>
+              <label className={LABEL_CLS}>{l("Stone *", "نوع الرخام *")}</label>
               <select name="stone_id" required className={INPUT_CLS}>
-                <option value="">Select Stone...</option>
+                <option value="">{l("Select Stone...", "اختر نوع الرخام...")}</option>
                 {stones.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -352,27 +372,27 @@ export function ErpCostingTab({
               </select>
             </div>
             <div>
-              <label className={LABEL_CLS}>Wire / m</label>
+              <label className={LABEL_CLS}>{l("Wire / m", "السلك / m")}</label>
               <input type="number" step="0.01" name="wire_price_per_m" required defaultValue={globalCost?.wire_price_per_m ?? erp.default_wire_price_per_m} className={INPUT_CLS} />
             </div>
             <div>
-              <label className={LABEL_CLS}>kWh Rate</label>
+              <label className={LABEL_CLS}>{l("kWh Rate", "سعر kWh")}</label>
               <input type="number" step="0.001" name="electricity_price_per_kwh" required defaultValue={globalCost?.electricity_price_per_kwh ?? erp.default_electricity_price_per_kwh} className={INPUT_CLS} />
             </div>
             <div>
-              <label className={LABEL_CLS}>Labour / h</label>
+              <label className={LABEL_CLS}>{l("Labour / h", "العمالة / h")}</label>
               <input type="number" step="0.1" name="labour_rate_per_h" required defaultValue={globalCost?.labour_rate_per_h ?? erp.default_labour_rate_per_h} className={INPUT_CLS} />
             </div>
             <div>
-              <label className={LABEL_CLS}>Depr. / h</label>
+              <label className={LABEL_CLS}>{l("Depr. / h", "الإهلاك / h")}</label>
               <input type="number" step="0.1" name="depreciation_per_h" required defaultValue={globalCost?.depreciation_per_h ?? erp.default_depreciation_per_h} className={INPUT_CLS} />
             </div>
             <div>
-              <label className={LABEL_CLS}>Selling / m²</label>
+              <label className={LABEL_CLS}>{l("Selling / m²", "البيع / m²")}</label>
               <input type="number" step="0.1" name="selling_price_per_m2" required defaultValue={globalCost?.selling_price_per_m2 ?? erp.default_selling_price_per_m2} className={INPUT_CLS} />
             </div>
             <div className="flex justify-end">
-              <SaveButton pending={stoneCostAction.isPending} label="Upsert" icon="add" />
+              <SaveButton pending={stoneCostAction.isPending} label={l("Upsert", "حفظ")} icon="add" />
             </div>
           </form>
         )}
@@ -391,17 +411,21 @@ export function LookupsTab({
   const { state, formAction, isPending } = useSettingsAction(
     updateLookupsConfigAction
   );
+  const { l } = useLocale();
 
-  const l = config.lookups_config;
+  const lookups = config.lookups_config;
 
   return (
     <form action={formAction} className="space-y-space-md">
       <SettingsSectionCard
         icon="list_alt"
-        title="Controlled Dropdown Dictionaries & Categories"
-        subtitle="Edit selectable dropdown lists across Downtime, Operations, Inventory, and Shift Logs without code changes. Enter one item per line."
+        title={l("Controlled Dropdown Dictionaries & Categories", "قواميس وفئات القوائم المنسدلة")}
+        subtitle={l(
+          "Edit selectable dropdown lists across Downtime, Operations, Inventory, and Shift Logs without code changes. Enter one item per line.",
+          "عدّل القوائم المنسدلة القابلة للاختيار في التوقفات والعمليات والمخزون وسجلات الورديات دون تعديل الكود. أدخل عنصراً واحداً في كل سطر."
+        )}
         rightSlot={
-          canManage && <SaveButton pending={isPending} label="Save Dictionaries" />
+          canManage && <SaveButton pending={isPending} label={l("Save Dictionaries", "حفظ القواميس")} />
         }
       >
         <ActionStatusBanner state={state} />
@@ -409,60 +433,81 @@ export function LookupsTab({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label className={LABEL_CLS}>
-              Inter-Op Downtime Categories ({l.downtime_categories.length})
+              {l(
+                `Inter-Op Downtime Categories (${lookups.downtime_categories.length})`,
+                `فئات التوقف بين العمليات (${lookups.downtime_categories.length})`
+              )}
             </label>
             <textarea
               name="downtime_categories"
               rows={8}
-              defaultValue={l.downtime_categories.join("\n")}
+              defaultValue={lookups.downtime_categories.join("\n")}
               disabled={!canManage}
               className={`${INPUT_CLS} font-mono leading-relaxed`}
             />
             <span className="text-[11px] text-outline block mt-1">
-              Used in Downtime Gap Classification (<code className="font-mono">/dashboard/downtime</code>)
+              {l(
+                "Used in Downtime Gap Classification (/dashboard/downtime)",
+                "تُستخدم في تصنيف فجوات التوقف (/dashboard/downtime)"
+              )}
             </span>
           </div>
 
           <div>
             <label className={LABEL_CLS}>
-              In-Operation Stop Categories ({l.in_op_stop_categories.length})
+              {l(
+                `In-Operation Stop Categories (${lookups.in_op_stop_categories.length})`,
+                `فئات التوقف أثناء العملية (${lookups.in_op_stop_categories.length})`
+              )}
             </label>
             <textarea
               name="in_op_stop_categories"
               rows={8}
-              defaultValue={l.in_op_stop_categories.join("\n")}
+              defaultValue={lookups.in_op_stop_categories.join("\n")}
               disabled={!canManage}
               className={`${INPUT_CLS} font-mono leading-relaxed`}
             />
             <span className="text-[11px] text-outline block mt-1">
-              Used when tagging mid-cut velocity=0 stops
+              {l(
+                "Used when tagging mid-cut velocity=0 stops",
+                "تُستخدم عند تصنيف توقفات منتصف النشر (السرعة = 0)"
+              )}
             </span>
           </div>
 
           <div>
             <label className={LABEL_CLS}>
-              Inventory SKU Categories ({l.inventory_categories.length})
+              {l(
+                `Inventory SKU Categories (${lookups.inventory_categories.length})`,
+                `فئات أصناف المخزون (${lookups.inventory_categories.length})`
+              )}
             </label>
             <textarea
               name="inventory_categories"
               rows={8}
-              defaultValue={l.inventory_categories.join("\n")}
+              defaultValue={lookups.inventory_categories.join("\n")}
               disabled={!canManage}
               className={`${INPUT_CLS} font-mono leading-relaxed`}
             />
             <span className="text-[11px] text-outline block mt-1">
-              Used in Warehouse Inventory SKU creation (<code className="font-mono">/dashboard/inventory</code>)
+              {l(
+                "Used in Warehouse Inventory SKU creation (/dashboard/inventory)",
+                "تُستخدم عند إنشاء أصناف المستودع (/dashboard/inventory)"
+              )}
             </span>
           </div>
 
           <div>
             <label className={LABEL_CLS}>
-              Measurement Units ({l.inventory_units.length})
+              {l(
+                `Measurement Units (${lookups.inventory_units.length})`,
+                `وحدات القياس (${lookups.inventory_units.length})`
+              )}
             </label>
             <textarea
               name="inventory_units"
               rows={5}
-              defaultValue={l.inventory_units.join("\n")}
+              defaultValue={lookups.inventory_units.join("\n")}
               disabled={!canManage}
               className={`${INPUT_CLS} font-mono leading-relaxed`}
             />
@@ -470,12 +515,15 @@ export function LookupsTab({
 
           <div className="md:col-span-2">
             <label className={LABEL_CLS}>
-              Equipment &amp; Stone Inspection Conditions ({l.condition_options.length})
+              {l(
+                `Equipment & Stone Inspection Conditions (${lookups.condition_options.length})`,
+                `حالات فحص المعدات والرخام (${lookups.condition_options.length})`
+              )}
             </label>
             <textarea
               name="condition_options"
               rows={5}
-              defaultValue={l.condition_options.join("\n")}
+              defaultValue={lookups.condition_options.join("\n")}
               disabled={!canManage}
               className={`${INPUT_CLS} font-mono leading-relaxed`}
             />

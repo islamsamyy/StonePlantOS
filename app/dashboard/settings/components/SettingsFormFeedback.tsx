@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/app/components/ToastProvider";
+import { useLocale } from "@/app/components/LocaleProvider";
 import type { ActionResult } from "@/lib/platform-config";
 
 export function useSettingsAction(
@@ -73,7 +74,7 @@ export function SettingsSectionCard({
 export function SaveButton({
   pending,
   disabled,
-  label = "Save Changes",
+  label,
   icon = "save",
 }: {
   pending: boolean;
@@ -81,6 +82,8 @@ export function SaveButton({
   label?: string;
   icon?: string;
 }) {
+  const { l } = useLocale();
+  const effectiveLabel = label ?? l("Save Changes", "حفظ التغييرات");
   return (
     <button
       type="submit"
@@ -93,18 +96,25 @@ export function SaveButton({
       >
         {pending ? "progress_activity" : icon}
       </span>
-      {pending ? "Saving..." : label}
+      {pending ? l("Saving...", "جارٍ الحفظ...") : effectiveLabel}
     </button>
   );
 }
 
 export function AdminOnlyNotice({ visible }: { visible: boolean }) {
+  const { l } = useLocale();
   if (!visible) return null;
   return (
     <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-warning-container border border-warning/40 text-xs text-on-surface">
       <span className="material-symbols-outlined text-warning text-[18px]">lock</span>
       <span>
-        <strong>Read-Only:</strong> This section requires the <code className="font-mono font-semibold">admin</code> role to modify. Supervisors can manage operational tabs (Machines, Shifts, Calibration, ERP Rules, and Lookups).
+        <strong>{l("Read-Only:", "للقراءة فقط:")}</strong>{" "}
+        {l("This section requires the", "يتطلب هذا القسم صلاحية")}{" "}
+        <code className="font-mono font-semibold">admin</code>{" "}
+        {l(
+          "role to modify. Supervisors can manage operational tabs (Machines, Shifts, Calibration, ERP Rules, and Lookups).",
+          "للتعديل. يمكن للمشرفين إدارة التبويبات التشغيلية (الماكينات، الورديات، المعايرة، قواعد ERP، والقوائم)."
+        )}
       </span>
     </div>
   );

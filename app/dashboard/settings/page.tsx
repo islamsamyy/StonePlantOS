@@ -12,6 +12,8 @@ import { PageHeroBanner } from "../components/PageHeroBanner";
 import SettingsWorkbench from "./SettingsWorkbench";
 import type { CostInputRow, StoneOption } from "./tabs/ErpLookupsTabs";
 import type { AlertRuleRow, AuditEventRow } from "./tabs/ModulesSystemTabs";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -26,11 +28,13 @@ export default async function SettingsPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
-  const [params, profile, supabase] = await Promise.all([
+  const [params, profile, supabase, locale] = await Promise.all([
     searchParams,
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
 
   if (!profile || !["admin", "supervisor"].includes(profile.role)) {
     redirect("/dashboard");
@@ -95,16 +99,19 @@ export default async function SettingsPage({
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       <PageHeroBanner
         icon="settings"
-        sectionTag="PLATFORM CONTROL CENTER"
-        title="Platform Settings & ERP Administration"
+        sectionTag={l("PLATFORM CONTROL CENTER", "مركز التحكم بالمنصة")}
+        title={l("Platform Settings & ERP Administration", "إعدادات المنصة وإدارة النظام")}
         badge={
           <span className="px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
             {config.localization_config.currency_code} · {machines.length}{" "}
-            {machines.length === 1 ? "SAW" : "SAWS"} · SLAB FACTOR{" "}
+            {l(machines.length === 1 ? "SAW" : "SAWS", "منشار")} · {l("SLAB FACTOR", "معامل الألواح")}{" "}
             {config.slab_factor}
           </span>
         }
-        description="Centralized enterprise administration for company identity, branding, currency, saw fleet, shifts & holidays, KPI calibration, costing overrides, dropdown dictionaries, module flags, alerts, and JSON config backups."
+        description={l(
+          "Centralized enterprise administration for company identity, branding, currency, saw fleet, shifts & holidays, KPI calibration, costing overrides, dropdown dictionaries, module flags, alerts, and JSON config backups.",
+          "إدارة مركزية لهوية الشركة والعلامة التجارية والعملة وأسطول المناشير والورديات والعطلات ومعايرة مؤشرات KPI والتكاليف والقوائم المنسدلة وتفعيل الوحدات والتنبيهات والنسخ الاحتياطي."
+        )}
       />
 
       <SettingsWorkbench
