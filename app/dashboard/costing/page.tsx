@@ -11,6 +11,8 @@ import {
 } from "@/lib/filters";
 import { updateGlobalCostInputsAction } from "./actions";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +27,13 @@ export default async function CostingPage({
 }: {
   searchParams: Promise<GlobalFilterParams>;
 }) {
-  const [rawParams, profile, supabase] = await Promise.all([
+  const [rawParams, profile, supabase, locale] = await Promise.all([
     searchParams,
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
   const filters = parseGlobalFilters(rawParams);
 
   const canManage =
@@ -95,16 +99,18 @@ export default async function CostingPage({
       {/* Header Banner */}
       <PageHeroBanner
         icon="request_quote"
-        sectionTag="ERP COSTING"
-        title="Costing & Gross Margin Engine"
+        sectionTag={l("ERP COSTING", "تكاليف ERP")}
+        title={l("Costing & Gross Margin Engine", "محرك التكاليف وهوامش الربح")}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {completedCostOps.length} COSTED OPERATIONS
+            {completedCostOps.length} {l("COSTED OPERATIONS", "عملية محسوبة التكلفة")}
           </span>
         }
         description={
           <>
-            Live cost allocation per cut operation and per m² from <code className="font-mono">operation_cost_kpis</code> SQL view and <code className="font-mono">cost_inputs</code> table.
+            {l("Live cost allocation per cut operation and per m² from", "توزيع مباشر للتكاليف لكل عملية قص ولكل m² من")}{" "}
+            <code className="font-mono">operation_cost_kpis</code> {l("and", "و")}{" "}
+            <code className="font-mono">cost_inputs</code>.
           </>
         }
         actions={
@@ -115,7 +121,7 @@ export default async function CostingPage({
             <span className="material-symbols-outlined text-[15px]">
               file_download
             </span>
-            Export Costing CSV
+            {l("Export Costing CSV", "تصدير التكاليف CSV")}
           </a>
         }
       />
@@ -124,7 +130,7 @@ export default async function CostingPage({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Mean Production Cost
+            {l("Mean Production Cost", "متوسط تكلفة الإنتاج")}
           </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
             {money(meanCostPerM2, 2)}{" "}
@@ -133,25 +139,25 @@ export default async function CostingPage({
             </span>
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            Total Cost: {money(sumTotalCost, 0)}
+            {l("Total Cost:", "إجمالي التكلفة:")} {money(sumTotalCost, 0)}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Blended Plant Gross Margin
+            {l("Blended Plant Gross Margin", "متوسط هامش الربح الإجمالي")}
           </span>
           <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
             {fmt(blendedMarginPct, 1)}%
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            Est. Revenue: {money(sumRevenue, 0)}
+            {l("Est. Revenue:", "الإيراد التقديري:")} {money(sumRevenue, 0)}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Diamond Wire Unit Rate
+            {l("Diamond Wire Unit Rate", "سعر وحدة السلك الماسي")}
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
             {money(globalInputs?.wire_price_per_m ?? erp.default_wire_price_per_m, 2)}{" "}
@@ -160,20 +166,20 @@ export default async function CostingPage({
             </span>
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Configured in cost_inputs ({loc.currency_code})
+            {l("Configured in cost_inputs", "مضبوط في cost_inputs")} ({loc.currency_code})
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Electricity &amp; Labour Rates
+            {l("Electricity & Labour Rates", "أسعار الكهرباء والعمالة")}
           </span>
           <div className="font-data-display text-data-display text-primary font-bold mt-1">
             {money(globalInputs?.electricity_price_per_kwh ?? erp.default_electricity_price_per_kwh, 3)} /{" "}
             {money(globalInputs?.labour_rate_per_h ?? erp.default_labour_rate_per_h, 2)}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            per kWh / per Operating Hour
+            {l("per kWh / per Operating Hour", "لكل kWh / لكل ساعة تشغيل")}
           </span>
         </div>
       </div>
@@ -186,10 +192,11 @@ export default async function CostingPage({
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              Global Cost Inputs (cost_inputs Table)
+              {l("Global Cost Inputs", "مدخلات التكلفة العامة")} (cost_inputs)
             </h2>
             <p className="text-[11px] font-mono text-outline">
-              Updating these parameters recalculates <code className="text-secondary">operation_cost_kpis</code> in real time
+              {l("Updating these parameters recalculates", "تحديث هذه المعاملات يعيد حساب")}{" "}
+              <code className="text-secondary">operation_cost_kpis</code> {l("in real time", "فوريًا")}
             </p>
           </div>
           {canManage && (
@@ -197,7 +204,7 @@ export default async function CostingPage({
               type="submit"
               className="px-4 py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-bold hover:bg-secondary-fixed transition-colors"
             >
-              Save Cost Inputs
+              {l("Save Cost Inputs", "حفظ مدخلات التكلفة")}
             </button>
           )}
         </div>
@@ -205,7 +212,7 @@ export default async function CostingPage({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 font-mono text-xs">
           <div>
             <label className="text-[10px] uppercase text-outline block mb-1">
-              Wire Price ($ / m)
+              {l(`Wire Price (${loc.currency_symbol} / m)`, `سعر السلك (${loc.currency_symbol} / m)`)}
             </label>
             <input
               type="number"
@@ -218,7 +225,7 @@ export default async function CostingPage({
           </div>
           <div>
             <label className="text-[10px] uppercase text-outline block mb-1">
-              Electricity ($ / kWh)
+              {l(`Electricity (${loc.currency_symbol} / kWh)`, `الكهرباء (${loc.currency_symbol} / kWh)`)}
             </label>
             <input
               type="number"
@@ -231,7 +238,7 @@ export default async function CostingPage({
           </div>
           <div>
             <label className="text-[10px] uppercase text-outline block mb-1">
-              Labour Rate ($ / h)
+              {l(`Labour Rate (${loc.currency_symbol} / h)`, `أجر العمالة (${loc.currency_symbol} / h)`)}
             </label>
             <input
               type="number"
@@ -244,7 +251,7 @@ export default async function CostingPage({
           </div>
           <div>
             <label className="text-[10px] uppercase text-outline block mb-1">
-              Depreciation ($ / h)
+              {l(`Depreciation (${loc.currency_symbol} / h)`, `الإهلاك (${loc.currency_symbol} / h)`)}
             </label>
             <input
               type="number"
@@ -257,7 +264,7 @@ export default async function CostingPage({
           </div>
           <div>
             <label className="text-[10px] uppercase text-outline block mb-1">
-              Selling Price ($ / m²)
+              {l(`Selling Price (${loc.currency_symbol} / m²)`, `سعر البيع (${loc.currency_symbol} / m²)`)}
             </label>
             <input
               type="number"
@@ -275,27 +282,27 @@ export default async function CostingPage({
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex items-center justify-between pb-1 flex-wrap gap-2">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Operation Cost &amp; Gross Margin Ledger (operation_cost_kpis SQL View)
+            {l("Operation Cost & Gross Margin Ledger", "دفتر تكلفة العمليات وهامش الربح")} (operation_cost_kpis)
           </h2>
           <span className="font-mono text-[11px] text-outline">
-            Showing {opCosts.length} operations
+            {l(`Showing ${opCosts.length} operations`, `عرض ${opCosts.length} عملية`)}
           </span>
         </div>
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">Op #</th>
-                <th className="px-3 py-2">Date</th>
-                <th className="px-3 py-2">Stone Variety</th>
-                <th className="px-3 py-2 text-right">Area (m²)</th>
-                <th className="px-3 py-2 text-right">Wire Cost</th>
-                <th className="px-3 py-2 text-right">Power Cost</th>
-                <th className="px-3 py-2 text-right">Labour + Depr.</th>
-                <th className="px-3 py-2 text-right">Total Cost</th>
-                <th className="px-3 py-2 text-right">Cost / m²</th>
-                <th className="px-3 py-2 text-right">Margin %</th>
+                <th className="px-3 py-2">{l("Op #", "عملية #")}</th>
+                <th className="px-3 py-2">{l("Date", "التاريخ")}</th>
+                <th className="px-3 py-2">{l("Stone Variety", "نوع الحجر")}</th>
+                <th className="px-3 py-2 text-end">{l("Area (m²)", "المساحة (m²)")}</th>
+                <th className="px-3 py-2 text-end">{l("Wire Cost", "تكلفة السلك")}</th>
+                <th className="px-3 py-2 text-end">{l("Power Cost", "تكلفة الكهرباء")}</th>
+                <th className="px-3 py-2 text-end">{l("Labour + Depr.", "عمالة + إهلاك")}</th>
+                <th className="px-3 py-2 text-end">{l("Total Cost", "إجمالي التكلفة")}</th>
+                <th className="px-3 py-2 text-end">{l("Cost / m²", "التكلفة / m²")}</th>
+                <th className="px-3 py-2 text-end">{l("Margin %", "الهامش %")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -320,7 +327,7 @@ export default async function CostingPage({
                         href={`/dashboard/operations/${c.operation_id}`}
                         className="hover:underline"
                       >
-                        OP #{c.operation_id}
+                        {l(`OP #${c.operation_id}`, `عملية #${c.operation_id}`)}
                       </Link>
                     </td>
                     <td className="px-3 py-2.5 text-outline text-[11px]">
@@ -329,25 +336,25 @@ export default async function CostingPage({
                     <td className="px-3 py-2.5 text-on-surface font-sans">
                       {c.stone_names || "—"}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-on-surface">
+                    <td className="px-3 py-2.5 text-end text-on-surface">
                       {fmt(c.area_m2, 2)}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-secondary">
+                    <td className="px-3 py-2.5 text-end text-secondary">
                       {money(c.wire_cost, 2)}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-primary">
+                    <td className="px-3 py-2.5 text-end text-primary">
                       {money(c.power_cost, 2)}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-outline">
+                    <td className="px-3 py-2.5 text-end text-outline">
                       {money(labourPlusDepr, 2)}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-on-surface font-bold">
+                    <td className="px-3 py-2.5 text-end text-on-surface font-bold">
                       {money(c.total_cost, 2)}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-on-surface font-semibold">
+                    <td className="px-3 py-2.5 text-end text-on-surface font-semibold">
                       {money(c.cost_per_m2, 2)}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-bold text-tertiary">
+                    <td className="px-3 py-2.5 text-end font-bold text-tertiary">
                       {fmt(grossMarginPct, 1)}%
                     </td>
                   </tr>

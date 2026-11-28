@@ -16,6 +16,8 @@ import {
   OrderStatusControl,
 } from "./OrderWorkbenchPanels";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateStatus } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -26,10 +28,12 @@ export const metadata = {
 };
 
 export default async function OrdersPage() {
-  const [profile, supabase] = await Promise.all([
+  const [profile, supabase, locale] = await Promise.all([
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const tr = createL(locale);
 
   const canManageOrders =
     profile?.role === "admin" ||
@@ -121,16 +125,21 @@ export default async function OrdersPage() {
       {/* Header Banner */}
       <PageHeroBanner
         icon="receipt_long"
-        sectionTag="ERP ORDERS"
-        title="Customer Orders, Slab Allocation & Quality"
+        sectionTag={tr("ERP ORDERS", "طلبات ERP")}
+        title={tr("Customer Orders, Slab Allocation & Quality", "طلبات العملاء وتخصيص الألواح ومراقبة الجودة")}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {orders.length} ORDERS • {customers.length} CUSTOMERS
+            {orders.length} {tr("ORDERS", "طلب")} • {customers.length} {tr("CUSTOMERS", "عميل")}
           </span>
         }
         description={
           <>
-            Sales order lines (<code className="font-mono">orders / order_lines</code>), slab allocation from completed cut operations (<code className="font-mono">order_allocations</code>), and slab quality inspection (<code className="font-mono">quality_records</code>).
+            {tr("Sales order lines", "بنود طلبات المبيعات")} (
+            <code className="font-mono">orders / order_lines</code>)
+            {tr(", slab allocation from completed cut operations", "، وتخصيص الألواح من العمليات المكتملة")} (
+            <code className="font-mono">order_allocations</code>)
+            {tr(", and slab quality inspection", "، وفحص جودة الألواح")} (
+            <code className="font-mono">quality_records</code>).
           </>
         }
         actions={
@@ -141,7 +150,7 @@ export default async function OrdersPage() {
             <span className="material-symbols-outlined text-[15px]">
               file_download
             </span>
-            Export Orders CSV
+            {tr("Export Orders CSV", "تصدير الطلبات CSV")}
           </a>
         }
       />
@@ -150,49 +159,49 @@ export default async function OrdersPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Open Contract Volume
+            {tr("Open Contract Volume", "إجمالي حجم التعاقدات المفتوحة")}
           </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
             {fmt(totalRequestedArea, 1, "m²")}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Across {lines.length} order line(s)
+            {tr(`Across ${lines.length} order line(s)`, `عبر ${lines.length} بند طلب`)}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Allocated Sawn Area
+            {tr("Allocated Sawn Area", "المساحة المخصصة")}
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
             {fmt(totalAllocatedArea, 1, "m²")}
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            {allocations.length} operation allocation(s)
+            {tr(`${allocations.length} operation allocation(s)`, `${allocations.length} عملية تخصيص`)}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Fulfillment Progress
+            {tr("Fulfillment Progress", "نسبة الإنجاز والتغطية")}
           </span>
           <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
             {fmt(fulfillmentPct, 1)}%
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Allocated / Requested m²
+            {tr("Allocated / Requested m²", "المخصص / المطلوب m²")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Quality Inspections Logged
+            {tr("Quality Inspections Logged", "فحوصات الجودة المسجلة")}
           </span>
           <div className="font-data-display text-data-display text-primary font-bold mt-1">
             {fmtInt(qualityRecords.length)}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            In public.quality_records
+            {tr("In public.quality_records", "في جدول quality_records")}
           </span>
         </div>
       </div>
@@ -207,7 +216,7 @@ export default async function OrdersPage() {
           >
             <div className="flex items-center justify-between">
               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
-                1. Add Customer
+                {tr("1. Add Customer", "1. إضافة عميل")}
               </h2>
               <span className="text-[10px] uppercase text-secondary">
                 customers
@@ -217,20 +226,20 @@ export default async function OrdersPage() {
               type="text"
               name="name"
               required
-              placeholder="Customer / Company Name"
+              placeholder={tr("Customer / Company Name", "اسم العميل / الشركة")}
               className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
                 name="contactName"
-                placeholder="Contact Person"
+                placeholder={tr("Contact Person", "جهة الاتصال")}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
               <input
                 type="text"
                 name="phone"
-                placeholder="Phone"
+                placeholder={tr("Phone", "الهاتف")}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
             </div>
@@ -238,7 +247,7 @@ export default async function OrdersPage() {
               type="submit"
               className="w-full py-1.5 rounded bg-secondary text-on-secondary font-bold uppercase hover:bg-secondary-fixed transition-colors"
             >
-              Register Customer
+              {tr("Register Customer", "تسجيل العميل")}
             </button>
           </form>
 
@@ -249,7 +258,7 @@ export default async function OrdersPage() {
           >
             <div className="flex items-center justify-between">
               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
-                2. Create Sales Order
+                {tr("2. Create Sales Order", "2. إنشاء طلب مبيعات")}
               </h2>
               <span className="text-[10px] uppercase text-tertiary">
                 orders + order_lines
@@ -261,7 +270,7 @@ export default async function OrdersPage() {
                 name="orderNumber"
                 required
                 defaultValue={`${erpCfg.order_prefix}${orders.length + 101}`}
-                placeholder={`Order # (e.g. ${erpCfg.order_prefix}101)`}
+                placeholder={tr(`Order # (e.g. ${erpCfg.order_prefix}101)`, `رقم الطلب (${erpCfg.order_prefix}101)`)}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
               <select
@@ -269,7 +278,7 @@ export default async function OrdersPage() {
                 required
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               >
-                <option value="">Select Customer...</option>
+                <option value="">{tr("Select Customer...", "اختر العميل...")}</option>
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -282,7 +291,7 @@ export default async function OrdersPage() {
                 name="stoneId"
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
               >
-                <option value="">Any Stone</option>
+                <option value="">{tr("Any Stone", "أي حجر")}</option>
                 {stones.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -294,7 +303,7 @@ export default async function OrdersPage() {
                 step="0.1"
                 name="requestedAreaM2"
                 required
-                placeholder="Target m²"
+                placeholder={tr("Target m²", "المساحة m²")}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
               />
               <input
@@ -308,7 +317,7 @@ export default async function OrdersPage() {
               disabled={customers.length === 0}
               className="w-full py-1.5 rounded bg-primary text-on-primary font-bold uppercase hover:bg-primary-fixed transition-colors disabled:opacity-50"
             >
-              Create Sales Order
+              {tr("Create Sales Order", "إنشاء الطلب")}
             </button>
           </form>
 
@@ -319,7 +328,7 @@ export default async function OrdersPage() {
           >
             <div className="flex items-center justify-between">
               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
-                3. Allocate Sawn Operation
+                {tr("3. Allocate Sawn Operation", "3. تخصيص إنتاج عملية")}
               </h2>
               <span className="text-[10px] uppercase text-secondary">
                 order_allocations
@@ -330,12 +339,12 @@ export default async function OrdersPage() {
               required
               className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
             >
-              <option value="">Select Order Line...</option>
+              <option value="">{tr("Select Order Line...", "اختر بند الطلب...")}</option>
               {lines.map((l) => {
                 const ord = orderMap.get(l.order_id);
                 return (
                   <option key={l.id} value={l.id}>
-                    {ord?.order_number ?? `Order #${l.order_id}`} —{" "}
+                    {ord?.order_number ?? `${tr("Order", "طلب")} #${l.order_id}`} —{" "}
                     {l.stone_id ? stoneMap.get(l.stone_id) ?? l.stone_name : l.stone_name} (
                     {l.required_area_m2} m²)
                   </option>
@@ -348,17 +357,17 @@ export default async function OrdersPage() {
                 required
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
               >
-                <option value="">Operation...</option>
+                <option value="">{tr("Operation...", "العملية...")}</option>
                 {recentOps.map((op) => (
                   <option key={op.operation_id ?? 0} value={op.operation_id ?? 0}>
-                    OP #{op.operation_id} ({fmt(op.area_m2, 0)}m²)
+                    {tr(`OP #${op.operation_id}`, `عملية #${op.operation_id}`)} ({fmt(op.area_m2, 0)}m²)
                   </option>
                 ))}
               </select>
               <input
                 type="number"
                 name="allocatedSlabs"
-                placeholder="Slabs"
+                placeholder={tr("Slabs", "الألواح")}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
               />
               <input
@@ -366,7 +375,7 @@ export default async function OrdersPage() {
                 step="0.01"
                 name="allocatedAreaM2"
                 required
-                placeholder="Area m²"
+                placeholder={tr("Area m²", "المساحة m²")}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
               />
             </div>
@@ -375,7 +384,7 @@ export default async function OrdersPage() {
               disabled={lines.length === 0}
               className="w-full py-1.5 rounded bg-tertiary text-on-tertiary font-bold uppercase hover:bg-tertiary-fixed transition-colors disabled:opacity-50"
             >
-              Allocate Slabs
+              {tr("Allocate Slabs", "تخصيص الألواح")}
             </button>
           </form>
         </div>
@@ -400,33 +409,36 @@ export default async function OrdersPage() {
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex items-center justify-between pb-1">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Sales Order Lines &amp; Material Allocation Ledger
+            {tr("Sales Order Lines & Material Allocation Ledger", "دفتر بنود طلبات المبيعات وتخصيص الخامات")}
           </h2>
           <span className="font-mono text-[11px] text-outline">
-            Showing {lines.length} order line(s)
+            {tr(`Showing ${lines.length} order line(s)`, `عرض ${lines.length} بند طلب`)}
           </span>
         </div>
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">Order #</th>
-                <th className="px-3 py-2">Customer</th>
-                <th className="px-3 py-2">Stone Specification</th>
-                <th className="px-3 py-2 text-right">Target m²</th>
-                <th className="px-3 py-2 text-right">Allocated m²</th>
-                <th className="px-3 py-2 text-right">Line Value</th>
-                <th className="px-3 py-2 text-center">Fulfillment</th>
-                <th className="px-3 py-2 text-center">Due Date</th>
-                <th className="px-3 py-2 text-right">Status &amp; Print</th>
+                <th className="px-3 py-2">{tr("Order #", "طلب #")}</th>
+                <th className="px-3 py-2">{tr("Customer", "العميل")}</th>
+                <th className="px-3 py-2">{tr("Stone Specification", "مواصفات الحجر")}</th>
+                <th className="px-3 py-2 text-end">{tr("Target m²", "المستهدف m²")}</th>
+                <th className="px-3 py-2 text-end">{tr("Allocated m²", "المخصص m²")}</th>
+                <th className="px-3 py-2 text-end">{tr("Line Value", "قيمة البند")}</th>
+                <th className="px-3 py-2 text-center">{tr("Fulfillment", "الإنجاز")}</th>
+                <th className="px-3 py-2 text-center">{tr("Due Date", "موعد التسليم")}</th>
+                <th className="px-3 py-2 text-end">{tr("Status & Print", "الحالة والطباعة")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
               {lines.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-8 text-center text-outline">
-                    No customer orders created yet. Add a customer and sales order above.
+                    {tr(
+                      "No customer orders created yet. Add a customer and sales order above.",
+                      "لم تُنشأ طلبات عملاء بعد. أضف عميلاً وطلب مبيعات أعلاه."
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -458,13 +470,13 @@ export default async function OrdersPage() {
                           : line.stone_name}{" "}
                         ({line.thickness_mm} mm)
                       </td>
-                      <td className="px-3 py-2.5 text-right text-on-surface font-bold">
+                      <td className="px-3 py-2.5 text-end text-on-surface font-bold">
                         {fmt(line.required_area_m2, 1)}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-secondary font-bold">
+                      <td className="px-3 py-2.5 text-end text-secondary font-bold">
                         {fmt(allocM2, 1)}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-on-surface">
+                      <td className="px-3 py-2.5 text-end text-on-surface">
                         {formatMoney(lineVal, loc, { decimals: 0 })}
                       </td>
                       <td className="px-3 py-2.5 text-center text-tertiary font-bold">
@@ -473,7 +485,7 @@ export default async function OrdersPage() {
                       <td className="px-3 py-2.5 text-center text-outline">
                         {ord?.due_date ?? "—"}
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
                           {canManageOrders && ord ? (
                             <OrderStatusControl
@@ -482,13 +494,13 @@ export default async function OrdersPage() {
                             />
                           ) : (
                             <span className="uppercase font-bold text-secondary">
-                              {ord?.status ?? "confirmed"}
+                              {translateStatus(ord?.status ?? "confirmed", locale)}
                             </span>
                           )}
                           {ord && (
                             <Link
                               href={`/dashboard/orders/${ord.id}/print`}
-                              title="Print Proforma & Packing List"
+                              title={tr("Print Proforma & Packing List", "طباعة الفاتورة المبدئية وقائمة التعبئة")}
                               className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-[10px] font-bold uppercase text-on-surface inline-flex items-center gap-1"
                             >
                               <span className="material-symbols-outlined text-[13px]">
@@ -516,10 +528,13 @@ export default async function OrdersPage() {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              Slab Quality &amp; Thickness Inspection (quality_records Table)
+              {tr("Slab Quality & Thickness Inspection", "فحص جودة وسماكة الألواح")} (quality_records)
             </h2>
             <p className="font-mono text-[11px] text-outline">
-              Record caliper thickness range and rejected slabs per operation
+              {tr(
+                "Record caliper thickness range and rejected slabs per operation",
+                "سجّل نطاق سماكة الألواح وعدد الألواح المرفوضة لكل عملية"
+              )}
             </p>
           </div>
         </div>
@@ -534,10 +549,10 @@ export default async function OrdersPage() {
               required
               className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
             >
-              <option value="">Select Operation...</option>
+              <option value="">{tr("Select Operation...", "اختر العملية...")}</option>
               {recentOps.map((op) => (
                 <option key={op.operation_id ?? 0} value={op.operation_id ?? 0}>
-                  OP #{op.operation_id} ({op.stone_names || "Stone"})
+                  {tr(`OP #${op.operation_id}`, `عملية #${op.operation_id}`)} ({op.stone_names || tr("Stone", "حجر")})
                 </option>
               ))}
             </select>
@@ -545,7 +560,7 @@ export default async function OrdersPage() {
               type="number"
               name="rejectedSlabs"
               defaultValue={0}
-              placeholder="Rejected Slabs"
+              placeholder={tr("Rejected Slabs", "الألواح المرفوضة")}
               className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
             />
             <input
@@ -553,7 +568,7 @@ export default async function OrdersPage() {
               step="0.1"
               name="thicknessMinMm"
               defaultValue={19.8}
-              placeholder="Min Thickness (mm)"
+              placeholder={tr("Min Thickness (mm)", "أقل سماكة (mm)")}
               className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
             />
             <input
@@ -561,42 +576,42 @@ export default async function OrdersPage() {
               step="0.1"
               name="thicknessMaxMm"
               defaultValue={20.2}
-              placeholder="Max Thickness (mm)"
+              placeholder={tr("Max Thickness (mm)", "أقصى سماكة (mm)")}
               className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
             />
             <input
               type="text"
               name="defectReason"
-              placeholder="Defect notes..."
+              placeholder={tr("Defect notes...", "ملاحظات العيوب...")}
               className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface font-sans"
             />
             <button
               type="submit"
               className="bg-secondary text-on-secondary rounded px-3 py-1.5 font-bold uppercase hover:bg-secondary-fixed transition-colors"
             >
-              Log Quality
+              {tr("Log Quality", "تسجيل الفحص")}
             </button>
           </form>
         )}
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-8">
-                <th className="px-3 py-1.5">Record #</th>
-                <th className="px-3 py-1.5">Operation</th>
-                <th className="px-3 py-1.5 text-right">Rejected Slabs</th>
-                <th className="px-3 py-1.5 text-right">Measured Min / Max</th>
-                <th className="px-3 py-1.5">Defect Notes</th>
-                <th className="px-3 py-1.5 text-center">Status</th>
-                <th className="px-3 py-1.5">Logged At</th>
+                <th className="px-3 py-1.5">{tr("Record #", "سجل #")}</th>
+                <th className="px-3 py-1.5">{tr("Operation", "العملية")}</th>
+                <th className="px-3 py-1.5 text-end">{tr("Rejected Slabs", "الألواح المرفوضة")}</th>
+                <th className="px-3 py-1.5 text-end">{tr("Measured Min / Max", "المقاس أدنى / أقصى")}</th>
+                <th className="px-3 py-1.5">{tr("Defect Notes", "ملاحظات العيوب")}</th>
+                <th className="px-3 py-1.5 text-center">{tr("Status", "الحالة")}</th>
+                <th className="px-3 py-1.5">{tr("Logged At", "وقت التسجيل")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
               {qualityRecords.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-6 text-center text-outline">
-                    No quality records logged yet.
+                    {tr("No quality records logged yet.", "لم تُسجل فحوصات جودة بعد.")}
                   </td>
                 </tr>
               ) : (
@@ -610,20 +625,20 @@ export default async function OrdersPage() {
                         href={`/dashboard/operations/${q.operation_id}`}
                         className="text-secondary hover:underline font-bold"
                       >
-                        OP #{q.operation_id}
+                        {tr(`OP #${q.operation_id}`, `عملية #${q.operation_id}`)}
                       </Link>
                     </td>
-                    <td className="px-3 py-2 text-right text-error font-bold">
+                    <td className="px-3 py-2 text-end text-error font-bold">
                       {fmtInt(q.rejected_slabs)}
                     </td>
-                    <td className="px-3 py-2 text-right text-tertiary">
+                    <td className="px-3 py-2 text-end text-tertiary">
                       {fmt(q.measured_min_mm, 1)} / {fmt(q.measured_max_mm, 1)} mm
                     </td>
                     <td className="px-3 py-2 text-outline font-sans">
                       {q.reject_cause ?? "—"}
                     </td>
                     <td className="px-3 py-2 text-center uppercase text-secondary font-bold">
-                      {q.status}
+                      {translateStatus(q.status, locale)}
                     </td>
                     <td className="px-3 py-2 text-outline text-[11px]">
                       {fmtDate(q.created_at)}

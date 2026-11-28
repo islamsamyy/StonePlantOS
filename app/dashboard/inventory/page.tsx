@@ -10,6 +10,8 @@ import {
 } from "./actions";
 import WarehouseLocationsPanel from "./WarehousePanels";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateInventoryCategory } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +22,12 @@ export const metadata = {
 };
 
 export default async function InventoryPage() {
-  const [profile, supabase] = await Promise.all([
+  const [profile, supabase, locale] = await Promise.all([
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
 
   const canCreate =
     profile?.role === "admin" || profile?.role === "supervisor";
@@ -85,16 +89,21 @@ export default async function InventoryPage() {
       {/* Header Banner */}
       <PageHeroBanner
         icon="inventory_2"
-        sectionTag="ERP INVENTORY"
-        title="Factory Consumables & Diamond Wire Inventory"
+        sectionTag={l("ERP INVENTORY", "مخازن ERP")}
+        title={l("Factory Consumables & Diamond Wire Inventory", "مخزون مستهلكات المصنع والسلك الماسي")}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {items.length} ITEMS • {locations.length} WAREHOUSE LOCATIONS
+            {items.length} {l("ITEMS", "صنف")} • {locations.length} {l("WAREHOUSE LOCATIONS", "مواقع تخزين")}
           </span>
         }
         description={
           <>
-            Stock levels for diamond wire reels (linked to <code className="font-mono">wires.serial</code>), guide rollers (sets 1–6), diamond beads, lubricants, and spare parts.
+            {l("Stock levels for diamond wire reels (linked to", "مستويات المخزون لبكرات السلك الماسي (المرتبطة بـ")}{" "}
+            <code className="font-mono">wires.serial</code>
+            {l(
+              "), guide rollers (sets 1–6), diamond beads, lubricants, and spare parts.",
+              ")، وبكرات التوجيه (المجموعات 1–6)، وخرز الماس، والزيوت، وقطع الغيار."
+            )}
           </>
         }
         actions={
@@ -105,7 +114,7 @@ export default async function InventoryPage() {
             <span className="material-symbols-outlined text-[15px]">
               file_download
             </span>
-            Export Inventory CSV
+            {l("Export Inventory CSV", "تصدير المخزون CSV")}
           </a>
         }
       />
@@ -114,7 +123,7 @@ export default async function InventoryPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Total Inventory Value
+            {l("Total Inventory Value", "إجمالي قيمة المخزون")}
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
             {formatMoney(totalValueUsd, loc, { decimals: 2 })}{" "}
@@ -123,30 +132,30 @@ export default async function InventoryPage() {
             </span>
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Across {items.length} catalog SKUs
+            {l(`Across ${items.length} catalog SKUs`, `عبر ${items.length} صنف مسجل`)}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Registered Wire Serials
+            {l("Registered Wire Serials", "أرقام الأسلاك المسجلة")}
           </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
             {fmtInt(wires.length)}
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            Linked in public.wires table
+            {l("Linked in public.wires table", "مرتبطة بجدول public.wires")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Items At / Below Min Level
+            {l("Items At / Below Min Level", "أصناف عند/دون الحد الأدنى")}
           </span>
           <div className="font-data-display text-data-display text-warning font-bold mt-1">
             {fmtInt(lowStockItems.length)}{" "}
             <span className="text-[14px] font-normal text-on-surface-variant">
-              reorder alerts
+              {l("reorder alerts", "تنبيهات إعادة طلب")}
             </span>
           </div>
           <span className="text-[11px] text-warning/80 mt-1 block">
@@ -156,13 +165,13 @@ export default async function InventoryPage() {
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Guide Roller Grooves
+            {l("Guide Roller Grooves", "مجموعات أخاديد الرولر")}
           </span>
           <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
-            Sets 1–{grooves.length}
+            {l(`Sets 1–${grooves.length}`, `مجموعات 1–${grooves.length}`)}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Tracked via roller_groove_kpis
+            {l("Tracked via roller_groove_kpis", "متابعة عبر roller_groove_kpis")}
           </span>
         </div>
       </div>
@@ -177,7 +186,7 @@ export default async function InventoryPage() {
             >
               <div className="flex items-center justify-between">
                 <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
-                  Register New Inventory SKU
+                  {l("Register New Inventory SKU", "تسجيل صنف مخزني جديد")}
                 </h2>
                 <span className="text-[10px] uppercase text-secondary bg-secondary/10 px-2 py-0.5 rounded">
                   inventory_items
@@ -188,14 +197,14 @@ export default async function InventoryPage() {
                   type="text"
                   name="sku"
                   required
-                  placeholder="SKU (e.g. DW-60W-01)"
+                  placeholder={l("SKU (e.g. DW-60W-01)", "كود SKU (DW-60W-01)")}
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
                 />
                 <input
                   type="text"
                   name="name"
                   required
-                  placeholder="Item Description"
+                  placeholder={l("Item Description", "وصف الصنف")}
                   className="sm:col-span-2 bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
                 />
               </div>
@@ -207,7 +216,7 @@ export default async function InventoryPage() {
                 >
                   {inventoryCategories.map((cat) => (
                     <option key={cat} value={cat}>
-                      {cat}
+                      {translateInventoryCategory(cat, locale)}
                     </option>
                   ))}
                 </select>
@@ -216,10 +225,10 @@ export default async function InventoryPage() {
                   defaultValue={locations[0]?.id ?? ""}
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
                 >
-                  <option value="">No Location</option>
-                  {locations.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
+                  <option value="">{l("No Location", "بدون موقع")}</option>
+                  {locations.map((locRow) => (
+                    <option key={locRow.id} value={locRow.id}>
+                      {locRow.name}
                     </option>
                   ))}
                 </select>
@@ -228,7 +237,7 @@ export default async function InventoryPage() {
                   defaultValue=""
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
                 >
-                  <option value="">Optional Wire Serial</option>
+                  <option value="">{l("Optional Wire Serial", "رقم سلك (اختياري)")}</option>
                   {wires.map((w) => (
                     <option key={w.serial} value={w.serial}>
                       {w.serial}
@@ -253,7 +262,7 @@ export default async function InventoryPage() {
                   step="0.01"
                   name="qtyOnHand"
                   required
-                  placeholder="Initial Qty"
+                  placeholder={l("Initial Qty", "الرصيد الافتتاحي")}
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
                 />
                 <input
@@ -261,7 +270,7 @@ export default async function InventoryPage() {
                   step="0.01"
                   name="minLevel"
                   required
-                  placeholder="Min Level"
+                  placeholder={l("Min Level", "الحد الأدنى")}
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
                 />
                 <input
@@ -269,14 +278,14 @@ export default async function InventoryPage() {
                   step="0.01"
                   name="unitCost"
                   required
-                  placeholder="Unit Cost ($)"
+                  placeholder={l(`Unit Cost (${loc.currency_symbol})`, `تكلفة الوحدة (${loc.currency_symbol})`)}
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
                 />
                 <button
                   type="submit"
                   className="bg-secondary text-on-secondary rounded px-3 py-1.5 font-bold uppercase hover:bg-secondary-fixed transition-colors"
                 >
-                  Add Item
+                  {l("Add Item", "إضافة صنف")}
                 </button>
               </div>
             </form>
@@ -289,7 +298,7 @@ export default async function InventoryPage() {
             >
               <div className="flex items-center justify-between">
                 <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
-                  Record Stock Movement (Receive / Issue / Adjust)
+                  {l("Record Stock Movement (Receive / Issue / Adjust)", "تسجيل حركة مخزن (وارد / منصرف / تسوية)")}
                 </h2>
                 <span className="text-[10px] uppercase text-tertiary bg-tertiary/10 px-2 py-0.5 rounded">
                   inventory_movements
@@ -301,10 +310,10 @@ export default async function InventoryPage() {
                   required
                   className="sm:col-span-2 bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
                 >
-                  <option value="">Select Inventory Item...</option>
+                  <option value="">{l("Select Inventory Item...", "اختر صنف المخزون...")}</option>
                   {items.map((it) => (
                     <option key={it.id} value={it.id}>
-                      {it.sku} — {it.name} (On Hand: {it.qty_on_hand} {it.unit})
+                      {it.sku} — {it.name} ({l("On Hand:", "المتاح:")} {it.qty_on_hand} {it.unit})
                     </option>
                   ))}
                 </select>
@@ -313,9 +322,9 @@ export default async function InventoryPage() {
                   defaultValue="receive"
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
                 >
-                  <option value="receive">receive (+)</option>
-                  <option value="issue">issue (−)</option>
-                  <option value="adjust">adjust (=)</option>
+                  <option value="receive">{l("Receive (+)", "وارد (+)")}</option>
+                  <option value="issue">{l("Issue (−)", "منصرف (−)")}</option>
+                  <option value="adjust">{l("Adjust (=)", "تسوية (=)")}</option>
                 </select>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
@@ -324,19 +333,19 @@ export default async function InventoryPage() {
                   step="0.01"
                   name="qty"
                   required
-                  placeholder="Quantity"
+                  placeholder={l("Quantity", "الكمية")}
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
                 />
                 <input
                   type="number"
                   name="referenceOpId"
-                  placeholder="Op ID (optional)"
+                  placeholder={l("Op ID (optional)", "رقم العملية (اختياري)")}
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
                 />
                 <input
                   type="text"
                   name="notes"
-                  placeholder="Movement reason..."
+                  placeholder={l("Movement reason...", "سبب الحركة...")}
                   className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
                 />
                 <button
@@ -344,7 +353,7 @@ export default async function InventoryPage() {
                   disabled={items.length === 0}
                   className="bg-primary text-on-primary rounded px-3 py-1.5 font-bold uppercase hover:bg-primary-fixed transition-colors disabled:opacity-50"
                 >
-                  Post Movement
+                  {l("Post Movement", "تسجيل الحركة")}
                 </button>
               </div>
             </form>
@@ -356,33 +365,39 @@ export default async function InventoryPage() {
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex items-center justify-between pb-1 flex-wrap gap-2">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Warehouse Master Ledger (inventory_items)
+            {l("Warehouse Master Ledger", "دفتر المخزن الرئيسي")} (inventory_items)
           </h2>
           <span className="font-mono text-[11px] text-outline">
-            Wire serials link directly between inventory and wire_kpis
+            {l(
+              "Wire serials link directly between inventory and wire_kpis",
+              "أرقام الأسلاك ترتبط مباشرة بين المخزون ومؤشرات الأسلاك wire_kpis"
+            )}
           </span>
         </div>
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
                 <th className="px-3 py-2">SKU</th>
-                <th className="px-3 py-2">Description</th>
-                <th className="px-3 py-2">Category</th>
-                <th className="px-3 py-2">Wire Serial</th>
-                <th className="px-3 py-2">Location</th>
-                <th className="px-3 py-2 text-right">On Hand</th>
-                <th className="px-3 py-2 text-right">Min Level</th>
-                <th className="px-3 py-2 text-right">Unit Cost</th>
-                <th className="px-3 py-2 text-right">Status</th>
+                <th className="px-3 py-2">{l("Description", "الوصف")}</th>
+                <th className="px-3 py-2">{l("Category", "الفئة")}</th>
+                <th className="px-3 py-2">{l("Wire Serial", "رقم السلك")}</th>
+                <th className="px-3 py-2">{l("Location", "الموقع")}</th>
+                <th className="px-3 py-2 text-end">{l("On Hand", "الرصيد")}</th>
+                <th className="px-3 py-2 text-end">{l("Min Level", "الحد الأدنى")}</th>
+                <th className="px-3 py-2 text-end">{l("Unit Cost", "تكلفة الوحدة")}</th>
+                <th className="px-3 py-2 text-end">{l("Status", "الحالة")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
               {items.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-8 text-center text-outline">
-                    No inventory items registered yet. Use the form above to add diamond wire reels, rollers, or consumables.
+                    {l(
+                      "No inventory items registered yet. Use the form above to add diamond wire reels, rollers, or consumables.",
+                      "لا توجد أصناف مخزنية مسجلة بعد. استخدم النموذج أعلاه لإضافة بكرات السلك الماسي أو الرولر أو المستهلكات."
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -400,7 +415,7 @@ export default async function InventoryPage() {
                         {item.name}
                       </td>
                       <td className="px-3 py-2.5 text-outline text-[11px]">
-                        {item.category}
+                        {translateInventoryCategory(item.category, locale)}
                       </td>
                       <td className="px-3 py-2.5 text-secondary">
                         {item.wire_serial ? (
@@ -421,16 +436,16 @@ export default async function InventoryPage() {
                           ? locationMap.get(item.location_id) ?? "—"
                           : "—"}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-on-surface font-bold">
+                      <td className="px-3 py-2.5 text-end text-on-surface font-bold">
                         {fmt(item.qty_on_hand, 2, item.unit)}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-outline">
+                      <td className="px-3 py-2.5 text-end text-outline">
                         {fmt(item.min_level, 2, item.unit)}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-tertiary">
-                        ${fmt(item.unit_cost, 2)}
+                      <td className="px-3 py-2.5 text-end text-tertiary">
+                        {formatMoney(item.unit_cost, loc, { decimals: 2 })}
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                             isLow
@@ -438,7 +453,7 @@ export default async function InventoryPage() {
                               : "text-tertiary bg-tertiary/10 border-tertiary/30"
                           }`}
                         >
-                          {isLow ? "REORDER ALERT" : "IN STOCK"}
+                          {isLow ? l("REORDER ALERT", "تنبيه إعادة طلب") : l("IN STOCK", "متوفر")}
                         </span>
                       </td>
                     </tr>
@@ -457,18 +472,18 @@ export default async function InventoryPage() {
       {movements.length > 0 && (
         <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Recent Stock Movements (inventory_movements)
+            {l("Recent Stock Movements", "أحدث حركات المخزون")} (inventory_movements)
           </h2>
           <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-            <table className="w-full text-left border-collapse text-body-sm">
+            <table className="w-full text-start border-collapse text-body-sm">
               <thead>
                 <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-8">
-                  <th className="px-3 py-1.5">Timestamp</th>
-                  <th className="px-3 py-1.5">Item</th>
-                  <th className="px-3 py-1.5">Type</th>
-                  <th className="px-3 py-1.5 text-right">Qty</th>
-                  <th className="px-3 py-1.5">Operation</th>
-                  <th className="px-3 py-1.5">Notes</th>
+                  <th className="px-3 py-1.5">{l("Timestamp", "الوقت")}</th>
+                  <th className="px-3 py-1.5">{l("Item", "الصنف")}</th>
+                  <th className="px-3 py-1.5">{l("Type", "النوع")}</th>
+                  <th className="px-3 py-1.5 text-end">{l("Qty", "الكمية")}</th>
+                  <th className="px-3 py-1.5">{l("Operation", "العملية")}</th>
+                  <th className="px-3 py-1.5">{l("Notes", "ملاحظات")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/40 font-mono text-[11px]">
@@ -481,13 +496,19 @@ export default async function InventoryPage() {
                       {itemMap.get(m.item_id) ?? `#${m.item_id}`}
                     </td>
                     <td className="px-3 py-2 uppercase font-bold text-secondary">
-                      {m.movement_type}
+                      {m.movement_type === "receive"
+                        ? l("Receive", "وارد")
+                        : m.movement_type === "issue"
+                          ? l("Issue", "منصرف")
+                          : l("Adjust", "تسوية")}
                     </td>
-                    <td className="px-3 py-2 text-right font-bold text-on-surface">
+                    <td className="px-3 py-2 text-end font-bold text-on-surface">
                       {fmt(m.qty, 2)}
                     </td>
                     <td className="px-3 py-2 text-outline">
-                      {m.reference_op_id ? `OP #${m.reference_op_id}` : "—"}
+                      {m.reference_op_id
+                        ? l(`OP #${m.reference_op_id}`, `عملية #${m.reference_op_id}`)
+                        : "—"}
                     </td>
                     <td className="px-3 py-2 text-outline font-sans">
                       {m.notes ?? "—"}

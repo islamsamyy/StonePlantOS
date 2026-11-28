@@ -15,6 +15,8 @@ import {
 } from "./actions";
 import PmScheduleTable from "./PmSchedulePanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateStatus } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -29,11 +31,13 @@ export default async function MaintenancePage({
 }: {
   searchParams: Promise<GlobalFilterParams>;
 }) {
-  const [rawParams, profile, supabase] = await Promise.all([
+  const [rawParams, profile, supabase, locale] = await Promise.all([
     searchParams,
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
   const filters = parseGlobalFilters(rawParams);
 
   const canManage =
@@ -97,21 +101,31 @@ export default async function MaintenancePage({
   );
   const completedOrders = workOrders.filter((w) => w.status === "completed");
 
+  const priorityLabel = (p: string) => {
+    if (p === "low") return l("Low", "منخفضة");
+    if (p === "normal") return l("Normal", "عادية");
+    if (p === "high") return l("High", "مرتفعة");
+    if (p === "critical") return l("Critical", "حرجة");
+    return p;
+  };
+
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Header Banner */}
       <PageHeroBanner
         icon="build"
-        sectionTag="ERP MAINTENANCE"
-        title="Preventive Maintenance & Work Orders"
+        sectionTag={l("ERP MAINTENANCE", "صيانة ERP")}
+        title={l("Preventive Maintenance & Work Orders", "الصيانة الوقائية وأوامر العمل")}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {openOrders.length} OPEN WORK ORDERS • {tasks.length} SCHEDULES
+            {openOrders.length} {l("OPEN WORK ORDERS", "أمر عمل مفتوح")} • {tasks.length} {l("SCHEDULES", "جدول صيانة")}
           </span>
         }
         description={
           <>
-            Preventive schedules (<code className="font-mono">maintenance_tasks</code>) and active repair backlog (<code className="font-mono">work_orders</code>) linked to telemetry alert rules.
+            {l("Preventive schedules", "جداول الصيانة الوقائية")} (
+            <code className="font-mono">maintenance_tasks</code>) {l("and active repair backlog", "وأوامر الإصلاح المفتوحة")} (
+            <code className="font-mono">work_orders</code>) {l("linked to telemetry alert rules.", "المرتبطة بقواعد تنبيهات القياسات.")}
           </>
         }
         actions={
@@ -123,7 +137,7 @@ export default async function MaintenancePage({
               <span className="material-symbols-outlined text-[15px]">
                 file_download
               </span>
-              Export Work Orders CSV
+              {l("Export Work Orders CSV", "تصدير أوامر العمل CSV")}
             </a>
             <Link
               href="/dashboard/machine-health"
@@ -132,7 +146,7 @@ export default async function MaintenancePage({
               <span className="material-symbols-outlined text-[15px]">
                 monitor_heart
               </span>
-              Telemetry Alert Rules
+              {l("Telemetry Alert Rules", "قواعد تنبيهات القياسات")}
             </Link>
           </>
         }
@@ -142,55 +156,55 @@ export default async function MaintenancePage({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Open / In-Progress Work Orders
+            {l("Open / In-Progress Work Orders", "أوامر العمل المفتوحة / الجارية")}
           </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
             {fmtInt(openOrders.length)}
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            {fmtInt(completedOrders.length)} completed historically
+            {fmtInt(completedOrders.length)} {l("completed historically", "مكتمل سابقًا")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Preventive Maintenance Schedules
+            {l("Preventive Maintenance Schedules", "جداول الصيانة الوقائية")}
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
             {fmtInt(tasks.length)}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
             <span className={overdueCount > 0 ? "text-error font-bold" : ""}>
-              {overdueCount} Overdue
+              {overdueCount} {l("Overdue", "متأخر")}
             </span>{" "}
             ·{" "}
             <span className={dueSoonCount > 0 ? "text-warning font-bold" : ""}>
-              {dueSoonCount} Due Soon
+              {dueSoonCount} {l("Due Soon", "مستحق قريبًا")}
             </span>
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Cumulative Machine Runtime
+            {l("Cumulative Machine Runtime", "إجمالي ساعات تشغيل الماكينة")}
           </span>
           <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
             {fmt(totalRunHours, 1, "h")}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Across {fmtInt(ops.length)} completed cuts
+            {l(`Across ${fmtInt(ops.length)} completed cuts`, `عبر ${fmtInt(ops.length)} عملية مكتملة`)}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Cumulative Sawn Area
+            {l("Cumulative Sawn Area", "إجمالي المساحة المقصوصة")}
           </span>
           <div className="font-data-display text-data-display text-primary font-bold mt-1">
             {fmt(totalRunArea, 0, "m²")}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Used for area-based PM intervals
+            {l("Used for area-based PM intervals", "تُستخدم لفترات الصيانة المعتمدة على المساحة")}
           </span>
         </div>
       </div>
@@ -204,7 +218,7 @@ export default async function MaintenancePage({
           >
             <div className="flex items-center justify-between">
               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
-                Create Maintenance Work Order
+                {l("Create Maintenance Work Order", "إنشاء أمر عمل صيانة")}
               </h2>
               <span className="text-[10px] uppercase text-secondary bg-secondary/10 px-2 py-0.5 rounded">
                 work_orders
@@ -227,7 +241,7 @@ export default async function MaintenancePage({
                 type="text"
                 name="title"
                 required
-                placeholder="Work Order Task Title"
+                placeholder={l("Work Order Task Title", "عنوان مهمة الصيانة")}
                 className="sm:col-span-2 bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
             </div>
@@ -237,28 +251,28 @@ export default async function MaintenancePage({
                 defaultValue="high"
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
               >
-                <option value="low">low</option>
-                <option value="normal">normal</option>
-                <option value="high">high</option>
-                <option value="critical">critical</option>
+                <option value="low">{l("Low", "منخفضة")}</option>
+                <option value="normal">{l("Normal", "عادية")}</option>
+                <option value="high">{l("High", "مرتفعة")}</option>
+                <option value="critical">{l("Critical", "حرجة")}</option>
               </select>
               <input
                 type="text"
                 name="assignedTo"
-                placeholder="Assigned Tech"
+                placeholder={l("Assigned Tech", "الفني المسؤول")}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
               <input
                 type="text"
                 name="description"
-                placeholder="Notes / Description"
+                placeholder={l("Notes / Description", "ملاحظات / وصف")}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
               <button
                 type="submit"
                 className="bg-secondary text-on-secondary rounded px-3 py-1.5 font-bold uppercase hover:bg-secondary-fixed transition-colors"
               >
-                Dispatch WO
+                {l("Dispatch WO", "إصدار أمر العمل")}
               </button>
             </div>
           </form>
@@ -269,7 +283,7 @@ export default async function MaintenancePage({
           >
             <div className="flex items-center justify-between">
               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
-                Add Preventive Maintenance Schedule
+                {l("Add Preventive Maintenance Schedule", "إضافة جدول صيانة وقائية")}
               </h2>
               <span className="text-[10px] uppercase text-tertiary bg-tertiary/10 px-2 py-0.5 rounded">
                 maintenance_tasks
@@ -292,7 +306,7 @@ export default async function MaintenancePage({
                 type="text"
                 name="title"
                 required
-                placeholder="Preventive Task (e.g. Spindle Bearing Greasing)"
+                placeholder={l("Preventive Task (e.g. Spindle Bearing Greasing)", "مهمة وقائية (تشحيم رولمان المحور)")}
                 className="sm:col-span-2 bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
             </div>
@@ -302,9 +316,9 @@ export default async function MaintenancePage({
                 defaultValue="hours"
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
               >
-                <option value="hours">hours</option>
-                <option value="area_m2">area_m2</option>
-                <option value="calendar_days">calendar_days</option>
+                <option value="hours">{l("Hours", "ساعات تشغيل")}</option>
+                <option value="area_m2">{l("Area (m²)", "مساحة (m²)")}</option>
+                <option value="calendar_days">{l("Calendar Days", "أيام تقويمية")}</option>
               </select>
               <input
                 type="number"
@@ -312,14 +326,14 @@ export default async function MaintenancePage({
                 name="triggerInterval"
                 defaultValue={500}
                 required
-                placeholder="Interval"
+                placeholder={l("Interval", "الفاصل")}
                 className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
               <button
                 type="submit"
                 className="bg-primary text-on-primary rounded px-3 py-1.5 font-bold uppercase hover:bg-primary-fixed transition-colors"
               >
-                Add Schedule
+                {l("Add Schedule", "إضافة جدول")}
               </button>
             </div>
           </form>
@@ -330,26 +344,26 @@ export default async function MaintenancePage({
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex items-center justify-between pb-1">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Work Orders Ledger (work_orders Table)
+            {l("Work Orders Ledger", "دفتر أوامر العمل")} (work_orders)
           </h2>
           <span className="font-mono text-[11px] text-outline">
-            Showing {workOrders.length} work orders
+            {l(`Showing ${workOrders.length} work orders`, `عرض ${workOrders.length} أمر عمل`)}
           </span>
         </div>
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">WO #</th>
-                <th className="px-3 py-2">Machine</th>
-                <th className="px-3 py-2">Title &amp; Description</th>
-                <th className="px-3 py-2 text-center">Priority</th>
-                <th className="px-3 py-2">Assigned Tech</th>
-                <th className="px-3 py-2">Created / Completed</th>
-                <th className="px-3 py-2 text-center">Status</th>
+                <th className="px-3 py-2">{l("WO #", "أمر عمل #")}</th>
+                <th className="px-3 py-2">{l("Machine", "الماكينة")}</th>
+                <th className="px-3 py-2">{l("Title & Description", "العنوان والوصف")}</th>
+                <th className="px-3 py-2 text-center">{l("Priority", "الأولوية")}</th>
+                <th className="px-3 py-2">{l("Assigned Tech", "الفني")}</th>
+                <th className="px-3 py-2">{l("Created / Completed", "الإنشاء / الإتمام")}</th>
+                <th className="px-3 py-2 text-center">{l("Status", "الحالة")}</th>
                 {canUpdateStatus && (
-                  <th className="px-3 py-2 text-right">Update</th>
+                  <th className="px-3 py-2 text-end">{l("Update", "تحديث")}</th>
                 )}
               </tr>
             </thead>
@@ -360,7 +374,10 @@ export default async function MaintenancePage({
                     colSpan={canUpdateStatus ? 8 : 7}
                     className="px-4 py-8 text-center text-outline"
                   >
-                    No work orders created yet. Use the form above or dispatch one from Machine Health.
+                    {l(
+                      "No work orders created yet. Use the form above or dispatch one from Machine Health.",
+                      "لم تُنشأ أوامر عمل بعد. استخدم النموذج أعلاه أو أصدر أمر عمل من صفحة صحة الماكينة."
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -395,7 +412,7 @@ export default async function MaintenancePage({
                             : "text-secondary bg-secondary/15"
                         }`}
                       >
-                        {wo.priority}
+                        {priorityLabel(wo.priority)}
                       </span>
                     </td>
                     <td className="px-3 py-2.5 text-on-surface-variant font-sans">
@@ -406,10 +423,10 @@ export default async function MaintenancePage({
                       {wo.completed_at ? ` → ${fmtDate(wo.completed_at)}` : ""}
                     </td>
                     <td className="px-3 py-2.5 text-center uppercase font-bold text-tertiary">
-                      {wo.status}
+                      {translateStatus(wo.status, locale)}
                     </td>
                     {canUpdateStatus && (
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         <form
                           action={updateWorkOrderStatusAction}
                           className="inline-flex items-center gap-1"
@@ -424,16 +441,16 @@ export default async function MaintenancePage({
                             defaultValue={wo.status}
                             className="bg-surface-container border border-outline-variant rounded px-2 py-0.5 text-[11px]"
                           >
-                            <option value="open">open</option>
-                            <option value="in_progress">in_progress</option>
-                            <option value="completed">completed</option>
-                            <option value="cancelled">cancelled</option>
+                            <option value="open">{l("Open", "مفتوح")}</option>
+                            <option value="in_progress">{l("In Progress", "قيد التنفيذ")}</option>
+                            <option value="completed">{l("Completed", "مكتمل")}</option>
+                            <option value="cancelled">{l("Cancelled", "ملغى")}</option>
                           </select>
                           <button
                             type="submit"
                             className="px-2 py-0.5 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase"
                           >
-                            Save
+                            {l("Save", "حفظ")}
                           </button>
                         </form>
                       </td>
@@ -451,15 +468,18 @@ export default async function MaintenancePage({
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              Preventive Maintenance Schedules &amp; Due Engine (maintenance_tasks)
+              {l("Preventive Maintenance Schedules & Due Engine", "جداول الصيانة الوقائية ومحرك الاستحقاق")} (maintenance_tasks)
             </h2>
             <p className="font-mono text-[11px] text-outline">
-              Live progress against each machine&apos;s cumulative runtime hours, sawn m², and calendar days. Completing a linked WO resets the counter automatically.
+              {l(
+                "Live progress against each machine's cumulative runtime hours, sawn m², and calendar days. Completing a linked WO resets the counter automatically.",
+                "تتبع مباشر مقابل ساعات التشغيل التراكمية والمساحة المقصوصة m² والأيام التقويمية لكل ماكينة. إتمام أمر العمل المرتبط يعيد ضبط العداد تلقائيًا."
+              )}
             </p>
           </div>
           {(overdueCount > 0 || dueSoonCount > 0) && (
             <span className="px-2.5 py-1 rounded-full bg-error/15 text-error font-mono text-[10px] font-bold uppercase">
-              {overdueCount} OVERDUE · {dueSoonCount} DUE SOON
+              {overdueCount} {l("OVERDUE", "متأخر")} · {dueSoonCount} {l("DUE SOON", "مستحق قريبًا")}
             </span>
           )}
         </div>

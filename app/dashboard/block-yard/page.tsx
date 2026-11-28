@@ -12,6 +12,8 @@ import {
   RegisterRawBlockForm,
   RegisterSlabBundleForm,
 } from "./BlockYardPanels";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateStatus } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -22,11 +24,13 @@ export const metadata = {
 };
 
 export default async function BlockYardPage() {
-  const [profile, supabase, config] = await Promise.all([
+  const [profile, supabase, config, locale] = await Promise.all([
     getCurrentProfile(),
     createUserServerClient(),
     getPlatformConfig(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
 
   const canManageBlocks =
     profile?.role === "admin" ||
@@ -86,21 +90,24 @@ export default async function BlockYardPage() {
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       <PageHeroBanner
         icon="warehouse"
-        sectionTag="ERP MATERIAL STOCK"
-        title="Raw Block Yard & Finished Slab Stock"
+        sectionTag={l("ERP MATERIAL STOCK", "مخزون الخامات والمنتج التام")}
+        title={l("Raw Block Yard & Finished Slab Stock", "ساحة البلوكات الخام ومخزون الألواح الجاهزة")}
         badge={
           <span className="px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {inYardBlocks.length} BLOCKS IN YARD · {inStockBundles.length} SLAB BUNDLES
+            {inYardBlocks.length} {l("BLOCKS IN YARD", "بلوك بالساحة")} · {inStockBundles.length} {l("SLAB BUNDLES", "حزمة ألواح")}
           </span>
         }
-        description="Track raw quarry blocks with purchase cost and theoretical slicing yield, plus finished slab bundles by thickness, quality grade (A/B/C), and warehouse status."
+        description={l(
+          "Track raw quarry blocks with purchase cost and theoretical slicing yield, plus finished slab bundles by thickness, quality grade (A/B/C), and warehouse status.",
+          "تتبع بلوكات المحاجر الخام بتكلفة الشراء والعائد النظري للقص، بالإضافة إلى حزم الألواح النهائية حسب السماكة ودرجة الجودة (A/B/C) وحالة المخزن."
+        )}
         actions={
           <Link
             href="/dashboard/optimization"
             className="px-space-sm py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
           >
             <span className="material-symbols-outlined text-[16px]">hub</span>
-            Run OR Block Allocation
+            {l("Run OR Block Allocation", "تشغيل التخصيص الأمثل للبلوكات")}
           </Link>
         }
       />
@@ -109,19 +116,19 @@ export default async function BlockYardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="text-[10px] uppercase text-outline">
-            Raw Block Yard Valuation
+            {l("Raw Block Yard Valuation", "قيمة مخزون ساحة البلوكات")}
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
             {formatMoney(totalYardValue, loc, { decimals: 0 })}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            {inYardBlocks.length} blocks waiting ({fmt(totalYardVolumeM3, 2, "m³")})
+            {inYardBlocks.length} {l("blocks waiting", "بلوك جاهز للقص")} ({fmt(totalYardVolumeM3, 2, "m³")})
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="text-[10px] uppercase text-outline">
-            Avg Block Cost / m³
+            {l("Avg Block Cost / m³", "متوسط تكلفة البلوك / m³")}
           </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
             {formatMoney(
@@ -131,25 +138,25 @@ export default async function BlockYardPage() {
             )}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Feeds Quote &amp; Material Costing
+            {l("Feeds Quote & Material Costing", "يغذّي التسعير وتكاليف الخامات")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="text-[10px] uppercase text-outline">
-            Finished Slab Stock (Available)
+            {l("Finished Slab Stock (Available)", "مخزون الألواح الجاهزة (متاح)")}
           </span>
           <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
             {fmt(totalStockAreaM2, 1, "m²")}
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            {fmtInt(totalStockSlabs)} slabs across {inStockBundles.length} bundles
+            {fmtInt(totalStockSlabs)} {l("slabs across", "لوح في")} {inStockBundles.length} {l("bundles", "حزمة")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="text-[10px] uppercase text-outline">
-            Prime Grade A Share
+            {l("Prime Grade A Share", "نسبة الدرجة الممتازة A")}
           </span>
           <div className="font-data-display text-data-display text-primary font-bold mt-1">
             {bundles.length > 0
@@ -161,7 +168,7 @@ export default async function BlockYardPage() {
               : "—"}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Across {bundles.length} total recorded bundles
+            {l(`Across ${bundles.length} total recorded bundles`, `من إجمالي ${bundles.length} حزمة مسجلة`)}
           </span>
         </div>
       </div>
@@ -181,27 +188,30 @@ export default async function BlockYardPage() {
       {/* Raw Blocks Table */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
         <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-          Raw Block Yard Ledger (raw_blocks)
+          {l("Raw Block Yard Ledger", "دفتر ساحة البلوكات الخام")} (raw_blocks)
         </h2>
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-xs font-mono">
+          <table className="w-full text-start border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-surface-container-low text-outline text-[10px] uppercase h-9">
-                <th className="px-3 py-2">Block Code</th>
-                <th className="px-3 py-2">Stone / Quarry</th>
-                <th className="px-3 py-2 text-right">L × W × H (mm)</th>
-                <th className="px-3 py-2 text-right">Vol (m³)</th>
-                <th className="px-3 py-2 text-right">Est. Yield ({defaultThick}mm)</th>
-                <th className="px-3 py-2 text-right">Purchase Cost</th>
-                <th className="px-3 py-2">Location</th>
-                <th className="px-3 py-2 text-right">Status</th>
+                <th className="px-3 py-2">{l("Block Code", "كود البلوك")}</th>
+                <th className="px-3 py-2">{l("Stone / Quarry", "الحجر / المحجر")}</th>
+                <th className="px-3 py-2 text-end">{l("L × W × H (mm)", "الأبعاد (mm)")}</th>
+                <th className="px-3 py-2 text-end">{l("Vol (m³)", "الحجم (m³)")}</th>
+                <th className="px-3 py-2 text-end">{l(`Est. Yield (${defaultThick}mm)`, `العائد (${defaultThick}mm)`)}</th>
+                <th className="px-3 py-2 text-end">{l("Purchase Cost", "تكلفة الشراء")}</th>
+                <th className="px-3 py-2">{l("Location", "الموقع")}</th>
+                <th className="px-3 py-2 text-end">{l("Status", "الحالة")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40">
               {blocks.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-6 text-center text-outline">
-                    No raw blocks registered yet. Use the form above to receive quarry blocks into the yard.
+                    {l(
+                      "No raw blocks registered yet. Use the form above to receive quarry blocks into the yard.",
+                      "لا توجد بلوكات خام مسجلة بعد. استخدم النموذج أعلاه لاستلام بلوكات المحاجر."
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -226,26 +236,26 @@ export default async function BlockYardPage() {
                           {[b.quarry, b.supplier].filter(Boolean).join(" · ") || "—"}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         {fmtInt(b.length_mm)}×{fmtInt(b.width_mm)}×{fmtInt(b.height_mm)}
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         {fmt(b.volume_m3, 2)}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-tertiary font-semibold">
-                        {fmt(y.totalAreaM2, 1, "m²")} ({y.slabCount} sl)
+                      <td className="px-3 py-2.5 text-end text-tertiary font-semibold">
+                        {fmt(y.totalAreaM2, 1, "m²")} ({y.slabCount} {l("sl", "لوح")})
                       </td>
-                      <td className="px-3 py-2.5 text-right font-bold">
+                      <td className="px-3 py-2.5 text-end font-bold">
                         {formatMoney(b.purchase_cost, loc, { decimals: 0 })}
                       </td>
                       <td className="px-3 py-2.5 font-sans text-outline">
                         {b.location ?? "—"}
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         {canManageBlocks ? (
                           <BlockStatusControl id={b.id} status={b.status} />
                         ) : (
-                          <span className="uppercase">{b.status}</span>
+                          <span className="uppercase">{translateStatus(b.status, locale)}</span>
                         )}
                       </td>
                     </tr>
@@ -260,27 +270,27 @@ export default async function BlockYardPage() {
       {/* Slab Bundles Table */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
         <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-          Finished Slab Bundles Stock (slab_bundles)
+          {l("Finished Slab Bundles Stock", "مخزون حزم الألواح النهائية")} (slab_bundles)
         </h2>
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-xs font-mono">
+          <table className="w-full text-start border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-surface-container-low text-outline text-[10px] uppercase h-9">
-                <th className="px-3 py-2">Bundle #</th>
-                <th className="px-3 py-2">Stone</th>
-                <th className="px-3 py-2">Source OP</th>
-                <th className="px-3 py-2 text-center">Thick / Grade</th>
-                <th className="px-3 py-2 text-right">Slabs</th>
-                <th className="px-3 py-2 text-right">Area (m²)</th>
-                <th className="px-3 py-2">Produced</th>
-                <th className="px-3 py-2 text-right">Status</th>
+                <th className="px-3 py-2">{l("Bundle #", "رقم الحزمة")}</th>
+                <th className="px-3 py-2">{l("Stone", "الحجر")}</th>
+                <th className="px-3 py-2">{l("Source OP", "العملية المصدر")}</th>
+                <th className="px-3 py-2 text-center">{l("Thick / Grade", "السماكة / الدرجة")}</th>
+                <th className="px-3 py-2 text-end">{l("Slabs", "الألواح")}</th>
+                <th className="px-3 py-2 text-end">{l("Area (m²)", "المساحة (m²)")}</th>
+                <th className="px-3 py-2">{l("Produced", "تاريخ الإنتاج")}</th>
+                <th className="px-3 py-2 text-end">{l("Status", "الحالة")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40">
               {bundles.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-6 text-center text-outline">
-                    No finished slab bundles logged yet.
+                    {l("No finished slab bundles logged yet.", "لم تُسجل حزم ألواح جاهزة بعد.")}
                   </td>
                 </tr>
               ) : (
@@ -298,7 +308,7 @@ export default async function BlockYardPage() {
                           href={`/dashboard/operations/${bn.operation_id}`}
                           className="text-secondary hover:underline"
                         >
-                          OP #{bn.operation_id}
+                          {l(`OP #${bn.operation_id}`, `عملية #${bn.operation_id}`)}
                         </Link>
                       ) : (
                         "—"
@@ -307,21 +317,21 @@ export default async function BlockYardPage() {
                     <td className="px-3 py-2.5 text-center">
                       {bn.thickness_mm}mm ·{" "}
                       <span className="font-bold text-secondary">
-                        Grade {bn.grade}
+                        {l(`Grade ${bn.grade}`, `درجة ${bn.grade}`)}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-right">{fmtInt(bn.slab_count)}</td>
-                    <td className="px-3 py-2.5 text-right font-bold">
+                    <td className="px-3 py-2.5 text-end">{fmtInt(bn.slab_count)}</td>
+                    <td className="px-3 py-2.5 text-end font-bold">
                       {fmt(bn.area_m2, 1)}
                     </td>
                     <td className="px-3 py-2.5 text-outline text-[11px]">
                       {fmtDate(bn.produced_at)}
                     </td>
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="px-3 py-2.5 text-end">
                       {canManageBundles ? (
                         <BundleStatusControl id={bn.id} status={bn.status} />
                       ) : (
-                        <span className="uppercase">{bn.status}</span>
+                        <span className="uppercase">{translateStatus(bn.status, locale)}</span>
                       )}
                     </td>
                   </tr>

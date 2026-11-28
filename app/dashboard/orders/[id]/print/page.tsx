@@ -5,6 +5,8 @@ import { fmt, fmtDate, fmtInt } from "@/lib/kpi";
 import { formatMoney } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
 import PrintToolbar from "@/app/components/PrintToolbar";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateStatus } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +19,13 @@ export default async function OrderPrintPage({
   const orderId = Number(id);
   if (!Number.isFinite(orderId) || orderId <= 0) notFound();
 
-  const [profile, supabase, config] = await Promise.all([
+  const [profile, supabase, config, locale] = await Promise.all([
     getCurrentProfile(),
     createUserServerClient(),
     getPlatformConfig(),
+    getDashboardLocale(),
   ]);
+  const tr = createL(locale);
 
   if (
     !profile ||
@@ -90,8 +94,8 @@ export default async function OrderPrintPage({
     <div className="min-h-screen bg-slate-100 text-slate-900 print:bg-white">
       <PrintToolbar
         backHref="/dashboard/orders"
-        backLabel="Back to Orders"
-        documentTitle="Print Proforma / Packing List"
+        backLabel={tr("Back to Orders", "العودة إلى الطلبات")}
+        documentTitle={tr("Print Proforma / Packing List", "طباعة الفاتورة المبدئية / قائمة التعبئة")}
       />
 
       <article className="max-w-[900px] mx-auto my-6 print:my-0 bg-white p-8 sm:p-10 shadow-md print:shadow-none border border-slate-200 print:border-0 space-y-6">
@@ -115,30 +119,30 @@ export default async function OrderPrintPage({
                 <p className="text-[11px] text-slate-500 mt-0.5">{meta.address}</p>
               )}
               <p className="text-[11px] text-slate-500">
-                {[meta.phone, meta.email, meta.tax_id ? `Tax ID: ${meta.tax_id}` : ""]
+                {[meta.phone, meta.email, meta.tax_id ? `${tr("Tax ID:", "الرقم الضريبي:")} ${meta.tax_id}` : ""]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
             </div>
           </div>
 
-          <div className="text-right font-mono">
+          <div className="text-end font-mono">
             <div className="text-[10px] uppercase tracking-widest text-slate-500">
-              SALES ORDER / PACKING LIST
+              {tr("SALES ORDER / PACKING LIST", "طلب مبيعات / قائمة تعبئة")}
             </div>
             <div className="text-2xl font-bold text-slate-950 mt-0.5">
               {order.order_number}
             </div>
             <div className="text-xs text-slate-600 mt-1">
-              Status:{" "}
-              <span className="uppercase font-bold">{order.status}</span>
+              {tr("Status:", "الحالة:")}{" "}
+              <span className="uppercase font-bold">{translateStatus(order.status, locale)}</span>
             </div>
             <div className="text-[11px] text-slate-500">
-              Created: {fmtDate(order.created_at)}
+              {tr("Created:", "تاريخ الإنشاء:")} {fmtDate(order.created_at)}
             </div>
             {order.due_date && (
               <div className="text-[11px] text-slate-700 font-semibold">
-                Due Date: {order.due_date}
+                {tr("Due Date:", "تاريخ التسليم:")} {order.due_date}
               </div>
             )}
           </div>
@@ -148,43 +152,46 @@ export default async function OrderPrintPage({
         <section className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-200 text-xs">
           <div>
             <div className="text-[10px] font-bold uppercase text-slate-500 mb-1">
-              Bill / Deliver To
+              {tr("Bill / Deliver To", "العميل / التسليم إلى")}
             </div>
             <div className="text-sm font-bold text-slate-950">
-              {customer?.name ?? "Customer"}
+              {customer?.name ?? tr("Customer", "العميل")}
             </div>
             {customer?.contact_name && (
-              <div className="text-slate-600">Attn: {customer.contact_name}</div>
+              <div className="text-slate-600">{tr("Attn:", "عناية:")} {customer.contact_name}</div>
             )}
             <div className="text-slate-600">
               {[customer?.phone, customer?.email].filter(Boolean).join(" · ") || "—"}
             </div>
           </div>
-          <div className="text-right font-mono">
+          <div className="text-end font-mono">
             <div className="text-[10px] font-bold uppercase text-slate-500 mb-1">
-              Commercial Summary
+              {tr("Commercial Summary", "الملخص التجاري")}
             </div>
-            <div>Currency: {loc.currency_code}</div>
-            <div>Requested Area: {fmt(totalReqArea, 2, "m²")}</div>
-            <div>Allocated Area: {fmt(totalAllocArea, 2, "m²")} ({fmtInt(totalAllocSlabs)} slabs)</div>
+            <div>{tr("Currency:", "العملة:")} {loc.currency_code}</div>
+            <div>{tr("Requested Area:", "المساحة المطلوبة:")} {fmt(totalReqArea, 2, "m²")}</div>
+            <div>
+              {tr("Allocated Area:", "المساحة المخصصة:")} {fmt(totalAllocArea, 2, "m²")} (
+              {fmtInt(totalAllocSlabs)} {tr("slabs", "لوح")})
+            </div>
           </div>
         </section>
 
         {/* Lines Table */}
         <section>
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-            Order Specification Lines ({lines.length})
+            {tr("Order Specification Lines", "بنود ومواصفات الطلب")} ({lines.length})
           </h2>
-          <table className="w-full text-left border-collapse text-xs border border-slate-300">
+          <table className="w-full text-start border-collapse text-xs border border-slate-300">
             <thead>
               <tr className="bg-slate-900 text-white font-mono text-[10px] uppercase">
                 <th className="px-3 py-2">#</th>
-                <th className="px-3 py-2">Stone Variety</th>
-                <th className="px-3 py-2 text-center">Thickness</th>
-                <th className="px-3 py-2 text-right">Target m²</th>
-                <th className="px-3 py-2 text-right">Allocated m²</th>
-                <th className="px-3 py-2 text-right">Unit Price</th>
-                <th className="px-3 py-2 text-right">Line Value</th>
+                <th className="px-3 py-2">{tr("Stone Variety", "نوع الحجر")}</th>
+                <th className="px-3 py-2 text-center">{tr("Thickness", "السماكة")}</th>
+                <th className="px-3 py-2 text-end">{tr("Target m²", "المستهدف m²")}</th>
+                <th className="px-3 py-2 text-end">{tr("Allocated m²", "المخصص m²")}</th>
+                <th className="px-3 py-2 text-end">{tr("Unit Price", "سعر الوحدة")}</th>
+                <th className="px-3 py-2 text-end">{tr("Line Value", "إجمالي البند")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 font-mono">
@@ -203,16 +210,16 @@ export default async function OrderPrintPage({
                       {line.stone_name}
                     </td>
                     <td className="px-3 py-2 text-center">{line.thickness_mm} mm</td>
-                    <td className="px-3 py-2 text-right font-semibold">
+                    <td className="px-3 py-2 text-end font-semibold">
                       {fmt(line.required_area_m2, 2)}
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2 text-end">
                       {fmt(allocArea, 2)}
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2 text-end">
                       {formatMoney(line.unit_price_per_m2, loc)}
                     </td>
-                    <td className="px-3 py-2 text-right font-bold">
+                    <td className="px-3 py-2 text-end font-bold">
                       {formatMoney(lineVal, loc)}
                     </td>
                   </tr>
@@ -221,13 +228,13 @@ export default async function OrderPrintPage({
             </tbody>
             <tfoot>
               <tr className="bg-slate-100 font-mono font-bold text-slate-950 border-t-2 border-slate-400">
-                <td colSpan={3} className="px-3 py-2.5 text-right uppercase">
-                  Totals
+                <td colSpan={3} className="px-3 py-2.5 text-end uppercase">
+                  {tr("Totals", "الإجمالي")}
                 </td>
-                <td className="px-3 py-2.5 text-right">{fmt(totalReqArea, 2)} m²</td>
-                <td className="px-3 py-2.5 text-right">{fmt(totalAllocArea, 2)} m²</td>
+                <td className="px-3 py-2.5 text-end">{fmt(totalReqArea, 2)} m²</td>
+                <td className="px-3 py-2.5 text-end">{fmt(totalAllocArea, 2)} m²</td>
                 <td className="px-3 py-2.5" />
-                <td className="px-3 py-2.5 text-right">
+                <td className="px-3 py-2.5 text-end">
                   {formatMoney(subtotalValue, loc)}
                 </td>
               </tr>
@@ -239,26 +246,26 @@ export default async function OrderPrintPage({
         {allocations.length > 0 && (
           <section>
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-              Production Lot Traceability (Allocated Operations)
+              {tr("Production Lot Traceability (Allocated Operations)", "تتبع دفعات الإنتاج (العمليات المخصصة)")}
             </h2>
-            <table className="w-full text-left border-collapse text-xs font-mono border border-slate-300">
+            <table className="w-full text-start border-collapse text-xs font-mono border border-slate-300">
               <thead>
                 <tr className="bg-slate-100 text-slate-700 text-[10px] uppercase border-b border-slate-300">
-                  <th className="px-3 py-1.5">Cut Operation</th>
-                  <th className="px-3 py-1.5 text-right">Allocated Slabs</th>
-                  <th className="px-3 py-1.5 text-right">Allocated Area (m²)</th>
-                  <th className="px-3 py-1.5 text-right">Allocated At</th>
+                  <th className="px-3 py-1.5">{tr("Cut Operation", "عملية القص")}</th>
+                  <th className="px-3 py-1.5 text-end">{tr("Allocated Slabs", "الألواح المخصصة")}</th>
+                  <th className="px-3 py-1.5 text-end">{tr("Allocated Area (m²)", "المساحة المخصصة (m²)")}</th>
+                  <th className="px-3 py-1.5 text-end">{tr("Allocated At", "تاريخ التخصيص")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {allocations.map((al) => (
                   <tr key={al.id}>
-                    <td className="px-3 py-1.5 font-bold">OP #{al.operation_id}</td>
-                    <td className="px-3 py-1.5 text-right">{fmtInt(al.allocated_slabs)}</td>
-                    <td className="px-3 py-1.5 text-right font-semibold">
+                    <td className="px-3 py-1.5 font-bold">{tr(`OP #${al.operation_id}`, `عملية #${al.operation_id}`)}</td>
+                    <td className="px-3 py-1.5 text-end">{fmtInt(al.allocated_slabs)}</td>
+                    <td className="px-3 py-1.5 text-end font-semibold">
                       {fmt(al.allocated_area_m2, 2)} m²
                     </td>
-                    <td className="px-3 py-1.5 text-right text-slate-500">
+                    <td className="px-3 py-1.5 text-end text-slate-500">
                       {fmtDate(al.allocated_at)}
                     </td>
                   </tr>
@@ -272,19 +279,19 @@ export default async function OrderPrintPage({
         <footer className="pt-8 grid grid-cols-3 gap-6 text-xs text-slate-600 border-t border-slate-200">
           <div>
             <div className="border-b border-slate-400 h-8 mb-1" />
-            <div className="font-semibold text-slate-800">Prepared By (Sales / ERP)</div>
+            <div className="font-semibold text-slate-800">{tr("Prepared By (Sales / ERP)", "إعداد (المبيعات / ERP)")}</div>
           </div>
           <div>
             <div className="border-b border-slate-400 h-8 mb-1" />
-            <div className="font-semibold text-slate-800">Quality Control Approval</div>
+            <div className="font-semibold text-slate-800">{tr("Quality Control Approval", "اعتماد مراقبة الجودة")}</div>
           </div>
           <div>
             <div className="border-b border-slate-400 h-8 mb-1" />
-            <div className="font-semibold text-slate-800">Customer / Dispatch Sign-Off</div>
+            <div className="font-semibold text-slate-800">{tr("Customer / Dispatch Sign-Off", "توقيع العميل / الاستلام")}</div>
           </div>
           <div className="col-span-3 text-center text-[10px] text-slate-400 pt-2">
             {meta.footer_note ||
-              `Generated from ${config.platform_title} · ${config.company_name}`}
+              `${tr("Generated from", "صادر من")} ${config.platform_title} · ${config.company_name}`}
           </div>
         </footer>
       </article>

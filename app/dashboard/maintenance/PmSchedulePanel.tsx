@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/app/components/ToastProvider";
+import { useLocale } from "@/app/components/LocaleProvider";
 import type { ActionResult } from "@/lib/platform-config";
 import type { EvaluatedPmTask } from "@/lib/maintenance-engine";
 import { fmt } from "@/lib/kpi";
@@ -32,6 +33,7 @@ function usePmToast(
 function PmRowActions({ task }: { task: EvaluatedPmTask }) {
   const dispatch = usePmToast(dispatchWorkOrderFromPmAction);
   const del = usePmToast(deleteMaintenanceTaskAction);
+  const { l } = useLocale();
 
   return (
     <div className="inline-flex items-center gap-1.5 justify-end">
@@ -46,7 +48,7 @@ function PmRowActions({ task }: { task: EvaluatedPmTask }) {
               : "bg-secondary text-on-secondary hover:bg-secondary-fixed"
           }`}
         >
-          {dispatch.isPending ? "..." : "Dispatch WO"}
+          {dispatch.isPending ? "..." : l("Dispatch WO", "إصدار أمر عمل")}
         </button>
       </form>
       <form action={del.formAction}>
@@ -54,7 +56,7 @@ function PmRowActions({ task }: { task: EvaluatedPmTask }) {
         <button
           type="submit"
           disabled={del.isPending}
-          title="Delete PM schedule"
+          title={l("Delete PM schedule", "حذف جدول الصيانة الوقائية")}
           className="px-1.5 py-1 rounded border border-error/40 text-error hover:bg-error/10 text-[10px] font-bold uppercase cursor-pointer disabled:opacity-50"
         >
           ×
@@ -71,18 +73,19 @@ export default function PmScheduleTable({
   tasks: EvaluatedPmTask[];
   canManage: boolean;
 }) {
+  const { l } = useLocale();
   return (
     <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-      <table className="w-full text-left border-collapse text-body-sm">
+      <table className="w-full text-start border-collapse text-body-sm">
         <thead>
           <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-            <th className="px-3 py-2">Code</th>
-            <th className="px-3 py-2">Machine</th>
-            <th className="px-3 py-2">Schedule Title</th>
-            <th className="px-3 py-2">Progress vs Interval</th>
-            <th className="px-3 py-2 text-right">Remaining</th>
-            <th className="px-3 py-2 text-center">Due State</th>
-            {canManage && <th className="px-3 py-2 text-right">Action</th>}
+            <th className="px-3 py-2">{l("Code", "الكود")}</th>
+            <th className="px-3 py-2">{l("Machine", "الماكينة")}</th>
+            <th className="px-3 py-2">{l("Schedule Title", "عنوان الصيانة")}</th>
+            <th className="px-3 py-2">{l("Progress vs Interval", "التقدم مقابل الفاصل")}</th>
+            <th className="px-3 py-2 text-end">{l("Remaining", "المتبقي")}</th>
+            <th className="px-3 py-2 text-center">{l("Due State", "حالة الاستحقاق")}</th>
+            {canManage && <th className="px-3 py-2 text-end">{l("Action", "إجراء")}</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -92,7 +95,7 @@ export default function PmScheduleTable({
                 colSpan={canManage ? 7 : 6}
                 className="px-4 py-6 text-center text-outline"
               >
-                No preventive maintenance schedules configured yet.
+                {l("No preventive maintenance schedules configured yet.", "لم تُعد جداول صيانة وقائية بعد.")}
               </td>
             </tr>
           ) : (
@@ -120,7 +123,7 @@ export default function PmScheduleTable({
                   <td className="px-3 py-2.5 text-on-surface font-sans font-semibold">
                     {t.title}
                     <span className="block text-[10px] font-mono text-outline">
-                      Trigger: {t.trigger_type} · every {fmt(t.interval_value, 0)}{" "}
+                      {l("Trigger:", "المحفّز:")} {t.trigger_type} · {l("every", "كل")} {fmt(t.interval_value, 0)}{" "}
                       {t.unitLabel}
                     </span>
                   </td>
@@ -141,9 +144,9 @@ export default function PmScheduleTable({
                       />
                     </div>
                   </td>
-                  <td className="px-3 py-2.5 text-right font-semibold">
+                  <td className="px-3 py-2.5 text-end font-semibold">
                     {t.dueState === "overdue"
-                      ? "0 (Due Now)"
+                      ? l("0 (Due Now)", "0 (مستحق الآن)")
                       : `${fmt(t.remainingValue, 1)} ${t.unitLabel}`}
                   </td>
                   <td className="px-3 py-2.5 text-center">
@@ -151,14 +154,14 @@ export default function PmScheduleTable({
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${badgeCls}`}
                     >
                       {t.dueState === "overdue"
-                        ? "OVERDUE"
+                        ? l("OVERDUE", "متأخر")
                         : t.dueState === "due_soon"
-                        ? "DUE SOON"
-                        : "ON TRACK"}
+                        ? l("DUE SOON", "مستحق قريبًا")
+                        : l("ON TRACK", "منتظم")}
                     </span>
                   </td>
                   {canManage && (
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="px-3 py-2.5 text-end">
                       <PmRowActions task={t} />
                     </td>
                   )}

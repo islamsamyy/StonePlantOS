@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/app/components/ToastProvider";
+import { useLocale } from "@/app/components/LocaleProvider";
 import type { ActionResult } from "@/lib/platform-config";
 import {
   addOrderLineAction,
@@ -42,6 +43,7 @@ export function AddOrderLinePanel({
   currencySymbol: string;
 }) {
   const { state, formAction, isPending } = useOrderToast(addOrderLineAction);
+  const { l } = useLocale();
 
   if (orders.length === 0) return null;
 
@@ -53,10 +55,13 @@ export function AddOrderLinePanel({
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
-            Add Additional Stone Line to Existing Order (Multi-Line ERP Order)
+            {l("Add Additional Stone Line to Existing Order (Multi-Line ERP Order)", "إضافة بند حجر إضافي لطلب قائم")}
           </h2>
           <p className="text-[11px] text-outline">
-            Attach multiple marble varieties, thicknesses, and unit prices under a single sales order
+            {l(
+              "Attach multiple marble varieties, thicknesses, and unit prices under a single sales order",
+              "أرفق عدة أنواع رخام وسماكات وأسعار وحدة ضمن طلب مبيعات واحد"
+            )}
           </p>
         </div>
         <button
@@ -64,7 +69,7 @@ export function AddOrderLinePanel({
           disabled={isPending}
           className="px-4 py-1.5 rounded-lg bg-secondary text-on-secondary font-bold uppercase hover:bg-secondary-fixed disabled:opacity-50 cursor-pointer"
         >
-          {isPending ? "Adding..." : "Add Line"}
+          {isPending ? l("Adding...", "جارٍ الإضافة...") : l("Add Line", "إضافة بند")}
         </button>
       </div>
 
@@ -77,14 +82,14 @@ export function AddOrderLinePanel({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
         <div className="lg:col-span-2">
           <label className="block text-[10px] uppercase text-outline mb-1">
-            Target Order *
+            {l("Target Order *", "الطلب المستهدف *")}
           </label>
           <select
             name="orderId"
             required
             className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface font-sans"
           >
-            <option value="">Select Order...</option>
+            <option value="">{l("Select Order...", "اختر الطلب...")}</option>
             {orders.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.order_number} — {o.customerName}
@@ -95,14 +100,14 @@ export function AddOrderLinePanel({
 
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            Stone Variety
+            {l("Stone Variety", "نوع الحجر")}
           </label>
           <select
             name="stoneId"
             defaultValue=""
             className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface font-sans"
           >
-            <option value="">Any / Mixed Stone</option>
+            <option value="">{l("Any / Mixed Stone", "أي نوع / مختلط")}</option>
             {stones.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -113,7 +118,7 @@ export function AddOrderLinePanel({
 
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            Thickness (mm)
+            {l("Thickness (mm)", "السماكة (mm)")}
           </label>
           <input
             type="number"
@@ -127,21 +132,21 @@ export function AddOrderLinePanel({
 
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            Required Area (m²) *
+            {l("Required Area (m²) *", "المساحة المطلوبة (m²) *")}
           </label>
           <input
             type="number"
             step="0.1"
             name="requiredAreaM2"
             required
-            placeholder="e.g. 250"
+            placeholder={l("e.g. 250", "مثال: 250")}
             className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface"
           />
         </div>
 
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            Unit Price ({currencySymbol}/m²)
+            {l(`Unit Price (${currencySymbol}/m²)`, `سعر الوحدة (${currencySymbol}/m²)`)}
           </label>
           <input
             type="number"
@@ -164,6 +169,7 @@ export function OrderStatusControl({
   currentStatus: string;
 }) {
   const { formAction, isPending } = useOrderToast(updateOrderStatusAction);
+  const { l } = useLocale();
 
   return (
     <form action={formAction} className="inline-flex items-center gap-1">
@@ -173,18 +179,18 @@ export function OrderStatusControl({
         defaultValue={currentStatus}
         className="bg-surface-container border border-outline-variant rounded px-1.5 py-0.5 text-[11px] text-on-surface uppercase"
       >
-        <option value="draft">draft</option>
-        <option value="confirmed">confirmed</option>
-        <option value="in_production">in_production</option>
-        <option value="fulfilled">fulfilled</option>
-        <option value="cancelled">cancelled</option>
+        <option value="draft">{l("Draft", "مسودة")}</option>
+        <option value="confirmed">{l("Confirmed", "مؤكد")}</option>
+        <option value="in_production">{l("In Production", "قيد الإنتاج")}</option>
+        <option value="fulfilled">{l("Fulfilled", "مكتمل التسليم")}</option>
+        <option value="cancelled">{l("Cancelled", "ملغى")}</option>
       </select>
       <button
         type="submit"
         disabled={isPending}
         className="px-2 py-0.5 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase disabled:opacity-50 cursor-pointer"
       >
-        {isPending ? "..." : "Set"}
+        {isPending ? "..." : l("Set", "تحديث")}
       </button>
     </form>
   );
@@ -192,13 +198,14 @@ export function OrderStatusControl({
 
 export function DeleteOrderLineButton({ lineId }: { lineId: number }) {
   const { formAction, isPending } = useOrderToast(deleteOrderLineAction);
+  const { l } = useLocale();
   return (
     <form action={formAction} className="inline">
       <input type="hidden" name="lineId" value={lineId} />
       <button
         type="submit"
         disabled={isPending}
-        title="Remove unallocated line"
+        title={l("Remove unallocated line", "حذف البند غير المخصص")}
         className="px-1.5 py-0.5 rounded border border-error/40 text-error hover:bg-error/10 text-[10px] font-bold uppercase disabled:opacity-50 cursor-pointer"
       >
         {isPending ? "..." : "×"}
