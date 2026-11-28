@@ -578,7 +578,17 @@ export default async function OperationDetailPage({
             {l("Wire Serial", "رقم السلك")}
           </span>
           <div className="font-data-metric text-secondary font-mono font-semibold mt-0.5">
-            {op.wire_serial ?? "—"}
+            {op.wire_serial ? (
+              <Link
+                href={`/dashboard/wires/${encodeURIComponent(op.wire_serial)}`}
+                className="hover:underline"
+                dir="ltr"
+              >
+                {op.wire_serial}
+              </Link>
+            ) : (
+              "—"
+            )}
           </div>
           <span className="font-label-sm text-[10px] text-tertiary">
             {op.wire_state === "First use"

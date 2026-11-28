@@ -2,6 +2,10 @@ import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtDate, type MachineHealthKpiRow } from "@/lib/kpi";
+import { getPlatformConfig } from "@/lib/platform-config-server";
+import { computePredictiveMaintenance } from "@/lib/analytics/predictive-maintenance";
+import type { MotorPeakStat } from "@/lib/advanced-kpis";
+import PredictiveMaintenancePanel from "../components/PredictiveMaintenancePanel";
 import {
   updateAlertRuleAction,
   createAlertWorkOrderAction,
@@ -29,7 +33,15 @@ export default async function MachineHealthPage() {
   const canManage =
     profile?.role === "admin" || profile?.role === "supervisor";
 
-  const [healthRes, rulesRes, telemetryRes, workOrdersRes] = await Promise.all([
+  const [
+    healthRes,
+    rulesRes,
+    telemetryRes,
+    workOrdersRes,
+    telemSumRes,
+    opsMetaRes,
+    config,
+  ] = await Promise.all([
     supabase
       .from("machine_health_kpis")
       .select("*")
@@ -48,7 +60,41 @@ export default async function MachineHealthPage() {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(10),
+    supabase
+      .from("operation_telemetry_summary")
+      .select("operation_id, motor_peaks")
+      .order("operation_id", { ascending: false })
+      .limit(120),
+    supabase
+      .from("operation_kpis")
+      .select("operation_id, machine_code, started_at")
+      .order("operation_id", { ascending: false })
+      .limit(300),
+    getPlatformConfig(),
   ]);
+
+  const opMetaMap = new Map(
+    (opsMetaRes.data ?? [])
+      .filter((o) => o.operation_id !== null)
+      .map((o) => [o.operation_id!, o])
+  );
+  const predictiveSummary = computePredictiveMaintenance({
+    summaries: (telemSumRes.data ?? []).map((row) => {
+      const meta = opMetaMap.get(row.operation_id);
+      return {
+        operation_id: row.operation_id,
+        machine_code: meta?.machine_code ?? "MWS-01",
+        started_at: meta?.started_at ?? null,
+        motor_peaks: Array.isArray(row.motor_peaks)
+          ? (row.motor_peaks as unknown as MotorPeakStat[])
+          : [],
+      };
+    }),
+    tempWarnC: config.kpi_config.motor_temp_warn_c,
+    tempCritC: config.kpi_config.motor_temp_crit_c,
+    torqueWarnPct: config.kpi_config.motor_torque_warn_pct,
+    torqueCritPct: config.kpi_config.motor_torque_crit_pct,
+  });
 
   const healthRows = (healthRes.data ?? []) as MachineHealthKpiRow[];
   const latestHealth = healthRows[0] ?? null;
@@ -229,6 +275,13 @@ export default async function MachineHealthPage() {
             </div>
           </div>
         </div>
+
+        {/* Predictive Maintenance: Motor Temp & Torque Trends -> Days-to-Service */}
+        <PredictiveMaintenancePanel
+          summary={predictiveSummary}
+          tempCritC={config.kpi_config.motor_temp_crit_c}
+          torqueCritPct={config.kpi_config.motor_torque_crit_pct}
+        />
 
         {/* Alert Rules Table & Quick Work Order Creation */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-space-md">

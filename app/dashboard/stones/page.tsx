@@ -2,6 +2,9 @@ import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, type StoneKpiRow } from "@/lib/kpi";
+import { getPlatformConfig } from "@/lib/platform-config-server";
+import { buildStonePerformanceMatrix } from "@/lib/analytics/stone-matrix";
+import StoneMatrixPanel from "../components/StoneMatrixPanel";
 import { addStoneAliasAction, createStoneAction } from "./actions";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { getDashboardLocale } from "@/lib/i18n/server";
@@ -26,18 +29,66 @@ export default async function StonesPage() {
   const canManage =
     profile?.role === "admin" || profile?.role === "supervisor";
 
-  const [stoneKpisRes, stonesTableRes, settingsRes] = await Promise.all([
+  const [
+    stoneKpisRes,
+    stonesTableRes,
+    config,
+    blocksRes,
+    opsRes,
+    costsRes,
+    qcRes,
+  ] = await Promise.all([
     supabase
       .from("stone_kpis")
       .select("*")
       .order("total_area_m2", { ascending: false }),
     supabase.from("stones").select("*").order("name", { ascending: true }),
-    supabase.from("settings").select("slab_factor").maybeSingle(),
+    getPlatformConfig(),
+    supabase
+      .from("operation_stones")
+      .select("operation_id, stone_name, stone_id, length_mm, width_mm, height_mm, slabs, area_m2")
+      .limit(4000),
+    supabase
+      .from("operation_kpis")
+      .select("operation_id, status, hours, area_m2, line_m, power_used_kwh")
+      .limit(2000),
+    supabase
+      .from("operation_cost_kpis")
+      .select("operation_id, total_cost, estimated_revenue")
+      .limit(2000),
+    supabase
+      .from("quality_records")
+      .select("operation_id, target_thickness_mm")
+      .limit(1000),
   ]);
 
   const stones = (stoneKpisRes.data ?? []) as StoneKpiRow[];
   const rawStones = stonesTableRes.data ?? [];
-  const slabFactor = settingsRes.data?.slab_factor ?? 52;
+  const slabFactor = config.slab_factor ?? 52;
+
+  const qcThicknessByOp = new Map<number, number>();
+  for (const q of qcRes.data ?? []) {
+    if (q.target_thickness_mm > 0) {
+      qcThicknessByOp.set(q.operation_id, q.target_thickness_mm);
+    }
+  }
+  const hardnessByStoneName = new Map<string, number | null>();
+  for (const rs of rawStones) {
+    hardnessByStoneName.set(rs.name.toLowerCase(), rs.hardness);
+    for (const al of rs.aliases ?? []) {
+      hardnessByStoneName.set(al.toLowerCase(), rs.hardness);
+    }
+  }
+
+  const stoneMatrixRows = buildStonePerformanceMatrix({
+    blocks: blocksRes.data ?? [],
+    ops: opsRes.data ?? [],
+    costs: costsRes.data ?? [],
+    qcThicknessByOp,
+    hardnessByStoneName,
+    kerfMm: config.kpi_config.default_bead_initial_mm,
+    defaultThicknessMm: config.erp_config.default_slab_thickness_mm,
+  });
 
   const stoneMetaMap = new Map<
     number,
@@ -160,6 +211,13 @@ export default async function StonesPage() {
           </span>
         </div>
       </div>
+
+      {/* Stone × Thickness Performance Matrix */}
+      <StoneMatrixPanel
+        rows={stoneMatrixRows}
+        kpiConfig={config.kpi_config}
+        loc={config.localization_config}
+      />
 
       {/* Stone Alias Manager (Supervisor / Admin) */}
       {canManage && (

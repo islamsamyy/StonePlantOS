@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import type { UserProfile } from "@/lib/auth";
 import type { SmartAlert } from "@/lib/alert-center";
 import Sidebar from "./Sidebar";
@@ -32,7 +33,12 @@ export default function DashboardShell({
   dqScorePct: number | null;
   children: ReactNode;
 }) {
+  const pathname = usePathname();
   const { t } = useLocale();
+  const isChromelessMode =
+    pathname === "/dashboard/wallboard" ||
+    pathname.endsWith("/print") ||
+    pathname.includes("/reports/") && pathname.includes("/print");
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -107,6 +113,16 @@ export default function DashboardShell({
       // Ignore
     }
   };
+
+  if (isChromelessMode) {
+    return (
+      <div className="min-h-screen bg-surface text-on-surface">
+        <div id="main-content" tabIndex={-1} className="min-h-screen focus:outline-none">
+          {children}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-surface text-on-surface">

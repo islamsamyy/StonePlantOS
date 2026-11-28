@@ -83,4 +83,6 @@ export const ROUTES_WITHOUT_GLOBAL_FILTERS = new Set([
   "/dashboard/audit-log",
   "/dashboard/upload",
   "/dashboard/import-history",
+  "/dashboard/reports",
+  "/dashboard/wallboard",
 ]);

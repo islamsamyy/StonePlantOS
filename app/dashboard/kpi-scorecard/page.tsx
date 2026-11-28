@@ -17,6 +17,11 @@ import {
   type GlobalFilterParams,
 } from "@/lib/filters";
 import { computeExecutiveScorecard } from "@/lib/kpi-scorecard";
+import { computePeriodComparisons } from "@/lib/analytics/trends";
+import { buildDefectAndAbortPareto } from "@/lib/analytics/pareto";
+import { evaluateKpiTarget, ragBadgeClasses } from "@/lib/analytics/targets";
+import SparklineTrendsPanel from "../components/SparklineTrendsPanel";
+import ParetoChartPanel from "../components/ParetoChartPanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL } from "@/lib/i18n";
@@ -54,6 +59,9 @@ export default async function KpiScorecardPage({
     linesRes,
     allocsRes,
     stopsRes,
+    stonesBlockRes,
+    abortedOpsRes,
+    dqScoreRes,
   ] = await Promise.all([
     supabase
       .from("operation_kpis")
@@ -67,7 +75,7 @@ export default async function KpiScorecardPage({
       .select("task_id, status, created_at, completed_at, machine_code"),
     supabase
       .from("quality_records")
-      .select("operation_id, target_thickness_mm, measured_min_mm, measured_max_mm, rejected_slabs")
+      .select("operation_id, target_thickness_mm, measured_min_mm, measured_max_mm, rejected_slabs, reject_cause")
       .limit(500),
     supabase
       .from("orders")
@@ -82,6 +90,19 @@ export default async function KpiScorecardPage({
       .from("operation_stops")
       .select("operation_id")
       .limit(2000),
+    supabase
+      .from("operation_stones")
+      .select("operation_id, length_mm, width_mm, height_mm")
+      .limit(3000),
+    supabase
+      .from("operations")
+      .select("id, status, abort_reason")
+      .eq("status", "aborted")
+      .limit(500),
+    supabase
+      .from("data_quality_score")
+      .select("score_pct")
+      .maybeSingle(),
   ]);
 
   const { filtered: ops } = filterRowsByGlobalParams(
@@ -149,6 +170,29 @@ export default async function KpiScorecardPage({
       0
     );
 
+  const PLANNED_CATS = ["block loading", "preventive maintenance", "shift handover", "holiday", "roller groove"];
+  let plannedDowntimeH = 0;
+  let unplannedDowntimeH = 0;
+  for (const g of gaps) {
+    if (g.gap_hours !== null && g.gap_hours > 0 && !g.is_overlap) {
+      const cat = (g.category ?? "").toLowerCase();
+      if (PLANNED_CATS.some((p) => cat.includes(p))) {
+        plannedDowntimeH += g.gap_hours;
+      } else {
+        unplannedDowntimeH += g.gap_hours;
+      }
+    }
+  }
+
+  const blockVolumeM3 = (stonesBlockRes.data ?? [])
+    .filter((b) => !filters.hasActiveFilter || opIdSet.has(b.operation_id))
+    .reduce((acc, b) => {
+      if (b.length_mm && b.width_mm && b.height_mm) {
+        return acc + (b.length_mm * b.width_mm * b.height_mm) / 1e9;
+      }
+      return acc;
+    }, 0);
+
   const scorecard = computeExecutiveScorecard({
     ops,
     costs,
@@ -165,7 +209,40 @@ export default async function KpiScorecardPage({
     unplannedStopCount: (stopsRes.data ?? []).filter(
       (s) => !filters.hasActiveFilter || opIdSet.has(s.operation_id)
     ).length,
+    plannedDowntimeH,
+    unplannedDowntimeH,
+    blockVolumeM3,
+    dataQualityScorePct: dqScoreRes.data?.score_pct ?? null,
   });
+
+  const periodComparisons = computePeriodComparisons({
+    ops: (opsRes.data ?? []) as OperationKpiRow[],
+    costs: (costsRes.data ?? []) as OperationCostKpiRow[],
+  });
+
+  const slabsByOp = new Map(ops.map((o) => [o.operation_id, o.slabs ?? 1]));
+  const defectPareto = buildDefectAndAbortPareto({
+    qualityRecords: qualityRecords.map((q) => ({
+      reject_cause: q.reject_cause,
+      rejected_slabs: q.rejected_slabs,
+    })),
+    abortedOperations: (abortedOpsRes.data ?? [])
+      .filter((a) => !filters.hasActiveFilter || opIdSet.has(a.id))
+      .map((a) => ({
+        status: a.status,
+        abort_reason: a.abort_reason,
+        slabs: slabsByOp.get(a.id) ?? 1,
+      })),
+  });
+
+  const kpiCfg = config.kpi_config;
+  const oeeEval = evaluateKpiTarget(scorecard.oeePct, kpiCfg.oee_target_pct, "higher");
+  const costEval = evaluateKpiTarget(scorecard.fullCostPerM2, kpiCfg.max_cost_per_m2, "lower");
+  const kwhEval = evaluateKpiTarget(scorecard.kwhPerM2, kpiCfg.max_kwh_per_m2, "lower");
+  const wireEval = evaluateKpiTarget(scorecard.wirePerM2, kpiCfg.max_wire_per_m2, "lower");
+  const otdEval = evaluateKpiTarget(scorecard.otdPct, kpiCfg.otd_target_pct, "higher");
+  const mtbfEval = evaluateKpiTarget(scorecard.mtbfHours, kpiCfg.min_mtbf_hours, "higher");
+  const mttrEval = evaluateKpiTarget(scorecard.mttrHours, kpiCfg.max_mttr_hours, "lower");
 
   const loc = config.localization_config;
   const spc = scorecard.thicknessSpc;
@@ -194,13 +271,29 @@ export default async function KpiScorecardPage({
           "بطاقة أداء صناعية شاملة تجمع بين فعالية المعدات الكلية (OEE) واعتمادية الصيانة (MTBF/MTTR) ومحاسبة الإنتاجية (الهامش/ساعة المنشار وتكلفة التوقف) والالتزام بالتسليم (OTD) وضبط الجودة الإحصائي (SPC / Cpk)."
         )}
         actions={
-          <Link
-            href="/dashboard/optimization"
-            className="px-space-sm py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
-          >
-            <span className="material-symbols-outlined text-[16px]">hub</span>
-            {l("Open OR Optimization Hub", "فتح مركز التحسين الهندسي OR")}
-          </Link>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link
+              href="/dashboard/reports/management-summary/print"
+              className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant/60 text-on-surface font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 transition-colors"
+            >
+              <span className="material-symbols-outlined text-[16px]">print</span>
+              {l("Print Bilingual Report", "طباعة تقرير ثنائي اللغة")}
+            </Link>
+            <Link
+              href="/dashboard/wallboard"
+              className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant/60 text-on-surface font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 transition-colors"
+            >
+              <span className="material-symbols-outlined text-[16px]">tv</span>
+              {l("TV Wallboard", "شاشة العرض TV")}
+            </Link>
+            <Link
+              href="/dashboard/settings"
+              className="px-space-sm py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
+            >
+              <span className="material-symbols-outlined text-[16px]">tune</span>
+              {l("KPI Targets", "إدارة الأهداف")}
+            </Link>
+          </div>
         }
       />
 
@@ -219,8 +312,15 @@ export default async function KpiScorecardPage({
               {l("Target Working Utilization:", "نسبة التشغيل المستهدفة:")} {config.kpi_config.utilization_target_pct}%
             </p>
           </div>
-          <div className="font-mono text-2xl font-bold text-secondary">
-            {fmt(scorecard.oeePct, 1, "%")}
+          <div className="flex items-center gap-2.5">
+            {oeeEval.status !== "neutral" && (
+              <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${ragBadgeClasses(oeeEval.status)}`}>
+                {l(oeeEval.labelEn, oeeEval.labelAr)} ({l("Target", "الهدف")}: {kpiCfg.oee_target_pct}%)
+              </span>
+            )}
+            <div className="font-mono text-2xl font-bold text-secondary">
+              {fmt(scorecard.oeePct, 1, "%")}
+            </div>
           </div>
         </div>
 
@@ -277,6 +377,79 @@ export default async function KpiScorecardPage({
           ))}
         </div>
       </section>
+
+      {/* Section 1B: Period Trends (WoW / MoM / YTD) with Sparklines */}
+      <SparklineTrendsPanel
+        comparisons={periodComparisons}
+        kpiConfig={config.kpi_config}
+        loc={loc}
+      />
+
+      {/* Section 1C: Extended Manufacturing KPIs (Cost/m², Energy, Wire, Yield, Cycle Time, DQ) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
+        <div className="bg-surface-container rounded-lg p-space-md border border-outline-variant/60 space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] uppercase text-outline">{l("Full Cost / m²", "التكلفة الكلية / m²")}</span>
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${ragBadgeClasses(costEval.status)}`}>
+              {l(costEval.labelEn, costEval.labelAr)}
+            </span>
+          </div>
+          <div className="font-data-display text-data-display text-on-surface font-bold">
+            {formatMoney(scorecard.fullCostPerM2, loc)}
+          </div>
+          <span className="text-[11px] text-outline block">
+            {l("Limit:", "الحد:")} {formatMoney(kpiCfg.max_cost_per_m2, loc)} · {l("Wire/Op:", "السلك/عملية:")} {formatMoney(scorecard.wireCostPerOp, loc, { decimals: 0 })}
+          </span>
+        </div>
+
+        <div className="bg-surface-container rounded-lg p-space-md border border-outline-variant/60 space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] uppercase text-outline">{l("Energy & Wire Intensity", "كثافة الطاقة والسلك")}</span>
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${ragBadgeClasses(kwhEval.status)}`}>
+              {l(kwhEval.labelEn, kwhEval.labelAr)}
+            </span>
+          </div>
+          <div className="font-data-display text-data-display text-warning font-bold">
+            {fmt(scorecard.kwhPerM2, 2, "kWh/m²")}
+          </div>
+          <span className="text-[11px] text-outline flex items-center justify-between">
+            <span>{l("Wire:", "السلك:")} <strong className="text-on-surface">{fmt(scorecard.wirePerM2, 2, "m/m²")}</strong></span>
+            <span className={`px-1.5 py-0.2 rounded text-[10px] ${ragBadgeClasses(wireEval.status)}`}>
+              ≤ {kpiCfg.max_wire_per_m2}
+            </span>
+          </span>
+        </div>
+
+        <div className="bg-surface-container rounded-lg p-space-md border border-outline-variant/60 space-y-1">
+          <span className="text-[10px] uppercase text-outline block">
+            {l("Block Yield & Planned Downtime Split", "استخلاص الكتلة ونسبة التوقف المخطط")}
+          </span>
+          <div className="font-data-display text-data-display text-tertiary font-bold">
+            {fmt(scorecard.blockYieldM2PerM3, 1, "m²/m³")}
+          </div>
+          <span className="text-[11px] text-outline block">
+            {l("Planned / Unplanned Down:", "مخطط / غير مخطط:")}{" "}
+            <strong className="text-on-surface">{fmt(scorecard.plannedDowntimePct, 0, "%")}</strong> /{" "}
+            <strong className="text-error">{fmt(scorecard.unplannedDowntimePct, 0, "%")}</strong>
+          </span>
+        </div>
+
+        <div className="bg-surface-container rounded-lg p-space-md border border-outline-variant/60 space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] uppercase text-outline">{l("Order Cycle · DQ Score · Aborts", "دورة الطلب · جودة البيانات · الإلغاء")}</span>
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${ragBadgeClasses(otdEval.status)}`}>
+              OTD {fmt(scorecard.otdPct, 0, "%")}
+            </span>
+          </div>
+          <div className="font-data-display text-data-display text-secondary font-bold">
+            {fmt(scorecard.avgOrderCycleDays, 1, l("d", "يوم"))}
+          </div>
+          <span className="text-[11px] text-outline block">
+            {l("DQ Score:", "جودة البيانات:")} <strong className="text-tertiary">{fmt(scorecard.dataQualityScorePct, 1, "%")}</strong> ·{" "}
+            {l("Aborts:", "الإلغاء:")} <strong className="text-warning">{fmt(scorecard.abortedRatePct, 1, "%")}</strong>
+          </span>
+        </div>
+      </div>
 
       {/* Section 2: Throughput Accounting & Financial Bottleneck KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
@@ -342,17 +515,27 @@ export default async function KpiScorecardPage({
           </h2>
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-              <span className="text-[10px] uppercase text-outline block">
-                {l("MTBF (Mean Time Between Failures)", "MTBF (متوسط الزمن بين الأعطال)")}
-              </span>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] uppercase text-outline">
+                  {l("MTBF (Mean Time Between Failures)", "MTBF (متوسط الزمن بين الأعطال)")}
+                </span>
+                <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${ragBadgeClasses(mtbfEval.status)}`}>
+                  ≥ {kpiCfg.min_mtbf_hours}h
+                </span>
+              </div>
               <span className="text-xl font-bold text-secondary mt-1 block">
                 {fmt(scorecard.mtbfHours, 1, "h")}
               </span>
             </div>
             <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-              <span className="text-[10px] uppercase text-outline block">
-                {l("MTTR (Mean Time To Repair)", "MTTR (متوسط زمن الإصلاح)")}
-              </span>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] uppercase text-outline">
+                  {l("MTTR (Mean Time To Repair)", "MTTR (متوسط زمن الإصلاح)")}
+                </span>
+                <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${ragBadgeClasses(mttrEval.status)}`}>
+                  ≤ {kpiCfg.max_mttr_hours}h
+                </span>
+              </div>
               <span className="text-xl font-bold text-on-surface mt-1 block">
                 {fmt(scorecard.mttrHours, 1, "h")}
               </span>
@@ -432,6 +615,22 @@ export default async function KpiScorecardPage({
           </p>
         </div>
       </div>
+      {/* Section 4: Quality Defects & Aborted Cuts Pareto */}
+      <ParetoChartPanel
+        titleEn="4. Quality Defects, Slab Rejections & Aborted Cuts Pareto (80/20)"
+        titleAr="4. مخطط باريتو لعيوب الجودة والألواح المرفوضة والعمليات الملغاة (80/20)"
+        subtitleEn="Top root causes driving rejected slabs (quality_records) and aborted cuts sorted by slab impact."
+        subtitleAr="أبرز الأسباب الجذرية وراء الألواح المرفوضة والعمليات الملغاة مرتبة حسب الأثر مع منحنى التراكمي 80%."
+        tabs={[
+          {
+            key: "defects",
+            labelEn: "Rejections & Aborts",
+            labelAr: "المرفوضات والملغاة",
+            unit: l("slabs", "لوح"),
+            summary: defectPareto,
+          },
+        ]}
+      />
     </div>
   );
 }

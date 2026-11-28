@@ -383,14 +383,19 @@ html.light .bg-surface-container,
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 10mm 14mm 10mm;
+  }
   html,
   body {
     background: #ffffff !important;
     color: #0f172a !important;
-    font-size: 12pt !important;
+    font-size: 10pt !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   aside,
-  header,
   .no-print {
     display: none !important;
   }
@@ -399,5 +404,33 @@ html.light .bg-surface-container,
     padding-inline-start: 0 !important;
     padding-left: 0 !important;
     padding-right: 0 !important;
+  }
+  .report-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  .report-sheet table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+    page-break-inside: auto !important;
+  }
+  .report-sheet thead {
+    display: table-header-group !important;
+  }
+  .report-sheet tfoot {
+    display: table-footer-group !important;
+  }
+  .report-sheet tr,
+  .report-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .report-page-break {
+    break-before: page !important;
+    page-break-before: always !important;
   }
 }

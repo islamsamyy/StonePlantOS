@@ -6,6 +6,8 @@ export interface ScorecardOpRow {
   slabs: number | null;
   rate_m2_h: number | null;
   downtime_before_h: number | null;
+  power_used_kwh?: number | null;
+  line_m?: number | null;
 }
 
 export interface ScorecardCostRow {
@@ -63,9 +65,17 @@ export interface ExecutiveScorecard {
   pmCompliancePct: number | null;
   plannedMaintRatioPct: number | null;
   avgChangeoverHours: number | null;
-  // Material & Wire
+  plannedDowntimePct: number | null;
+  unplannedDowntimePct: number | null;
+  // Material, Energy & Wire
   kerfLossPct: number;
   wireCostSharePct: number | null;
+  fullCostPerM2: number | null;
+  kwhPerM2: number | null;
+  wirePerM2: number | null;
+  wireCostPerOp: number | null;
+  blockYieldM2PerM3: number | null;
+  abortedRatePct: number | null;
   // Throughput Accounting
   contributionPerSawHour: number | null;
   revenuePerSawHour: number | null;
@@ -73,6 +83,9 @@ export interface ExecutiveScorecard {
   // Commercial
   otdPct: number | null;
   backlogDays: number | null;
+  avgOrderCycleDays: number | null;
+  // Governance
+  dataQualityScorePct: number | null;
   // SPC
   thicknessSpc: SpcSummary;
 }
@@ -146,6 +159,10 @@ export function computeExecutiveScorecard(args: {
   workingUtilizationPct: number | null;
   countableDowntimeH: number | null;
   unplannedStopCount: number;
+  plannedDowntimeH?: number | null;
+  unplannedDowntimeH?: number | null;
+  blockVolumeM3?: number | null;
+  dataQualityScorePct?: number | null;
 }): ExecutiveScorecard {
   const completedOps = args.ops.filter((o) => o.status === "completed");
   const totalHours = completedOps.reduce((a, o) => a + (o.hours ?? 0), 0);
@@ -228,9 +245,61 @@ export function computeExecutiveScorecard(args: {
   const sumPower = args.costs.reduce((a, c) => a + (c.power_cost ?? 0), 0);
   const sumTotalCost = args.costs.reduce((a, c) => a + (c.total_cost ?? 0), 0);
   const sumCostHours = args.costs.reduce((a, c) => a + (c.hours ?? 0), 0);
+  const sumCostArea = args.costs.reduce((a, c) => a + (c.area_m2 ?? 0), 0);
 
   const wireCostSharePct =
     sumTotalCost > 0 ? (sumWire / sumTotalCost) * 100 : null;
+  const fullCostPerM2 = sumCostArea > 0 ? sumTotalCost / sumCostArea : null;
+  const wireCostPerOp = args.costs.length > 0 && sumWire > 0 ? sumWire / args.costs.length : null;
+
+  let kwhSum = 0;
+  let kwhArea = 0;
+  let wireSum = 0;
+  let wireArea = 0;
+  for (const o of completedOps) {
+    const a = o.area_m2 ?? 0;
+    if (a > 0 && (o.power_used_kwh ?? 0) > 0) {
+      kwhSum += o.power_used_kwh!;
+      kwhArea += a;
+    }
+    if (a > 0 && (o.line_m ?? 0) > 0) {
+      wireSum += o.line_m!;
+      wireArea += a;
+    }
+  }
+  const kwhPerM2 = kwhArea > 0 ? kwhSum / kwhArea : null;
+  const wirePerM2 = wireArea > 0 ? wireSum / wireArea : null;
+  const blockYieldM2PerM3 =
+    args.blockVolumeM3 && args.blockVolumeM3 > 0 && totalArea > 0
+      ? totalArea / args.blockVolumeM3
+      : null;
+
+  const abortedCount = args.ops.filter(
+    (o) => (o.status ?? "").toLowerCase() === "aborted"
+  ).length;
+  const abortedRatePct =
+    args.ops.length > 0 ? (abortedCount / args.ops.length) * 100 : null;
+
+  const pDown = args.plannedDowntimeH ?? 0;
+  const uDown = args.unplannedDowntimeH ?? 0;
+  const downTotal = pDown + uDown;
+  const plannedDowntimePct = downTotal > 0 ? (pDown / downTotal) * 100 : null;
+  const unplannedDowntimePct = downTotal > 0 ? (uDown / downTotal) * 100 : null;
+
+  // Order cycle time (created -> fulfilled/due)
+  const orderCycleDaysList = args.orders
+    .filter((o) => o.status === "fulfilled" || o.status === "dispatched")
+    .map((o) => {
+      const endIso = o.fulfilled_at ?? o.due_date;
+      if (!endIso) return null;
+      const ms = Date.parse(endIso) - Date.parse(o.created_at);
+      return Number.isFinite(ms) && ms > 0 ? ms / 86_400_000 : null;
+    })
+    .filter((d): d is number => d !== null);
+  const avgOrderCycleDays =
+    orderCycleDaysList.length > 0
+      ? orderCycleDaysList.reduce((a, b) => a + b, 0) / orderCycleDaysList.length
+      : null;
 
   // 4. Throughput Accounting
   const variableCost = sumWire + sumPower;
@@ -285,13 +354,23 @@ export function computeExecutiveScorecard(args: {
     pmCompliancePct,
     plannedMaintRatioPct,
     avgChangeoverHours,
+    plannedDowntimePct,
+    unplannedDowntimePct,
     kerfLossPct,
     wireCostSharePct,
+    fullCostPerM2,
+    kwhPerM2,
+    wirePerM2,
+    wireCostPerOp,
+    blockYieldM2PerM3,
+    abortedRatePct,
     contributionPerSawHour,
     revenuePerSawHour,
     costOfDowntime,
     otdPct,
     backlogDays,
+    avgOrderCycleDays,
+    dataQualityScorePct: args.dataQualityScorePct ?? null,
     thicknessSpc,
   };
 }

@@ -448,6 +448,69 @@ export function CalibrationTab({
             </div>
           </div>
         </div>
+
+        {/* Executive Target Management & Anomaly Thresholds */}
+        <div className="pt-3 border-t border-outline-variant/40">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-tertiary mb-1">
+            {l("Executive KPI Targets & Anomaly Detection Thresholds", "إدارة أهداف مؤشرات الأداء وحدود كشف الشذوذ")}
+          </h3>
+          <p className="text-[11px] text-outline mb-3">
+            {l(
+              "Drives Green/Amber/Red status badges across the KPI Scorecard, Executive Wallboard, Reports Center, and Smart Alert Center anomaly checks.",
+              "تتحكم في شارات الحالة (أخضر/كهرماني/أحمر) في بطاقة الأداء ولوحة الإدارة الشاملة ومركز التقارير وفحوصات الشذوذ في مركز التنبيهات."
+            )}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className={LABEL_CLS}>{l("OEE Target (%)", "هدف الفعالية الكلية OEE (%)")}</label>
+              <input type="number" step="1" name="oee_target_pct" defaultValue={kpi.oee_target_pct} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Max Full Cost / m²", "الحد الأقصى للتكلفة / m²")}</label>
+              <input type="number" step="0.5" name="max_cost_per_m2" defaultValue={kpi.max_cost_per_m2} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("On-Time Delivery Target (%)", "هدف التسليم في الموعد (%)")}</label>
+              <input type="number" step="1" name="otd_target_pct" defaultValue={kpi.otd_target_pct} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Monthly Output Target (m²)", "هدف الإنتاج الشهري (m²)")}</label>
+              <input type="number" step="50" name="monthly_area_target_m2" defaultValue={kpi.monthly_area_target_m2} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Min MTBF Target (hours)", "الحد الأدنى لمتوسط الزمن بين الأعطال (h)")}</label>
+              <input type="number" step="1" name="min_mtbf_hours" defaultValue={kpi.min_mtbf_hours} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Max MTTR Target (hours)", "الحد الأقصى لمتوسط زمن الإصلاح (h)")}</label>
+              <input type="number" step="0.5" name="max_mttr_hours" defaultValue={kpi.max_mttr_hours} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Line Speed Drop Alert (< % of Recipe)", "تنبيه انخفاض سرعة السلك (< % من الوصفة)")}</label>
+              <input type="number" step="1" name="min_line_speed_ratio_pct" defaultValue={kpi.min_line_speed_ratio_pct} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Wire Overuse Alert (> +% vs Plan)", "تنبيه تجاوز استهلاك السلك (> +% عن المخطط)")}</label>
+              <input type="number" step="1" name="wire_overuse_warn_pct" defaultValue={kpi.wire_overuse_warn_pct} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Motor Temp Warning (°C)", "تحذير حرارة المحرك (°C)")}</label>
+              <input type="number" step="1" name="motor_temp_warn_c" defaultValue={kpi.motor_temp_warn_c} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Motor Temp Critical (°C)", "الحد الحرج لحرارة المحرك (°C)")}</label>
+              <input type="number" step="1" name="motor_temp_crit_c" defaultValue={kpi.motor_temp_crit_c} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Motor Torque Warning (%)", "تحذير عزم المحرك (%)")}</label>
+              <input type="number" step="1" name="motor_torque_warn_pct" defaultValue={kpi.motor_torque_warn_pct} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Motor Torque Critical (%)", "الحد الحرج لعزم المحرك (%)")}</label>
+              <input type="number" step="1" name="motor_torque_crit_pct" defaultValue={kpi.motor_torque_crit_pct} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+          </div>
+        </div>
       </SettingsSectionCard>
     </form>
   );

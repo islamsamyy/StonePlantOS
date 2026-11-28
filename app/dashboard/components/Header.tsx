@@ -26,6 +26,9 @@ const ROUTE_META: Record<
   "/dashboard/operators": { sectionKey: "nav.section.production", titleKey: "nav.title.operators" },
   "/dashboard/operator-log": { sectionKey: "nav.section.production", titleKey: "nav.title.operatorLog" },
   "/dashboard/kpi-scorecard": { sectionKey: "nav.section.analytics", titleKey: "nav.title.kpiScorecard" },
+  "/dashboard/reports": { sectionKey: "nav.section.analytics", titleKey: "nav.title.reports" },
+  "/dashboard/benchmarking": { sectionKey: "nav.section.analytics", titleKey: "nav.title.benchmarking" },
+  "/dashboard/wallboard": { sectionKey: "nav.section.analytics", titleKey: "nav.title.wallboard" },
   "/dashboard/machine-health": { sectionKey: "nav.section.analytics", titleKey: "nav.title.machineHealth" },
   "/dashboard/energy": { sectionKey: "nav.section.analytics", titleKey: "nav.title.energy" },
   "/dashboard/downtime": { sectionKey: "nav.section.analytics", titleKey: "nav.title.downtime" },
@@ -105,11 +108,15 @@ export default function Header({
   const currentSection = metaEntry
     ? t(metaEntry.sectionKey)
     : t("nav.section.production");
+  const opIdMatch = pathname.match(/^\/dashboard\/operations\/([^/]+)/);
+  const wireSerialMatch = pathname.match(/^\/dashboard\/wires\/([^/]+)/);
   const currentTitle = metaEntry
     ? t(metaEntry.titleKey)
-    : pathname.startsWith("/dashboard/operations/")
-      ? t("nav.operationHash", { id: pathname.split("/").pop() ?? "" })
-      : t("nav.title.dashboard");
+    : opIdMatch
+      ? t("nav.operationHash", { id: decodeURIComponent(opIdMatch[1]) })
+      : wireSerialMatch
+        ? `${locale === "ar" ? "السلك" : "Wire"} ${decodeURIComponent(wireSerialMatch[1])}`
+        : t("nav.title.dashboard");
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -182,7 +189,7 @@ export default function Header({
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 h-16 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 px-space-md lg:px-space-lg flex items-center justify-between gap-space-sm lg:gap-space-md transition-all duration-200 ease-out shadow-xs ${
+      className={`no-print print:hidden fixed top-0 inset-x-0 h-16 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 px-space-md lg:px-space-lg flex items-center justify-between gap-space-sm lg:gap-space-md transition-all duration-200 ease-out shadow-xs ${
         desktopSidebarOpen ? "lg:start-[252px]" : "lg:start-0"
       }`}
     >

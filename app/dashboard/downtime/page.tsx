@@ -23,6 +23,8 @@ import {
 } from "@/lib/filters";
 import { saveOperationStopReasonAction } from "../operations/actions";
 import { saveDowntimeReasonAction } from "./actions";
+import { buildPareto } from "@/lib/analytics/pareto";
+import ParetoChartPanel from "../components/ParetoChartPanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL, translateDowntimeCategory } from "@/lib/i18n";
@@ -253,6 +255,23 @@ export default async function DowntimePage({
     holidayGapCount > 0 ? totalHolidayH / holidayGapCount : null;
   const totalDowntimeH = totalMachineRestH;
 
+  // Build Pareto datasets (Inter-Op Gaps, In-Op Stops, and Combined Hours)
+  const interOpEvents = validGaps
+    .filter((g) => !isManualHolidayCategory(g.row.category) && (g.metrics.netDowntimeH ?? 0) > 0)
+    .map((g) => ({
+      category: g.row.category || "Unclassified",
+      value: g.metrics.netDowntimeH ?? 0,
+    }));
+  const inOpEventsH = allInOpStops
+    .filter((s) => s.duration_min > 0)
+    .map((s) => ({
+      category: s.category || "Unclassified",
+      value: s.duration_min / 60,
+    }));
+  const combinedDowntimePareto = buildPareto([...interOpEvents, ...inOpEventsH]);
+  const interOpDowntimePareto = buildPareto(interOpEvents);
+  const inOpDowntimePareto = buildPareto(inOpEventsH);
+
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Header Banner */}
@@ -347,6 +366,38 @@ export default async function DowntimePage({
           </span>
         </div>
       </div>
+
+      {/* Downtime Causes Pareto Chart (80/20 Vital Few) */}
+      <ParetoChartPanel
+        titleEn="Downtime Root-Cause Pareto Analysis (80/20)"
+        titleAr="تحليل باريتو لأسباب التوقفات الجذرية (قاعدة 80/20)"
+        subtitleEn="Hours lost by downtime category with cumulative percentage curve highlighting the vital few causes driving 80% of downtime."
+        subtitleAr="الساعات المفقودة حسب فئة التوقف مع المنحنى التراكمي لتحديد الأسباب الرئيسية المسؤولة عن 80% من التوقفات."
+        translateCategories
+        tabs={[
+          {
+            key: "combined",
+            labelEn: "Combined (h)",
+            labelAr: "الإجمالي (ساعة)",
+            unit: "h",
+            summary: combinedDowntimePareto,
+          },
+          {
+            key: "inter_op",
+            labelEn: "Inter-Op Gaps",
+            labelAr: "فواصل بين العمليات",
+            unit: "h",
+            summary: interOpDowntimePareto,
+          },
+          {
+            key: "in_op",
+            labelEn: "In-Op Stops",
+            labelAr: "توقفات أثناء القص",
+            unit: "h",
+            summary: inOpDowntimePareto,
+          },
+        ]}
+      />
 
       {/* Section 1: In-Operation Stops Log */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">

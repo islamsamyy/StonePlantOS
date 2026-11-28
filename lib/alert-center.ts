@@ -7,7 +7,8 @@ export type AlertCategory =
   | "wire"
   | "inventory"
   | "orders"
-  | "data_quality";
+  | "data_quality"
+  | "anomaly";
 
 export type AlertSeverity = "critical" | "warning" | "info";
 
@@ -66,6 +67,29 @@ export interface SmartAlertInputs {
     due_date: string | null;
     customer_name?: string | null;
   }>;
+  recentOperationAnomalies?: Array<{
+    operation_id: number;
+    machine_code?: string | null;
+    started_at?: string | null;
+    avg_line_speed_m_s?: number | null;
+    recipe_line_speed_m_s?: number | null;
+    actual_wire_per_m2?: number | null;
+    planned_wire_per_m2?: number | null;
+    motor_peaks?: Array<{
+      motor: string;
+      maxTempC: number | null;
+      maxTorquePct: number | null;
+    }>;
+  }>;
+  anomalyThresholds?: {
+    minLineSpeedRatioPct?: number;
+    wireOveruseWarnPct?: number;
+    maxWirePerM2?: number;
+    motorTempWarnC?: number;
+    motorTempCritC?: number;
+    motorTorqueWarnPct?: number;
+    motorTorqueCritPct?: number;
+  };
   nowMs?: number;
   locale?: Locale;
 }
@@ -77,11 +101,12 @@ const SEVERITY_RANK: Record<AlertSeverity, number> = {
 };
 
 const CATEGORY_RANK: Record<AlertCategory, number> = {
-  maintenance: 0,
-  wire: 1,
-  orders: 2,
-  inventory: 3,
-  data_quality: 4,
+  anomaly: 0,
+  maintenance: 1,
+  wire: 2,
+  orders: 3,
+  inventory: 4,
+  data_quality: 5,
 };
 
 /**
@@ -293,6 +318,121 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
     });
   }
 
+  // 6. Telemetry & Process Anomalies (Line-Speed Drop, Motor Temp/Torque Outliers, Wire Overuse)
+  const th = {
+    minSpeedPct: inputs.anomalyThresholds?.minLineSpeedRatioPct ?? 80,
+    wireOverusePct: inputs.anomalyThresholds?.wireOveruseWarnPct ?? 15,
+    maxWirePerM2: inputs.anomalyThresholds?.maxWirePerM2 ?? 20,
+    tempWarn: inputs.anomalyThresholds?.motorTempWarnC ?? 70,
+    tempCrit: inputs.anomalyThresholds?.motorTempCritC ?? 85,
+    torqueWarn: inputs.anomalyThresholds?.motorTorqueWarnPct ?? 80,
+    torqueCrit: inputs.anomalyThresholds?.motorTorqueCritPct ?? 95,
+  };
+
+  for (const op of inputs.recentOperationAnomalies ?? []) {
+    const machine = op.machine_code || "MWS-01";
+    // 6a. Line-speed drop vs recipe
+    if (
+      op.avg_line_speed_m_s !== null &&
+      op.avg_line_speed_m_s !== undefined &&
+      op.recipe_line_speed_m_s !== null &&
+      op.recipe_line_speed_m_s !== undefined &&
+      op.recipe_line_speed_m_s > 0
+    ) {
+      const ratioPct = (op.avg_line_speed_m_s / op.recipe_line_speed_m_s) * 100;
+      if (ratioPct < th.minSpeedPct) {
+        alerts.push({
+          id: `anom:speed:${op.operation_id}`,
+          category: "anomaly",
+          severity: ratioPct < Math.max(50, th.minSpeedPct - 15) ? "critical" : "warning",
+          title: t("alerts.msg.anomSpeedTitle", { opId: op.operation_id }),
+          detail: t("alerts.msg.anomSpeedDetail", {
+            actual: op.avg_line_speed_m_s.toFixed(2),
+            recipe: op.recipe_line_speed_m_s.toFixed(2),
+            ratio: Math.round(ratioPct),
+            min: th.minSpeedPct,
+          }),
+          href: `/dashboard/operations/${op.operation_id}`,
+          badge: `OP #${op.operation_id}`,
+          timestamp: op.started_at ?? null,
+        });
+      }
+    }
+
+    // 6b. Motor temperature & torque outliers
+    for (const mp of op.motor_peaks ?? []) {
+      if (mp.maxTempC !== null && mp.maxTempC >= th.tempWarn) {
+        const isCrit = mp.maxTempC >= th.tempCrit;
+        alerts.push({
+          id: `anom:temp:${op.operation_id}:${mp.motor}`,
+          category: "anomaly",
+          severity: isCrit ? "critical" : "warning",
+          title: t("alerts.msg.anomTempTitle", {
+            motor: mp.motor,
+            opId: op.operation_id,
+          }),
+          detail: t("alerts.msg.anomTempDetail", {
+            temp: mp.maxTempC.toFixed(1),
+            machine,
+            limit: isCrit ? th.tempCrit : th.tempWarn,
+          }),
+          href: "/dashboard/machine-health",
+          badge: `${machine} · ${mp.motor}`,
+          timestamp: op.started_at ?? null,
+        });
+      }
+      if (mp.maxTorquePct !== null && mp.maxTorquePct >= th.torqueWarn) {
+        const isCrit = mp.maxTorquePct >= th.torqueCrit;
+        alerts.push({
+          id: `anom:torque:${op.operation_id}:${mp.motor}`,
+          category: "anomaly",
+          severity: isCrit ? "critical" : "warning",
+          title: t("alerts.msg.anomTorqueTitle", {
+            motor: mp.motor,
+            opId: op.operation_id,
+          }),
+          detail: t("alerts.msg.anomTorqueDetail", {
+            torque: mp.maxTorquePct.toFixed(1),
+            machine,
+            limit: isCrit ? th.torqueCrit : th.torqueWarn,
+          }),
+          href: "/dashboard/machine-health",
+          badge: `${machine} · ${mp.motor}`,
+          timestamp: op.started_at ?? null,
+        });
+      }
+    }
+
+    // 6c. Wire consumption above plan or plant limit
+    if (op.actual_wire_per_m2 !== null && op.actual_wire_per_m2 !== undefined && op.actual_wire_per_m2 > 0) {
+      const refPlan =
+        op.planned_wire_per_m2 && op.planned_wire_per_m2 > 0
+          ? op.planned_wire_per_m2
+          : th.maxWirePerM2;
+      const deltaPct = ((op.actual_wire_per_m2 - refPlan) / refPlan) * 100;
+      const exceededPlan =
+        op.planned_wire_per_m2 && op.planned_wire_per_m2 > 0
+          ? deltaPct >= th.wireOverusePct
+          : op.actual_wire_per_m2 > th.maxWirePerM2;
+      if (exceededPlan) {
+        alerts.push({
+          id: `anom:wire:${op.operation_id}`,
+          category: "anomaly",
+          severity: deltaPct >= th.wireOverusePct * 2 || op.actual_wire_per_m2 > th.maxWirePerM2 * 1.25 ? "critical" : "warning",
+          title: t("alerts.msg.anomWireTitle", { opId: op.operation_id }),
+          detail: t("alerts.msg.anomWireDetail", {
+            actual: op.actual_wire_per_m2.toFixed(2),
+            plan: refPlan.toFixed(2),
+            delta: Math.max(1, Math.round(deltaPct)),
+          }),
+          href: `/dashboard/operations/${op.operation_id}`,
+          badge: `OP #${op.operation_id}`,
+          timestamp: op.started_at ?? null,
+        });
+      }
+    }
+  }
+
   alerts.sort((a, b) => {
     const sevDiff = SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
     if (sevDiff !== 0) return sevDiff;
@@ -302,6 +442,7 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
   });
 
   const byCategory: Record<AlertCategory, number> = {
+    anomaly: 0,
     maintenance: 0,
     wire: 0,
     inventory: 0,

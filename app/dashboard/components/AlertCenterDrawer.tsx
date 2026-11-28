@@ -15,6 +15,7 @@ const CATEGORY_META: Record<
   AlertCategory,
   { labelKey: TranslationKey; icon: string }
 > = {
+  anomaly: { labelKey: "alerts.cat.anomaly", icon: "crisis_alert" },
   maintenance: { labelKey: "alerts.cat.maintenance", icon: "build" },
   wire: { labelKey: "alerts.cat.wire", icon: "line_weight" },
   orders: { labelKey: "alerts.cat.orders", icon: "receipt_long" },
@@ -91,6 +92,7 @@ export default function AlertCenterDrawer({
 
   const categoryCounts = useMemo(() => {
     const counts: Record<AlertCategory, number> = {
+      anomaly: 0,
       maintenance: 0,
       wire: 0,
       orders: 0,

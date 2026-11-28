@@ -129,6 +129,15 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
           )}
           actions={
             <>
+              <Link
+                href="/dashboard/reports/wire-operations/print?range=all&lang=bilingual&orientation=landscape"
+                className="px-space-sm py-1.5 rounded-lg bg-tertiary text-on-tertiary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+              >
+                <span className="material-symbols-outlined text-[15px]">
+                  print
+                </span>
+                {l("Print Wires Report", "طباعة تقرير الأسلاك")}
+              </Link>
               <a
                 href="/api/export?dataset=wires"
                 className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/60 transition-colors"
@@ -292,7 +301,7 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                   <div key={w.wire_serial} className="space-y-1 font-mono text-[11px]">
                     <div className="flex items-center justify-between">
                       <Link
-                        href={`/dashboard/operations?wire=${encodeURIComponent(
+                        href={`/dashboard/wires/${encodeURIComponent(
                           w.wire_serial ?? ""
                         )}`}
                         className="text-secondary hover:underline font-bold"
@@ -346,9 +355,15 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                       className="p-2 rounded bg-surface-container-lowest border border-outline-variant/40 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="font-bold text-on-surface truncate" dir="ltr">
+                        <Link
+                          href={`/dashboard/wires/${encodeURIComponent(
+                            w.wire_serial ?? ""
+                          )}`}
+                          className="font-bold text-secondary hover:underline truncate block"
+                          dir="ltr"
+                        >
                           {w.wire_serial}
-                        </div>
+                        </Link>
                         <div className="text-[10px] text-outline">
                           {l("Last use:", "آخر استخدام:")} <span dir="ltr">{fmtDate(w.last_use_at)}</span>
                         </div>
@@ -368,7 +383,7 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
             </div>
 
             <div className="pt-2 border-t border-outline-variant/30 flex items-center justify-between text-[11px] font-mono text-outline">
-              <span>{l("Click any wire serial to inspect all operations", "اضغط على رقم أي سلك لعرض عملياته")}</span>
+              <span>{l("Click any wire serial to open its dedicated profile", "اضغط على رقم أي سلك لفتح صفحته التفصيلية")}</span>
               <Link href="/dashboard/operations" className="text-secondary hover:underline">
                 {l("Operations Filter →", "تصفية العمليات ←")}
               </Link>
@@ -478,14 +493,14 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                         key={w.wire_serial}
                         className="hover:bg-surface-container-high/40 transition-colors"
                       >
-                        <td className="px-4 py-2.5 text-secondary font-bold text-start" dir="ltr">
+                        <td className="px-4 py-2.5 text-secondary font-bold text-start">
                           <Link
-                            href={`/dashboard/operations?wire=${encodeURIComponent(
+                            href={`/dashboard/wires/${encodeURIComponent(
                               w.wire_serial ?? ""
                             )}`}
                             className="hover:underline"
                           >
-                            {w.wire_serial}
+                            <span dir="ltr">{w.wire_serial}</span>
                           </Link>
                         </td>
                         <td className="px-4 py-2.5 text-center text-on-surface font-semibold">
@@ -503,8 +518,8 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                         <td className="px-4 py-2.5 text-end text-tertiary font-semibold">
                           {fmt(w.line_per_m2, 2)}
                         </td>
-                        <td className="px-4 py-2.5 text-end text-on-surface font-bold" dir="ltr">
-                          {fmt(w.estimated_bead_diameter_mm, 2, "mm")}
+                        <td className="px-4 py-2.5 text-end text-on-surface font-bold">
+                          <span dir="ltr">{fmt(w.estimated_bead_diameter_mm, 2, "mm")}</span>
                         </td>
                         <td className="px-4 py-2.5 text-end">
                           <div className="font-bold text-on-surface">
@@ -516,8 +531,10 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                               : l("Insufficient wear", "بيانات تآكل غير كافية")}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 text-outline text-[11px] text-start" dir="ltr">
-                          {fmtDate(w.first_use_at)} → {fmtDate(w.last_use_at)}
+                        <td className="px-4 py-2.5 text-outline text-[11px] text-start">
+                          <span dir="ltr">
+                            {fmtDate(w.first_use_at)} → {fmtDate(w.last_use_at)}
+                          </span>
                         </td>
                         <td className="px-4 py-2.5 text-end font-sans">
                           <span

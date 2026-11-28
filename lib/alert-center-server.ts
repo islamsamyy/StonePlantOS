@@ -7,6 +7,8 @@ import {
   type SmartAlert,
 } from "./alert-center";
 import { createTranslator, type Locale } from "./i18n";
+import { getPlatformConfig } from "./platform-config-server";
+import type { MotorPeakStat } from "./advanced-kpis";
 
 export interface SmartAlertFeed {
   alerts: SmartAlert[];
@@ -22,8 +24,18 @@ export async function getSmartAlertFeed(
   locale: Locale = "en"
 ): Promise<SmartAlertFeed> {
   const t = createTranslator(locale);
-  const [checksRes, tasksRes, opsRes, wiresRes, wireKpisRes, invRes, ordersRes] =
-    await Promise.all([
+  const [
+    checksRes,
+    tasksRes,
+    opsRes,
+    wiresRes,
+    wireKpisRes,
+    invRes,
+    ordersRes,
+    telemSumRes,
+    planRes,
+    config,
+  ] = await Promise.all([
       supabase
         .from("data_checks")
         .select("id, field, severity, message, operation_id, created_at")
@@ -37,7 +49,10 @@ export async function getSmartAlertFeed(
         )
         .neq("status", "completed")
         .limit(100),
-      supabase.from("operation_kpis").select("machine_code, hours, area_m2"),
+      supabase
+        .from("operation_kpis")
+        .select("operation_id, machine_code, started_at, hours, area_m2, line_per_m2")
+        .order("operation_id", { ascending: false }),
       supabase
         .from("wires")
         .select(
@@ -58,6 +73,19 @@ export async function getSmartAlertFeed(
         .select("id, order_number, status, due_date")
         .not("status", "in", "(dispatched,cancelled)")
         .limit(100),
+      supabase
+        .from("operation_telemetry_summary")
+        .select(
+          "operation_id, avg_line_speed_m_s, recipe_line_speed_m_s, spool_wire_used_m, motor_peaks"
+        )
+        .order("operation_id", { ascending: false })
+        .limit(15),
+      supabase
+        .from("plan_vs_actual")
+        .select("operation_id, planned_line_cost_avg_m_m2, actual_line_per_m2")
+        .order("operation_id", { ascending: false })
+        .limit(30),
+      getPlatformConfig(),
     ]);
 
   // Aggregate machine cumulative usage for PM engine
@@ -139,6 +167,47 @@ export async function getSmartAlertFeed(
     due_date: o.due_date,
   }));
 
+  // Build anomaly scan payloads for the latest 15 operations
+  const opMetaById = new Map(
+    (opsRes.data ?? [])
+      .filter((o) => o.operation_id !== null)
+      .map((o) => [o.operation_id!, o])
+  );
+  const planByOp = new Map(
+    (planRes.data ?? [])
+      .filter((p) => p.operation_id !== null)
+      .map((p) => [p.operation_id!, p])
+  );
+  const recentOperationAnomalies = (telemSumRes.data ?? []).map((ts) => {
+    const opMeta = opMetaById.get(ts.operation_id);
+    const plan = planByOp.get(ts.operation_id);
+    const spoolPerM2 =
+      ts.spool_wire_used_m && opMeta?.area_m2 && opMeta.area_m2 > 0
+        ? ts.spool_wire_used_m / opMeta.area_m2
+        : null;
+    const actualWirePerM2 =
+      spoolPerM2 ?? plan?.actual_line_per_m2 ?? opMeta?.line_per_m2 ?? null;
+    const peaks = Array.isArray(ts.motor_peaks)
+      ? (ts.motor_peaks as unknown as MotorPeakStat[])
+      : [];
+    return {
+      operation_id: ts.operation_id,
+      machine_code: opMeta?.machine_code ?? "MWS-01",
+      started_at: opMeta?.started_at ?? null,
+      avg_line_speed_m_s: ts.avg_line_speed_m_s,
+      recipe_line_speed_m_s: ts.recipe_line_speed_m_s,
+      actual_wire_per_m2: actualWirePerM2,
+      planned_wire_per_m2: plan?.planned_line_cost_avg_m_m2 ?? null,
+      motor_peaks: peaks.map((p) => ({
+        motor: p.motor,
+        maxTempC: p.maxTempC,
+        maxTorquePct: p.maxTorquePct,
+      })),
+    };
+  });
+
+  const kpiCfg = config.kpi_config;
+
   return buildSmartAlerts({
     dataChecks,
     pmTasks,
@@ -146,6 +215,16 @@ export async function getSmartAlertFeed(
     wires,
     inventoryItems,
     openOrders,
+    recentOperationAnomalies,
+    anomalyThresholds: {
+      minLineSpeedRatioPct: kpiCfg.min_line_speed_ratio_pct,
+      wireOveruseWarnPct: kpiCfg.wire_overuse_warn_pct,
+      maxWirePerM2: kpiCfg.max_wire_per_m2,
+      motorTempWarnC: kpiCfg.motor_temp_warn_c,
+      motorTempCritC: kpiCfg.motor_temp_crit_c,
+      motorTorqueWarnPct: kpiCfg.motor_torque_warn_pct,
+      motorTorqueCritPct: kpiCfg.motor_torque_crit_pct,
+    },
     locale,
   });
 }

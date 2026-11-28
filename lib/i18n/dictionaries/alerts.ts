@@ -12,6 +12,7 @@ export const ALERTS_EN = {
   "alerts.cat.orders": "Orders",
   "alerts.cat.inventory": "Stock",
   "alerts.cat.data_quality": "Data",
+  "alerts.cat.anomaly": "Anomalies",
   "alerts.allClear": "All Clear in This View",
   "alerts.allClearDesc": "No active alerts match the selected category.",
   "alerts.inspectResolve": "Inspect & Resolve",
@@ -42,6 +43,14 @@ export const ALERTS_EN = {
   "alerts.msg.dqDetail": "Review flagged operation data.",
   "alerts.msg.dqCheckPrefix": "Check: {field}",
   "alerts.msg.dqCheckDefault": "Data Quality Check",
+  "alerts.msg.anomSpeedTitle": "Line-Speed Drop: OP #{opId}",
+  "alerts.msg.anomSpeedDetail": "Actual {actual} m/s vs recipe {recipe} m/s ({ratio}% — below {min}% target).",
+  "alerts.msg.anomTempTitle": "Motor Over-Temp ({motor}): OP #{opId}",
+  "alerts.msg.anomTempDetail": "Peak temperature {temp}°C reached on {machine} (threshold {limit}°C).",
+  "alerts.msg.anomTorqueTitle": "Motor Torque Outlier ({motor}): OP #{opId}",
+  "alerts.msg.anomTorqueDetail": "Peak torque {torque}% on {machine} (threshold {limit}%).",
+  "alerts.msg.anomWireTitle": "Wire Consumption Above Plan: OP #{opId}",
+  "alerts.msg.anomWireDetail": "Used {actual} m/m² vs {plan} m/m² target (+{delta}%).",
 } as const;
 
 export const ALERTS_AR = {
@@ -58,6 +67,7 @@ export const ALERTS_AR = {
   "alerts.cat.orders": "الطلبات",
   "alerts.cat.inventory": "المخزون",
   "alerts.cat.data_quality": "البيانات",
+  "alerts.cat.anomaly": "شذوذ تشغيلي",
   "alerts.allClear": "لا توجد تنبيهات في هذا العرض",
   "alerts.allClearDesc": "لا توجد تنبيهات نشطة مطابقة للفئة المحددة.",
   "alerts.inspectResolve": "فحص ومعالجة",
@@ -88,4 +98,12 @@ export const ALERTS_AR = {
   "alerts.msg.dqDetail": "يرجى مراجعة بيانات العملية المُشار إليها.",
   "alerts.msg.dqCheckPrefix": "فحص: {field}",
   "alerts.msg.dqCheckDefault": "فحص جودة البيانات",
+  "alerts.msg.anomSpeedTitle": "انخفاض سرعة السلك: عملية #{opId}",
+  "alerts.msg.anomSpeedDetail": "السرعة الفعلية {actual} m/s مقابل الوصفة {recipe} m/s ({ratio}% — أقل من حد {min}%).",
+  "alerts.msg.anomTempTitle": "ارتفاع حرارة المحرك ({motor}): عملية #{opId}",
+  "alerts.msg.anomTempDetail": "بلغت ذروة الحرارة {temp}°C على {machine} (الحد {limit}°C).",
+  "alerts.msg.anomTorqueTitle": "ارتفاع عزم المحرك ({motor}): عملية #{opId}",
+  "alerts.msg.anomTorqueDetail": "بلغت ذروة العزم {torque}% على {machine} (الحد {limit}%).",
+  "alerts.msg.anomWireTitle": "استهلاك السلك أعلى من المخطط: عملية #{opId}",
+  "alerts.msg.anomWireDetail": "المستهلك {actual} m/m² مقابل {plan} m/m² (+{delta}%).",
 } as const satisfies Record<keyof typeof ALERTS_EN, string>;

@@ -1,0 +1,349 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { RagStatus } from "@/lib/analytics/targets";
+import type { SmartAlert } from "@/lib/alert-center";
+import { useLocale } from "@/app/components/LocaleProvider";
+import LanguageSwitcher from "@/app/components/LanguageSwitcher";
+
+export interface WallboardKpiTile {
+  id: string;
+  labelEn: string;
+  labelAr: string;
+  value: string;
+  targetTextEn: string;
+  targetTextAr: string;
+  subEn: string;
+  subAr: string;
+  status: RagStatus;
+  progressPct?: number | null;
+}
+
+export interface WallboardSawCard {
+  machineCode: string;
+  machineName: string;
+  activeOpId: number | null;
+  status: string;
+  stoneNames: string | null;
+  wireSerial: string | null;
+  lastSpeedM2H: number | null;
+  areaTodayM2: number;
+}
+
+export default function WallboardClient({
+  companyName,
+  plantName,
+  logoUrl,
+  tiles,
+  saws,
+  alerts,
+  soonestServiceDays,
+  soonestMotor,
+  wireRunwayDays,
+  generatedAtIso,
+}: {
+  companyName: string;
+  plantName: string;
+  logoUrl: string;
+  tiles: WallboardKpiTile[];
+  saws: WallboardSawCard[];
+  alerts: SmartAlert[];
+  soonestServiceDays: number | null;
+  soonestMotor: string | null;
+  wireRunwayDays: number | null;
+  generatedAtIso: string;
+}) {
+  const router = useRouter();
+  const { l } = useLocale();
+  const [refreshSec, setRefreshSec] = useState<number>(60);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [clock, setClock] = useState<string>("");
+
+  useEffect(() => {
+    const updateClock = () => {
+      setClock(
+        new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      );
+    };
+    updateClock();
+    const t = setInterval(updateClock, 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (refreshSec <= 0) return;
+    const t = setInterval(() => {
+      router.refresh();
+    }, refreshSec * 1000);
+    return () => clearInterval(t);
+  }, [refreshSec, router]);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen denial
+    }
+  };
+
+  const borderForRag = (rag: RagStatus) => {
+    switch (rag) {
+      case "green":
+        return "border-emerald-500/50 bg-emerald-950/20";
+      case "amber":
+        return "border-amber-500/55 bg-amber-950/20";
+      case "red":
+        return "border-rose-500/60 bg-rose-950/25";
+      default:
+        return "border-neutral-800 bg-neutral-950";
+    }
+  };
+
+  const dotForRag = (rag: RagStatus) => {
+    switch (rag) {
+      case "green":
+        return "bg-emerald-400";
+      case "amber":
+        return "bg-amber-400";
+      case "red":
+        return "bg-rose-500 animate-pulse";
+      default:
+        return "bg-neutral-500";
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#050608] text-neutral-100 p-4 lg:p-6 flex flex-col justify-between gap-5 select-none">
+      {/* Top Wallboard Bar */}
+      <header className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-neutral-800/80">
+        <div className="flex items-center gap-3.5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={logoUrl || "/maadi-logo.png"}
+            alt={companyName}
+            className="h-10 w-auto object-contain rounded bg-white/95 p-1"
+          />
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg lg:text-2xl font-bold tracking-tight text-white">
+                {companyName} — {plantName}
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-mono font-bold uppercase">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                {l("LIVE TV WALLBOARD", "الشاشة التنفيذية المباشرة")}
+              </span>
+            </div>
+            <p className="text-xs font-mono text-neutral-400">
+              {l("Last sync:", "آخر تحديث:")} {generatedAtIso.replace("T", " ").slice(0, 19)} UTC
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="px-3.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 font-mono text-lg font-bold text-white tabular-nums" dir="ltr">
+            {clock || "--:--:--"}
+          </div>
+
+          <select
+            aria-label={l("Auto refresh interval", "فترة التحديث التلقائي")}
+            value={refreshSec}
+            onChange={(e) => setRefreshSec(Number(e.target.value))}
+            className="px-2.5 py-2 rounded-lg bg-neutral-900 border border-neutral-800 text-xs font-mono text-neutral-200"
+          >
+            <option value={30}>{l("Refresh: 30s", "تحديث: 30 ث")}</option>
+            <option value={60}>{l("Refresh: 60s", "تحديث: 60 ث")}</option>
+            <option value={300}>{l("Refresh: 5m", "تحديث: 5 د")}</option>
+            <option value={0}>{l("Refresh: Paused", "التحديث: متوقف")}</option>
+          </select>
+
+          <LanguageSwitcher />
+
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="px-3 py-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {isFullscreen ? "fullscreen_exit" : "fullscreen"}
+            </span>
+            <span className="hidden sm:inline">
+              {isFullscreen ? l("Exit Fullscreen", "خروج من ملء الشاشة") : l("Fullscreen", "ملء الشاشة")}
+            </span>
+          </button>
+
+          <Link
+            href="/dashboard/kpi-scorecard"
+            className="px-3 py-2 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <span className="material-symbols-outlined text-[16px] rtl:rotate-180">arrow_back</span>
+            {l("Exit TV", "رجوع")}
+          </Link>
+        </div>
+      </header>
+
+      {/* 6 Giant Executive RAG KPI Tiles */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 flex-1">
+        {tiles.map((tile) => (
+          <div
+            key={tile.id}
+            className={`rounded-2xl p-5 lg:p-6 border-2 flex flex-col justify-between gap-3 ${borderForRag(
+              tile.status
+            )}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs lg:text-sm font-bold uppercase tracking-wider text-neutral-300">
+                {l(tile.labelEn, tile.labelAr)}
+              </span>
+              <span className={`w-3 h-3 rounded-full ${dotForRag(tile.status)}`} />
+            </div>
+
+            <div className="font-mono text-4xl lg:text-6xl font-extrabold tracking-tight text-white tabular-nums" dir="ltr">
+              {tile.value}
+            </div>
+
+            {tile.progressPct !== null && tile.progressPct !== undefined && (
+              <div className="w-full h-2.5 rounded-full bg-neutral-800 overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${
+                    tile.status === "green"
+                      ? "bg-emerald-400"
+                      : tile.status === "amber"
+                        ? "bg-amber-400"
+                        : "bg-rose-500"
+                  }`}
+                  style={{ width: `${Math.min(100, Math.max(2, tile.progressPct))}%` }}
+                />
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-xs lg:text-sm font-mono text-neutral-400 pt-2 border-t border-white/10">
+              <span>{l(tile.subEn, tile.subAr)}</span>
+              <span className="text-neutral-200 font-semibold">
+                {l(tile.targetTextEn, tile.targetTextAr)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Bottom Row: Active Saws + Predictive Outlook + Alert Ticker */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        {/* Saws & Predictive (7 cols) */}
+        <div className="xl:col-span-7 grid grid-cols-1 md:grid-cols-3 gap-3">
+          {saws.slice(0, 2).map((saw) => (
+            <div
+              key={saw.machineCode}
+              className="rounded-xl p-4 bg-neutral-950 border border-neutral-800 flex flex-col justify-between gap-2 font-mono"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold text-white">{saw.machineCode}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                    saw.status === "in_progress"
+                      ? "bg-emerald-500/20 text-emerald-400"
+                      : "bg-neutral-800 text-neutral-400"
+                  }`}
+                >
+                  {saw.status === "in_progress" ? l("CUTTING", "يعمل") : l("IDLE", "متوقف")}
+                </span>
+              </div>
+              <div className="text-xs font-sans text-neutral-300 truncate">
+                {saw.stoneNames || saw.machineName}
+              </div>
+              <div className="text-[11px] text-neutral-400 flex justify-between pt-1 border-t border-neutral-800">
+                <span>{saw.activeOpId ? `OP #${saw.activeOpId}` : l("Standby", "استعداد")}</span>
+                <span className="text-sky-400 font-bold">
+                  {saw.lastSpeedM2H !== null ? `${saw.lastSpeedM2H.toFixed(1)} m²/h` : "—"}
+                </span>
+              </div>
+            </div>
+          ))}
+
+          {/* Predictive Watchdog Card */}
+          <div className="rounded-xl p-4 bg-neutral-950 border border-neutral-800 flex flex-col justify-between gap-2 font-mono">
+            <span className="text-[11px] font-sans uppercase font-bold text-neutral-400">
+              {l("Predictive Watchdog", "المراقبة التنبؤية")}
+            </span>
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-neutral-400">{l("Next Motor Service:", "صيانة المحرك القادمة:")}</span>
+                <strong className={soonestServiceDays !== null && soonestServiceDays <= 14 ? "text-rose-400" : "text-emerald-400"}>
+                  {soonestServiceDays !== null ? `${soonestServiceDays}d` : l("Stable", "مستقر")}
+                </strong>
+              </div>
+              {soonestMotor && (
+                <div className="text-[10px] text-neutral-500 truncate">{soonestMotor}</div>
+              )}
+              <div className="flex justify-between pt-1 border-t border-neutral-800">
+                <span className="text-neutral-400">{l("Wire Stock Runway:", "تغطية مخزون السلك:")}</span>
+                <strong className={wireRunwayDays !== null && wireRunwayDays <= 14 ? "text-amber-400" : "text-sky-400"}>
+                  {wireRunwayDays !== null ? `${wireRunwayDays}d` : "—"}
+                </strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Live Alerts Feed (5 cols) */}
+        <div className="xl:col-span-5 rounded-xl p-4 bg-neutral-950 border border-neutral-800 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-amber-400 text-[16px]">
+                notifications_active
+              </span>
+              {l("Live Plant Alerts & Anomalies", "تنبيهات المصنع والشذوذ المباشر")}
+            </span>
+            <span className="font-mono text-xs text-neutral-400">
+              {alerts.length} {l("active", "نشط")}
+            </span>
+          </div>
+
+          {alerts.length === 0 ? (
+            <div className="py-3 text-xs text-emerald-400 font-mono">
+              ✓ {l("All monitored parameters nominal.", "جميع مؤشرات التشغيل طبيعية.")}
+            </div>
+          ) : (
+            <div className="space-y-1.5 max-h-28 overflow-y-auto pe-1">
+              {alerts.slice(0, 5).map((a) => (
+                <div
+                  key={a.id}
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-neutral-900/90 border border-neutral-800 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        a.severity === "critical" ? "bg-rose-500" : "bg-amber-400"
+                      }`}
+                    />
+                    <span className="font-semibold text-white truncate">{a.title}</span>
+                  </div>
+                  {a.badge && (
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 shrink-0">
+                      {a.badge}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

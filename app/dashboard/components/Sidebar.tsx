@@ -38,7 +38,10 @@ const NAV_SECTIONS: NavSection[] = [
   {
     sectionKey: "nav.section.analytics",
     items: [
+      { labelKey: "nav.item.reports", href: "/dashboard/reports", icon: "print" },
       { labelKey: "nav.item.kpiScorecard", href: "/dashboard/kpi-scorecard", icon: "analytics" },
+      { labelKey: "nav.item.benchmarking", href: "/dashboard/benchmarking", icon: "leaderboard" },
+      { labelKey: "nav.item.wallboard", href: "/dashboard/wallboard", icon: "tv" },
       { labelKey: "nav.item.machineHealth", href: "/dashboard/machine-health", icon: "monitoring" },
       { labelKey: "nav.item.energy", href: "/dashboard/energy", icon: "bolt" },
       { labelKey: "nav.item.downtime", href: "/dashboard/downtime", icon: "warning" },
@@ -129,7 +132,7 @@ export default function Sidebar({
 }) {
   const pathname = usePathname();
   const { config } = usePlatformConfig();
-  const { locale, t } = useLocale();
+  const { locale, isRtl, t } = useLocale();
 
   const isItemActive = (href: string) => {
     if (href === "/dashboard") {
@@ -150,8 +153,18 @@ export default function Sidebar({
       <aside
         aria-label={t("nav.header.primaryNav")}
         className={`fixed start-0 top-0 h-screen w-[252px] bg-surface-container-low border-e border-outline-variant z-50 flex flex-col justify-between select-none transition-transform duration-200 ease-out shadow-sm ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"
-        } ${desktopOpen ? "lg:translate-x-0" : "lg:-translate-x-full lg:rtl:translate-x-full"}`}
+          mobileOpen
+            ? "translate-x-0"
+            : isRtl
+              ? "translate-x-full"
+              : "-translate-x-full"
+        } ${
+          desktopOpen
+            ? "lg:translate-x-0"
+            : isRtl
+              ? "lg:translate-x-full"
+              : "lg:-translate-x-full"
+        }`}
       >
       {/* Top Header & Plant Badge */}
       <div className="flex flex-col shrink-0">
