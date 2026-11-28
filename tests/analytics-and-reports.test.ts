@@ -219,10 +219,19 @@ describe("Alert Center Anomaly Detection & Report Registry", () => {
     expect(feed.alerts.some((a) => a.id === "anom:wire:99")).toBe(true);
   });
 
-  it("exposes all 10 bilingual report templates in the registry", () => {
-    expect(REPORT_TEMPLATES.length).toBe(10);
+  it("exposes all 16 bilingual report templates with per-report supportedFilters", () => {
+    expect(REPORT_TEMPLATES.length).toBe(16);
     expect(getReportTemplate("management-summary")?.docCode).toBe("RPT-MGT");
     expect(getReportTemplate("wire-operations")?.docCode).toBe("RPT-WOP");
+    expect(getReportTemplate("downtime-stops-log")?.docCode).toBe("RPT-DWN");
+    expect(getReportTemplate("quality-spc")?.docCode).toBe("RPT-QCS");
+    expect(getReportTemplate("maintenance-pm")?.docCode).toBe("RPT-MNT");
+    expect(getReportTemplate("stone-blocks-ledger")?.docCode).toBe("RPT-BLK");
+    expect(getReportTemplate("operator-shifts-ledger")?.docCode).toBe("RPT-SHF");
+    expect(getReportTemplate("aborted-anomalies")?.docCode).toBe("RPT-ANM");
+    for (const tpl of REPORT_TEMPLATES) {
+      expect(tpl.supportedFilters.length).toBeGreaterThan(0);
+    }
     expect(getReportTemplate("non-existent")).toBeNull();
   });
 });

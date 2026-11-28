@@ -28,7 +28,20 @@ type PrintSearchParams = {
   from?: string;
   to?: string;
   machine?: string;
+  stone?: string;
+  operator?: string;
   wire?: string;
+  shift?: string;
+  customer?: string;
+  status?: string;
+  category?: string;
+  thickness?: string;
+  stopType?: string;
+  qcStatus?: string;
+  pmState?: string;
+  blockStatus?: string;
+  lowStockOnly?: string;
+  q?: string;
   lang?: string;
   orientation?: string;
 };
@@ -132,6 +145,20 @@ export default async function ReportPrintPage({
       from: query.from,
       to: query.to,
       machine: query.machine,
+      stone: query.stone,
+      operator: query.operator,
+      wire: query.wire,
+      shift: query.shift,
+      customer: query.customer,
+      status: query.status,
+      category: query.category,
+      thickness: query.thickness,
+      stopType: query.stopType,
+      qcStatus: query.qcStatus,
+      pmState: query.pmState,
+      blockStatus: query.blockStatus,
+      lowStockOnly: query.lowStockOnly,
+      q: query.q,
     },
   });
 
@@ -189,6 +216,7 @@ export default async function ReportPrintPage({
   return (
     <BilingualReportLayout
       config={config}
+      templateId={meta.id}
       docRef={docRef}
       docCode={meta.docCode}
       titleEn={resolvedTitleEn}
@@ -201,6 +229,9 @@ export default async function ReportPrintPage({
       generatedAt={nowIso.replace("T", " ").slice(0, 16) + " UTC"}
       langMode={langMode}
       orientation={orientation}
+      supportedFilters={meta.supportedFilters}
+      filterOptions={data.filterOptions}
+      activeFilterBadges={data.activeFilterBadges}
     >
       {/* 1. DAILY PRODUCTION & SHIFT REPORT */}
       {meta.id === "daily-production" && (
@@ -868,6 +899,41 @@ export default async function ReportPrintPage({
               </tbody>
             </table>
           </section>
+
+          <section>
+            <BilingualHeading
+              en="Filtered Customer Orders Ledger"
+              ar="سجل طلبات العملاء المطابقة للفلاتر"
+              mode={langMode}
+              badge={`${data.orders.length}`}
+            />
+            <table className="w-full text-[10px] font-mono border border-slate-300">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="px-2 py-1.5 text-start">{bi("Order #", "رقم الطلب", langMode)}</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Customer", "العميل", langMode)}</th>
+                  <th className="px-2 py-1.5 text-center">{bi("Status", "الحالة", langMode)}</th>
+                  <th className="px-2 py-1.5 text-center">{bi("Due Date", "التسليم", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Req m²", "المطلوب", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Alloc m²", "المخصص", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Value", "القيمة", langMode)}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {data.orders.slice(0, 60).map((ord) => (
+                  <tr key={ord.id}>
+                    <td className="px-2 py-1 font-bold">{ord.orderNumber}</td>
+                    <td className="px-2 py-1 font-sans">{ord.customerName}</td>
+                    <td className="px-2 py-1 text-center uppercase font-bold">{ord.status}</td>
+                    <td className="px-2 py-1 text-center">{ord.dueDate ?? "—"}</td>
+                    <td className="px-2 py-1 text-end">{ord.requestedAreaM2}</td>
+                    <td className="px-2 py-1 text-end">{ord.allocatedAreaM2}</td>
+                    <td className="px-2 py-1 text-end font-bold">{formatMoney(ord.valueTotal, loc, { decimals: 0 })}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
         </>
       )}
 
@@ -998,6 +1064,607 @@ export default async function ReportPrintPage({
                     <td className="px-2 py-1.5 text-end">{it.minLevel} {it.unit}</td>
                     <td className="px-2 py-1.5 text-end">{formatMoney(it.totalValue, loc)}</td>
                     <td className="px-2 py-1.5 text-center font-bold uppercase">{it.lowStock ? bi("LOW", "منخفض", langMode) : "OK"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
+      {/* 11. DOWNTIME GAPS & IN-OPERATION STOPS DETAILED LOG */}
+      {meta.id === "downtime-stops-log" && (
+        <>
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <KpiBox
+              labelEn="Inter-Op Downtime"
+              labelAr="توقفات بين العمليات"
+              value={fmt(data.summary.machineRestDowntimeH, 1, "h")}
+              sub={`${data.downtimeGapsDetailed.length} gaps`}
+              mode={langMode}
+            />
+            <KpiBox
+              labelEn="In-Operation Stops"
+              labelAr="توقفات أثناء القص"
+              value={fmt(data.summary.inOpStopHours, 2, "h")}
+              sub={`${data.inOpStopsDetailed.length} stops`}
+              mode={langMode}
+            />
+            <KpiBox
+              labelEn="Planned / Unplanned"
+              labelAr="مخطط / غير مخطط"
+              value={`${fmt(sc.plannedDowntimePct, 0, "%")} / ${fmt(sc.unplannedDowntimePct, 0, "%")}`}
+              mode={langMode}
+            />
+            <KpiBox
+              labelEn="Est. Cost of Downtime"
+              labelAr="التكلفة التقديرية للتوقف"
+              value={formatMoney(sc.costOfDowntime, loc, { decimals: 0 })}
+              mode={langMode}
+            />
+          </section>
+
+          <PrintSvgBarChart
+            titleEn="Downtime Root-Cause Pareto (80/20)"
+            titleAr="باريتو أسباب التوقفات الجذرية (80/20)"
+            mode={langMode}
+            unit="h"
+            rows={data.downtimePareto.items.map((it) => ({
+              label: it.category,
+              value: it.value,
+              highlight: it.isVital80,
+              extra: `(${it.sharePct}%)`,
+            }))}
+          />
+
+          {data.downtimeGapsDetailed.length > 0 && (
+            <section>
+              <BilingualHeading
+                en="Inter-Operation Downtime Gaps Ledger"
+                ar="سجل الفواصل بين العمليات"
+                mode={langMode}
+                badge={`${data.downtimeGapsDetailed.slice(0, 60).length} / ${data.downtimeGapsDetailed.length}`}
+              />
+              <table className="w-full text-[10px] font-mono border border-slate-300">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="px-2 py-1.5 text-start">OP #</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Gap Window", "فترة التوقف", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Raw h", "الإجمالي", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Wknd Excl", "إجازة", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Net h", "الصافي", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Category", "التصنيف", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Reason", "السبب", langMode)}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {data.downtimeGapsDetailed.slice(0, 60).map((g) => (
+                    <tr key={`gap-${g.operationId}`}>
+                      <td className="px-2 py-1 font-bold">#{g.operationId}</td>
+                      <td className="px-2 py-1" dir="ltr">{fmtDate(g.gapStart)} → {fmtDate(g.gapEnd)}</td>
+                      <td className="px-2 py-1 text-end">{fmt(g.rawGapH, 2)}</td>
+                      <td className="px-2 py-1 text-end">{fmt(g.weekendExcludedH, 1)}</td>
+                      <td className="px-2 py-1 text-end font-bold">{fmt(g.netDowntimeH, 2)}</td>
+                      <td className="px-2 py-1 font-sans font-semibold">{g.category}</td>
+                      <td className="px-2 py-1 font-sans">{g.reason || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          {data.inOpStopsDetailed.length > 0 && (
+            <section>
+              <BilingualHeading
+                en="In-Operation Zero-Velocity Stops Ledger"
+                ar="سجل التوقفات أثناء القص (السرعة = 0)"
+                mode={langMode}
+                badge={`${data.inOpStopsDetailed.slice(0, 60).length} / ${data.inOpStopsDetailed.length}`}
+              />
+              <table className="w-full text-[10px] font-mono border border-slate-300">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="px-2 py-1.5 text-start">OP #</th>
+                    <th className="px-2 py-1.5 text-center">#</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Stopped → Resumed", "توقف ← استئناف", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Dur (min)", "المدة (د)", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Feed (mm)", "موضع التغذية", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Category", "التصنيف", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Reason", "السبب", langMode)}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {data.inOpStopsDetailed.slice(0, 60).map((s) => (
+                    <tr key={`stop-${s.id}`}>
+                      <td className="px-2 py-1 font-bold">#{s.operationId}</td>
+                      <td className="px-2 py-1 text-center">{s.stopNo}</td>
+                      <td className="px-2 py-1" dir="ltr">{fmtDate(s.stoppedAt)} → {fmtDate(s.resumedAt)}</td>
+                      <td className="px-2 py-1 text-end font-bold">{fmt(s.durationMin, 1)}</td>
+                      <td className="px-2 py-1 text-end">{fmt(s.feedPosMm, 0)}</td>
+                      <td className="px-2 py-1 font-sans font-semibold">{s.category}</td>
+                      <td className="px-2 py-1 font-sans">{s.reason || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+        </>
+      )}
+
+      {/* 12. QUALITY CONTROL, THICKNESS SPC & SLAB REJECTIONS */}
+      {meta.id === "quality-spc" && (
+        <>
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <KpiBox
+              labelEn="First-Pass Quality Yield"
+              labelAr="نسبة الألواح السليمة"
+              value={fmt(sc.qualityPct, 1, "%")}
+              sub={`${data.qualityLedger.length} QC records`}
+              mode={langMode}
+              ragStatus={evaluateKpiTarget(sc.qualityPct, 97, "higher").status}
+            />
+            <KpiBox
+              labelEn="Thickness SPC (Cp / Cpk)"
+              labelAr="القدرة الإحصائية (Cp / Cpk)"
+              value={`${fmt(sc.thicknessSpc.cp, 2)} / ${fmt(sc.thicknessSpc.cpk, 2)}`}
+              sub={sc.thicknessSpc.status.toUpperCase()}
+              mode={langMode}
+              ragStatus={
+                sc.thicknessSpc.status === "capable"
+                  ? "green"
+                  : sc.thicknessSpc.status === "marginal"
+                    ? "amber"
+                    : sc.thicknessSpc.status === "incapable"
+                      ? "red"
+                      : "neutral"
+              }
+            />
+            <KpiBox
+              labelEn="Mean ± Std Dev (mm)"
+              labelAr="المتوسط ± الانحراف (mm)"
+              value={`${fmt(sc.thicknessSpc.mean, 2)} ± ${fmt(sc.thicknessSpc.stdDev, 3)}`}
+              sub={`LCL ${fmt(sc.thicknessSpc.lcl, 2)} · UCL ${fmt(sc.thicknessSpc.ucl, 2)}`}
+              mode={langMode}
+            />
+            <KpiBox
+              labelEn="Rejected Slabs / 3σ OOC"
+              labelAr="الألواح المرفوضة / خارج 3σ"
+              value={`${fmtInt(data.qualityLedger.reduce((a, q) => a + q.rejectedSlabs, 0))} / ${fmtInt(sc.thicknessSpc.outOfControlCount)}`}
+              mode={langMode}
+            />
+          </section>
+
+          <PrintSvgBarChart
+            titleEn="Defect & Slab Rejection Causes Pareto"
+            titleAr="باريتو أسباب الرفض وعيوب الجودة"
+            mode={langMode}
+            unit="slabs"
+            rows={data.defectPareto.items.map((it) => ({
+              label: it.category,
+              value: it.value,
+              highlight: it.isVital80,
+              extra: `(${it.sharePct}%)`,
+            }))}
+          />
+
+          <section>
+            <BilingualHeading
+              en="Slab Thickness & Quality Inspection Ledger"
+              ar="سجل فحص جودة وسماكة الألواح"
+              mode={langMode}
+              badge={`${data.qualityLedger.length}`}
+            />
+            <table className="w-full text-[10px] font-mono border border-slate-300">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="px-2 py-1.5 text-start">OP #</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Stone", "الحجر", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Target mm", "المستهدف", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Min–Max mm", "القياس", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Bow mm", "الانحناء", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Rejected", "مرفوض", langMode)}</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Cause", "السبب", langMode)}</th>
+                  <th className="px-2 py-1.5 text-center">{bi("Status", "الحالة", langMode)}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {data.qualityLedger.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-3 py-4 text-center text-slate-500 font-sans">
+                      {bi("No quality records matching active filters.", "لا توجد سجلات جودة مطابقة للفلاتر.", langMode)}
+                    </td>
+                  </tr>
+                ) : (
+                  data.qualityLedger.slice(0, 80).map((q) => (
+                    <tr key={q.id} className={q.rejectedSlabs > 0 ? "bg-rose-50/70" : ""}>
+                      <td className="px-2 py-1 font-bold">#{q.operationId}</td>
+                      <td className="px-2 py-1 font-sans font-semibold">{q.stoneName}</td>
+                      <td className="px-2 py-1 text-end">{fmt(q.targetThicknessMm, 1)}</td>
+                      <td className="px-2 py-1 text-end" dir="ltr">{fmt(q.measuredMinMm, 2)}–{fmt(q.measuredMaxMm, 2)}</td>
+                      <td className="px-2 py-1 text-end">{fmt(q.bowDeflectionMm, 2)}</td>
+                      <td className="px-2 py-1 text-end font-bold">{fmtInt(q.rejectedSlabs)}</td>
+                      <td className="px-2 py-1 font-sans">{q.rejectCause || "—"}</td>
+                      <td className="px-2 py-1 text-center uppercase font-bold">{q.status}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
+
+      {/* 13. PREVENTIVE MAINTENANCE SCHEDULE, WORK ORDERS & GROOVES */}
+      {meta.id === "maintenance-pm" && (
+        <>
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <KpiBox
+              labelEn="PM Compliance"
+              labelAr="الالتزام بالصيانة الوقائية"
+              value={fmt(sc.pmCompliancePct, 0, "%")}
+              sub={`Planned ${fmt(sc.plannedMaintRatioPct, 0, "%")}`}
+              mode={langMode}
+              ragStatus={evaluateKpiTarget(sc.pmCompliancePct, 90, "higher").status}
+            />
+            <KpiBox
+              labelEn="Overdue / Due Soon PM"
+              labelAr="وقائية متأخرة / قريبة"
+              value={`${data.pmTasksEvaluated.filter((t) => t.dueState === "overdue").length} / ${data.pmTasksEvaluated.filter((t) => t.dueState === "due_soon").length}`}
+              sub={`${data.pmTasksEvaluated.length} tasks`}
+              mode={langMode}
+              ragStatus={data.pmTasksEvaluated.some((t) => t.dueState === "overdue") ? "red" : "green"}
+            />
+            <KpiBox
+              labelEn="MTBF / MTTR"
+              labelAr="متوسط الأعطال / الإصلاح"
+              value={`${fmt(sc.mtbfHours, 1, "h")} / ${fmt(sc.mttrHours, 1, "h")}`}
+              mode={langMode}
+            />
+            <KpiBox
+              labelEn="Work Orders"
+              labelAr="أوامر العمل"
+              value={fmtInt(data.workOrdersLedger.length)}
+              sub={`${data.workOrdersLedger.filter((w) => w.status !== "completed").length} open`}
+              mode={langMode}
+            />
+          </section>
+
+          <section>
+            <BilingualHeading en="Preventive Maintenance Schedule Compliance" ar="جدول الصيانة الوقائية وحالة الاستحقاق" mode={langMode} badge={`${data.pmTasksEvaluated.length}`} />
+            <table className="w-full text-[10px] font-mono border border-slate-300">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="px-2 py-1.5 text-start">{bi("Code", "الكود", langMode)}</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Machine", "الماكينة", langMode)}</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Task", "المهمة", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Interval", "الدورة", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Progress %", "المنقضي %", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Remaining", "المتبقي", langMode)}</th>
+                  <th className="px-2 py-1.5 text-center">{bi("State", "الحالة", langMode)}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {data.pmTasksEvaluated.map((t) => (
+                  <tr key={t.id} className={t.dueState === "overdue" ? "bg-rose-50" : t.dueState === "due_soon" ? "bg-amber-50" : ""}>
+                    <td className="px-2 py-1 font-bold">{t.code}</td>
+                    <td className="px-2 py-1">{t.machineCode}</td>
+                    <td className="px-2 py-1 font-sans font-semibold">{t.title}</td>
+                    <td className="px-2 py-1 text-end">{t.intervalValue} {t.unitLabel}</td>
+                    <td className="px-2 py-1 text-end font-bold">{t.progressPct}%</td>
+                    <td className="px-2 py-1 text-end">{t.remainingValue} {t.unitLabel}</td>
+                    <td className="px-2 py-1 text-center uppercase font-bold">{t.dueState}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <section>
+            <BilingualHeading en="Maintenance Work Orders Ledger" ar="سجل أوامر عمل الصيانة" mode={langMode} badge={`${data.workOrdersLedger.length}`} />
+            <table className="w-full text-[10px] font-mono border border-slate-300">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="px-2 py-1.5 text-start">WO #</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Machine", "الماكينة", langMode)}</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Title", "العنوان", langMode)}</th>
+                  <th className="px-2 py-1.5 text-center">{bi("Type", "النوع", langMode)}</th>
+                  <th className="px-2 py-1.5 text-center">{bi("Priority", "الأولوية", langMode)}</th>
+                  <th className="px-2 py-1.5 text-center">{bi("Status", "الحالة", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Duration h", "المدة", langMode)}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {data.workOrdersLedger.slice(0, 50).map((w) => (
+                  <tr key={w.id}>
+                    <td className="px-2 py-1 font-bold">{w.woNumber}</td>
+                    <td className="px-2 py-1">{w.machineCode}</td>
+                    <td className="px-2 py-1 font-sans font-semibold">{w.title}</td>
+                    <td className="px-2 py-1 text-center">{w.type}</td>
+                    <td className="px-2 py-1 text-center uppercase">{w.priority}</td>
+                    <td className="px-2 py-1 text-center uppercase font-bold">{w.status}</td>
+                    <td className="px-2 py-1 text-end">{fmt(w.durationHours, 1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          {data.rollerGrooves.length > 0 && (
+            <section>
+              <BilingualHeading en="Roller Groove Wear Status" ar="حالة تآكل مجاري البكرات" mode={langMode} />
+              <table className="w-full text-[10px] font-mono border border-slate-300">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="px-2 py-1.5 text-center">{bi("Groove Set", "مجموعة المجاري", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Uses / Max", "الاستخدام / الحد", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Total Area m²", "المساحة", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Total Hours", "الساعات", langMode)}</th>
+                    <th className="px-2 py-1.5 text-center">{bi("Status", "الحالة", langMode)}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {data.rollerGrooves.map((rg) => (
+                    <tr key={rg.grooveSet}>
+                      <td className="px-2 py-1 text-center font-bold">#{rg.grooveSet}</td>
+                      <td className="px-2 py-1 text-end">{rg.currentUses} / {rg.maxUses}</td>
+                      <td className="px-2 py-1 text-end">{rg.totalAreaM2}</td>
+                      <td className="px-2 py-1 text-end">{rg.totalHours}</td>
+                      <td className="px-2 py-1 text-center uppercase font-bold">{rg.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+        </>
+      )}
+
+      {/* 14. CUT STONE BLOCKS, RAW BLOCK YARD & SLAB BUNDLES */}
+      {meta.id === "stone-blocks-ledger" && (
+        <>
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <KpiBox labelEn="Cut Blocks Logged" labelAr="الكتل المنشورة" value={fmtInt(data.cutBlocksLedger.length)} sub={`${fmt(data.cutBlocksLedger.reduce((a, b) => a + (b.areaM2 ?? 0), 0), 1, "m²")}`} mode={langMode} />
+            <KpiBox labelEn="Avg Block Yield" labelAr="متوسط استخلاص الكتلة" value={fmt(sc.blockYieldM2PerM3, 1, "m²/m³")} mode={langMode} />
+            <KpiBox labelEn="Raw Yard Blocks" labelAr="كتل الساحة الخام" value={`${data.rawBlocksSummary.count} (${data.rawBlocksSummary.inYardCount} in yard)`} sub={`${data.rawBlocksSummary.totalVolM3} m³`} mode={langMode} />
+            <KpiBox labelEn="Finished Slab Bundles" labelAr="حزم الألواح الجاهزة" value={`${data.slabBundlesSummary.totalAreaM2} m²`} sub={`${data.slabBundlesSummary.count} bundles · ${data.slabBundlesSummary.totalSlabs} slabs`} mode={langMode} />
+          </section>
+
+          <section>
+            <BilingualHeading en="Cut Stone Blocks Ledger" ar="سجل الكتل الحجرية المنشورة" mode={langMode} badge={`${data.cutBlocksLedger.slice(0, 60).length} / ${data.cutBlocksLedger.length}`} />
+            <table className="w-full text-[10px] font-mono border border-slate-300">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="px-2 py-1.5 text-start">OP #</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Stone", "الحجر", langMode)}</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Block #", "رقم الكتلة", langMode)}</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Owner", "المالك", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("L×W×H (mm)", "الأبعاد", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Vol m³", "الحجم", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Slabs", "ألواح", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Area m²", "المساحة", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("m²/m³", "الاستخلاص", langMode)}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {data.cutBlocksLedger.slice(0, 60).map((b) => (
+                  <tr key={b.id}>
+                    <td className="px-2 py-1 font-bold">#{b.operationId}</td>
+                    <td className="px-2 py-1 font-sans font-semibold">{b.stoneName}</td>
+                    <td className="px-2 py-1">{b.blockNo || "—"}</td>
+                    <td className="px-2 py-1 font-sans">{b.blockOwner || "—"}</td>
+                    <td className="px-2 py-1 text-end" dir="ltr">{fmtInt(b.lengthMm)}×{fmtInt(b.widthMm)}×{fmtInt(b.heightMm)}</td>
+                    <td className="px-2 py-1 text-end">{fmt(b.volumeM3, 2)}</td>
+                    <td className="px-2 py-1 text-end">{fmtInt(b.slabs)}</td>
+                    <td className="px-2 py-1 text-end font-bold">{fmt(b.areaM2, 1)}</td>
+                    <td className="px-2 py-1 text-end">{fmt(b.yieldM2PerM3, 1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          {data.rawBlocksLedger.length > 0 && (
+            <section>
+              <BilingualHeading en="Raw Block Yard Inventory" ar="مخزون ساحة الكتل الخام" mode={langMode} badge={`${data.rawBlocksLedger.length}`} />
+              <table className="w-full text-[10px] font-mono border border-slate-300">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="px-2 py-1.5 text-start">{bi("Block Code", "كود الكتلة", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Stone", "الحجر", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Quarry / Supplier", "المحجر / المورد", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Vol m³", "الحجم", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Cost", "التكلفة", langMode)}</th>
+                    <th className="px-2 py-1.5 text-center">{bi("Status", "الحالة", langMode)}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {data.rawBlocksLedger.slice(0, 50).map((rb) => (
+                    <tr key={rb.id}>
+                      <td className="px-2 py-1 font-bold">{rb.blockCode}</td>
+                      <td className="px-2 py-1 font-sans font-semibold">{rb.stoneName}</td>
+                      <td className="px-2 py-1 font-sans">{[rb.quarry, rb.supplier].filter(Boolean).join(" / ") || "—"}</td>
+                      <td className="px-2 py-1 text-end">{rb.volumeM3}</td>
+                      <td className="px-2 py-1 text-end">{formatMoney(rb.purchaseCost, loc, { decimals: 0 })}</td>
+                      <td className="px-2 py-1 text-center uppercase font-bold">{rb.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+        </>
+      )}
+
+      {/* 15. OPERATOR SHIFT HANDOVER & ATTENDANCE LEDGER */}
+      {meta.id === "operator-shifts-ledger" && (
+        <>
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <KpiBox labelEn="Logged Shifts" labelAr="الورديات المسجلة" value={fmtInt(data.shiftHandoverLedger.length)} mode={langMode} />
+            <KpiBox labelEn="Total Shift Hours" labelAr="إجمالي ساعات الورديات" value={fmt(data.shiftHandoverLedger.reduce((a, s) => a + (s.hoursWorked ?? 0), 0), 1, "h")} mode={langMode} />
+            <KpiBox labelEn="Unique Operators" labelAr="عدد المشغلين" value={fmtInt(new Set(data.shiftHandoverLedger.map((s) => s.operatorName)).size)} mode={langMode} />
+            <KpiBox labelEn="Distinct Operations" labelAr="العمليات المغطاة" value={fmtInt(new Set(data.shiftHandoverLedger.map((s) => s.operationId)).size)} mode={langMode} />
+          </section>
+
+          <section>
+            <BilingualHeading en="Operator Shift Handover Log" ar="سجل ورديات وتسليم المشغلين" mode={langMode} badge={`${data.shiftHandoverLedger.slice(0, 80).length} / ${data.shiftHandoverLedger.length}`} />
+            <table className="w-full text-[10px] font-mono border border-slate-300">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="px-2 py-1.5 text-start">OP #</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Operator", "المشغل", langMode)}</th>
+                  <th className="px-2 py-1.5 text-center">{bi("Shift", "الوردية", langMode)}</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Started", "البداية", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Hours", "ساعات", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Power Meter", "العداد", langMode)}</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Machine / Stone", "الحالة", langMode)}</th>
+                  <th className="px-2 py-1.5 text-start">{bi("Handover Notes", "ملاحظات التسليم", langMode)}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {data.shiftHandoverLedger.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-3 py-4 text-center text-slate-500 font-sans">
+                      {bi("No shift handover entries matching active filters.", "لا توجد سجلات ورديات مطابقة للفلاتر.", langMode)}
+                    </td>
+                  </tr>
+                ) : (
+                  data.shiftHandoverLedger.slice(0, 80).map((s) => (
+                    <tr key={s.id}>
+                      <td className="px-2 py-1 font-bold">#{s.operationId}</td>
+                      <td className="px-2 py-1 font-sans font-semibold">{s.operatorName}</td>
+                      <td className="px-2 py-1 text-center uppercase">{s.shiftCode}</td>
+                      <td className="px-2 py-1" dir="ltr">{fmtDate(s.startedAt)}</td>
+                      <td className="px-2 py-1 text-end font-bold">{fmt(s.hoursWorked, 2)}</td>
+                      <td className="px-2 py-1 text-end" dir="ltr">{fmt(s.powerStart, 0)}→{fmt(s.powerEnd, 0)}</td>
+                      <td className="px-2 py-1 font-sans">{[s.machineCondition, s.stoneCondition].filter(Boolean).join(" / ") || "—"}</td>
+                      <td className="px-2 py-1 font-sans">{s.handoverNotes || "—"}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
+
+      {/* 16. OPERATIONAL ANOMALIES, ABORTED CUTS & PLAN-VS-ACTUAL */}
+      {meta.id === "aborted-anomalies" && (
+        <>
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <KpiBox
+              labelEn="Telemetry Anomalies"
+              labelAr="تنبيهات الشذوذ"
+              value={fmtInt(data.anomalyAlerts.length)}
+              sub={`${data.anomalyAlerts.filter((a) => a.severity === "critical").length} critical`}
+              mode={langMode}
+              ragStatus={data.anomalyAlerts.some((a) => a.severity === "critical") ? "red" : data.anomalyAlerts.length > 0 ? "amber" : "green"}
+            />
+            <KpiBox
+              labelEn="Aborted Cuts"
+              labelAr="العمليات الملغاة"
+              value={fmtInt(data.abortedLedger.length)}
+              sub={`Rate ${fmt(sc.abortedRatePct, 1, "%")}`}
+              mode={langMode}
+              ragStatus={data.abortedLedger.length > 0 ? "amber" : "green"}
+            />
+            <KpiBox
+              labelEn="Plan vs Actual Audited"
+              labelAr="عمليات مخطط مقابل فعلي"
+              value={fmtInt(data.planVsActualLedger.length)}
+              mode={langMode}
+            />
+            <KpiBox
+              labelEn="Data Quality Score"
+              labelAr="جودة البيانات"
+              value={fmt(data.dqSummary.scorePct, 1, "%")}
+              sub={`${data.dqSummary.openErrors} err`}
+              mode={langMode}
+            />
+          </section>
+
+          {data.anomalyAlerts.length > 0 && (
+            <section>
+              <BilingualHeading en="Detected Telemetry & Wire Anomalies" ar="الشذوذ التشغيلي المكتشف (السرعة، الحرارة، العزم، السلك)" mode={langMode} badge={`${data.anomalyAlerts.length}`} />
+              <table className="w-full text-[10px] font-mono border border-slate-300">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="px-2 py-1.5 text-center">{bi("Severity", "الخطورة", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Ref", "المرجع", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Anomaly", "الشذوذ", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Details", "التفاصيل", langMode)}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {data.anomalyAlerts.slice(0, 40).map((a) => (
+                    <tr key={a.id} className={a.severity === "critical" ? "bg-rose-50" : "bg-amber-50/50"}>
+                      <td className="px-2 py-1 text-center uppercase font-bold">{a.severity}</td>
+                      <td className="px-2 py-1 font-bold">{a.badge ?? "—"}</td>
+                      <td className="px-2 py-1 font-sans font-semibold">{a.title}</td>
+                      <td className="px-2 py-1 font-sans">{a.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          {data.abortedLedger.length > 0 && (
+            <section>
+              <BilingualHeading en="Aborted Operations Audit" ar="تدقيق العمليات الملغاة / المتوقفة" mode={langMode} badge={`${data.abortedLedger.length}`} />
+              <table className="w-full text-[10px] font-mono border border-slate-300">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="px-2 py-1.5 text-start">OP #</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Started", "البداية", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Saw", "المنشار", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Stone", "الحجر", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Wire", "السلك", langMode)}</th>
+                    <th className="px-2 py-1.5 text-end">{bi("Hours", "ساعات", langMode)}</th>
+                    <th className="px-2 py-1.5 text-start">{bi("Abort Reason", "سبب الإلغاء", langMode)}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {data.abortedLedger.map((ab) => (
+                    <tr key={ab.operationId}>
+                      <td className="px-2 py-1 font-bold">#{ab.operationId}</td>
+                      <td className="px-2 py-1" dir="ltr">{fmtDate(ab.startedAt)}</td>
+                      <td className="px-2 py-1">{ab.machineCode}</td>
+                      <td className="px-2 py-1 font-sans">{ab.stoneNames || "—"}</td>
+                      <td className="px-2 py-1">{ab.wireSerial || "—"}</td>
+                      <td className="px-2 py-1 text-end">{fmt(ab.hours, 2)}</td>
+                      <td className="px-2 py-1 font-sans font-semibold text-rose-700">{ab.abortReason || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          <section>
+            <BilingualHeading en="Plan vs Actual Variance Ledger" ar="جدول فروق المخطط مقابل الفعلي" mode={langMode} badge={`${data.planVsActualLedger.slice(0, 50).length}`} />
+            <table className="w-full text-[10px] font-mono border border-slate-300">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="px-2 py-1.5 text-start">OP #</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Plan h", "ساعات مخطط", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Act h", "ساعات فعلي", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Time %", "نسبة الوقت", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Plan m/m²", "سلك مخطط", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Act m/m²", "سلك فعلي", langMode)}</th>
+                  <th className="px-2 py-1.5 text-end">{bi("Wire %", "نسبة السلك", langMode)}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {data.planVsActualLedger.slice(0, 50).map((p) => (
+                  <tr key={p.operationId}>
+                    <td className="px-2 py-1 font-bold">#{p.operationId}</td>
+                    <td className="px-2 py-1 text-end">{fmt(p.plannedHours, 1)}</td>
+                    <td className="px-2 py-1 text-end">{fmt(p.actualHours, 1)}</td>
+                    <td className="px-2 py-1 text-end font-bold">{fmt(p.timePct, 0, "%")}</td>
+                    <td className="px-2 py-1 text-end">{fmt(p.plannedWirePerM2, 2)}</td>
+                    <td className="px-2 py-1 text-end">{fmt(p.actualWirePerM2, 2)}</td>
+                    <td className="px-2 py-1 text-end font-bold">{fmt(p.wirePct, 0, "%")}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { createUserServerClient } from "@/lib/supabase/server";
-import { getMachinesRegistry } from "@/lib/platform-config-server";
+import {
+  getMachinesRegistry,
+  getPlatformConfig,
+} from "@/lib/platform-config-server";
 import { REPORT_TEMPLATES } from "@/lib/reports/registry";
+import { loadReportFilterOptions } from "@/lib/reports/queries";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import ReportsCatalogClient from "./ReportsCatalogClient";
 import { getDashboardLocale } from "@/lib/i18n/server";
@@ -12,34 +16,23 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Bilingual Print & PDF Reports Center | WireCut OS",
   description:
-    "Professional A4 bilingual (English + Arabic) executive, production, reliability, wire, order, costing, energy, and inventory print/PDF reports",
+    "16 professional A4 bilingual (English + Arabic) reports with per-report filters for production, KPIs, reliability, quality SPC, maintenance, wires, blocks, orders, costing, energy, and anomalies",
 };
 
 export default async function ReportsCenterPage() {
-  const [machines, locale, supabase] = await Promise.all([
+  const [machines, config, locale, supabase] = await Promise.all([
     getMachinesRegistry(),
+    getPlatformConfig(),
     getDashboardLocale(),
     createUserServerClient(),
   ]);
   const l = createL(locale);
 
-  const wireKpisRes = await supabase
-    .from("wire_kpis")
-    .select("wire_serial, operations_count, wire_status")
-    .order("total_area_m2", { ascending: false })
-    .limit(200);
-
-  const wireOptions = (wireKpisRes.data ?? [])
-    .filter((w) => Boolean(w.wire_serial))
-    .map((w) => ({
-      serial: w.wire_serial as string,
-      opsCount: w.operations_count ?? 0,
-      status: w.wire_status ?? "ACTIVE",
-    }));
-
-  const activeMachines = machines
-    .filter((m) => m.status !== "retired")
-    .map((m) => ({ code: m.code, name: m.name }));
+  const filterOptions = await loadReportFilterOptions({
+    supabase,
+    config,
+    machines,
+  });
 
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
@@ -53,14 +46,14 @@ export default async function ReportsCenterPage() {
         badge={
           <span className="px-2.5 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold">
             {l(
-              `${REPORT_TEMPLATES.length} A4 BILINGUAL TEMPLATES · ISO SIGN-OFF`,
-              `${REPORT_TEMPLATES.length} قوالب A4 ثنائية اللغة · اعتماد رسمي`
+              `${REPORT_TEMPLATES.length} A4 BILINGUAL TEMPLATES · PER-REPORT FILTERS`,
+              `${REPORT_TEMPLATES.length} تقريراً ثنائي اللغة A4 · تصفية مستقلة لكل تقرير`
             )}
           </span>
         }
         description={l(
-          "Generate official, letterhead-branded bilingual (EN + AR) reports with company logo, RAG target compliance, vector charts, repeating table headers, and signature blocks — ready for A4 Print or Save as PDF.",
-          "أصدر تقارير رسمية بترويسة وشعار المصنع وثنائية اللغة (إنجليزي + عربي) مع تقييم الأهداف والرسوم البيانية وتكرار عناوين الجداول وخانات التوقيع والاعتماد — جاهزة لطباعة A4 أو الحفظ كـ PDF."
+          "Generate official, letterhead-branded bilingual (EN + AR) reports with independent per-report filters (stone, operator, wire, shift, customer, status, category, thickness, keyword), live filter controls in preview, vector charts, and ISO signature blocks.",
+          "أصدر تقارير رسمية بترويسة وشعار المصنع وثنائية اللغة (إنجليزي + عربي) مع فلاتر مخصصة لكل تقرير (الحجر، المشغل، السلك، الوردية، العميل، الحالة، الفئة، السماكة، والبحث) وتعديل مباشر للفلاتر داخل المعاينة قبل الطباعة أو حفظ PDF."
         )}
         actions={
           <Link
@@ -73,7 +66,7 @@ export default async function ReportsCenterPage() {
         }
       />
 
-      <ReportsCatalogClient machines={activeMachines} wires={wireOptions} />
+      <ReportsCatalogClient filterOptions={filterOptions} />
     </div>
   );
 }

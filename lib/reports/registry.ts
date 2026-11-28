@@ -8,7 +8,13 @@ export type ReportTemplateId =
   | "order-delivery"
   | "cost-stone-matrix"
   | "energy-efficiency"
-  | "inventory-quality";
+  | "inventory-quality"
+  | "downtime-stops-log"
+  | "quality-spc"
+  | "maintenance-pm"
+  | "stone-blocks-ledger"
+  | "operator-shifts-ledger"
+  | "aborted-anomalies";
 
 export type ReportCategory =
   | "production"
@@ -19,6 +25,23 @@ export type ReportCategory =
 
 export type ReportLangMode = "bilingual" | "en" | "ar";
 export type ReportOrientation = "portrait" | "landscape";
+
+export type ReportFilterKey =
+  | "machine"
+  | "stone"
+  | "operator"
+  | "wire"
+  | "shift"
+  | "customer"
+  | "status"
+  | "category"
+  | "thickness"
+  | "stopType"
+  | "qcStatus"
+  | "pmState"
+  | "blockStatus"
+  | "lowStockOnly"
+  | "q";
 
 export interface ReportTemplateMeta {
   id: ReportTemplateId;
@@ -32,6 +55,7 @@ export interface ReportTemplateMeta {
   defaultOrientation: ReportOrientation;
   highlightsEn: string[];
   highlightsAr: string[];
+  supportedFilters: ReportFilterKey[];
 }
 
 export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
@@ -47,6 +71,7 @@ export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
     defaultOrientation: "landscape",
     highlightsEn: ["Operations ledger", "Shift output split", "Speed & wire per cut"],
     highlightsAr: ["سجل العمليات", "توزيع إنتاج الورديات", "السرعة والسلك لكل عملية"],
+    supportedFilters: ["machine", "stone", "operator", "wire", "shift", "status", "q"],
   },
   {
     id: "management-summary",
@@ -60,6 +85,7 @@ export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
     defaultOrientation: "portrait",
     highlightsEn: ["OEE & RAG targets", "WoW / MoM / YTD", "Monthly forecast"],
     highlightsAr: ["OEE والأهداف", "أسبوعي / شهري / سنوي", "توقع الإنتاج الشهري"],
+    supportedFilters: ["machine", "stone", "operator"],
   },
   {
     id: "operator-benchmark",
@@ -73,6 +99,21 @@ export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
     defaultOrientation: "landscape",
     highlightsEn: ["Hardness-normalized ranks", "Shift utilization", "Best-practice recipes"],
     highlightsAr: ["تصنيف معاير بالصلابة", "استغلال الورديات", "أفضل الوصفات"],
+    supportedFilters: ["machine", "operator", "shift", "stone"],
+  },
+  {
+    id: "operator-shifts-ledger",
+    docCode: "RPT-SHF",
+    category: "production",
+    icon: "assignment_ind",
+    titleEn: "Operator Shift Handover & Attendance Ledger",
+    titleAr: "سجل ورديات المشغلين وتسليم الوردية",
+    descEn: "Detailed shift-by-shift operator handover log: hours worked, power meter start/end, wire spool readings, machine/stone condition, and notes.",
+    descAr: "سجل تفصيلي لتسليم الورديات: ساعات العمل، قراءات عداد الكهرباء وبكرات السلك، حالة الماكينة والحجر، وملاحظات المشغلين.",
+    defaultOrientation: "landscape",
+    highlightsEn: ["Shift handover notes", "Power & spool readings", "Operator hours totals"],
+    highlightsAr: ["ملاحظات تسليم الوردية", "قراءات العداد والبكرات", "إجمالي ساعات المشغلين"],
+    supportedFilters: ["machine", "operator", "shift", "q"],
   },
   {
     id: "machine-reliability",
@@ -86,6 +127,49 @@ export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
     defaultOrientation: "portrait",
     highlightsEn: ["80/20 Downtime Pareto", "Motor Days-to-Service", "MTBF / MTTR / PM %"],
     highlightsAr: ["باريتو التوقفات 80/20", "الأيام المتبقية للصيانة", "MTBF / MTTR / الوقائية"],
+    supportedFilters: ["machine", "category"],
+  },
+  {
+    id: "downtime-stops-log",
+    docCode: "RPT-DWN",
+    category: "reliability",
+    icon: "timer_off",
+    titleEn: "Downtime Gaps & In-Operation Stops Detailed Log",
+    titleAr: "سجل التوقفات التفصيلي والفواصل بين العمليات",
+    descEn: "Full ledger of inter-operation downtime gaps (net vs weekend excluded) and zero-velocity in-op stops with root causes and reasons.",
+    descAr: "سجل شامل للفواصل بين العمليات (الصافي ومستبعد الإجازات) وتوقفات منتصف القص مع التصنيف والأسباب.",
+    defaultOrientation: "landscape",
+    highlightsEn: ["Inter-op gap ledger", "In-op stop timestamps", "Planned vs unplanned %"],
+    highlightsAr: ["سجل فواصل العمليات", "توقفات أثناء القص", "المخطط مقابل غير المخطط"],
+    supportedFilters: ["machine", "category", "stopType", "operator", "wire", "q"],
+  },
+  {
+    id: "quality-spc",
+    docCode: "RPT-QCS",
+    category: "reliability",
+    icon: "verified",
+    titleEn: "Quality Control, Thickness SPC & Slab Rejections",
+    titleAr: "تقرير ضبط الجودة الإحصائي (SPC) وسماكة الألواح والمرفوضات",
+    descEn: "Caliper thickness inspection ledger (min/max/bow deflection), Cp/Cpk capability stats, rejected slab counts, and defects Pareto.",
+    descAr: "سجل فحص سماكة الألواح والانحناء، مؤشرات القدرة الإحصائية Cp/Cpk، الألواح المرفوضة، ومخطط باريتو العيوب.",
+    defaultOrientation: "landscape",
+    highlightsEn: ["Cp / Cpk / UCL / LCL", "Caliper & bow ledger", "Defect causes Pareto"],
+    highlightsAr: ["مؤشرات Cp / Cpk", "سجل قياسات السماكة", "باريتو أسباب الرفض"],
+    supportedFilters: ["machine", "stone", "qcStatus", "q"],
+  },
+  {
+    id: "maintenance-pm",
+    docCode: "RPT-MNT",
+    category: "reliability",
+    icon: "build",
+    titleEn: "Preventive Maintenance Schedule, Work Orders & Grooves",
+    titleAr: "تقرير جدول الصيانة الوقائية وأوامر العمل ومجاري البكرات",
+    descEn: "PM schedule compliance (overdue & due soon tasks), reactive vs PM work orders ledger with MTTR, and roller groove wear status.",
+    descAr: "حالة جدول الصيانة الوقائية (المتأخر والمستحق قريباً)، سجل أوامر العمل، وحالة تآكل مجاري البكرات.",
+    defaultOrientation: "landscape",
+    highlightsEn: ["PM overdue / due soon", "Work orders & MTTR", "Roller groove life"],
+    highlightsAr: ["مهام الوقائية المتأخرة", "أوامر العمل و MTTR", "عمر مجاري البكرات"],
+    supportedFilters: ["machine", "pmState", "status", "q"],
   },
   {
     id: "wire-consumption",
@@ -99,6 +183,7 @@ export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
     defaultOrientation: "landscape",
     highlightsEn: ["Bead life remaining", "Wire runway days", "Actual vs plan m/m²"],
     highlightsAr: ["العمر المتبقي للخرز", "أيام تغطية المخزون", "الفعلي مقابل المخطط"],
+    supportedFilters: ["machine", "wire", "status"],
   },
   {
     id: "wire-operations",
@@ -112,6 +197,21 @@ export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
     defaultOrientation: "landscape",
     highlightsEn: ["Per-wire operations", "Hours w/ & w/o stops", "Total production & stops"],
     highlightsAr: ["عمليات كل سلك", "الساعات بالتوقفات وبدونها", "إجمالي الإنتاج والتوقفات"],
+    supportedFilters: ["wire", "machine", "stone", "status"],
+  },
+  {
+    id: "stone-blocks-ledger",
+    docCode: "RPT-BLK",
+    category: "materials",
+    icon: "view_in_ar",
+    titleEn: "Cut Stone Blocks, Raw Block Yard & Slab Bundles",
+    titleAr: "سجل الكتل الحجرية المنشورة وساحة الكتل ومخزون الألواح",
+    descEn: "Cut block dimensions, volume m³, recovery yield (m²/m³), raw block yard inventory by quarry/supplier, and finished slab bundles.",
+    descAr: "أبعاد وحجم الكتل المنشورة ومعدل الاستخلاص (m²/m³)، ومخزون ساحة الكتل الخام وحزم الألواح التامة.",
+    defaultOrientation: "landscape",
+    highlightsEn: ["Cut blocks & m²/m³ yield", "Raw yard stock by status", "Finished slab bundles"],
+    highlightsAr: ["الكتل المنشورة والاستخلاص", "مخزون الساحة حسب الحالة", "حزم الألواح الجاهزة"],
+    supportedFilters: ["machine", "stone", "blockStatus", "q"],
   },
   {
     id: "order-delivery",
@@ -125,6 +225,7 @@ export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
     defaultOrientation: "landscape",
     highlightsEn: ["OTD % & cycle days", "Predicted order ETAs", "Late / At-risk flags"],
     highlightsAr: ["نسبة التسليم ودورة الطلب", "مواعيد الإنجاز المتوقعة", "تنبيهات التأخير"],
+    supportedFilters: ["customer", "status", "q"],
   },
   {
     id: "cost-stone-matrix",
@@ -138,6 +239,7 @@ export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
     defaultOrientation: "landscape",
     highlightsEn: ["Cost/m² decomposition", "Stone × Thickness matrix", "Block yield m²/m³"],
     highlightsAr: ["تحليل التكلفة / m²", "مصفوفة الحجر × السماكة", "استخلاص الكتل m²/m³"],
+    supportedFilters: ["machine", "stone", "thickness", "wire"],
   },
   {
     id: "energy-efficiency",
@@ -151,6 +253,7 @@ export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
     defaultOrientation: "portrait",
     highlightsEn: ["kWh/m² vs target", "Daily power trend", "Power cost share"],
     highlightsAr: ["kWh/m² مقابل الحد", "الاتجاه اليومي للطاقة", "حصة تكلفة الكهرباء"],
+    supportedFilters: ["machine", "stone", "operator", "wire"],
   },
   {
     id: "inventory-quality",
@@ -164,6 +267,21 @@ export const REPORT_TEMPLATES: ReportTemplateMeta[] = [
     defaultOrientation: "portrait",
     highlightsEn: ["Stock valuation & ROP", "Raw blocks & slabs", "DQ score & open checks"],
     highlightsAr: ["تقييم المخزون والحد الأدنى", "الكتل والألواح الجاهزة", "مؤشر جودة البيانات"],
+    supportedFilters: ["category", "lowStockOnly", "q"],
+  },
+  {
+    id: "aborted-anomalies",
+    docCode: "RPT-ANM",
+    category: "management",
+    icon: "crisis_alert",
+    titleEn: "Operational Anomalies, Aborted Cuts & Plan-vs-Actual",
+    titleAr: "تقرير الشذوذ التشغيلي والعمليات الملغاة وفروق المخطط والفعلي",
+    descEn: "Active line-speed drops, motor temp/torque outliers, wire overuse anomalies, aborted operation audit, and plan-vs-actual variance table.",
+    descAr: "تنبيهات انخفاض السرعة وارتفاع حرارة وعزم المحركات وتجاوز السلك، وتدقيق العمليات الملغاة، ومقارنة المخطط بالفعلي.",
+    defaultOrientation: "landscape",
+    highlightsEn: ["Telemetry anomalies", "Aborted cuts audit", "Plan vs Actual %"],
+    highlightsAr: ["شذوذ القياسات والتشغيل", "تدقيق العمليات الملغاة", "المخطط مقابل الفعلي %"],
+    supportedFilters: ["machine", "stone", "operator", "wire", "q"],
   },
 ];
 

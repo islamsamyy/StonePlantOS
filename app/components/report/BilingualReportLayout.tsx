@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import type { PlatformConfig } from "@/lib/platform-config";
-import type { ReportLangMode, ReportOrientation } from "@/lib/reports/registry";
+import type {
+  ReportFilterKey,
+  ReportLangMode,
+  ReportOrientation,
+  ReportTemplateId,
+} from "@/lib/reports/registry";
+import type { ActiveFilterBadge, ReportFilterOptions } from "@/lib/reports/queries";
 import ReportPrintToolbar from "./ReportPrintToolbar";
 
 /**
@@ -99,6 +105,7 @@ export function PrintSvgBarChart({
 
 export default function BilingualReportLayout({
   config,
+  templateId,
   docRef,
   docCode,
   titleEn,
@@ -111,9 +118,13 @@ export default function BilingualReportLayout({
   generatedAt,
   langMode,
   orientation,
+  supportedFilters = [],
+  filterOptions,
+  activeFilterBadges = [],
   children,
 }: {
   config: PlatformConfig;
+  templateId: ReportTemplateId;
   docRef: string;
   docCode: string;
   titleEn: string;
@@ -126,6 +137,9 @@ export default function BilingualReportLayout({
   generatedAt: string;
   langMode: ReportLangMode;
   orientation: ReportOrientation;
+  supportedFilters?: ReportFilterKey[];
+  filterOptions?: ReportFilterOptions;
+  activeFilterBadges?: ActiveFilterBadge[];
   children: ReactNode;
 }) {
   const meta = config.company_meta;
@@ -138,8 +152,12 @@ export default function BilingualReportLayout({
 
       <ReportPrintToolbar
         docCode={docCode}
+        templateId={templateId}
         langMode={langMode}
         orientation={orientation}
+        supportedFilters={supportedFilters}
+        filterOptions={filterOptions}
+        activeFilterCount={activeFilterBadges.length}
       />
 
       <article
@@ -255,6 +273,22 @@ export default function BilingualReportLayout({
               <strong className="text-slate-900" dir="ltr">{generatedAt}</strong>
             </div>
           </div>
+
+          {activeFilterBadges.length > 0 && (
+            <div className="flex items-center flex-wrap gap-1.5 px-3 py-1.5 rounded bg-slate-100 border border-slate-200 text-[9px] font-mono">
+              <span className="font-sans font-bold uppercase text-slate-600">
+                {bi("Applied Filters:", "الفلاتر المطبقة:", langMode)}
+              </span>
+              {activeFilterBadges.map((b) => (
+                <span
+                  key={`${b.labelEn}-${b.value}`}
+                  className="px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-800 font-semibold"
+                >
+                  {bi(b.labelEn, b.labelAr, langMode)}: {b.value}
+                </span>
+              ))}
+            </div>
+          )}
         </header>
 
         {/* Report Body */}
