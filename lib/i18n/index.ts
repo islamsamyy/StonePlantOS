@@ -1,5 +1,6 @@
 import { ALERTS_AR, ALERTS_EN } from "./dictionaries/alerts";
 import { COMMON_AR, COMMON_EN } from "./dictionaries/common";
+import { DASHBOARD_AR, DASHBOARD_EN } from "./dictionaries/dashboard";
 import { LOGIN_AR, LOGIN_EN } from "./dictionaries/login";
 import { NAV_AR, NAV_EN } from "./dictionaries/nav";
 import type { Locale } from "./types";
@@ -11,6 +12,7 @@ const EN_DICTIONARY = {
   ...NAV_EN,
   ...LOGIN_EN,
   ...ALERTS_EN,
+  ...DASHBOARD_EN,
 } as const;
 
 export type TranslationKey = keyof typeof EN_DICTIONARY;
@@ -20,6 +22,7 @@ const AR_DICTIONARY: Record<TranslationKey, string> = {
   ...NAV_AR,
   ...LOGIN_AR,
   ...ALERTS_AR,
+  ...DASHBOARD_AR,
 };
 
 export const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = {

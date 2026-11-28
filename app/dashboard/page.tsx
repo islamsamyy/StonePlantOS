@@ -20,6 +20,8 @@ import {
   type OperationTelemetrySummaryRow,
 } from "@/lib/telemetry-summary";
 import { getPlatformConfig } from "@/lib/platform-config-server";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createTranslator } from "@/lib/i18n";
 import AdvancedKPIPanel from "./components/AdvancedKPIPanel";
 
 export const metadata: Metadata = {
@@ -33,6 +35,8 @@ export default async function DashboardPage({
 }) {
   const params = await searchParams;
   const supabase = await createUserServerClient();
+  const locale = await getDashboardLocale();
+  const t = createTranslator(locale);
 
   let opsQuery = supabase
     .from("operation_kpis")
@@ -320,14 +324,14 @@ export default async function DashboardPage({
               className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-secondary via-primary to-tertiary opacity-70"
             />
             <div className="flex items-center gap-3.5 min-w-0 flex-wrap">
-              <MaadiLogo variant="section" sectionLabel="PLANT COMMAND" />
+              <MaadiLogo variant="section" sectionLabel={t("dash.banner.section")} />
               <div className="flex items-center gap-2">
                 <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75" />
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-tertiary" />
                 </span>
                 <span className="text-xs font-semibold text-tertiary">
-                  Plant Online
+                  {t("common.plantOnline")}
                 </span>
               </div>
               <div className="h-3.5 w-px bg-outline-variant hidden sm:block" />
@@ -336,26 +340,29 @@ export default async function DashboardPage({
                   upload_file
                 </span>
                 <span className="text-[13px] text-on-surface-variant truncate">
-                  Latest Upload:{" "}
-                  <span className="font-mono text-on-surface font-medium">
+                  {t("dash.banner.latestUpload")}{" "}
+                  <span className="font-mono text-on-surface font-medium" dir="ltr">
                     {latestBatch?.filename ?? "—"}
                   </span>{" "}
                   <span className="text-outline">
-                    ({latestBatch?.rows_read ?? 0} rows · {latestBatch?.checks_raised ?? 0} checks)
+                    {t("dash.banner.rowsChecks", {
+                      rows: latestBatch?.rows_read ?? 0,
+                      checks: latestBatch?.checks_raised ?? 0,
+                    })}
                   </span>
                 </span>
               </div>
             </div>
             <div className="flex items-center gap-3 text-xs text-outline">
               <span>
-                Operations:{" "}
+                {t("dash.banner.operations")}{" "}
                 <strong className="font-mono tabular-nums text-on-surface">
                   {filteredOps.length}
                 </strong>
               </span>
               <span className="text-outline-variant">•</span>
               <span>
-                Data Quality:{" "}
+                {t("dash.banner.dataQuality")}{" "}
                 <strong className="font-mono tabular-nums text-secondary">
                   {dqRes.data?.score_pct !== null &&
                   dqRes.data?.score_pct !== undefined
@@ -413,15 +420,15 @@ export default async function DashboardPage({
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                      Multi-Format Machine Log Ingestor
+                      {t("dash.ingest.title")}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-tertiary/10 text-tertiary text-[11px] font-medium border border-tertiary/20">
-                      Auto-Validated
+                      {t("dash.ingest.badge")}
                     </span>
-                    <MaadiLogo variant="section" sectionLabel="ETL PIPELINE" className="hidden sm:inline-flex" />
+                    <MaadiLogo variant="section" sectionLabel={t("dash.ingest.section")} className="hidden sm:inline-flex" />
                   </div>
                   <p className="font-body-sm text-body-sm text-on-surface-variant">
-                    Upload Native Machine Logs (log.CSV), Operator Cut Logs, or Recipe Step sheets with automatic archiving and quality checks.
+                    {t("dash.ingest.desc")}
                   </p>
                 </div>
               </div>
@@ -433,7 +440,7 @@ export default async function DashboardPage({
                   <span className="material-symbols-outlined text-[16px]">
                     upload_file
                   </span>
-                  <span>UPLOAD LOG FILES</span>
+                  <span>{t("dash.ingest.btn")}</span>
                 </Link>
               </div>
             </div>

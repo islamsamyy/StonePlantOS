@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "./PageHeroBanner";
+import { useLocale } from "@/app/components/LocaleProvider";
 import {
   Tooltip,
   TooltipContent,
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/tooltip";
 
 interface KPICardProps {
+  id: string;
   label: string;
   icon: string;
   formulaHint: string;
@@ -39,78 +41,84 @@ export default function ProductionKPIGrid({
   dqScore: DataQualityScoreRow | null;
   wireCount: number;
 }) {
+  const { t } = useLocale();
   const [showAllKPIs, setShowAllKPIs] = useState(false);
 
   const primaryKpis: KPICardProps[] = [
     {
-      label: "Total Sawn Area",
+      id: "totalArea",
+      label: t("dash.kpi.totalArea.label"),
       icon: "layers",
-      formulaHint: "Sum of sawn marble area across completed and active cuts: L(m) × W(m) × H(m) × 52",
+      formulaHint: t("dash.kpi.totalArea.hint"),
       value: fmt(summary.totalAreaM2, 2),
       unit: summary.totalAreaM2 !== null ? "m²" : undefined,
-      badgeText: `${summary.completedOperations} Completed`,
+      badgeText: t("dash.kpi.totalArea.badge", { count: summary.completedOperations }),
       badgeVariant: "secondary",
-      subLabelLeft: "Avg area per cut",
+      subLabelLeft: t("dash.kpi.totalArea.sub"),
       subValueRight: `${fmt(summary.avgAreaPerOpM2, 2)} m²`,
       footerLeft: (
         <span>
-          Active runs:{" "}
+          {t("dash.kpi.totalArea.footL")}{" "}
           <strong className="text-tertiary font-mono tabular-nums">
             {summary.runningOperations}
           </strong>
         </span>
       ),
-      footerRight: <span>{fmtInt(summary.totalSlabs)} total slabs</span>,
+      footerRight: <span>{t("dash.kpi.totalArea.footR", { count: fmtInt(summary.totalSlabs) })}</span>,
     },
     {
-      label: "Cutting Output Rate",
+      id: "outputRate",
+      label: t("dash.kpi.rate.label"),
       icon: "speed",
-      formulaHint:
-        "Total sawn area divided by cutting hours (Net active speed excludes in-operation 0-velocity pauses)",
+      formulaHint: t("dash.kpi.rate.hint"),
       value: fmt(summary.outputRateM2H, 2),
       unit: summary.outputRateM2H !== null ? "m²/h" : undefined,
       badgeText:
         summary.netActiveOutputRateM2H !== null
-          ? `Net ${fmt(summary.netActiveOutputRateM2H, 1)} m²/h`
-          : "Live Speed",
+          ? t("dash.kpi.rate.badgeNet", { val: fmt(summary.netActiveOutputRateM2H, 1) })
+          : t("dash.kpi.rate.badgeLive"),
       badgeVariant: "success",
-      subLabelLeft: "Active cutting / Elapsed",
+      subLabelLeft: t("dash.kpi.rate.sub"),
       subValueRight: `${fmt(summary.activeCuttingHours ?? summary.totalHours, 1)} / ${fmt(summary.totalHours, 1)} h`,
       footerLeft: (
         <span>
-          In-op stops:{" "}
+          {t("dash.kpi.rate.footL")}{" "}
           <strong className="text-warning font-mono tabular-nums">
             {fmt(summary.inOpStopHours, 1)} h
           </strong>
         </span>
       ),
-      footerRight: <span>{summary.inOpStopCount} pauses in cuts</span>,
+      footerRight: <span>{t("dash.kpi.rate.footR", { count: summary.inOpStopCount })}</span>,
     },
     {
-      label: "Wire Consumption",
+      id: "wireConsumption",
+      label: t("dash.kpi.wire.label"),
       icon: "cable",
-      formulaHint: "Total diamond wire meters consumed divided by sawn area (m/m²)",
+      formulaHint: t("dash.kpi.wire.hint"),
       value: fmt(summary.wirePerM2, 2),
       unit: summary.wirePerM2 !== null ? "m/m²" : undefined,
-      badgeText: summary.wirePerM2 !== null ? `${wireCount} Wires` : "Needs Steps",
+      badgeText:
+        summary.wirePerM2 !== null
+          ? t("dash.kpi.wire.badgeCount", { count: wireCount })
+          : t("dash.kpi.wire.badgeNeeds"),
       badgeVariant: summary.wirePerM2 !== null ? "success" : "neutral",
-      subLabelLeft: "Total wire used",
+      subLabelLeft: t("dash.kpi.wire.sub"),
       subValueRight: `${fmt(summary.totalWireUsedM, 0)} m`,
       footerLeft: (
         <span>
-          Avg spool yield:{" "}
+          {t("dash.kpi.wire.footL")}{" "}
           <strong className="text-tertiary font-mono tabular-nums">
             {fmt(summary.avgAreaPerWireM2, 1)} m²
           </strong>
         </span>
       ),
-      footerRight: <span>Diamond wire wear</span>,
+      footerRight: <span>{t("dash.kpi.wire.footR")}</span>,
     },
     {
-      label: "Machine Utilization",
+      id: "utilization",
+      label: t("dash.kpi.util.label"),
       icon: "schedule",
-      formulaHint:
-        "Working utilization excludes multi-day holiday gaps (≥24h), separating machine rest/setup (<24h) from off-shift holidays",
+      formulaHint: t("dash.kpi.util.hint"),
       value: fmt(summary.workingUtilizationPct ?? summary.utilizationPct, 1),
       unit:
         (summary.workingUtilizationPct ?? summary.utilizationPct) !== null
@@ -118,17 +126,17 @@ export default function ProductionKPIGrid({
           : undefined,
       badgeText:
         summary.utilizationPct !== null
-          ? `Calendar ${fmt(summary.utilizationPct, 1)}%`
-          : "Uptime",
+          ? t("dash.kpi.util.badgeCal", { val: fmt(summary.utilizationPct, 1) })
+          : t("dash.kpi.util.badgeUp"),
       badgeVariant: "secondary",
-      subLabelLeft: "Machine rest (avg)",
+      subLabelLeft: t("dash.kpi.util.sub"),
       subValueRight: `${fmt(summary.avgMachineRestH, 1)} h (${summary.machineRestGapCount})`,
       progressPercent:
         summary.workingUtilizationPct ?? summary.utilizationPct ?? 0,
       progressColor: "bg-secondary",
       footerLeft: (
         <span>
-          Rest:{" "}
+          {t("dash.kpi.util.footL")}{" "}
           <strong className="text-on-surface font-mono tabular-nums">
             {fmt(summary.machineRestDowntimeH, 1)} h
           </strong>
@@ -136,7 +144,10 @@ export default function ProductionKPIGrid({
       ),
       footerRight: (
         <span>
-          Fri / Holidays: {fmt(summary.holidayDowntimeH, 1)} h ({summary.holidayGapCount})
+          {t("dash.kpi.util.footR", {
+            val: fmt(summary.holidayDowntimeH, 1),
+            count: summary.holidayGapCount,
+          })}
         </span>
       ),
     },
@@ -144,133 +155,146 @@ export default function ProductionKPIGrid({
 
   const secondaryKpis: KPICardProps[] = [
     {
-      label: "Average Cycle Time",
+      id: "cycleTime",
+      label: t("dash.kpi.cycle.label"),
       icon: "timer",
-      formulaHint: "Mean cutting duration per operation (Σ Hours ÷ Operations)",
+      formulaHint: t("dash.kpi.cycle.hint"),
       value: fmt(summary.avgCycleTimeH, 2),
       unit: summary.avgCycleTimeH !== null ? "h" : undefined,
-      badgeText: `${summary.completedOperations} Runs`,
+      badgeText: t("dash.kpi.cycle.badge", { count: summary.completedOperations }),
       badgeVariant: "secondary",
-      subLabelLeft: "Total runtime",
+      subLabelLeft: t("dash.kpi.cycle.sub"),
       subValueRight: `${fmt(summary.totalHours, 1)} h`,
-      footerLeft: <span>Per cut average</span>,
-      footerRight: <span>Completed runs</span>,
+      footerLeft: <span>{t("dash.kpi.cycle.footL")}</span>,
+      footerRight: <span>{t("dash.kpi.cycle.footR")}</span>,
     },
     {
-      label: "Total Slabs Produced",
+      id: "totalSlabs",
+      label: t("dash.kpi.slabs.label"),
       icon: "view_module",
-      formulaHint: "Total marble slabs cut across all operations (Slab factor: 52)",
+      formulaHint: t("dash.kpi.slabs.hint"),
       value: fmtInt(summary.totalSlabs),
-      unit: summary.totalSlabs !== null ? "slabs" : undefined,
-      badgeText: "Production",
+      unit: summary.totalSlabs !== null ? t("dash.kpi.slabs.unit") : undefined,
+      badgeText: t("dash.kpi.slabs.badge"),
       badgeVariant: "success",
-      subLabelLeft: "Loop mismatches",
+      subLabelLeft: t("dash.kpi.slabs.sub"),
       subValueRight: String(summary.loopMismatchCount),
-      footerLeft: <span>Slab factor: 52</span>,
+      footerLeft: <span>{t("dash.kpi.slabs.footL")}</span>,
       footerRight: (
         <span className={summary.loopMismatchCount > 0 ? "text-warning" : "text-tertiary"}>
-          {summary.loopMismatchCount} note mismatches
+          {t("dash.kpi.slabs.footR", { count: summary.loopMismatchCount })}
         </span>
       ),
     },
     {
-      label: "Avg Area per Cut",
+      id: "avgArea",
+      label: t("dash.kpi.avgArea.label"),
       icon: "crop_square",
-      formulaHint: "Mean sawn marble area per operation",
+      formulaHint: t("dash.kpi.avgArea.hint"),
       value: fmt(summary.avgAreaPerOpM2, 2),
       unit: summary.avgAreaPerOpM2 !== null ? "m²" : undefined,
-      badgeText: "Block Yield",
+      badgeText: t("dash.kpi.avgArea.badge"),
       badgeVariant: "secondary",
-      subLabelLeft: "Total area",
+      subLabelLeft: t("dash.kpi.avgArea.sub"),
       subValueRight: `${fmt(summary.totalAreaM2, 1)} m²`,
-      footerLeft: <span>Standardized mm scale</span>,
-      footerRight: <span>Per operation</span>,
+      footerLeft: <span>{t("dash.kpi.avgArea.footL")}</span>,
+      footerRight: <span>{t("dash.kpi.avgArea.footR")}</span>,
     },
     {
-      label: "Avg Wire Life Yield",
+      id: "wireYield",
+      label: t("dash.kpi.wireYield.label"),
       icon: "donut_large",
-      formulaHint: "Average cumulative area sawn per diamond wire spool",
+      formulaHint: t("dash.kpi.wireYield.hint"),
       value: fmt(summary.avgAreaPerWireM2, 2),
-      unit: summary.avgAreaPerWireM2 !== null ? "m²/wire" : undefined,
-      badgeText: `${wireCount} Spools`,
+      unit: summary.avgAreaPerWireM2 !== null ? t("dash.kpi.wireYield.unit") : undefined,
+      badgeText: t("dash.kpi.wireYield.badge", { count: wireCount }),
       badgeVariant: "success",
-      subLabelLeft: "Tracked spools",
+      subLabelLeft: t("dash.kpi.wireYield.sub"),
       subValueRight: String(wireCount),
-      footerLeft: <span>Mean spool yield</span>,
-      footerRight: <span>Lifetime output</span>,
+      footerLeft: <span>{t("dash.kpi.wireYield.footL")}</span>,
+      footerRight: <span>{t("dash.kpi.wireYield.footR")}</span>,
     },
     {
-      label: "Total Wire Consumed",
+      id: "wireTotal",
+      label: t("dash.kpi.wireTotal.label"),
       icon: "straighten",
-      formulaHint: "Cumulative diamond wire meters consumed across all cutting steps",
+      formulaHint: t("dash.kpi.wireTotal.hint"),
       value: fmt(summary.totalWireUsedM, 1),
       unit: summary.totalWireUsedM !== null ? "m" : undefined,
-      badgeText: "Step Log",
+      badgeText: t("dash.kpi.wireTotal.badge"),
       badgeVariant: "neutral",
-      subLabelLeft: "Reversal overhead",
+      subLabelLeft: t("dash.kpi.wireTotal.sub"),
       subValueRight: "0.2 min",
-      footerLeft: <span>Integrated step usage</span>,
-      footerRight: <span>All operations</span>,
+      footerLeft: <span>{t("dash.kpi.wireTotal.footL")}</span>,
+      footerRight: <span>{t("dash.kpi.wireTotal.footR")}</span>,
     },
     {
-      label: "Energy Intensity",
+      id: "energy",
+      label: t("dash.kpi.energy.label"),
       icon: "bolt",
-      formulaHint: "Electricity consumed per square meter cut: (Next Meter − Current Meter) ÷ Area",
+      formulaHint: t("dash.kpi.energy.hint"),
       value: fmt(summary.energyPerM2Kwh, 2),
       unit: summary.energyPerM2Kwh !== null ? "kWh/m²" : undefined,
-      badgeText: summary.energyPerM2Kwh !== null ? "Metered" : "No Meter Diff",
+      badgeText:
+        summary.energyPerM2Kwh !== null
+          ? t("dash.kpi.energy.badgeMetered")
+          : t("dash.kpi.energy.badgeNoDiff"),
       badgeVariant: summary.energyPerM2Kwh !== null ? "success" : "neutral",
-      subLabelLeft: "Measurement",
-      subValueRight: "Positive meter deltas",
-      footerLeft: <span>Per m² sawn</span>,
-      footerRight: <span>Resets excluded</span>,
+      subLabelLeft: t("dash.kpi.energy.sub"),
+      subValueRight: t("dash.kpi.energy.subVal"),
+      footerLeft: <span>{t("dash.kpi.energy.footL")}</span>,
+      footerRight: <span>{t("dash.kpi.energy.footR")}</span>,
     },
     {
-      label: "In-Operation Stops (Speed = 0)",
+      id: "inOpStops",
+      label: t("dash.kpi.inOpStops.label"),
       icon: "motion_photos_paused",
-      formulaHint:
-        "Stoppages inside active operations when machine sheet velocity drops to 0 (توقف أثناء العملية)",
+      formulaHint: t("dash.kpi.inOpStops.hint"),
       value: fmt(summary.inOpStopHours, 2),
       unit: summary.inOpStopHours !== null ? "h" : undefined,
-      badgeText: `${summary.inOpStopCount} Stops`,
+      badgeText: t("dash.kpi.inOpStops.badge", { count: summary.inOpStopCount }),
       badgeVariant: summary.inOpStopCount > 0 ? "warning" : "success",
-      subLabelLeft: "Active cutting efficiency",
+      subLabelLeft: t("dash.kpi.inOpStops.sub"),
       subValueRight: `${fmt(summary.inOpCuttingEfficiencyPct, 1)}%`,
       footerLeft: (
         <span>
-          Active cut: <strong>{fmt(summary.activeCuttingHours, 1)} h</strong>
+          {t("dash.kpi.inOpStops.footL")} <strong>{fmt(summary.activeCuttingHours, 1)} h</strong>
         </span>
       ),
-      footerRight: <span>During operation</span>,
+      footerRight: <span>{t("dash.kpi.inOpStops.footR")}</span>,
     },
     {
-      label: "Machine Rest & Downtime",
+      id: "machineRest",
+      label: t("dash.kpi.rest.label"),
       icon: "pause_circle",
-      formulaHint:
-        "Countable inter-operation downtime (block loading, setup, stops), excluding Friday 00:00 → Saturday 08:00 AM off-shift and tagged holidays (راحة وتوقفات المكنة)",
+      formulaHint: t("dash.kpi.rest.hint"),
       value: fmt(summary.machineRestDowntimeH, 1),
       unit: summary.machineRestDowntimeH !== null ? "h" : undefined,
-      badgeText: `Avg ${fmt(summary.avgMachineRestH, 1)}h`,
+      badgeText: t("dash.kpi.rest.badge", { val: fmt(summary.avgMachineRestH, 1) }),
       badgeVariant: "secondary",
-      subLabelLeft: "Friday & holidays excluded",
+      subLabelLeft: t("dash.kpi.rest.sub"),
       subValueRight: `${fmt(summary.holidayDowntimeH, 1)} h (${summary.holidayGapCount})`,
-      footerLeft: <span>{summary.machineRestGapCount} countable gaps</span>,
-      footerRight: <span>Fri → Sat 08:00 off</span>,
+      footerLeft: <span>{t("dash.kpi.rest.footL", { count: summary.machineRestGapCount })}</span>,
+      footerRight: <span>{t("dash.kpi.rest.footR")}</span>,
     },
     {
-      label: "Data Quality Score",
+      id: "dataQuality",
+      label: t("dash.kpi.dq.label"),
       icon: "verified",
-      formulaHint: "Validation pass rate: 1 − (3 × Open Errors + Open Checks) ÷ (3 × Operations)",
+      formulaHint: t("dash.kpi.dq.hint"),
       value: fmt(dqScore?.score_pct, 1),
       unit: dqScore?.score_pct !== null && dqScore?.score_pct !== undefined ? "%" : undefined,
-      badgeText: `${dqScore?.open_checks ?? 0} Open`,
+      badgeText: t("dash.kpi.dq.badge", { count: dqScore?.open_checks ?? 0 }),
       badgeVariant: (dqScore?.open_errors ?? 0) > 0 ? "warning" : "secondary",
-      subLabelLeft: "Open errors / checks",
-      subValueRight: `${dqScore?.open_errors ?? 0} Err · ${dqScore?.open_checks ?? 0} Chk`,
+      subLabelLeft: t("dash.kpi.dq.sub"),
+      subValueRight: t("dash.kpi.dq.subVal", {
+        errors: dqScore?.open_errors ?? 0,
+        checks: dqScore?.open_checks ?? 0,
+      }),
       progressPercent: dqScore?.score_pct ?? 0,
       progressColor: "bg-secondary",
-      footerLeft: <span>Automated log checks</span>,
-      footerRight: <span>{dqScore?.open_infos ?? 0} info notices</span>,
+      footerLeft: <span>{t("dash.kpi.dq.footL")}</span>,
+      footerRight: <span>{t("dash.kpi.dq.footR", { count: dqScore?.open_infos ?? 0 })}</span>,
     },
   ];
 
@@ -279,11 +303,11 @@ export default function ProductionKPIGrid({
       <div className="space-y-4">
         <SectionHeader
           icon="analytics"
-          title="Production Overview"
-          brandTag="PLANT TELEMETRY"
+          title={t("dash.kpi.title")}
+          brandTag={t("dash.kpi.brandTag")}
           badge={
             <Badge variant="outline" className="text-[11px] font-medium">
-              {showAllKPIs ? "12 metrics" : "4 key metrics"}
+              {showAllKPIs ? t("dash.kpi.metrics12") : t("dash.kpi.metrics4")}
             </Badge>
           }
           rightSlot={
@@ -301,27 +325,29 @@ export default function ProductionKPIGrid({
               >
                 {showAllKPIs ? "unfold_less" : "unfold_more"}
               </span>
-              <span>{showAllKPIs ? "Hide Extra Metrics" : "Show 8 More Metrics"}</span>
+              <span>
+                {showAllKPIs ? t("dash.kpi.hideExtra") : t("dash.kpi.showExtra")}
+              </span>
             </Button>
           }
         />
 
         <section
-          aria-label="Primary Production KPIs"
+          aria-label={t("dash.kpi.primaryAria")}
           className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-5"
         >
           {primaryKpis.map((kpi) => (
-            <KPICard key={kpi.label} card={kpi} isPrimary />
+            <KPICard key={kpi.id} card={kpi} isPrimary formulaAria={t("dash.kpi.formulaAria", { label: kpi.label })} />
           ))}
         </section>
 
         {showAllKPIs && (
           <section
-            aria-label="Additional Production KPIs"
+            aria-label={t("dash.kpi.additionalAria")}
             className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-1"
           >
             {secondaryKpis.map((kpi) => (
-              <KPICard key={kpi.label} card={kpi} isPrimary={false} />
+              <KPICard key={kpi.id} card={kpi} isPrimary={false} formulaAria={t("dash.kpi.formulaAria", { label: kpi.label })} />
             ))}
           </section>
         )}
@@ -333,18 +359,20 @@ export default function ProductionKPIGrid({
 function KPICard({
   card,
   isPrimary,
+  formulaAria,
 }: {
   card: KPICardProps;
   isPrimary: boolean;
+  formulaAria: string;
 }) {
   const badgeVariant =
     card.badgeVariant === "success"
       ? "success"
       : card.badgeVariant === "secondary"
-      ? "secondary"
-      : card.badgeVariant === "warning"
-      ? "warning"
-      : "outline";
+        ? "secondary"
+        : card.badgeVariant === "warning"
+          ? "warning"
+          : "outline";
 
   return (
     <Card
@@ -375,7 +403,7 @@ function KPICard({
             <TooltipTrigger asChild>
               <button
                 type="button"
-                aria-label={`Formula for ${card.label}`}
+                aria-label={formulaAria}
                 className="text-outline/70 hover:text-secondary transition-colors shrink-0"
               >
                 <span className="material-symbols-outlined text-[15px]">info</span>
@@ -393,7 +421,7 @@ function KPICard({
       </div>
 
       <div className="my-3">
-        <div className="flex items-baseline gap-2">
+        <div className="flex items-baseline gap-2" dir="ltr">
           <span
             className={`font-mono font-bold tabular-nums tracking-tight text-secondary leading-none ${
               isPrimary ? "text-[38px] sm:text-[42px]" : "text-[28px] sm:text-[32px]"
@@ -416,7 +444,7 @@ function KPICard({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between text-[13px] text-on-surface-variant">
           <span>{card.subLabelLeft}</span>
-          <span className="font-mono tabular-nums text-on-surface font-medium ml-2">
+          <span className="font-mono tabular-nums text-on-surface font-medium ms-2" dir="ltr">
             {card.subValueRight}
           </span>
         </div>
@@ -439,7 +467,7 @@ function KPICard({
 
         <div className="pt-2.5 border-t border-outline-variant/40 flex items-center justify-between text-[12px] text-outline">
           <span className="truncate">{card.footerLeft}</span>
-          <span className="shrink-0 ml-2">{card.footerRight}</span>
+          <span className="shrink-0 ms-2">{card.footerRight}</span>
         </div>
       </div>
     </Card>

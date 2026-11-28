@@ -17,6 +17,8 @@ import {
   WireEfficiencyChart,
 } from "./AnalyticsCharts";
 import MaadiLogo from "@/app/components/MaadiLogo";
+import { useLocale } from "@/app/components/LocaleProvider";
+import { translateStatus } from "@/lib/i18n";
 
 export default function DashboardAnalyticsSuite({
   stones,
@@ -33,11 +35,11 @@ export default function DashboardAnalyticsSuite({
   costs: OperationCostKpiRow[];
   grooves: RollerGrooveKpiRow[];
 }) {
+  const { locale, t } = useLocale();
   const [activeTab, setActiveTab] = useState<
     "stones" | "wires" | "energy" | "operators"
   >("stones");
 
-  // Costing & Margin summary across filtered operations
   const totalRevenue = costs.reduce(
     (acc, c) => acc + (c.estimated_revenue ?? 0),
     0
@@ -92,6 +94,8 @@ export default function DashboardAnalyticsSuite({
       area_m2: Number((d.total_area_m2 ?? 0).toFixed(1)),
     }));
 
+  const arrow = locale === "ar" ? "←" : "→";
+
   return (
     <section className="space-y-space-md">
       {/* 1. Financial & Costing Summary Strip */}
@@ -102,51 +106,55 @@ export default function DashboardAnalyticsSuite({
               request_quote
             </span>
             <h2 className="font-headline-sm text-sm uppercase tracking-wider font-semibold text-on-surface">
-              Financial &amp; Costing Snapshot (`operation_cost_kpis`)
+              {t("dash.suite.costTitle")}
             </h2>
-            <MaadiLogo variant="section" sectionLabel="COSTING" className="hidden sm:inline-flex" />
+            <MaadiLogo variant="section" sectionLabel={t("dash.suite.costTag")} className="hidden sm:inline-flex" />
           </div>
           <Link
             href="/dashboard/costing"
             className="font-mono text-xs text-secondary hover:underline"
           >
-            Full Costing Ledger →
+            {t("dash.suite.costLink")} {arrow}
           </Link>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 font-mono text-xs">
           <div className="bg-surface-container-lowest p-3 rounded-lg border border-outline-variant/40">
-            <span className="text-[10px] uppercase text-outline block">
-              Est. Revenue
+            <span className="text-[10px] font-sans uppercase text-outline block">
+              {t("dash.suite.estRevenue")}
             </span>
-            <span className="text-lg font-bold text-tertiary mt-0.5 block">
+            <span className="text-lg font-bold text-tertiary mt-0.5 block" dir="ltr">
               {costs.length > 0 ? `$${fmt(totalRevenue, 0)}` : "—"}
             </span>
           </div>
           <div className="bg-surface-container-lowest p-3 rounded-lg border border-outline-variant/40">
-            <span className="text-[10px] uppercase text-outline block">
-              Total Production Cost
+            <span className="text-[10px] font-sans uppercase text-outline block">
+              {t("dash.suite.totalCost")}
             </span>
-            <span className="text-lg font-bold text-on-surface mt-0.5 block">
+            <span className="text-lg font-bold text-on-surface mt-0.5 block" dir="ltr">
               {costs.length > 0 ? `$${fmt(totalCost, 0)}` : "—"}
             </span>
             <span className="text-[10px] text-outline">
-              Wire ${fmt(totalWireCost, 0)} • Power ${fmt(totalPowerCost, 0)}
+              {t("dash.suite.wirePower", {
+                wire: fmt(totalWireCost, 0),
+                power: fmt(totalPowerCost, 0),
+              })}
             </span>
           </div>
           <div className="bg-surface-container-lowest p-3 rounded-lg border border-outline-variant/40">
-            <span className="text-[10px] uppercase text-outline block">
-              Avg Cost / m²
+            <span className="text-[10px] font-sans uppercase text-outline block">
+              {t("dash.suite.avgCostM2")}
             </span>
-            <span className="text-lg font-bold text-secondary mt-0.5 block">
+            <span className="text-lg font-bold text-secondary mt-0.5 block" dir="ltr">
               {avgCostPerM2 !== null ? `$${fmt(avgCostPerM2, 2)}/m²` : "—"}
             </span>
           </div>
           <div className="bg-surface-container-lowest p-3 rounded-lg border border-outline-variant/40">
-            <span className="text-[10px] uppercase text-outline block">
-              Gross Margin
+            <span className="text-[10px] font-sans uppercase text-outline block">
+              {t("dash.suite.grossMargin")}
             </span>
             <span
+              dir="ltr"
               className={`text-lg font-bold mt-0.5 block ${
                 grossMarginPct !== null && grossMarginPct >= 0
                   ? "text-tertiary"
@@ -157,10 +165,10 @@ export default function DashboardAnalyticsSuite({
             </span>
           </div>
           <div className="bg-surface-container-lowest p-3 rounded-lg border border-outline-variant/40 col-span-2 lg:col-span-1">
-            <span className="text-[10px] uppercase text-outline block">
-              Labour + Depreciation
+            <span className="text-[10px] font-sans uppercase text-outline block">
+              {t("dash.suite.labourDep")}
             </span>
-            <span className="text-lg font-bold text-on-surface mt-0.5 block">
+            <span className="text-lg font-bold text-on-surface mt-0.5 block" dir="ltr">
               {costs.length > 0
                 ? `$${fmt(totalLabourCost + totalDepCost, 0)}`
                 : "—"}
@@ -177,29 +185,29 @@ export default function DashboardAnalyticsSuite({
               analytics
             </span>
             <h2 className="font-headline-sm text-sm uppercase tracking-wider font-semibold text-on-surface">
-              Factory Performance &amp; Yield Analytics
+              {t("dash.suite.perfTitle")}
             </h2>
-            <MaadiLogo variant="section" sectionLabel="INTELLIGENCE" className="hidden sm:inline-flex" />
+            <MaadiLogo variant="section" sectionLabel={t("dash.suite.perfTag")} className="hidden sm:inline-flex" />
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 bg-surface-container-low p-1 rounded-lg border border-outline-variant/50 font-label-sm text-xs">
             {[
-              { id: "stones" as const, label: "Stones & Mix" },
-              { id: "wires" as const, label: "Wires & Wear" },
-              { id: "energy" as const, label: "Energy & Power" },
-              { id: "operators" as const, label: "Operators & Grooves" },
-            ].map((t) => (
+              { id: "stones" as const, label: t("dash.suite.tabStones") },
+              { id: "wires" as const, label: t("dash.suite.tabWires") },
+              { id: "energy" as const, label: t("dash.suite.tabEnergy") },
+              { id: "operators" as const, label: t("dash.suite.tabOperators") },
+            ].map((tab) => (
               <button
-                key={t.id}
+                key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`px-3 py-1 rounded font-semibold uppercase transition-colors ${
-                  activeTab === t.id
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3 py-1 rounded font-semibold uppercase transition-colors cursor-pointer ${
+                  activeTab === tab.id
                     ? "bg-secondary text-on-secondary"
                     : "text-outline hover:text-on-surface"
                 }`}
               >
-                {t.label}
+                {tab.label}
               </button>
             ))}
           </div>
@@ -214,16 +222,16 @@ export default function DashboardAnalyticsSuite({
             <div className="xl:col-span-5 bg-surface-container-lowest rounded-xl p-space-md border border-outline-variant/50 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
-                  Marble Production Mix (`stone_kpis`)
+                  {t("dash.suite.marbleMix")}
                 </h3>
                 <Link
                   href="/dashboard/stones"
                   className="font-mono text-[11px] text-secondary hover:underline"
                 >
-                  All Stones →
+                  {t("dash.suite.allStones")} {arrow}
                 </Link>
               </div>
-              <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+              <div className="space-y-2.5 max-h-60 overflow-y-auto pe-1">
                 {stones.slice(0, 8).map((s) => {
                   const sharePct =
                     totalStoneArea > 0 && s.total_area_m2
@@ -235,7 +243,7 @@ export default function DashboardAnalyticsSuite({
                         <span className="font-sans font-semibold text-on-surface">
                           {s.stone_name}
                         </span>
-                        <span className="text-secondary">
+                        <span className="text-secondary" dir="ltr">
                           {fmt(s.total_area_m2, 1, "m²")} ({sharePct.toFixed(1)}%)
                         </span>
                       </div>
@@ -250,7 +258,7 @@ export default function DashboardAnalyticsSuite({
                 })}
                 {stones.length === 0 && (
                   <p className="text-outline text-xs py-4 text-center">
-                    No stone production data yet.
+                    {t("dash.suite.noStones")}
                   </p>
                 )}
               </div>
@@ -267,16 +275,16 @@ export default function DashboardAnalyticsSuite({
             <div className="xl:col-span-5 bg-surface-container-lowest rounded-xl p-space-md border border-outline-variant/50 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
-                  Diamond Bead Wear Watchlist (`wire_kpis`)
+                  {t("dash.suite.beadWatchlist")}
                 </h3>
                 <Link
                   href="/dashboard/wires"
                   className="font-mono text-[11px] text-secondary hover:underline"
                 >
-                  All Wires →
+                  {t("dash.suite.allWires")} {arrow}
                 </Link>
               </div>
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1 font-mono text-xs">
+              <div className="space-y-2 max-h-60 overflow-y-auto pe-1 font-mono text-xs">
                 {wires.slice(0, 8).map((w) => {
                   const est = w.estimated_bead_diameter_mm ?? 7.3;
                   const min = w.bead_diameter_min_mm ?? 5.5;
@@ -287,15 +295,15 @@ export default function DashboardAnalyticsSuite({
                       className="flex items-center justify-between p-2 rounded bg-surface-container-low border border-outline-variant/30"
                     >
                       <div>
-                        <span className="font-bold text-on-surface">
+                        <span className="font-bold text-on-surface" dir="ltr">
                           {w.wire_serial}
                         </span>
                         <span className="text-[10px] text-outline block">
-                          {fmtInt(w.operations_count)} ops •{" "}
-                          {fmt(w.total_area_m2, 1, "m²")}
+                          {fmtInt(w.operations_count)} {t("common.opsShort")} •{" "}
+                          <span dir="ltr">{fmt(w.total_area_m2, 1, "m²")}</span>
                         </span>
                       </div>
-                      <div className="text-right">
+                      <div className="text-end" dir="ltr">
                         <span
                           className={`font-bold ${
                             nearEnd ? "text-warning" : "text-tertiary"
@@ -324,7 +332,7 @@ export default function DashboardAnalyticsSuite({
                 href="/dashboard/energy"
                 className="font-mono text-xs text-secondary hover:underline"
               >
-                Open Detailed Energy &amp; Meter Audit →
+                {t("dash.suite.energyAuditLink")} {arrow}
               </Link>
             </div>
           </div>
@@ -336,24 +344,24 @@ export default function DashboardAnalyticsSuite({
             <div className="xl:col-span-7 bg-surface-container-lowest rounded-xl p-space-md border border-outline-variant/50 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
-                  Operator Output Leaderboard (`operator_kpis`)
+                  {t("dash.suite.operatorLeaderboard")}
                 </h3>
                 <Link
                   href="/dashboard/operators"
                   className="font-mono text-[11px] text-secondary hover:underline"
                 >
-                  All Operators →
+                  {t("dash.suite.allOperators")} {arrow}
                 </Link>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left font-mono text-xs">
+                <table className="w-full text-start font-mono text-xs">
                   <thead>
                     <tr className="text-outline uppercase text-[10px] border-b border-outline-variant/40">
-                      <th className="py-1.5">Operator</th>
-                      <th className="py-1.5 text-right">Ops</th>
-                      <th className="py-1.5 text-right">Area (m²)</th>
-                      <th className="py-1.5 text-right">Rate (m²/h)</th>
-                      <th className="py-1.5 text-right">Avg Gap (h)</th>
+                      <th className="py-1.5 text-start font-sans">{t("dash.suite.colOperator")}</th>
+                      <th className="py-1.5 text-end font-sans">{t("dash.suite.colOps")}</th>
+                      <th className="py-1.5 text-end font-sans">{t("dash.suite.colArea")}</th>
+                      <th className="py-1.5 text-end font-sans">{t("dash.suite.colRate")}</th>
+                      <th className="py-1.5 text-end font-sans">{t("dash.suite.colAvgGap")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant/20">
@@ -362,16 +370,16 @@ export default function DashboardAnalyticsSuite({
                         <td className="py-2 font-sans font-semibold text-on-surface">
                           {op.operator_name}
                         </td>
-                        <td className="py-2 text-right">
+                        <td className="py-2 text-end">
                           {fmtInt(op.operations_count)}
                         </td>
-                        <td className="py-2 text-right text-secondary font-bold">
+                        <td className="py-2 text-end text-secondary font-bold">
                           {fmt(op.total_area_m2, 1)}
                         </td>
-                        <td className="py-2 text-right text-tertiary">
+                        <td className="py-2 text-end text-tertiary">
                           {fmt(op.avg_rate_m2_h, 2)}
                         </td>
-                        <td className="py-2 text-right text-outline">
+                        <td className="py-2 text-end text-outline">
                           {fmt(op.avg_downtime_before_h, 1)}
                         </td>
                       </tr>
@@ -384,13 +392,13 @@ export default function DashboardAnalyticsSuite({
             <div className="xl:col-span-5 bg-surface-container-lowest rounded-xl p-space-md border border-outline-variant/50 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
-                  Roller Groove Sets Wear (`roller_groove_kpis`)
+                  {t("dash.suite.grooveWear")}
                 </h3>
                 <Link
                   href="/dashboard/settings"
                   className="font-mono text-[11px] text-secondary hover:underline"
                 >
-                  Manage Grooves →
+                  {t("dash.suite.manageGrooves")} {arrow}
                 </Link>
               </div>
               <div className="space-y-3 font-mono text-xs">
@@ -401,15 +409,22 @@ export default function DashboardAnalyticsSuite({
                   return (
                     <div key={g.groove_set} className="space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-on-surface font-semibold">
-                          Groove Set #{g.groove_set} ({g.status})
+                        <span className="text-on-surface font-semibold font-sans">
+                          {t("dash.suite.grooveSetLabel", {
+                            set: g.groove_set ?? "—",
+                            status: translateStatus(g.status ?? "", locale),
+                          })}
                         </span>
                         <span
                           className={
                             pct >= 85 ? "text-warning font-bold" : "text-outline"
                           }
                         >
-                          {uses} / {max} uses ({pct.toFixed(0)}%)
+                          {t("dash.suite.usesCount", {
+                            uses,
+                            max,
+                            pct: pct.toFixed(0),
+                          })}
                         </span>
                       </div>
                       <div className="h-2 w-full bg-surface-container rounded-full overflow-hidden">

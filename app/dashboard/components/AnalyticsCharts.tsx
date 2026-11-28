@@ -12,6 +12,7 @@ import {
   AreaChart,
   Area,
 } from "recharts";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 const TOOLTIP_STYLE = {
   backgroundColor: "var(--surface-container-lowest)",
@@ -26,18 +27,19 @@ export function WireEfficiencyChart({
 }: {
   data: Array<{ serial: string; area_m2: number; line_per_m2: number }>;
 }) {
+  const { t } = useLocale();
   if (data.length === 0) return null;
   return (
     <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
       <div className="flex items-center justify-between">
         <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
-          Wire Yield (m²) vs Consumption (m/m²)
+          {t("dash.charts.wireTitle")}
         </h3>
         <span className="font-mono text-[10px] text-outline uppercase">
-          Top {data.length} Active Wires
+          {t("dash.charts.wireTop", { count: data.length })}
         </span>
       </div>
-      <div className="h-64 w-full">
+      <div className="h-64 w-full" dir="ltr">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--outline-variant)" strokeOpacity={0.5} />
@@ -46,8 +48,8 @@ export function WireEfficiencyChart({
             <YAxis yAxisId="right" orientation="right" stroke="var(--tertiary)" fontSize={11} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: "11px" }} />
-            <Bar yAxisId="left" dataKey="area_m2" name="Area Cut (m²)" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
-            <Bar yAxisId="right" dataKey="line_per_m2" name="Wire (m/m²)" fill="#10b981" radius={[4, 4, 0, 0]} />
+            <Bar yAxisId="left" dataKey="area_m2" name={t("dash.charts.areaCut")} fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+            <Bar yAxisId="right" dataKey="line_per_m2" name={t("dash.charts.wireM2")} fill="#10b981" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -60,18 +62,19 @@ export function StoneSpeedChart({
 }: {
   data: Array<{ stone: string; speed_m2_h: number; line_per_m2: number }>;
 }) {
+  const { t } = useLocale();
   if (data.length === 0) return null;
   return (
     <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
       <div className="flex items-center justify-between">
         <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
-          Stone Cutting Speed (m²/h) vs Wire Consumption (m/m²)
+          {t("dash.charts.stoneTitle")}
         </h3>
         <span className="font-mono text-[10px] text-outline uppercase">
-          Pro-Rata by Area Share
+          {t("dash.charts.stoneProRata")}
         </span>
       </div>
-      <div className="h-64 w-full">
+      <div className="h-64 w-full" dir="ltr">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--outline-variant)" strokeOpacity={0.5} />
@@ -80,8 +83,8 @@ export function StoneSpeedChart({
             <YAxis yAxisId="right" orientation="right" stroke="var(--warning)" fontSize={11} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: "11px" }} />
-            <Bar yAxisId="left" dataKey="speed_m2_h" name="Speed (m²/h)" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
-            <Bar yAxisId="right" dataKey="line_per_m2" name="Wire (m/m²)" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+            <Bar yAxisId="left" dataKey="speed_m2_h" name={t("dash.charts.speedM2h")} fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+            <Bar yAxisId="right" dataKey="line_per_m2" name={t("dash.charts.wireM2")} fill="#f59e0b" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -94,18 +97,19 @@ export function EnergyTrendChart({
 }: {
   data: Array<{ date: string; power_kwh: number; area_m2: number }>;
 }) {
+  const { t } = useLocale();
   if (data.length === 0) return null;
   return (
     <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
       <div className="flex items-center justify-between">
         <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
-          Daily Energy Consumption (kWh) vs Production (m²)
+          {t("dash.charts.energyTitle")}
         </h3>
         <span className="font-mono text-[10px] text-outline uppercase">
-          {data.length} Days
+          {t("dash.charts.daysCount", { count: data.length })}
         </span>
       </div>
-      <div className="h-64 w-full">
+      <div className="h-64 w-full" dir="ltr">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--outline-variant)" strokeOpacity={0.5} />
@@ -113,8 +117,8 @@ export function EnergyTrendChart({
             <YAxis stroke="var(--outline)" fontSize={11} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: "11px" }} />
-            <Area type="monotone" dataKey="power_kwh" name="Power (kWh)" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.18} />
-            <Area type="monotone" dataKey="area_m2" name="Area (m²)" stroke="#0ea5e9" fill="#0ea5e9" fillOpacity={0.18} />
+            <Area type="monotone" dataKey="power_kwh" name={t("dash.charts.powerKwh")} stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.18} />
+            <Area type="monotone" dataKey="area_m2" name={t("dash.charts.areaM2")} stroke="#0ea5e9" fill="#0ea5e9" fillOpacity={0.18} />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -127,18 +131,19 @@ export function StepComparisonChart({
 }: {
   data: Array<{ step: string; calc_avg: number; recorded_avg: number }>;
 }) {
+  const { t } = useLocale();
   if (data.length === 0) return null;
   return (
     <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
       <div className="flex items-center justify-between">
         <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
-          Step-by-Step Wire Consumption: Calculated vs Recorded (m/m²)
+          {t("dash.charts.stepTitle")}
         </h3>
         <span className="font-mono text-[10px] text-outline uppercase">
-          {data.length} Steps
+          {t("dash.charts.stepsCount", { count: data.length })}
         </span>
       </div>
-      <div className="h-56 w-full">
+      <div className="h-56 w-full" dir="ltr">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--outline-variant)" strokeOpacity={0.5} />
@@ -146,8 +151,8 @@ export function StepComparisonChart({
             <YAxis stroke="var(--outline)" fontSize={11} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: "11px" }} />
-            <Bar dataKey="calc_avg" name="Calculated (m/m²)" fill="#0ea5e9" radius={[3, 3, 0, 0]} />
-            <Bar dataKey="recorded_avg" name="Recorded (m/m²)" fill="#10b981" radius={[3, 3, 0, 0]} />
+            <Bar dataKey="calc_avg" name={t("dash.charts.calculated")} fill="#0ea5e9" radius={[3, 3, 0, 0]} />
+            <Bar dataKey="recorded_avg" name={t("dash.charts.recorded")} fill="#10b981" radius={[3, 3, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -167,23 +172,24 @@ export function RecipeAdherenceChart({
     actual_stop_min: number;
   }>;
 }) {
+  const { t } = useLocale();
   if (data.length === 0) return null;
   return (
     <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
-            Planned vs. Actual Feed Velocity (mm/min) &amp; Step Duration (min)
+            {t("dash.charts.adherenceTitle")}
           </h3>
-          <span className="font-mono text-[10px] text-outline">
-            مقارنة سرعة التغذية وزمن كل خطوة بين الـ Planned Recipe والـ Telemetry الفعلي
+          <span className="text-[11px] text-outline">
+            {t("dash.charts.adherenceSub")}
           </span>
         </div>
         <span className="font-mono text-[10px] text-secondary uppercase">
-          {data.length} Active Steps
+          {t("dash.charts.activeSteps", { count: data.length })}
         </span>
       </div>
-      <div className="h-60 w-full">
+      <div className="h-60 w-full" dir="ltr">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data}>
             <CartesianGrid
@@ -222,35 +228,35 @@ export function RecipeAdherenceChart({
             <Bar
               yAxisId="vel"
               dataKey="planned_feed_vel"
-              name="Planned Feed Vel (mm/min)"
+              name={t("dash.charts.plannedFeedVel")}
               fill="#0ea5e9"
               radius={[3, 3, 0, 0]}
             />
             <Bar
               yAxisId="vel"
               dataKey="actual_feed_vel"
-              name="Actual Feed Vel (mm/min)"
+              name={t("dash.charts.actualFeedVel")}
               fill="#10b981"
               radius={[3, 3, 0, 0]}
             />
             <Bar
               yAxisId="time"
               dataKey="planned_time_min"
-              name="Planned Time (min)"
+              name={t("dash.charts.plannedTime")}
               fill="#6366f1"
               radius={[3, 3, 0, 0]}
             />
             <Bar
               yAxisId="time"
               dataKey="actual_active_min"
-              name="Actual Active Time (min)"
+              name={t("dash.charts.actualActiveTime")}
               fill="#14b8a6"
               radius={[3, 3, 0, 0]}
             />
             <Bar
               yAxisId="time"
               dataKey="actual_stop_min"
-              name="In-Step Stop Time (min)"
+              name={t("dash.charts.inStepStopTime")}
               fill="#f59e0b"
               radius={[3, 3, 0, 0]}
             />

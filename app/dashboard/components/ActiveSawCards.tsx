@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SectionHeader } from "./PageHeroBanner";
+import { useLocale } from "@/app/components/LocaleProvider";
+import { translateStatus } from "@/lib/i18n";
 
 export default function ActiveSawCards({
   operations,
@@ -16,9 +18,9 @@ export default function ActiveSawCards({
   operations: OperationKpiRow[];
   planMap: Record<number, PlanVsActualRow>;
 }) {
+  const { locale, t } = useLocale();
   const [filter, setFilter] = useState<"ALL" | "RUNNING" | "COMPLETED" | "ABORTED">("ALL");
 
-  // Show running operations first, then most recent operations (up to 8 cards)
   const sorted = [...operations]
     .sort((a, b) => {
       if (a.status === "running" && b.status !== "running") return -1;
@@ -39,14 +41,14 @@ export default function ActiveSawCards({
   const abortedCount = sorted.filter((o) => o.status === "aborted").length;
 
   return (
-    <section aria-label="Latest and Active Saw Runs" className="space-y-space-md">
+    <section aria-label={t("dash.saws.title")} className="space-y-space-md">
       <SectionHeader
         icon="precision_manufacturing"
-        title="Latest & Active Saw Runs"
-        brandTag="LIVE GANG"
+        title={t("dash.saws.title")}
+        brandTag={t("dash.saws.brandTag")}
         badge={
           <Badge variant="outline" className="text-[11px] font-medium">
-            {filtered.length} shown
+            {t("dash.saws.shown", { count: filtered.length })}
           </Badge>
         }
         rightSlot={
@@ -54,23 +56,23 @@ export default function ActiveSawCards({
             value={filter}
             onValueChange={(v) => setFilter(v as "ALL" | "RUNNING" | "COMPLETED" | "ABORTED")}
           >
-            <TabsList aria-label="Filter saw runs by status">
+            <TabsList aria-label={t("dash.saws.title")}>
               <TabsTrigger value="ALL">
-                All ({sorted.length})
+                {t("dash.saws.filterAll", { count: sorted.length })}
               </TabsTrigger>
               <TabsTrigger
                 value="RUNNING"
                 className="data-[state=active]:bg-amber-500 data-[state=active]:text-white"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 data-[state=active]:bg-white" aria-hidden="true" />
-                Running ({runningCount})
+                {t("dash.saws.filterRunning", { count: runningCount })}
               </TabsTrigger>
               <TabsTrigger
                 value="COMPLETED"
                 className="data-[state=active]:bg-tertiary data-[state=active]:text-on-tertiary"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-tertiary" aria-hidden="true" />
-                Completed ({completedCount})
+                {t("dash.saws.filterCompleted", { count: completedCount })}
               </TabsTrigger>
               {abortedCount > 0 && (
                 <TabsTrigger
@@ -78,7 +80,7 @@ export default function ActiveSawCards({
                   className="data-[state=active]:bg-error data-[state=active]:text-on-error"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-error" aria-hidden="true" />
-                  Aborted ({abortedCount})
+                  {t("dash.saws.filterAborted", { count: abortedCount })}
                 </TabsTrigger>
               )}
             </TabsList>
@@ -88,7 +90,7 @@ export default function ActiveSawCards({
 
       {filtered.length === 0 ? (
         <Card className="p-8 text-center text-on-surface-variant font-body-md">
-          No operations match the selected status filter.
+          {t("dash.saws.empty")}
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-md">
@@ -117,14 +119,14 @@ export default function ActiveSawCards({
                 <div className="flex items-start justify-between border-b border-outline-variant/60 pb-space-sm">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-headline-md text-headline-md text-on-surface font-mono">
+                      <span className="font-headline-md text-headline-md text-on-surface font-mono" dir="ltr">
                         OP #{opId}
                       </span>
-                      <span className="font-label-sm text-label-sm text-outline font-data-metric">
+                      <span className="font-label-sm text-label-sm text-outline font-data-metric" dir="ltr">
                         {op.machine_code ?? "MWS-01"}
                       </span>
                     </div>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate font-mono">
+                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate font-mono" dir="ltr">
                       {fmtDate(op.started_at)}
                     </p>
                   </div>
@@ -132,17 +134,17 @@ export default function ActiveSawCards({
                   {isRunning ? (
                     <span className="px-2 py-0.5 rounded bg-warning-container text-warning font-label-sm text-label-sm flex items-center gap-1.5 border border-warning/35 font-semibold">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                      RUNNING
+                      {translateStatus("running", locale)}
                     </span>
                   ) : isAborted ? (
                     <span className="px-2 py-0.5 rounded bg-error/15 text-error font-label-sm text-label-sm flex items-center gap-1.5 border border-error/35 font-semibold">
                       <span className="w-1.5 h-1.5 rounded-full bg-error" />
-                      ABORTED
+                      {translateStatus("aborted", locale)}
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded bg-tertiary/15 text-tertiary font-label-sm text-label-sm flex items-center gap-1.5 font-semibold border border-tertiary/30">
                       <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
-                      COMPLETED
+                      {translateStatus("completed", locale)}
                     </span>
                   )}
                 </div>
@@ -150,22 +152,22 @@ export default function ActiveSawCards({
                 <div className="bg-surface-container-lowest/80 rounded p-space-sm space-y-1.5 border border-outline-variant/40">
                   <div className="flex items-center justify-between font-label-sm text-label-sm">
                     <span className="text-secondary font-semibold truncate">
-                      {op.stone_names || (plan ? "Native Machine Job" : "—")}
+                      {op.stone_names || (plan ? t("dash.saws.nativeJob") : "—")}
                     </span>
                     <span className="font-data-metric text-on-surface font-mono">
-                      Block: {op.block_nos || (plan?.cutting_number ?? "—")}
+                      {t("dash.saws.block")} {op.block_nos || (plan?.cutting_number ?? "—")}
                     </span>
                   </div>
 
                   <div className="font-data-metric text-body-sm text-on-surface-variant flex items-center justify-between font-mono">
                     <span>
-                      Area:{" "}
-                      <strong className="text-secondary">
+                      {t("dash.saws.area")}{" "}
+                      <strong className="text-secondary" dir="ltr">
                         {fmt(op.area_m2 ?? plan?.planned_area_m2, 2, "m²")}
                       </strong>
                     </span>
                     <span>
-                      Slabs:{" "}
+                      {t("dash.saws.slabs")}{" "}
                       <strong className="text-on-surface">
                         {op.slabs ?? plan?.max_slices ?? "—"}
                       </strong>
@@ -176,11 +178,11 @@ export default function ActiveSawCards({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-outline">
-                      {isRunning ? "Plan Progress" : "Cut Duration"}
+                      {isRunning ? t("dash.saws.planProgress") : t("dash.saws.cutDuration")}
                     </span>
-                    <span className="text-base font-semibold font-mono tabular-nums text-secondary">
+                    <span className="text-base font-semibold font-mono tabular-nums text-secondary" dir="ltr">
                       {isRunning
-                        ? `${fmt(plan?.planned_hours, 1, "h plan")}`
+                        ? `${fmt(plan?.planned_hours, 1, t("dash.saws.hPlan"))}`
                         : fmt(op.hours, 2, "h")}
                     </span>
                   </div>
@@ -198,7 +200,7 @@ export default function ActiveSawCards({
                 <div className="grid grid-cols-3 gap-1 bg-surface-container-low rounded-lg p-2.5 text-center border border-outline-variant/40 font-mono">
                   <div>
                     <span className="font-sans text-[11px] text-outline block">
-                      Rate
+                      {t("dash.saws.rate")}
                     </span>
                     <span className="text-sm font-semibold tabular-nums text-on-surface">
                       {fmt(op.rate_m2_h, 2)}
@@ -207,7 +209,7 @@ export default function ActiveSawCards({
                   </div>
                   <div className="border-x border-outline-variant/40 px-1">
                     <span className="font-sans text-[11px] text-outline block">
-                      Wire Use
+                      {t("dash.saws.wireUse")}
                     </span>
                     <span className="text-sm font-semibold tabular-nums text-tertiary">
                       {fmt(op.line_m, 0)}
@@ -216,7 +218,7 @@ export default function ActiveSawCards({
                   </div>
                   <div>
                     <span className="font-sans text-[11px] text-outline block">
-                      Wear
+                      {t("dash.saws.wear")}
                     </span>
                     <span className="text-sm font-semibold tabular-nums text-secondary">
                       {fmt(
@@ -233,14 +235,14 @@ export default function ActiveSawCards({
 
                 <div className="pt-2 border-t border-outline-variant/40 flex items-center justify-between font-label-sm text-[11px]">
                   <span className="font-mono text-outline truncate max-w-[140px]">
-                    Wire: {op.wire_serial ?? "—"}
+                    {t("dash.saws.wire")} {op.wire_serial ?? "—"}
                   </span>
                   <Link
                     href={`/dashboard/operations/${opId}`}
                     className="px-2.5 py-1 rounded bg-surface-container-high hover:bg-surface-variant text-secondary font-semibold flex items-center gap-1 transition-colors"
                   >
-                    <span>Inspect</span>
-                    <span className="material-symbols-outlined text-[13px]">
+                    <span>{t("dash.saws.inspect")}</span>
+                    <span className="material-symbols-outlined text-[13px] rtl:rotate-180">
                       arrow_forward
                     </span>
                   </Link>

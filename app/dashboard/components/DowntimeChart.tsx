@@ -12,6 +12,8 @@ import {
   resolveInterOpGapMetrics,
 } from "@/lib/kpi";
 import MaadiLogo from "@/app/components/MaadiLogo";
+import { useLocale } from "@/app/components/LocaleProvider";
+import { translateDowntimeCategory } from "@/lib/i18n";
 
 export default function DowntimeChart({
   dailyKpis,
@@ -22,7 +24,8 @@ export default function DowntimeChart({
   downtimeGaps: DowntimeGapRow[];
   summary?: DashboardSummary;
 }) {
-  // Take up to 14 chronological days for the trend chart
+  const { locale, t } = useLocale();
+
   const chronological = [...dailyKpis]
     .filter((d) => d.cut_date !== null)
     .slice(0, 14)
@@ -42,7 +45,6 @@ export default function DowntimeChart({
       ? Math.max(...chronological.map((d) => d.rate_m2_h ?? 0))
       : null;
 
-  // Group countable downtime gaps by category (excluding Friday 00:00 -> Sat 08:00 off-shift)
   const validGaps = downtimeGaps
     .map((g) => ({
       row: g,
@@ -67,16 +69,17 @@ export default function DowntimeChart({
     if (manualHoliday) {
       const holidayH = netH + excludedH;
       if (holidayH > 0) {
-        const cur = catMap.get(rawCat) ?? { hours: 0, count: 0 };
+        const label = translateDowntimeCategory(rawCat, locale);
+        const cur = catMap.get(label) ?? { hours: 0, count: 0 };
         cur.hours += holidayH;
         cur.count += 1;
-        catMap.set(rawCat, cur);
+        catMap.set(label, cur);
       }
       continue;
     }
 
     if (excludedH > 0) {
-      const friLabel = "Friday Off-Shift (→ Sat 08:00)";
+      const friLabel = t("dash.down.friOffShift");
       const cur = catMap.get(friLabel) ?? { hours: 0, count: 0 };
       cur.hours += excludedH;
       cur.count += 1;
@@ -89,9 +92,9 @@ export default function DowntimeChart({
       const cat =
         rawCat === "Unclassified"
           ? gapKind === "holiday"
-            ? "Holiday / Off-Shift"
-            : "Machine Rest / Downtime"
-          : rawCat;
+            ? translateDowntimeCategory("Holiday / Off-Shift", locale)
+            : t("dash.down.restDowntime")
+          : translateDowntimeCategory(rawCat, locale);
       const cur = catMap.get(cat) ?? { hours: 0, count: 0 };
       cur.hours += netH;
       cur.count += 1;
@@ -157,7 +160,7 @@ export default function DowntimeChart({
 
   return (
     <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      {/* Left: Daily Production Area & Rate Trend */}
+      {/* Daily Production Area & Rate Trend */}
       <div className="lg:col-span-8 bg-surface-container rounded-xl p-6 flex flex-col justify-between border border-outline-variant/60">
         <div>
           <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3 mb-4">
@@ -167,17 +170,17 @@ export default function DowntimeChart({
                   analytics
                 </span>
                 <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
-                  Daily Output &amp; Cutting Rate
+                  {t("dash.trend.title")}
                 </h3>
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                Daily sawn area (m²) and output rate (m²/h) across completed cuts
+                {t("dash.trend.desc")}
               </p>
             </div>
             <span className="flex items-center gap-2">
-              <MaadiLogo variant="section" sectionLabel="TREND" className="hidden sm:inline-flex" />
+              <MaadiLogo variant="section" sectionLabel={t("dash.trend.tag")} className="hidden sm:inline-flex" />
               <span className="text-xs font-medium text-outline">
-                {chronological.length} active days
+                {t("dash.trend.activeDays", { count: chronological.length })}
               </span>
             </span>
           </div>
@@ -185,46 +188,54 @@ export default function DowntimeChart({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
             <div className="bg-surface-container-lowest/80 rounded-lg p-3 border border-outline-variant/40">
               <span className="text-[11px] font-medium text-outline block">
-                Mean Output Rate
+                {t("dash.trend.meanRate")}
               </span>
-              <span className="text-xl font-bold text-secondary font-mono tabular-nums">
-                {fmt(avgRate, 2)}
-              </span>
-              <span className="text-xs text-outline ml-1">m²/h</span>
+              <div dir="ltr" className="inline-flex items-baseline">
+                <span className="text-xl font-bold text-secondary font-mono tabular-nums">
+                  {fmt(avgRate, 2)}
+                </span>
+                <span className="text-xs text-outline ms-1">m²/h</span>
+              </div>
             </div>
             <div className="bg-surface-container-lowest/80 rounded-lg p-3 border border-outline-variant/40">
               <span className="text-[11px] font-medium text-outline block">
-                Peak Daily Rate
+                {t("dash.trend.peakRate")}
               </span>
-              <span className="text-xl font-bold text-tertiary font-mono tabular-nums">
-                {fmt(peakRate, 2)}
-              </span>
-              <span className="text-xs text-outline ml-1">m²/h</span>
+              <div dir="ltr" className="inline-flex items-baseline">
+                <span className="text-xl font-bold text-tertiary font-mono tabular-nums">
+                  {fmt(peakRate, 2)}
+                </span>
+                <span className="text-xs text-outline ms-1">m²/h</span>
+              </div>
             </div>
             <div className="bg-surface-container-lowest/80 rounded-lg p-3 border border-outline-variant/40">
               <span className="text-[11px] font-medium text-outline block">
-                Window Area
+                {t("dash.trend.windowArea")}
               </span>
-              <span className="text-xl font-bold text-primary font-mono tabular-nums">
-                {fmt(totalArea, 1)}
-              </span>
-              <span className="text-xs text-outline ml-1">m²</span>
+              <div dir="ltr" className="inline-flex items-baseline">
+                <span className="text-xl font-bold text-primary font-mono tabular-nums">
+                  {fmt(totalArea, 1)}
+                </span>
+                <span className="text-xs text-outline ms-1">m²</span>
+              </div>
             </div>
             <div className="bg-surface-container-lowest/80 rounded-lg p-3 border border-outline-variant/40">
               <span className="text-[11px] font-medium text-outline block">
-                Window Hours
+                {t("dash.trend.windowHours")}
               </span>
-              <span className="text-xl font-bold text-on-surface font-mono tabular-nums">
-                {fmt(totalHours, 1)}
-              </span>
-              <span className="text-xs text-outline ml-1">h</span>
+              <div dir="ltr" className="inline-flex items-baseline">
+                <span className="text-xl font-bold text-on-surface font-mono tabular-nums">
+                  {fmt(totalHours, 1)}
+                </span>
+                <span className="text-xs text-outline ms-1">h</span>
+              </div>
             </div>
           </div>
 
-          <div className="relative w-full bg-surface-container-lowest rounded p-2 border border-outline-variant/40 overflow-hidden">
+          <div dir="ltr" className="relative w-full bg-surface-container-lowest rounded p-2 border border-outline-variant/40 overflow-hidden">
             {chronological.length === 0 ? (
-              <div className="h-44 flex items-center justify-center text-outline text-body-sm">
-                No completed daily production records in selected window.
+              <div className="h-44 flex items-center justify-center text-outline text-body-sm" dir={locale === "ar" ? "rtl" : "ltr"}>
+                {t("dash.trend.empty")}
               </div>
             ) : (
               <svg
@@ -310,18 +321,18 @@ export default function DowntimeChart({
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-1 bg-secondary rounded-full" />
-              Daily Area (m²)
+              {t("dash.trend.legendArea")}
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-1 bg-tertiary rounded-full" />
-              Cutting Rate (m²/h)
+              {t("dash.trend.legendRate")}
             </span>
           </div>
-          <span className="text-tertiary font-medium">Last 14 active days</span>
+          <span className="text-tertiary font-medium">{t("dash.trend.last14")}</span>
         </div>
       </div>
 
-      {/* Right: Downtime Breakdown */}
+      {/* Downtime Breakdown */}
       <div className="lg:col-span-4 bg-surface-container rounded-xl p-6 flex flex-col justify-between border border-outline-variant/60 space-y-4">
         <div>
           <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3 mb-4">
@@ -330,10 +341,10 @@ export default function DowntimeChart({
                 pause_circle
               </span>
               <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
-                Stops, Machine Rest &amp; Holidays
+                {t("dash.down.title")}
               </h3>
             </div>
-            <span className="px-2.5 py-0.5 rounded-md bg-warning-container text-warning text-xs font-semibold font-mono tabular-nums border border-warning/35">
+            <span className="px-2.5 py-0.5 rounded-md bg-warning-container text-warning text-xs font-semibold font-mono tabular-nums border border-warning/35" dir="ltr">
               {fmt(totalDowntimeH, 1, "h")}
             </span>
           </div>
@@ -342,35 +353,35 @@ export default function DowntimeChart({
             <div className="grid grid-cols-3 gap-2 mb-4 font-mono text-xs">
               <div className="bg-surface-container-lowest/80 rounded-lg p-2.5 border border-outline-variant/40">
                 <span className="text-[10px] font-sans text-outline block">
-                  In-Op Stops (0 Vel)
+                  {t("dash.down.inOpStops")}
                 </span>
-                <span className="text-sm font-bold text-warning block mt-0.5">
+                <span className="text-sm font-bold text-warning block mt-0.5" dir="ltr">
                   {fmt(summary.inOpStopHours, 1, "h")}
                 </span>
-                <span className="text-[10px] text-outline">
-                  {summary.inOpStopCount} stops in cuts
+                <span className="text-[10px] text-outline font-sans">
+                  {t("dash.down.stopsInCuts", { count: summary.inOpStopCount })}
                 </span>
               </div>
               <div className="bg-surface-container-lowest/80 rounded-lg p-2.5 border border-outline-variant/40">
                 <span className="text-[10px] font-sans text-outline block">
-                  Machine Rest
+                  {t("dash.down.machineRest")}
                 </span>
-                <span className="text-sm font-bold text-secondary block mt-0.5">
+                <span className="text-sm font-bold text-secondary block mt-0.5" dir="ltr">
                   {fmt(summary.machineRestDowntimeH, 1, "h")}
                 </span>
-                <span className="text-[10px] text-outline">
-                  {summary.machineRestGapCount} countable
+                <span className="text-[10px] text-outline font-sans">
+                  {t("dash.down.countable", { count: summary.machineRestGapCount })}
                 </span>
               </div>
               <div className="bg-surface-container-lowest/80 rounded-lg p-2.5 border border-outline-variant/40">
                 <span className="text-[10px] font-sans text-outline block">
-                  Fri / Holidays
+                  {t("dash.down.friHolidays")}
                 </span>
-                <span className="text-sm font-bold text-primary block mt-0.5">
+                <span className="text-sm font-bold text-primary block mt-0.5" dir="ltr">
                   {fmt(summary.holidayDowntimeH, 1, "h")}
                 </span>
-                <span className="text-[10px] text-outline">
-                  {summary.holidayGapCount} off-shift
+                <span className="text-[10px] text-outline font-sans">
+                  {t("dash.down.offShift", { count: summary.holidayGapCount })}
                 </span>
               </div>
             </div>
@@ -379,7 +390,7 @@ export default function DowntimeChart({
           <div className="space-y-2.5">
             {categories.length === 0 ? (
               <div className="py-8 text-center text-outline text-body-sm">
-                No downtime gaps recorded.
+                {t("dash.down.noGaps")}
               </div>
             ) : (
               categories.map((cat) => (
@@ -388,7 +399,7 @@ export default function DowntimeChart({
                     <span className="text-on-surface font-medium truncate">
                       {cat.name}
                     </span>
-                    <div className="flex items-center gap-1.5 font-mono text-xs shrink-0">
+                    <div className="flex items-center gap-1.5 font-mono text-xs shrink-0" dir="ltr">
                       <span className="text-on-surface font-bold">
                         {fmt(cat.hours, 1, "h")}
                       </span>
@@ -404,9 +415,11 @@ export default function DowntimeChart({
                     />
                   </div>
                   <div className="flex items-center justify-between text-[10px] text-outline font-mono">
-                    <span>{cat.count} gaps</span>
+                    <span>{t("dash.down.gapsCount", { count: cat.count })}</span>
                     <span>
-                      Avg: {fmt(cat.count > 0 ? cat.hours / cat.count : null, 1, "h")}
+                      {t("dash.down.avgGap", {
+                        val: fmt(cat.count > 0 ? cat.hours / cat.count : null, 1, "h"),
+                      })}
                     </span>
                   </div>
                 </div>
@@ -416,9 +429,11 @@ export default function DowntimeChart({
         </div>
 
         <div className="pt-2 border-t border-outline-variant/40 flex items-center justify-between font-label-sm text-[11px] text-outline">
-          <span>Non-negative gaps ({validGaps.length})</span>
+          <span>{t("dash.down.nonNegative", { count: validGaps.length })}</span>
           <span className="font-mono text-secondary">
-            Overlaps: {downtimeGaps.filter((g) => g.is_overlap).length}
+            {t("dash.down.overlaps", {
+              count: downtimeGaps.filter((g) => g.is_overlap).length,
+            })}
           </span>
         </div>
       </div>
