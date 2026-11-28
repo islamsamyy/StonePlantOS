@@ -72,6 +72,7 @@ async function main() {
     "014_platform_settings.sql",
     "015_telemetry_summary.sql",
     "016_block_yard_slabs_and_or.sql",
+    "017_operation_aborted_status.sql",
   ];
   const files = filterArg ? allFiles.filter((f) => f.includes(filterArg)) : allFiles;
 

@@ -1148,6 +1148,7 @@ export type Database = {
       }
       operations: {
         Row: {
+          abort_reason: string | null
           batch_id: string | null
           created_at: string
           created_batch_id: string | null
@@ -1159,6 +1160,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          abort_reason?: string | null
           batch_id?: string | null
           created_at?: string
           created_batch_id?: string | null
@@ -1170,6 +1172,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          abort_reason?: string | null
           batch_id?: string | null
           created_at?: string
           created_batch_id?: string | null

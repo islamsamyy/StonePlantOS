@@ -288,6 +288,7 @@ export interface OperationInOpStopSummary {
 export interface DashboardSummary {
   completedOperations: number;
   runningOperations: number;
+  abortedOperations: number;
   totalAreaM2: number | null;
   avgAreaPerOpM2: number | null;
   totalSlabs: number | null;
@@ -333,6 +334,7 @@ export function summarizeOperations(
 ): DashboardSummary {
   const completed = ops.filter((o) => o.status === "completed");
   const running = ops.filter((o) => o.status === "running");
+  const aborted = ops.filter((o) => o.status === "aborted");
 
   const completedCount = completed.length;
 
@@ -499,6 +501,7 @@ export function summarizeOperations(
   return {
     completedOperations: completedCount,
     runningOperations: running.length,
+    abortedOperations: aborted.length,
     totalAreaM2: hasArea ? sumArea : null,
     avgAreaPerOpM2:
       hasArea && totalCount > 0 ? sumArea / totalCount : null,

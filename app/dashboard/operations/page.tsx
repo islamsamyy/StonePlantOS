@@ -270,6 +270,7 @@ export default async function OperationsPage({
             <option value="all">All Statuses</option>
             <option value="running">Running</option>
             <option value="completed">Completed</option>
+            <option value="aborted">Aborted / Incomplete (غير مكتملة)</option>
           </select>
         </div>
 
@@ -371,6 +372,7 @@ export default async function OperationsPage({
                 operations.map((op) => {
                   const opId = op.operation_id ?? 0;
                   const isRunning = op.status === "running";
+                  const isAborted = op.status === "aborted";
                   const openIssues = (op.open_errors ?? 0) + (op.open_checks ?? 0);
 
                   return (
@@ -390,6 +392,10 @@ export default async function OperationsPage({
                         {isRunning ? (
                           <span className="px-2 py-0.5 rounded bg-warning-container text-warning text-[10px] font-bold uppercase border border-warning/30">
                             RUNNING
+                          </span>
+                        ) : isAborted ? (
+                          <span className="px-2 py-0.5 rounded bg-error/15 text-error text-[10px] font-bold uppercase border border-error/35">
+                            ABORTED
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded bg-tertiary/15 text-tertiary text-[10px] font-bold uppercase border border-tertiary/30">

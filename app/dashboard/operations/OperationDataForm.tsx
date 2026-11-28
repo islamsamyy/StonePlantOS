@@ -39,7 +39,8 @@ export interface OperationFormInitialData {
   machine_code: string;
   started_at: string;
   ended_at: string;
-  status: "completed" | "running";
+  status: "completed" | "running" | "aborted";
+  abort_reason?: string;
   wire_serial: string;
   operator_start: string;
   operator_end: string;
@@ -125,8 +126,11 @@ export default function OperationDataForm({
       ? initialData.ended_at.replace(" ", "T").slice(0, 16)
       : ""
   );
-  const [status, setStatus] = useState<"completed" | "running">(
+  const [status, setStatus] = useState<"completed" | "running" | "aborted">(
     initialData?.status ?? "completed"
+  );
+  const [abortReason, setAbortReason] = useState(
+    initialData?.abort_reason ?? ""
   );
   const [wireSerial, setWireSerial] = useState(initialData?.wire_serial ?? "");
   const [operatorStart, setOperatorStart] = useState(
@@ -260,6 +264,7 @@ export default function OperationDataForm({
           started_at: startedAt,
           ended_at: endedAt || null,
           status,
+          abort_reason: status === "aborted" ? (abortReason.trim() || null) : null,
           wire_serial: wireSerial.trim() || null,
           operator_start: operatorStart.trim() || null,
           operator_end: operatorEnd.trim() || null,
@@ -461,15 +466,40 @@ export default function OperationDataForm({
           <select
             value={status}
             onChange={(e) =>
-              setStatus(e.target.value as "completed" | "running")
+              setStatus(e.target.value as "completed" | "running" | "aborted")
             }
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
           >
-            <option value="completed">completed</option>
-            <option value="running">running</option>
+            <option value="completed">completed (مكتملة)</option>
+            <option value="running">running (جارية)</option>
+            <option value="aborted">aborted (غير مكتملة / خروج حجر)</option>
           </select>
         </div>
       </div>
+
+      {status === "aborted" && (
+        <div className="p-3 rounded-lg bg-error/10 border border-error/40 flex flex-col sm:flex-row sm:items-center gap-3 font-mono text-xs">
+          <div className="flex items-center gap-1.5 text-error font-semibold shrink-0">
+            <span className="material-symbols-outlined text-[16px]">report_problem</span>
+            <span>Abort / Incomplete Reason (سبب عدم الاكتمال):</span>
+          </div>
+          <input
+            type="text"
+            list="abort-reason-presets"
+            value={abortReason}
+            onChange={(e) => setAbortReason(e.target.value)}
+            placeholder="e.g. خروج الحجر / Stone exited block, Block cracked, Wire break..."
+            className="flex-1 h-8 px-2.5 rounded bg-surface-container-lowest border border-error/40 text-on-surface font-sans"
+          />
+          <datalist id="abort-reason-presets">
+            <option value="خروج الحجر / Stone exited" />
+            <option value="كسر البلوك / Block cracked" />
+            <option value="قطع السلك / Wire break" />
+            <option value="عطل ماكينة / Machine fault" />
+            <option value="انقطاع كهرباء / Power outage" />
+          </datalist>
+        </div>
+      )}
 
       {/* Operator, Wire & Spools */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 font-mono text-xs bg-surface-container-low p-3 rounded-lg border border-outline-variant/40">

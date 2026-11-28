@@ -214,7 +214,7 @@ export default function UploadClientForm({
         operation_id: number;
         started_at: string;
         ended_at: string | null;
-        status: "running" | "completed";
+        status: "running" | "completed" | "aborted";
         header: Record<string, unknown>;
         steps: Array<Record<string, unknown>>;
         telemetry: Array<{ ts: string; channels: Record<string, number> }>;

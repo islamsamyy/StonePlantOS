@@ -285,7 +285,7 @@ export const DAY_OF_WEEK_OPTIONS = [
 
 export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   company_name: "Maadi Marble",
-  plant_name: "Marbelila Plant",
+  plant_name: "Marble Plant",
   platform_title: "WireCut OS",
   platform_subtitle: "Multi-Wire Saw ERP",
   logo_url: "/maadi-logo.png",

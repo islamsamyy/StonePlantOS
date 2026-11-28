@@ -38,7 +38,7 @@ export interface ParsedOperation {
   machine_code: string;
   started_at: string;
   ended_at: string;
-  status: "completed" | "running";
+  status: "completed" | "running" | "aborted";
   wire_serial: string | null;
   details: {
     operator_start: string | null;

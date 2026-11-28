@@ -42,6 +42,7 @@ export default function OperationsTable({
 
     if (statusFilter === "RUNNING" && row.status !== "running") return false;
     if (statusFilter === "COMPLETED" && row.status !== "completed") return false;
+    if (statusFilter === "ABORTED" && row.status !== "aborted") return false;
 
     return true;
   });
@@ -108,6 +109,7 @@ export default function OperationsTable({
             <option value="ALL">Status: All ({operations.length})</option>
             <option value="RUNNING">Running</option>
             <option value="COMPLETED">Completed</option>
+            <option value="ABORTED">Aborted / Incomplete (غير مكتملة)</option>
           </select>
         </div>
 
@@ -154,6 +156,7 @@ export default function OperationsTable({
               pageRows.map((row) => {
                 const opId = row.operation_id ?? 0;
                 const isRunning = row.status === "running";
+                const isAborted = row.status === "aborted";
                 return (
                   <tr
                     key={opId}
@@ -168,6 +171,10 @@ export default function OperationsTable({
                       {isRunning ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning-container text-warning text-[10px] font-bold border border-warning/35 uppercase">
                           RUNNING
+                        </span>
+                      ) : isAborted ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-error/15 text-error text-[10px] font-bold border border-error/35 uppercase">
+                          ABORTED
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-tertiary/10 text-tertiary text-[10px] font-bold border border-tertiary/30 uppercase">

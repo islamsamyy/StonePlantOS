@@ -51,7 +51,8 @@ const operationFormSchema = z.object({
   machine_code: z.string().trim().min(1).default("MWS-01"),
   started_at: z.string().trim().min(1, "Start timestamp is required"),
   ended_at: z.string().trim().optional().nullable(),
-  status: z.enum(["completed", "running"]).default("completed"),
+  status: z.enum(["completed", "running", "aborted"]).default("completed"),
+  abort_reason: z.string().trim().max(300).optional().nullable(),
   wire_serial: z.string().trim().optional().nullable(),
   operator_start: z.string().trim().optional().nullable(),
   operator_end: z.string().trim().optional().nullable(),
@@ -371,6 +372,17 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
     }
   }
 
+  // Persist abort_reason if provided (or clear it when status is not aborted)
+  if (data.status === "aborted" || data.abort_reason !== undefined) {
+    await adminDb
+      .from("operations")
+      .update({
+        abort_reason:
+          data.status === "aborted" ? (data.abort_reason?.trim() || null) : null,
+      })
+      .eq("id", targetOpId);
+  }
+
   // Persist Operator Paper Sheet extended fields without overwriting omitted fields to null
   const extendedPatch = buildExtendedDetailsPatch(
     (rawInput ?? {}) as Record<string, unknown>,
@@ -453,14 +465,26 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
 export async function toggleOperationStatusAction(formData: FormData) {
   await requireRole(["admin", "supervisor", "operator"]);
   const opId = Number(formData.get("operation_id"));
-  const nextStatus = formData.get("next_status") === "running" ? "running" : "completed";
+  const rawNext = String(formData.get("next_status") ?? "completed").trim();
+  const nextStatus: "running" | "completed" | "aborted" =
+    rawNext === "running"
+      ? "running"
+      : rawNext === "aborted"
+        ? "aborted"
+        : "completed";
+  const abortReasonRaw = String(formData.get("abort_reason") ?? "").trim();
   if (!Number.isFinite(opId) || opId <= 0) return;
 
   const adminDb = createServiceRoleClient();
-  const updatePayload: { status: "running" | "completed"; ended_at?: string } = {
+  const updatePayload: {
+    status: "running" | "completed" | "aborted";
+    ended_at?: string;
+    abort_reason?: string | null;
+  } = {
     status: nextStatus,
+    abort_reason: nextStatus === "aborted" ? (abortReasonRaw || "Stone exited / Cut aborted") : null,
   };
-  if (nextStatus === "completed") {
+  if (nextStatus === "completed" || nextStatus === "aborted") {
     updatePayload.ended_at = new Intl.DateTimeFormat("sv-SE", {
       timeZone: "Africa/Cairo",
       year: "numeric",
@@ -476,6 +500,7 @@ export async function toggleOperationStatusAction(formData: FormData) {
   }
   await adminDb.from("operations").update(updatePayload).eq("id", opId);
   revalidatePath("/dashboard", "layout");
+  revalidatePath("/dashboard/operations");
   revalidatePath(`/dashboard/operations/${opId}`);
 }
 

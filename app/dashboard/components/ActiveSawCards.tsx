@@ -16,9 +16,9 @@ export default function ActiveSawCards({
   operations: OperationKpiRow[];
   planMap: Record<number, PlanVsActualRow>;
 }) {
-  const [filter, setFilter] = useState<"ALL" | "RUNNING" | "COMPLETED">("ALL");
+  const [filter, setFilter] = useState<"ALL" | "RUNNING" | "COMPLETED" | "ABORTED">("ALL");
 
-  // Show running operations first, then most recent completed operations (up to 8 cards)
+  // Show running operations first, then most recent operations (up to 8 cards)
   const sorted = [...operations]
     .sort((a, b) => {
       if (a.status === "running" && b.status !== "running") return -1;
@@ -30,11 +30,13 @@ export default function ActiveSawCards({
   const filtered = sorted.filter((op) => {
     if (filter === "RUNNING") return op.status === "running";
     if (filter === "COMPLETED") return op.status === "completed";
+    if (filter === "ABORTED") return op.status === "aborted";
     return true;
   });
 
   const runningCount = sorted.filter((o) => o.status === "running").length;
   const completedCount = sorted.filter((o) => o.status === "completed").length;
+  const abortedCount = sorted.filter((o) => o.status === "aborted").length;
 
   return (
     <section aria-label="Latest and Active Saw Runs" className="space-y-space-md">
@@ -50,7 +52,7 @@ export default function ActiveSawCards({
         rightSlot={
           <Tabs
             value={filter}
-            onValueChange={(v) => setFilter(v as "ALL" | "RUNNING" | "COMPLETED")}
+            onValueChange={(v) => setFilter(v as "ALL" | "RUNNING" | "COMPLETED" | "ABORTED")}
           >
             <TabsList aria-label="Filter saw runs by status">
               <TabsTrigger value="ALL">
@@ -70,6 +72,15 @@ export default function ActiveSawCards({
                 <span className="w-1.5 h-1.5 rounded-full bg-tertiary" aria-hidden="true" />
                 Completed ({completedCount})
               </TabsTrigger>
+              {abortedCount > 0 && (
+                <TabsTrigger
+                  value="ABORTED"
+                  className="data-[state=active]:bg-error data-[state=active]:text-on-error"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-error" aria-hidden="true" />
+                  Aborted ({abortedCount})
+                </TabsTrigger>
+              )}
             </TabsList>
           </Tabs>
         }
@@ -84,10 +95,13 @@ export default function ActiveSawCards({
           {filtered.map((op) => {
             const opId = op.operation_id ?? 0;
             const isRunning = op.status === "running";
+            const isAborted = op.status === "aborted";
             const plan = planMap[opId];
             const progressPct = isRunning
               ? Math.min(99, Math.max(5, Math.round(plan?.time_pct ?? 15)))
-              : 100;
+              : isAborted
+                ? Math.min(95, Math.max(10, Math.round(plan?.time_pct ?? 50)))
+                : 100;
 
             return (
               <div
@@ -95,7 +109,9 @@ export default function ActiveSawCards({
                 className={`bg-surface-container rounded-xl p-5 flex flex-col justify-between space-y-space-md relative transition-all duration-200 shadow-md hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-0.5 hover:border-secondary/60 ${
                   isRunning
                     ? "border border-amber-400/50 ring-1 ring-amber-400/15"
-                    : "border border-outline-variant/70"
+                    : isAborted
+                      ? "border border-error/50 ring-1 ring-error/15"
+                      : "border border-outline-variant/70"
                 }`}
               >
                 <div className="flex items-start justify-between border-b border-outline-variant/60 pb-space-sm">
@@ -117,6 +133,11 @@ export default function ActiveSawCards({
                     <span className="px-2 py-0.5 rounded bg-warning-container text-warning font-label-sm text-label-sm flex items-center gap-1.5 border border-warning/35 font-semibold">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                       RUNNING
+                    </span>
+                  ) : isAborted ? (
+                    <span className="px-2 py-0.5 rounded bg-error/15 text-error font-label-sm text-label-sm flex items-center gap-1.5 border border-error/35 font-semibold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-error" />
+                      ABORTED
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded bg-tertiary/15 text-tertiary font-label-sm text-label-sm flex items-center gap-1.5 font-semibold border border-tertiary/30">
@@ -167,7 +188,7 @@ export default function ActiveSawCards({
                   <div className="w-full h-2 bg-surface-container-lowest rounded-full overflow-hidden">
                     <div
                       className={`h-full ${
-                        isRunning ? "bg-amber-400" : "bg-tertiary"
+                        isRunning ? "bg-amber-400" : isAborted ? "bg-error" : "bg-tertiary"
                       }`}
                       style={{ width: `${progressPct}%` }}
                     />

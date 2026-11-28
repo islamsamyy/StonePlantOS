@@ -158,7 +158,7 @@ export interface MachineLogParseResult {
   operation_id: number;
   started_at: string;
   ended_at: string | null;
-  status: "running" | "completed";
+  status: "running" | "completed" | "aborted";
   rows_read: number;
   rows_accepted: number;
   rows_rejected: number;

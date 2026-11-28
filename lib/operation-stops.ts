@@ -5,6 +5,8 @@ export const IN_OP_STOP_CATEGORIES = [
   "Wire Break / Splice",
   "Tension / Sensor Check",
   "Coolant / Water",
+  "Coolant Inserts",
+  "Reinforcement",
   "Power / Electrical",
   "Operator Inspection",
   "Machine Adjustment",

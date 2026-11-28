@@ -96,6 +96,7 @@ export default async function OperationDetailPage({
     workShiftsRes,
     operatorDirRes,
     opShiftLogsRes,
+    opMetaRes,
   ] = await Promise.all([
     supabase
       .from("operation_kpis")
@@ -157,6 +158,11 @@ export default async function OperationDetailPage({
       .select("*")
       .eq("operation_id", opId)
       .order("started_at", { ascending: true }),
+    supabase
+      .from("operations")
+      .select("abort_reason, created_batch_id")
+      .eq("id", opId)
+      .maybeSingle(),
   ]);
 
   const op = kpiRes.data;
@@ -164,13 +170,27 @@ export default async function OperationDetailPage({
     notFound();
   }
 
-  const batchRes = op.batch_id
-    ? await supabase
-        .from("upload_batches")
-        .select("id, filename, storage_path, kind")
-        .eq("id", op.batch_id)
-        .maybeSingle()
-    : { data: null };
+  const candidateBatchIds = Array.from(
+    new Set(
+      [op.batch_id, opMetaRes?.data?.created_batch_id].filter(
+        (v): v is string => Boolean(v)
+      )
+    )
+  );
+  const batchesRes =
+    candidateBatchIds.length > 0
+      ? await supabase
+          .from("upload_batches")
+          .select("id, filename, storage_path, kind")
+          .in("id", candidateBatchIds)
+      : { data: [] };
+  const batchCandidates = batchesRes.data ?? [];
+  const batchRes = {
+    data:
+      batchCandidates.find((b) => Boolean(b.storage_path)) ??
+      batchCandidates[0] ??
+      null,
+  };
 
   const stones = stonesRes.data ?? [];
   const steps = stepsRes.data ?? [];
@@ -331,7 +351,13 @@ export default async function OperationDetailPage({
     machine_code: op.machine_code ?? "MWS-01",
     started_at: op.started_at ?? "",
     ended_at: op.ended_at ?? "",
-    status: op.status === "running" ? "running" : "completed",
+    status:
+      op.status === "running"
+        ? "running"
+        : op.status === "aborted"
+          ? "aborted"
+          : "completed",
+    abort_reason: opMetaRes?.data?.abort_reason ?? "",
     wire_serial: op.wire_serial ?? "",
     operator_start: op.operator_start ?? "",
     operator_end: op.operator_end ?? "",
@@ -407,15 +433,28 @@ export default async function OperationDetailPage({
             className={`px-2 py-0.5 rounded-full font-label-sm text-[10px] uppercase font-bold flex items-center gap-1 ${
               op.status === "running"
                 ? "bg-warning-container text-warning border border-warning/30"
-                : "bg-tertiary/15 text-tertiary"
+                : op.status === "aborted"
+                  ? "bg-error/15 text-error border border-error/40"
+                  : "bg-tertiary/15 text-tertiary"
             }`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            {op.status?.toUpperCase()}
+            {op.status === "aborted"
+              ? "ABORTED · غير مكتملة"
+              : op.status?.toUpperCase()}
           </span>
         </div>
 
         <div className="flex items-center gap-space-xs flex-wrap">
+          {batchInfo?.storage_path && (
+            <a
+              href={`/api/ingest/download?batchId=${batchInfo.id}`}
+              className="px-space-sm py-1.5 rounded bg-secondary text-on-secondary hover:opacity-90 font-label-sm text-label-sm uppercase font-semibold inline-flex items-center gap-1"
+            >
+              <span className="material-symbols-outlined text-[15px]">download</span>
+              Download Cleaned CSV
+            </a>
+          )}
           <Link
             href={`/dashboard/operations/${opId}/print`}
             className="px-space-sm py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface border border-outline-variant/60 font-label-sm text-label-sm uppercase inline-flex items-center gap-1"
@@ -424,20 +463,51 @@ export default async function OperationDetailPage({
             Print Job Sheet
           </Link>
           {canEditOperation && (
-            <form action={toggleOperationStatusAction}>
-              <input type="hidden" name="operation_id" value={opId} />
-              <input
-                type="hidden"
-                name="next_status"
-                value={op.status === "running" ? "completed" : "running"}
-              />
-              <button
-                type="submit"
-                className="px-space-sm py-1.5 rounded bg-secondary/15 hover:bg-secondary/25 text-secondary border border-secondary/30 font-label-sm text-label-sm uppercase font-semibold"
-              >
-                {op.status === "running" ? "Mark Completed" : "Reopen as Running"}
-              </button>
-            </form>
+            <>
+              <form action={toggleOperationStatusAction}>
+                <input type="hidden" name="operation_id" value={opId} />
+                <input
+                  type="hidden"
+                  name="next_status"
+                  value={op.status === "completed" ? "running" : "completed"}
+                />
+                <button
+                  type="submit"
+                  className="px-space-sm py-1.5 rounded bg-secondary/15 hover:bg-secondary/25 text-secondary border border-secondary/30 font-label-sm text-label-sm uppercase font-semibold cursor-pointer"
+                >
+                  {op.status === "completed"
+                    ? "Reopen as Running"
+                    : "Mark Completed"}
+                </button>
+              </form>
+              {op.status !== "aborted" && (
+                <form
+                  action={toggleOperationStatusAction}
+                  className="inline-flex items-center gap-1"
+                >
+                  <input type="hidden" name="operation_id" value={opId} />
+                  <input type="hidden" name="next_status" value="aborted" />
+                  <select
+                    name="abort_reason"
+                    aria-label="Abort reason"
+                    defaultValue="خروج الحجر / Stone exited"
+                    className="h-8 px-2 rounded bg-surface-container-lowest border border-error/40 text-on-surface text-[11px]"
+                  >
+                    <option value="خروج الحجر / Stone exited">خروج الحجر (Stone Exited)</option>
+                    <option value="كسر البلوك / Block cracked">كسر البلوك (Block Cracked)</option>
+                    <option value="قطع السلك / Wire break">قطع السلك (Wire Break)</option>
+                    <option value="عطل ماكينة / Machine fault">عطل ماكينة (Machine Fault)</option>
+                    <option value="انقطاع كهرباء / Power outage">انقطاع كهرباء (Power Outage)</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="px-space-sm py-1.5 rounded bg-error/15 hover:bg-error/25 text-error border border-error/40 font-label-sm text-label-sm uppercase font-semibold cursor-pointer"
+                  >
+                    Mark Aborted
+                  </button>
+                </form>
+              )}
+            </>
           )}
           <Link
             href={`/dashboard/operations/${Math.max(1, opId - 1)}`}
@@ -453,6 +523,27 @@ export default async function OperationDetailPage({
           </Link>
         </div>
       </div>
+
+      {op.status === "aborted" && (
+        <div className="rounded-xl p-3.5 bg-error/12 border border-error/45 flex items-center justify-between gap-3 text-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="material-symbols-outlined text-error text-[20px]">
+              report_problem
+            </span>
+            <div>
+              <span className="font-semibold text-error">
+                Aborted / Incomplete Operation (عملية غير مكتملة):{" "}
+              </span>
+              <span className="text-on-surface">
+                {opMetaRes?.data?.abort_reason || "Stone exited or cut stopped before completion."}
+              </span>
+            </div>
+          </div>
+          <span className="text-[11px] font-mono text-outline shrink-0">
+            Excluded from Completed KPI averages
+          </span>
+        </div>
+      )}
 
       {/* Top Summary Bar from operation_kpis & plan_vs_actual */}
       <div className="bg-surface-container rounded-xl p-space-md grid grid-cols-2 lg:grid-cols-6 gap-space-md text-body-sm border border-outline-variant/60">
