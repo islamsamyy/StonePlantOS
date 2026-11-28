@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { LocaleProvider } from "./components/LocaleProvider";
-import { getServerLocale } from "@/lib/i18n/server";
+import { getDashboardLocale } from "@/lib/i18n/server";
 import { getDir } from "@/lib/i18n/types";
 
 export const metadata: Metadata = {
@@ -37,7 +37,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const initialLocale = await getServerLocale();
+  const initialLocale = await getDashboardLocale();
   const dir = getDir(initialLocale);
 
   return (

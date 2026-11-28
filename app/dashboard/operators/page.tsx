@@ -346,8 +346,8 @@ export default async function OperatorsPage() {
                       <td className="px-3 py-2 text-outline text-start">
                         {op.employee_code || "—"}
                       </td>
-                      <td className="px-3 py-2 text-outline text-start" dir="ltr">
-                        {op.phone || "—"}
+                      <td className="px-3 py-2 text-outline text-start">
+                        <span dir="ltr">{op.phone || "—"}</span>
                       </td>
                       <td className="px-3 py-2 text-start font-sans">
                         <span

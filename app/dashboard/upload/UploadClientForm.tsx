@@ -8,6 +8,7 @@ import OperationDataForm, {
 } from "../operations/OperationDataForm";
 import OperatorSheetForm from "./OperatorSheetForm";
 import { useLocale } from "@/app/components/LocaleProvider";
+import { translateStatus } from "@/lib/i18n";
 
 import type { RecipeComparisonSummary } from "@/lib/machine-log";
 
@@ -105,7 +106,7 @@ export default function UploadClientForm({
   wireOptions?: string[];
 }) {
   const router = useRouter();
-  const { l } = useLocale();
+  const { locale, l } = useLocale();
   const [activeTab, setActiveTab] = useState<
     "file" | "paste" | "manual" | "sheet"
   >("file");
@@ -289,7 +290,7 @@ export default function UploadClientForm({
       setPrefillNonce((n) => n + 1);
       setActiveTab("manual");
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Network error");
+      setErrorMsg(err instanceof Error ? err.message : l("Network error", "خطأ في الشبكة"));
     } finally {
       setPreviewing(false);
     }
@@ -298,11 +299,11 @@ export default function UploadClientForm({
   const handleFileOrPasteSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (activeTab === "file" && files.length === 0) {
-      setErrorMsg("Please select at least one CSV file to ingest.");
+      setErrorMsg(l("Please select at least one CSV file to ingest.", "يرجى اختيار ملف CSV واحد على الأقل للاستيعاب."));
       return;
     }
     if (activeTab === "paste" && !pastedCsv.trim()) {
-      setErrorMsg("Please paste CSV or spreadsheet rows to ingest.");
+      setErrorMsg(l("Please paste CSV or spreadsheet rows to ingest.", "يرجى لصق صفوف CSV أو جدول البيانات للاستيعاب."));
       return;
     }
 
@@ -342,7 +343,7 @@ export default function UploadClientForm({
 
       const json = await parseJsonResponse(res);
       if (!res.ok) {
-        setErrorMsg((json.error as string) ?? "Failed to ingest CSV data.");
+        setErrorMsg((json.error as string) ?? l("Failed to ingest CSV data.", "فشل استيعاب بيانات CSV."));
       } else {
         const returnedReports: FileIngestReport[] = (json.reports as FileIngestReport[]) ?? [];
         setReports(returnedReports);
@@ -357,7 +358,7 @@ export default function UploadClientForm({
         router.refresh();
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Network error");
+      setErrorMsg(err instanceof Error ? err.message : l("Network error", "خطأ في الشبكة"));
     } finally {
       setSubmitting(false);
     }
@@ -916,7 +917,7 @@ export default function UploadClientForm({
                                               : "text-outline"
                                         }
                                       >
-                                        {rs.status}
+                                        {translateStatus(rs.status, locale)}
                                       </span>
                                     </td>
                                   </tr>
@@ -948,7 +949,7 @@ export default function UploadClientForm({
                                 : "bg-secondary/15 text-secondary"
                           }`}
                         >
-                          {iss.severity}
+                          {translateStatus(iss.severity, locale)}
                         </span>
                         <span className="text-outline shrink-0">
                           [{iss.field}]

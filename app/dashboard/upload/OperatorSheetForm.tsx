@@ -60,7 +60,7 @@ export default function OperatorSheetForm({
   onSaved?: (opId: number) => void;
 }) {
   const router = useRouter();
-  const { l: tr } = useLocale();
+  const { locale, l: tr } = useLocale();
   const [cutDate, setCutDate] = useState(() =>
     new Date().toISOString().slice(0, 10)
   );
@@ -146,11 +146,21 @@ export default function OperatorSheetForm({
       (st) => st.feed_pos_mm.trim() || st.feed_vel_mm_min.trim()
     );
 
+    const fmtCond = (v: string) =>
+      v === "سليمة"
+        ? tr("Healthy", "سليمة")
+        : v === "ملاحظة"
+          ? tr("Needs Check", "ملاحظة")
+          : v || "—";
+
+    const dir = locale === "ar" ? "rtl" : "ltr";
+    const notesAlign = locale === "ar" ? "right" : "left";
+
     const html = `<!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="${locale}" dir="${dir}">
 <head>
 <meta charset="utf-8" />
-<title>تسجيل عملية قطع واحدة - ${esc(opLabel)}</title>
+<title>${esc(tr("Single-Cut Operation Sheet", "تسجيل عملية قطع واحدة"))} - ${esc(opLabel)}</title>
 <style>
   @page { size: A4; margin: 10mm; }
   body { font-family: Arial, Tahoma, sans-serif; color: #111; font-size: 11px; margin: 0; }
@@ -161,43 +171,43 @@ export default function OperatorSheetForm({
   th, td { border: 1px solid #334155; padding: 4px 6px; text-align: center; }
   th { background: #f1f5f9; font-weight: 700; font-size: 10px; }
   .sec-title { background: #e2e8f0; font-weight: 700; padding: 4px 8px; border: 1px solid #334155; border-bottom: none; font-size: 11px; }
-  .notes { border: 1px solid #334155; padding: 6px 8px; min-height: 28px; margin-bottom: 8px; text-align: right; }
+  .notes { border: 1px solid #334155; padding: 6px 8px; min-height: 28px; margin-bottom: 8px; text-align: ${notesAlign}; }
 </style>
 </head>
 <body>
   <div class="hdr">
-    <h1>تسجيل عملية قطع واحدة - مكينة السلك 1 (Maadi Marble / WireCut OS)</h1>
-    <p>Operation ${esc(opLabel)} • Date: ${esc(cutDate)}</p>
+    <h1>${esc(tr("Single-Cut Operation Sheet - Multi-Wire Saw 1 (Maadi Marble / WireCut OS)", "تسجيل عملية قطع واحدة - مكينة السلك 1 (Maadi Marble / WireCut OS)"))}</h1>
+    <p>${esc(tr("Operation", "العملية"))} ${esc(opLabel)} • ${esc(tr("Date:", "التاريخ:"))} ${esc(cutDate)}</p>
   </div>
 
   <table>
     <tr>
-      <th>التاريخ / Date</th><td>${esc(cutDate)}</td>
-      <th>رقم العملية / Op ID</th><td><strong>${esc(opLabel)}</strong></td>
-      <th>اسم المشغل / Operator</th><td>${esc(operatorName || "—")}</td>
+      <th>${esc(tr("Date", "التاريخ"))}</th><td>${esc(cutDate)}</td>
+      <th>${esc(tr("Operation ID", "رقم العملية"))}</th><td><strong>${esc(opLabel)}</strong></td>
+      <th>${esc(tr("Operator", "اسم المشغل"))}</th><td>${esc(operatorName || "—")}</td>
     </tr>
   </table>
 
-  <div class="sec-title">1. السلك (Wire) &amp; 2. الرولر (Roller)</div>
+  <div class="sec-title">${esc(tr("1. Wire & 2. Roller", "1. السلك و 2. الرولر"))}</div>
   <table>
     <tr>
-      <th>كود السلك</th><td>${esc(wireSerial || "—")}</td>
-      <th>قطر السلك (mm)</th><td>${esc(wireDiameterMm || "—")}</td>
-      <th>طول A1 (m)</th><td>${esc(a1StartM || "—")}</td>
-      <th>طول A2 (m)</th><td>${esc(a2StartM || "—")}</td>
+      <th>${esc(tr("Wire Code", "كود السلك"))}</th><td>${esc(wireSerial || "—")}</td>
+      <th>${esc(tr("Wire Diameter (mm)", "قطر السلك (mm)"))}</th><td>${esc(wireDiameterMm || "—")}</td>
+      <th>${esc(tr("A1 Length (m)", "طول A1 (m)"))}</th><td>${esc(a1StartM || "—")}</td>
+      <th>${esc(tr("A2 Length (m)", "طول A2 (m)"))}</th><td>${esc(a2StartM || "—")}</td>
     </tr>
     <tr>
-      <th>قطر البكره (mm)</th><td>${esc(rollerDiameterMm || "—")}</td>
-      <th>مجموعة الجرووف</th><td>${esc(grooveSet ? `#${grooveSet}` : "—")}</td>
-      <th>عدد اللوبات</th><td>${esc(totalLoops || "—")}</td>
-      <th>اتجاه القطع</th><td>${esc(cuttingDirection)}</td>
+      <th>${esc(tr("Roller Diameter (mm)", "قطر البكرة (mm)"))}</th><td>${esc(rollerDiameterMm || "—")}</td>
+      <th>${esc(tr("Groove Set", "مجموعة المجاري"))}</th><td>${esc(grooveSet ? `#${grooveSet}` : "—")}</td>
+      <th>${esc(tr("Total Loops", "عدد اللفات"))}</th><td>${esc(totalLoops || "—")}</td>
+      <th>${esc(tr("Cutting Direction", "اتجاه القطع"))}</th><td>${esc(cuttingDirection === "From A1 to A2" ? tr("From A1 to A2", "من A1 إلى A2") : tr("From A2 to A1", "من A2 إلى A1"))}</td>
     </tr>
   </table>
 
-  <div class="sec-title">3. البلوك (Blocks)</div>
+  <div class="sec-title">${esc(tr("3. Stone Blocks", "3. البلوكات"))}</div>
   <table>
     <tr>
-      <th>#</th><th>اسم بلوك</th><th>رقم بلوك</th><th>طول (cm)</th><th>عرض (cm)</th><th>ارتفاع (cm)</th><th>شرائح</th><th>Block Owner</th>
+      <th>#</th><th>${esc(tr("Stone Name", "نوع الحجر"))}</th><th>${esc(tr("Block #", "رقم البلوك"))}</th><th>${esc(tr("Length (cm)", "طول (cm)"))}</th><th>${esc(tr("Width (cm)", "عرض (cm)"))}</th><th>${esc(tr("Height (cm)", "ارتفاع (cm)"))}</th><th>${esc(tr("Slabs", "الألواح"))}</th><th>${esc(tr("Block Owner", "مالك البلوك"))}</th>
     </tr>
     ${
       activeBlocks.length === 0
@@ -219,19 +229,19 @@ export default function OperatorSheetForm({
     }
   </table>
 
-  <div class="sec-title">4. الفحص قبل القطع وملاحظات المشغل</div>
+  <div class="sec-title">${esc(tr("4. Pre-Cut Inspection & Operator Notes", "4. الفحص قبل القطع وملاحظات المشغل"))}</div>
   <table>
     <tr>
-      <th>حالة البكر A1</th><td>${esc(spoolA1Cond)}</td>
-      <th>حالة البكر A2</th><td>${esc(spoolA2Cond)}</td>
+      <th>${esc(tr("Spool A1 Condition", "حالة البكرة A1"))}</th><td>${esc(fmtCond(spoolA1Cond))}</td>
+      <th>${esc(tr("Spool A2 Condition", "حالة البكرة A2"))}</th><td>${esc(fmtCond(spoolA2Cond))}</td>
     </tr>
   </table>
-  <div class="notes"><strong>ملاحظات المشغل:</strong> ${esc(notes || "—")}</div>
+  <div class="notes"><strong>${esc(tr("Operator Notes:", "ملاحظات المشغل:"))}</strong> ${esc(notes || "—")}</div>
 
-  <div class="sec-title">5. خطوات القطع ونتيجة العملية (Cutting Steps)</div>
+  <div class="sec-title">${esc(tr("5. Cutting Steps & Results", "5. خطوات القطع ونتيجة العملية"))}</div>
   <table>
     <tr>
-      <th>#</th><th>عمق القطع (mm)</th><th>سرعة السلك (m/s)</th><th>معدل التغذية</th><th>ذهاب (m)</th><th>رجوع (m)</th><th>حالة القطع</th><th>المسجل</th>
+      <th>#</th><th>${esc(tr("Cut Depth (mm)", "عمق القطع (mm)"))}</th><th>${esc(tr("Wire Speed (m/s)", "سرعة السلك (m/s)"))}</th><th>${esc(tr("Feed Rate (mm/min)", "معدل التغذية (mm/min)"))}</th><th>${esc(tr("Forward (m)", "ذهاب (m)"))}</th><th>${esc(tr("Reverse (m)", "رجوع (m)"))}</th><th>${esc(tr("Cut Status", "حالة القطع"))}</th><th>${esc(tr("Recorder", "المسجّل"))}</th>
     </tr>
     ${
       activeSteps.length === 0
@@ -253,23 +263,23 @@ export default function OperatorSheetForm({
     }
   </table>
 
-  <div class="sec-title">6. القراءات والحالة بعد القطع (Readings &amp; Post-Cut Checklist)</div>
+  <div class="sec-title">${esc(tr("6. Post-Cut Readings & Inspection Checklist", "6. القراءات والحالة بعد القطع"))}</div>
   <table>
     <tr>
-      <th>وقت البداية</th><td>${esc(startTime || "—")}</td>
-      <th>وقت النهاية</th><td>${esc(endTime || "—")}</td>
-      <th>القدرة بداية (kWh)</th><td>${esc(powerBefore || "—")}</td>
-      <th>القدرة نهاية (kWh)</th><td>${esc(powerAfter || "—")}</td>
+      <th>${esc(tr("Start Time", "وقت البداية"))}</th><td>${esc(startTime || "—")}</td>
+      <th>${esc(tr("End Time", "وقت النهاية"))}</th><td>${esc(endTime || "—")}</td>
+      <th>${esc(tr("Start Power (kWh)", "القدرة بداية (kWh)"))}</th><td>${esc(powerBefore || "—")}</td>
+      <th>${esc(tr("End Power (kWh)", "القدرة نهاية (kWh)"))}</th><td>${esc(powerAfter || "—")}</td>
     </tr>
     <tr>
-      <th>نهاية طول A1 (m)</th><td>${esc(a1EndM || "—")}</td>
-      <th>نهاية طول A2 (m)</th><td>${esc(a2EndM || "—")}</td>
-      <th>حالة الطاولات</th><td>${esc(tablesCondition)}</td>
-      <th>استقامة القطع</th><td>${esc(cutStraightness)}</td>
+      <th>${esc(tr("End A1 Length (m)", "نهاية طول A1 (m)"))}</th><td>${esc(a1EndM || "—")}</td>
+      <th>${esc(tr("End A2 Length (m)", "نهاية طول A2 (m)"))}</th><td>${esc(a2EndM || "—")}</td>
+      <th>${esc(tr("Tables Condition", "حالة الطاولات"))}</th><td>${esc(fmtCond(tablesCondition))}</td>
+      <th>${esc(tr("Cut Straightness", "استقامة القطع"))}</th><td>${esc(fmtCond(cutStraightness))}</td>
     </tr>
     <tr>
-      <th>حالة البكر في الكبينه</th><td colspan="3">${esc(cabinPulleysCondition)}</td>
-      <th>حالة الرولر</th><td colspan="3">${esc(rollerCondition)}</td>
+      <th>${esc(tr("Cabin Pulleys Condition", "حالة البكر في الكابينة"))}</th><td colspan="3">${esc(fmtCond(cabinPulleysCondition))}</td>
+      <th>${esc(tr("Roller Condition", "حالة الرولر"))}</th><td colspan="3">${esc(fmtCond(rollerCondition))}</td>
     </tr>
   </table>
   <script>window.onload = function() { window.print(); };</script>
@@ -278,7 +288,12 @@ export default function OperatorSheetForm({
 
     const win = window.open("", "_blank", "width=960,height=1100");
     if (!win) {
-      setErrorMsg("Please allow pop-ups in your browser to print the sheet.");
+      setErrorMsg(
+        tr(
+          "Please allow pop-ups in your browser to print the sheet.",
+          "يرجى السماح بالنوافذ المنبثقة في المتصفح لطباعة النموذج."
+        )
+      );
       return;
     }
     win.document.open();
@@ -383,14 +398,19 @@ export default function OperatorSheetForm({
       };
 
       if (!res.ok || !json.ok || !json.operation_id) {
-        setErrorMsg(json.error ?? "Failed to save operator sheet.");
+        setErrorMsg(
+          json.error ??
+            tr("Failed to save operator sheet.", "فشل حفظ نموذج التشغيل.")
+        );
       } else {
         setSavedId(json.operation_id);
         router.refresh();
         if (onSaved) onSaved(json.operation_id);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Network error");
+      setErrorMsg(
+        err instanceof Error ? err.message : tr("Network error", "خطأ في الشبكة")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -426,7 +446,7 @@ export default function OperatorSheetForm({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-md font-mono text-xs">
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            Date / التاريخ *
+            {tr("Date *", "التاريخ *")}
           </label>
           <input
             type="date"
@@ -438,26 +458,29 @@ export default function OperatorSheetForm({
         </div>
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            Operation ID / رقم العملية (Blank = Auto #{nextSuggestedOpId})
+            {tr(
+              `Operation ID (Blank = Auto #${nextSuggestedOpId})`,
+              `رقم العملية (فارغ = تلقائي #${nextSuggestedOpId})`
+            )}
           </label>
           <input
             type="number"
             min={1}
             value={operationId}
             onChange={(e) => setOperationId(e.target.value)}
-            placeholder={`Auto (#${nextSuggestedOpId}) e.g. 123`}
+            placeholder={tr(`Auto (#${nextSuggestedOpId}) e.g. 123`, `تلقائي (#${nextSuggestedOpId}) مثال: 123`)}
             className="w-full h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
           />
         </div>
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            Operator Name / اسم المشغل
+            {tr("Operator Name", "اسم المشغل")}
           </label>
           <input
             type="text"
             value={operatorName}
             onChange={(e) => setOperatorName(e.target.value)}
-            placeholder="e.g. محمد / Ahmed"
+            placeholder={tr("e.g. Ahmed", "مثال: محمد")}
             className="w-full h-9 px-3 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
           />
         </div>
@@ -467,19 +490,20 @@ export default function OperatorSheetForm({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-space-md">
         <div className="bg-surface-container-low p-space-md rounded-lg border border-outline-variant/40 space-y-3 font-mono text-xs">
           <div className="text-secondary font-bold uppercase text-[11px]">
-            1. السلك (Wire Details)
+            {tr("1. Wire Details", "1. تفاصيل السلك")}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 sm:col-span-1">
               <label className="block text-[10px] uppercase text-outline mb-1">
-                Wire Code / كود السلك
+                {tr("Wire Code", "كود السلك")}
               </label>
               <input
                 type="text"
                 list="sheet-wire-options"
                 value={wireSerial}
                 onChange={(e) => setWireSerial(e.target.value)}
-                placeholder="e.g. B560LF26061408CEB"
+                placeholder={tr("e.g. B560LF26061408CEB", "مثال: B560LF26061408CEB")}
+                dir="ltr"
                 className="w-full h-8 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
               />
               {wireOptions.length > 0 && (
@@ -492,7 +516,7 @@ export default function OperatorSheetForm({
             </div>
             <div>
               <label className="block text-[10px] uppercase text-outline mb-1">
-                Wire Diameter (mm) / قطر السلك
+                {tr("Wire Diameter (mm)", "قطر السلك (mm)")}
               </label>
               <input
                 type="number"
@@ -505,7 +529,7 @@ export default function OperatorSheetForm({
             </div>
             <div>
               <label className="block text-[10px] uppercase text-outline mb-1">
-                Start A1 Length (m) / طول A1
+                {tr("Start A1 Length (m)", "طول A1 عند البداية (m)")}
               </label>
               <input
                 type="number"
@@ -517,7 +541,7 @@ export default function OperatorSheetForm({
             </div>
             <div>
               <label className="block text-[10px] uppercase text-outline mb-1">
-                Start A2 Length (m) / طول A2
+                {tr("Start A2 Length (m)", "طول A2 عند البداية (m)")}
               </label>
               <input
                 type="number"
@@ -532,12 +556,12 @@ export default function OperatorSheetForm({
 
         <div className="bg-surface-container-low p-space-md rounded-lg border border-outline-variant/40 space-y-3 font-mono text-xs">
           <div className="text-secondary font-bold uppercase text-[11px]">
-            2. الرولر (Roller &amp; Groove)
+            {tr("2. Roller & Groove", "2. الرولر ومجاري البكرات")}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[10px] uppercase text-outline mb-1">
-                Roller Diameter (mm) / قطر البكره
+                {tr("Roller Diameter (mm)", "قطر البكرة (mm)")}
               </label>
               <input
                 type="number"
@@ -550,7 +574,7 @@ export default function OperatorSheetForm({
             </div>
             <div>
               <label className="block text-[10px] uppercase text-outline mb-1">
-                Groove Set (1–6) / مجموعة الجرووف المستخدمة
+                {tr("Groove Set (1–6)", "مجموعة المجاري (1–6)")}
               </label>
               <select
                 value={grooveSet}
@@ -560,27 +584,27 @@ export default function OperatorSheetForm({
                 <option value="">—</option>
                 {[1, 2, 3, 4, 5, 6].map((g) => (
                   <option key={g} value={String(g)}>
-                    Groove #{g}
+                    {tr(`Groove #${g}`, `مجموعة مجاري #${g}`)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <label className="block text-[10px] uppercase text-outline mb-1">
-                Total Loops / عدد اللوبات
+                {tr("Total Loops", "عدد اللفات")}
               </label>
               <input
                 type="number"
                 min={0}
                 value={totalLoops}
                 onChange={(e) => setTotalLoops(e.target.value)}
-                placeholder="e.g. 105"
+                placeholder={tr("e.g. 105", "مثال: 105")}
                 className="w-full h-8 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
               />
             </div>
             <div>
               <label className="block text-[10px] uppercase text-outline mb-1">
-                Cutting Direction / اتجاه القطع
+                {tr("Cutting Direction", "اتجاه القطع")}
               </label>
               <select
                 value={cuttingDirection}
@@ -591,8 +615,8 @@ export default function OperatorSheetForm({
                 }
                 className="w-full h-8 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
               >
-                <option value="From A1 to A2">A1 → A2</option>
-                <option value="From A2 to A1">A2 → A1</option>
+                <option value="From A1 to A2">{tr("A1 → A2", "من A1 إلى A2")}</option>
+                <option value="From A2 to A1">{tr("A2 → A1", "من A2 إلى A1")}</option>
               </select>
             </div>
           </div>
@@ -603,7 +627,7 @@ export default function OperatorSheetForm({
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <div className="font-label-sm text-xs uppercase text-secondary font-bold">
-            3. البلوك (Blocks — dimensions in cm)
+            {tr("3. Stone Blocks (dimensions in cm)", "3. البلوكات (الأبعاد بالسنتيمتر cm)")}
           </div>
           <button
             type="button"
@@ -630,7 +654,7 @@ export default function OperatorSheetForm({
             >
               <div className="col-span-2 sm:col-span-1">
                 <label className="block text-[9px] text-outline uppercase mb-0.5">
-                  Block {idx + 1} Stone / اسم بلوك
+                  {tr(`Block ${idx + 1} Stone`, `نوع حجر البلوك ${idx + 1}`)}
                 </label>
                 <input
                   type="text"
@@ -642,13 +666,13 @@ export default function OperatorSheetForm({
                       prev.map((r, i) => (i === idx ? { ...r, stone_name: v } : r))
                     );
                   }}
-                  placeholder="كرارة ايطالي"
+                  placeholder={tr("e.g. Carrara", "مثال: كرارة إيطالي")}
                   className="w-full h-8 px-2 rounded bg-surface-container-low border border-outline-variant text-on-surface"
                 />
               </div>
               <div>
                 <label className="block text-[9px] text-outline uppercase mb-0.5">
-                  Block # / رقم بلوك
+                  {tr("Block #", "رقم البلوك")}
                 </label>
                 <input
                   type="text"
@@ -665,7 +689,7 @@ export default function OperatorSheetForm({
               </div>
               <div>
                 <label className="block text-[9px] text-outline uppercase mb-0.5">
-                  Length cm / طول
+                  {tr("Length (cm)", "الطول (cm)")}
                 </label>
                 <input
                   type="number"
@@ -682,7 +706,7 @@ export default function OperatorSheetForm({
               </div>
               <div>
                 <label className="block text-[9px] text-outline uppercase mb-0.5">
-                  Width cm / عرض
+                  {tr("Width (cm)", "العرض (cm)")}
                 </label>
                 <input
                   type="number"
@@ -699,7 +723,7 @@ export default function OperatorSheetForm({
               </div>
               <div>
                 <label className="block text-[9px] text-outline uppercase mb-0.5">
-                  Height cm / ارتفاع
+                  {tr("Height (cm)", "الارتفاع (cm)")}
                 </label>
                 <input
                   type="number"
@@ -716,7 +740,7 @@ export default function OperatorSheetForm({
               </div>
               <div>
                 <label className="block text-[9px] text-outline uppercase mb-0.5">
-                  Slabs / شرائح
+                  {tr("Slabs", "الألواح")}
                 </label>
                 <input
                   type="number"
@@ -733,7 +757,7 @@ export default function OperatorSheetForm({
               </div>
               <div>
                 <label className="block text-[9px] text-outline uppercase mb-0.5">
-                  Block Owner
+                  {tr("Block Owner", "مالك البلوك")}
                 </label>
                 <input
                   type="text"
@@ -773,39 +797,39 @@ export default function OperatorSheetForm({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-space-md bg-surface-container-low p-space-md rounded-lg border border-outline-variant/40 font-mono text-xs">
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            A1 Spool Condition / حالة البكر A1
+            {tr("A1 Spool Condition", "حالة البكرة A1")}
           </label>
           <select
             value={spoolA1Cond}
             onChange={(e) => setSpoolA1Cond(e.target.value)}
             className="w-full h-8 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
           >
-            <option value="سليمة">سليمة (Healthy)</option>
-            <option value="ملاحظة">ملاحظة (Needs Check)</option>
+            <option value="سليمة">{tr("Healthy", "سليمة")}</option>
+            <option value="ملاحظة">{tr("Needs Check", "ملاحظة")}</option>
           </select>
         </div>
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            A2 Spool Condition / حالة البكر A2
+            {tr("A2 Spool Condition", "حالة البكرة A2")}
           </label>
           <select
             value={spoolA2Cond}
             onChange={(e) => setSpoolA2Cond(e.target.value)}
             className="w-full h-8 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
           >
-            <option value="سليمة">سليمة (Healthy)</option>
-            <option value="ملاحظة">ملاحظة (Needs Check)</option>
+            <option value="سليمة">{tr("Healthy", "سليمة")}</option>
+            <option value="ملاحظة">{tr("Needs Check", "ملاحظة")}</option>
           </select>
         </div>
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            Operator Notes / ملاحظات المشغل
+            {tr("Operator Notes", "ملاحظات المشغل")}
           </label>
           <input
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="ملاحظات المشغل أثناء القطع..."
+            placeholder={tr("Operator notes during cutting...", "ملاحظات المشغل أثناء القطع...")}
             className="w-full h-8 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
           />
         </div>
@@ -815,7 +839,10 @@ export default function OperatorSheetForm({
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <div className="font-label-sm text-xs uppercase text-tertiary font-bold">
-            5. خطوات القطع ونتيجة العملية (Cutting Steps 1–{steps.length})
+            {tr(
+              `5. Cutting Steps & Operation Result (Steps 1–${steps.length})`,
+              `5. خطوات القطع ونتيجة العملية (الخطوات 1–${steps.length})`
+            )}
           </div>
           <button
             type="button"
@@ -845,13 +872,13 @@ export default function OperatorSheetForm({
             <thead>
               <tr className="bg-surface-container-low text-outline uppercase text-[10px]">
                 <th className="p-2">#</th>
-                <th className="p-2">عمق القطع (mm)</th>
-                <th className="p-2">سرعة السلك (m/s)</th>
-                <th className="p-2">معدل التغذية</th>
-                <th className="p-2">سلك ذهاب (m)</th>
-                <th className="p-2">سلك رجوع (m)</th>
-                <th className="p-2">حالة القطع</th>
-                <th className="p-2">المسجل</th>
+                <th className="p-2">{tr("Cut Depth (mm)", "عمق القطع (mm)")}</th>
+                <th className="p-2">{tr("Wire Speed (m/s)", "سرعة السلك (m/s)")}</th>
+                <th className="p-2">{tr("Feed Rate (mm/min)", "معدل التغذية (mm/min)")}</th>
+                <th className="p-2">{tr("Forward Wire (m)", "سلك ذهاب (m)")}</th>
+                <th className="p-2">{tr("Reverse Wire (m)", "سلك رجوع (m)")}</th>
+                <th className="p-2">{tr("Cut Status", "حالة القطع")}</th>
+                <th className="p-2">{tr("Recorder", "المسجّل")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40">
@@ -970,7 +997,7 @@ export default function OperatorSheetForm({
                           )
                         );
                       }}
-                      placeholder={operatorName || "المسجل"}
+                      placeholder={operatorName || tr("Recorder", "المسجّل")}
                       className="w-24 h-7 px-1.5 rounded bg-surface-container-low border border-outline-variant"
                     />
                   </td>
@@ -984,13 +1011,16 @@ export default function OperatorSheetForm({
       {/* 6. القراءات والحالة بعد القطع */}
       <div className="bg-surface-container-low p-space-md rounded-lg border border-outline-variant/40 space-y-4 font-mono text-xs">
         <div className="text-secondary font-bold uppercase text-[11px]">
-          6. القراءات والحالة بعد القطع (Readings &amp; Post-Cut Checklist)
+          {tr(
+            "6. Post-Cut Readings & Inspection Checklist",
+            "6. القراءات والحالة بعد القطع"
+          )}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div>
             <label className="block text-[10px] uppercase text-outline mb-1">
-              وقت البداية / Start Time
+              {tr("Start Time", "وقت البداية")}
             </label>
             <input
               type="time"
@@ -1001,7 +1031,7 @@ export default function OperatorSheetForm({
           </div>
           <div>
             <label className="block text-[10px] uppercase text-outline mb-1">
-              وقت النهاية / End Time
+              {tr("End Time", "وقت النهاية")}
             </label>
             <input
               type="time"
@@ -1012,7 +1042,7 @@ export default function OperatorSheetForm({
           </div>
           <div>
             <label className="block text-[10px] uppercase text-outline mb-1">
-              القدرة بداية القطع (kWh)
+              {tr("Start Power (kWh)", "القدرة بداية القطع (kWh)")}
             </label>
             <input
               type="number"
@@ -1024,7 +1054,7 @@ export default function OperatorSheetForm({
           </div>
           <div>
             <label className="block text-[10px] uppercase text-outline mb-1">
-              القدرة نهاية القطع (kWh)
+              {tr("End Power (kWh)", "القدرة نهاية القطع (kWh)")}
             </label>
             <input
               type="number"
@@ -1036,7 +1066,7 @@ export default function OperatorSheetForm({
           </div>
           <div>
             <label className="block text-[10px] uppercase text-outline mb-1">
-              نهاية القطع طول A1 (m)
+              {tr("End A1 Length (m)", "نهاية القطع طول A1 (m)")}
             </label>
             <input
               type="number"
@@ -1048,7 +1078,7 @@ export default function OperatorSheetForm({
           </div>
           <div>
             <label className="block text-[10px] uppercase text-outline mb-1">
-              نهاية القطع طول A2 (m)
+              {tr("End A2 Length (m)", "نهاية القطع طول A2 (m)")}
             </label>
             <input
               type="number"
@@ -1063,27 +1093,31 @@ export default function OperatorSheetForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-outline-variant/30">
           {[
             {
-              label: "حالة الطاولات (Tables)",
+              key: "tables",
+              label: tr("Tables Condition", "حالة الطاولات"),
               val: tablesCondition,
               set: setTablesCondition,
             },
             {
-              label: "استقامة طول القطع (Straightness)",
+              key: "straightness",
+              label: tr("Cut Straightness", "استقامة طول القطع"),
               val: cutStraightness,
               set: setCutStraightness,
             },
             {
-              label: "حالة البكر في الكبينه (Cabin Pulleys)",
+              key: "pulleys",
+              label: tr("Cabin Pulleys Condition", "حالة البكر في الكابينة"),
               val: cabinPulleysCondition,
               set: setCabinPulleysCondition,
             },
             {
-              label: "حالة الرولر (Roller)",
+              key: "roller",
+              label: tr("Roller Condition", "حالة الرولر"),
               val: rollerCondition,
               set: setRollerCondition,
             },
           ].map((chk) => (
-            <div key={chk.label}>
+            <div key={chk.key}>
               <label className="block text-[10px] uppercase text-outline mb-1">
                 {chk.label}
               </label>
@@ -1092,8 +1126,8 @@ export default function OperatorSheetForm({
                 onChange={(e) => chk.set(e.target.value)}
                 className="w-full h-8 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
               >
-                <option value="سليمة">سليمة (Healthy)</option>
-                <option value="ملاحظة">ملاحظة (Has Note)</option>
+                <option value="سليمة">{tr("Healthy", "سليمة")}</option>
+                <option value="ملاحظة">{tr("Has Note", "ملاحظة")}</option>
               </select>
             </div>
           ))}

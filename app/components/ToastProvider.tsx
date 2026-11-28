@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useLocale } from "./LocaleProvider";
 
 export type ToastVariant = "success" | "error" | "warning" | "info";
 
@@ -26,6 +27,7 @@ const ToastContext = createContext<ToastContextValue>({
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const { l } = useLocale();
 
   const dismiss = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -62,7 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toasts.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed bottom-4 right-4 z-[80] flex flex-col gap-2 max-w-md w-[calc(100vw-2rem)] sm:w-auto pointer-events-none"
+          className="fixed bottom-4 end-4 z-[80] flex flex-col gap-2 max-w-md w-[calc(100vw-2rem)] sm:w-auto pointer-events-none"
         >
           {toasts.map((t) => (
             <div
@@ -80,7 +82,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => dismiss(t.id)}
-                aria-label="Dismiss notification"
+                aria-label={l("Dismiss notification", "إغلاق الإشعار")}
                 className="text-outline hover:text-on-surface cursor-pointer shrink-0"
               >
                 <span className="material-symbols-outlined text-[15px]">close</span>

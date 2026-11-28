@@ -254,11 +254,13 @@ export default function OperatorLogWorkspace({
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-on-surface text-start" dir="ltr">
-                        <div>{fmtDate(row.started_at)}</div>
-                        <div className="text-outline">
-                          → {row.ended_at ? fmtDate(row.ended_at) : l("Active", "جارية")}
-                        </div>
+                      <td className="px-3 py-2.5 whitespace-nowrap text-on-surface text-start">
+                        <span dir="ltr" className="inline-block">
+                          <div>{fmtDate(row.started_at)}</div>
+                          <div className="text-outline">
+                            → {row.ended_at ? fmtDate(row.ended_at) : l("Active", "جارية")}
+                          </div>
+                        </span>
                       </td>
                       <td className="px-3 py-2.5 text-end whitespace-nowrap">
                         {row.hours_worked != null ? (
@@ -271,9 +273,9 @@ export default function OperatorLogWorkspace({
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-start" dir="ltr">
+                      <td className="px-3 py-2.5 whitespace-nowrap text-start">
                         {row.power_reading_start != null || row.power_reading_end != null ? (
-                          <div>
+                          <span dir="ltr" className="inline-block">
                             <span>
                               {fmt(row.power_reading_start, 1)} →{" "}
                               {fmt(row.power_reading_end, 1)}
@@ -283,14 +285,14 @@ export default function OperatorLogWorkspace({
                                 Δ {fmt(powerDelta, 1, "kWh")}
                               </span>
                             )}
-                          </div>
+                          </span>
                         ) : (
                           <span className="text-outline">—</span>
                         )}
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap text-start">
                         {row.wire_a1_end_m != null || row.wire_a2_end_m != null ? (
-                          <div dir="ltr">
+                          <div dir="ltr" className="inline-block">
                             A1: {fmt(row.wire_a1_end_m, 1, "m")} · A2:{" "}
                             {fmt(row.wire_a2_end_m, 1, "m")}
                           </div>

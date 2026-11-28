@@ -188,11 +188,13 @@ export default function OperationsTable({
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-on-surface-variant text-start" dir="ltr">
-                      <div>{fmtDate(row.started_at)}</div>
-                      <div className="text-[10px] text-outline">
-                        → {fmtDate(row.ended_at)}
-                      </div>
+                    <td className="px-3 py-2 text-on-surface-variant text-start">
+                      <span dir="ltr" className="inline-block">
+                        <div>{fmtDate(row.started_at)}</div>
+                        <div className="text-[10px] text-outline">
+                          → {fmtDate(row.ended_at)}
+                        </div>
+                      </span>
                     </td>
                     <td className="px-3 py-2 font-sans text-start">
                       <div className="text-on-surface font-medium">
@@ -205,8 +207,8 @@ export default function OperationsTable({
                         })}
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-on-surface text-start" dir="ltr">
-                      {row.wire_serial ?? "—"}
+                    <td className="px-3 py-2 text-on-surface text-start">
+                      <span dir="ltr">{row.wire_serial ?? "—"}</span>
                     </td>
                     <td className="px-3 py-2 text-end">{fmt(row.hours, 2)}</td>
                     <td className="px-3 py-2 text-end text-secondary font-semibold">

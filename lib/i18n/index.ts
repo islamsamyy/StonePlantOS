@@ -97,9 +97,12 @@ const STATUS_AR: Record<string, string> = {
   open: "مفتوح",
   closed: "مغلق",
   resolved: "تمت المعالجة",
+  fixed: "تم الإصلاح",
   ignored: "متجاهل",
   retired: "مُحال للتقاعد",
   maintenance: "صيانة",
+  worn: "متآكل",
+  re_grooving: "إعادة تجويف",
   overdue: "متأخر",
   due_soon: "مستحق قريباً",
   ok: "سليم",
@@ -115,8 +118,16 @@ const STATUS_AR: Record<string, string> = {
   quarantined: "معزول للجودة",
   reserved: "محجوز",
   sold: "مُباع",
+  in_yard: "في الساحة",
+  on_saw: "على المنشار",
+  in_stock: "في المخزون",
+  shipped: "تم الشحن",
+  fulfilled: "تم التسليم بالكامل",
   retire: "إحالة للاستبدال",
   inspect: "فحص مطلوب",
+  inspection: "فحص مطلوب",
+  matched: "مطابق",
+  deviated: "منحرف",
   pass: "ناجح",
   fail: "فاشل",
   planned: "مخطط",
@@ -129,7 +140,7 @@ const STATUS_AR: Record<string, string> = {
 export function translateStatus(status: string, locale: Locale): string {
   if (!status) return "—";
   if (locale !== "ar") return status;
-  const key = status.trim().toLowerCase().replace(/\s+/g, "_");
+  const key = status.trim().toLowerCase().replace(/[\s-]+/g, "_");
   return STATUS_AR[key] ?? status;
 }
 

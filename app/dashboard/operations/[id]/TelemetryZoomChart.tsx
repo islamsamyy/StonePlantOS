@@ -124,8 +124,8 @@ export default function TelemetryZoomChart({
                 {l("Bucket Timestamp (60s Mean)", "الطابع الزمني (متوسط 60s)")}
               </th>
               {selectedChannels.map((ch) => (
-                <th key={ch} className="px-3 py-1 text-end" dir="ltr">
-                  {ch}
+                <th key={ch} className="px-3 py-1 text-end">
+                  <span dir="ltr">{ch}</span>
                 </th>
               ))}
             </tr>
@@ -133,8 +133,8 @@ export default function TelemetryZoomChart({
           <tbody className="divide-y divide-surface-container-high/40">
             {visible.map((b) => (
               <tr key={b.ts} className="hover:bg-surface-container-high/40">
-                <td className="px-3 py-1.5 text-secondary font-semibold text-start" dir="ltr">
-                  {b.ts.replace("T", " ")}
+                <td className="px-3 py-1.5 text-secondary font-semibold text-start">
+                  <span dir="ltr">{b.ts.replace("T", " ")}</span>
                 </td>
                 {selectedChannels.map((ch) => {
                   const val = b.channels[ch];

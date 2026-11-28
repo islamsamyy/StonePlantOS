@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtDate, fmtInt } from "@/lib/kpi";
@@ -17,6 +18,18 @@ import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL, translateDowntimeCategory, translateStatus } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const config = await getPlatformConfig();
+  return {
+    title: `Operation #${id} | ${config.company_name}`,
+  };
+}
 
 const DEFAULT_WIRE_DIAMETER_MM = 0.55;
 
@@ -210,8 +223,15 @@ export default async function OperationPrintPage({
           </div>
           <div className="p-3 bg-slate-50 rounded border border-slate-200">
             <div className="text-[10px] font-sans uppercase text-slate-500">{l("Diamond Wire & Groove", "السلك الماسي والمجاري")}</div>
-            <div className="font-bold text-slate-950 mt-0.5" dir="ltr">
-              {kpi.wire_serial ?? "—"} ({kpi.wire_state ?? "—"})
+            <div className="font-bold text-slate-950 mt-0.5">
+              <span dir="ltr">{kpi.wire_serial ?? "—"}</span>{" "}
+              (
+              {kpi.wire_state === "First use"
+                ? l("First use", "أول استخدام")
+                : kpi.wire_state === "Second use"
+                ? l("Second use", "الاستخدام الثاني")
+                : kpi.wire_state ?? "—"}
+              )
             </div>
             <div className="text-slate-600">
               {l("Groove Set", "مجموعة مجاري")} #{kpi.groove_set ?? "—"} · <span dir="ltr">{fmt(kpi.line_per_m2, 2, "m/m²")}</span>
@@ -257,8 +277,10 @@ export default async function OperationPrintPage({
                     <td className="px-2.5 py-1.5 font-sans font-semibold text-start">{st.stone_name}</td>
                     <td className="px-2.5 py-1.5 text-start">{st.block_no ?? "—"}</td>
                     <td className="px-2.5 py-1.5 font-sans text-start">{st.block_owner ?? "—"}</td>
-                    <td className="px-2.5 py-1.5 text-end" dir="ltr">
-                      {fmtInt(st.length_mm)} × {fmtInt(st.width_mm)} × {fmtInt(st.height_mm)}
+                    <td className="px-2.5 py-1.5 text-end">
+                      <span dir="ltr">
+                        {fmtInt(st.length_mm)} × {fmtInt(st.width_mm)} × {fmtInt(st.height_mm)}
+                      </span>
                     </td>
                     <td className="px-2.5 py-1.5 text-end">{fmtInt(st.slabs)}</td>
                     <td className="px-2.5 py-1.5 text-end font-bold">{fmt(st.area_m2, 2)}</td>
@@ -287,7 +309,13 @@ export default async function OperationPrintPage({
           </div>
           <div>
             <span className="text-slate-500 block text-[10px] font-sans">{l("CUT STRAIGHTNESS", "استقامة النشر")}</span>
-            <span className="font-sans">{details?.cut_straightness ?? "—"}</span>
+            <span className="font-sans">
+              {details?.cut_straightness === "سليمة"
+                ? l("Healthy / Straight", "سليمة")
+                : details?.cut_straightness === "ملاحظة"
+                ? l("Needs Check", "ملاحظة")
+                : details?.cut_straightness ?? "—"}
+            </span>
           </div>
         </section>
 

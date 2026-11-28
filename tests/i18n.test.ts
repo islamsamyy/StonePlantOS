@@ -91,6 +91,15 @@ describe("i18n: domain enum & lookup display helpers", () => {
     expect(translateStatus("in_progress", "ar")).not.toBe("in_progress");
     expect(translateStatus("completed", "ar")).not.toBe("completed");
     expect(translateStatus("aborted", "ar")).not.toBe("aborted");
+    expect(translateStatus("Fixed", "ar")).not.toBe("Fixed");
+    expect(translateStatus("fulfilled", "ar")).not.toBe("fulfilled");
+    expect(translateStatus("in_yard", "ar")).not.toBe("in_yard");
+    expect(translateStatus("on_saw", "ar")).not.toBe("on_saw");
+    expect(translateStatus("in_stock", "ar")).not.toBe("in_stock");
+    expect(translateStatus("shipped", "ar")).not.toBe("shipped");
+    expect(translateStatus("worn", "ar")).not.toBe("worn");
+    expect(translateStatus("re-grooving", "ar")).not.toBe("re-grooving");
+    expect(translateStatus("INSPECTION", "ar")).not.toBe("INSPECTION");
 
     expect(translateDowntimeCategory("Block Loading", "ar")).not.toBe("Block Loading");
     expect(translateDowntimeCategory("Custom Stop", "ar")).toBe("Custom Stop");

@@ -19,6 +19,7 @@ import {
   type InventoryPolicyRow,
 } from "@/lib/or/reliability-inventory";
 import { useLocale } from "@/app/components/LocaleProvider";
+import { translateStatus } from "@/lib/i18n";
 
 export interface StoneRateBenchmark {
   name: string;
@@ -60,7 +61,7 @@ export interface OrWorkbenchProps {
 type OrTab = "yield" | "schedule" | "quote" | "inventory" | "whatif";
 
 export default function OptimizationWorkbench(props: OrWorkbenchProps) {
-  const { l } = useLocale();
+  const { locale, l } = useLocale();
   const [tab, setTab] = useState<OrTab>("yield");
   const loc = props.localization;
   const money = (v: number | null | undefined, d = 0) =>
@@ -586,7 +587,7 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
                 )}
               </h2>
               <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary uppercase font-bold text-[10px]">
-                {l("Confidence:", "مستوى الثقة:")} {props.demandForecast.confidence} · MAPE: {fmt(props.demandForecast.mapePct, 1, "%")}
+                {l("Confidence:", "مستوى الثقة:")} {translateStatus(props.demandForecast.confidence, locale)} · MAPE: {fmt(props.demandForecast.mapePct, 1, "%")}
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

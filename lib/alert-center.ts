@@ -106,6 +106,10 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
       totalAreaM2: 0,
     };
     const evaluated = evaluatePmTask(task, usage, nowMs);
+    const unitLabel =
+      locale === "ar" && evaluated.unitLabel === "days"
+        ? "يوم"
+        : evaluated.unitLabel;
     if (evaluated.dueState === "overdue") {
       alerts.push({
         id: `pm:${task.id}`,
@@ -115,7 +119,7 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
         detail: t("alerts.msg.pmOverdueDetail", {
           pct: Math.round(evaluated.progressPct),
           interval: task.interval_value,
-          unit: evaluated.unitLabel,
+          unit: unitLabel,
           machine: task.machine_code,
         }),
         href: "/dashboard/maintenance",
@@ -130,7 +134,7 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
         title: t("alerts.msg.pmDueSoonTitle", { title: task.title }),
         detail: t("alerts.msg.pmDueSoonDetail", {
           remaining: evaluated.remainingValue.toFixed(1),
-          unit: evaluated.unitLabel,
+          unit: unitLabel,
           pct: Math.round(evaluated.progressPct),
         }),
         href: "/dashboard/maintenance",

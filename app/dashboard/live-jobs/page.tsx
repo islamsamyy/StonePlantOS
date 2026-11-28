@@ -416,14 +416,16 @@ export default async function LiveJobsPage({
                       OP #{op.operation_id}
                     </Link>
                   </td>
-                  <td className="px-4 py-2.5 text-outline text-[11px] text-start" dir="ltr">
-                    {fmtDate(op.started_at)} → {fmtDate(op.ended_at)}
+                  <td className="px-4 py-2.5 text-outline text-[11px] text-start">
+                    <span dir="ltr">
+                      {fmtDate(op.started_at)} → {fmtDate(op.ended_at)}
+                    </span>
                   </td>
                   <td className="px-4 py-2.5 text-on-surface font-sans font-medium text-start">
                     {op.stone_names || "—"}
                   </td>
-                  <td className="px-4 py-2.5 text-on-surface-variant text-start" dir="ltr">
-                    {op.wire_serial || "—"}
+                  <td className="px-4 py-2.5 text-on-surface-variant text-start">
+                    <span dir="ltr">{op.wire_serial || "—"}</span>
                   </td>
                   <td className="px-4 py-2.5 text-end text-on-surface">
                     {fmt(op.hours, 2, "h")}

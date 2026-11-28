@@ -174,15 +174,15 @@ export default function OperatorShiftForm({
 
     const opIdNum = Number(operationId);
     if (!Number.isFinite(opIdNum) || opIdNum <= 0) {
-      setErrorMsg("Please select an operation / اختر العملية أولاً.");
+      setErrorMsg(l("Please select an operation first.", "اختر العملية أولاً."));
       return;
     }
     if (!operatorName.trim()) {
-      setErrorMsg("Please select or enter the operator name / أدخل اسم العامل.");
+      setErrorMsg(l("Please select or enter the operator name.", "اختر أو أدخل اسم المشغل."));
       return;
     }
     if (!startedAt) {
-      setErrorMsg("Start time is required / وقت البدء مطلوب.");
+      setErrorMsg(l("Start time is required.", "وقت البدء مطلوب."));
       return;
     }
 
@@ -224,7 +224,11 @@ export default function OperatorShiftForm({
       }
       router.refresh();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to save shift.");
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : l("Failed to save shift.", "فشل حفظ الوردية.")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -544,11 +548,15 @@ export default function OperatorShiftForm({
             onChange={(e) => setMachineCondition(e.target.value)}
             className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-xs"
           >
-            {MACHINE_CONDITION_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
+            {MACHINE_CONDITION_OPTIONS.map((opt) => {
+              const m = opt.match(/^(.+?)\s*\(([^)]+)\)$/);
+              const label = m ? l(m[1].trim(), m[2].trim()) : opt;
+              return (
+                <option key={opt} value={opt}>
+                  {label}
+                </option>
+              );
+            })}
           </select>
         </div>
 
@@ -561,11 +569,15 @@ export default function OperatorShiftForm({
             onChange={(e) => setStoneCondition(e.target.value)}
             className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-xs"
           >
-            {STONE_CONDITION_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
+            {STONE_CONDITION_OPTIONS.map((opt) => {
+              const m = opt.match(/^(.+?)\s*\(([^)]+)\)$/);
+              const label = m ? l(m[1].trim(), m[2].trim()) : opt;
+              return (
+                <option key={opt} value={opt}>
+                  {label}
+                </option>
+              );
+            })}
           </select>
         </div>
 

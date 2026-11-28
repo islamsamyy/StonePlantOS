@@ -413,11 +413,13 @@ export default async function OperationsPage({
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-on-surface-variant text-start" dir="ltr">
-                        <div>{fmtDate(op.started_at)}</div>
-                        <div className="text-[10px] text-outline">
-                          → {fmtDate(op.ended_at)}
-                        </div>
+                      <td className="px-3 py-2.5 text-on-surface-variant text-start">
+                        <span dir="ltr" className="inline-block">
+                          <div>{fmtDate(op.started_at)}</div>
+                          <div className="text-[10px] text-outline">
+                            → {fmtDate(op.ended_at)}
+                          </div>
+                        </span>
                       </td>
                       <td className="px-3 py-2.5 font-sans text-start">
                         <div className="text-on-surface font-semibold">
@@ -427,8 +429,18 @@ export default async function OperationsPage({
                           {l("Block:", "الكتلة:")} {op.block_nos || "—"}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 text-on-surface text-start" dir="ltr">
-                        {op.wire_serial ?? "—"}
+                      <td className="px-3 py-2.5 text-on-surface text-start">
+                        {op.wire_serial ? (
+                          <Link
+                            href={`/dashboard/wires/${encodeURIComponent(op.wire_serial)}`}
+                            className="text-secondary hover:underline font-semibold"
+                            dir="ltr"
+                          >
+                            {op.wire_serial}
+                          </Link>
+                        ) : (
+                          <span>—</span>
+                        )}
                       </td>
                       <td className="px-3 py-2.5 font-sans text-on-surface-variant text-xs text-start">
                         <div>{op.operator_start || "—"}</div>
@@ -490,7 +502,7 @@ export default async function OperationsPage({
                 href={buildPageHref(page - 1)}
                 className="px-3 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-secondary"
               >
-                {l("← Previous", "السابق →")}
+                {l("← Previous", "→ السابق")}
               </Link>
             )}
             <span className="px-2 text-on-surface">
@@ -501,7 +513,7 @@ export default async function OperationsPage({
                 href={buildPageHref(page + 1)}
                 className="px-3 py-1 rounded bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-secondary"
               >
-                {l("Next →", "← التالي")}
+                {l("Next →", "التالي ←")}
               </Link>
             )}
           </div>

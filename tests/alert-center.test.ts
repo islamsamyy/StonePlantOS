@@ -124,6 +124,19 @@ describe("Smart Alert Center aggregator", () => {
           created_at: "2026-01-01T00:00:00Z",
           status: "scheduled",
         },
+        {
+          id: 2,
+          code: "PM-02",
+          machine_code: "MWS-01",
+          title: "Monthly Coolant Check",
+          trigger_type: "calendar_days",
+          interval_value: 30,
+          last_completed_at: "2026-10-01T00:00:00Z",
+          last_completed_hours: 0,
+          last_completed_area_m2: 0,
+          created_at: "2026-01-01T00:00:00Z",
+          status: "scheduled",
+        },
       ],
       machineUsageByCode: {
         "MWS-01": { totalHours: 350, totalAreaM2: 4000 },
@@ -149,14 +162,17 @@ describe("Smart Alert Center aggregator", () => {
       dataChecks: [],
     });
 
-    expect(result.alerts).toHaveLength(4);
+    expect(result.alerts).toHaveLength(5);
     const pm = result.alerts.find((a) => a.id === "pm:1");
+    const pmDays = result.alerts.find((a) => a.id === "pm:2");
     const wire = result.alerts.find((a) => a.id === "wire:10");
     const inv = result.alerts.find((a) => a.id === "inv:20");
     const ord = result.alerts.find((a) => a.id === "order:30");
 
     expect(pm?.title).toContain("صيانة وقائية متأخرة");
     expect(pm?.detail).toContain("MWS-01");
+    expect(pmDays?.detail).toContain("يوم");
+    expect(pmDays?.detail).not.toContain("days");
     expect(wire?.title).toContain("W-CRIT");
     expect(wire?.title).not.toContain("End-of-Life");
     expect(inv?.title).toContain("نفاد المخزون");

@@ -180,10 +180,17 @@ export default function ActiveSawCards({
                     <span className="text-xs font-medium text-outline">
                       {isRunning ? t("dash.saws.planProgress") : t("dash.saws.cutDuration")}
                     </span>
-                    <span className="text-base font-semibold font-mono tabular-nums text-secondary" dir="ltr">
-                      {isRunning
-                        ? `${fmt(plan?.planned_hours, 1, t("dash.saws.hPlan"))}`
-                        : fmt(op.hours, 2, "h")}
+                    <span className="text-base font-semibold font-mono tabular-nums text-secondary">
+                      {isRunning ? (
+                        <>
+                          <span dir="ltr">{fmt(plan?.planned_hours, 1)} h</span>{" "}
+                          <span className="font-sans text-xs font-medium text-outline">
+                            {t("dash.saws.hPlan").replace(/^h\s*/i, "")}
+                          </span>
+                        </>
+                      ) : (
+                        <span dir="ltr">{fmt(op.hours, 2, "h")}</span>
+                      )}
                     </span>
                   </div>
 
