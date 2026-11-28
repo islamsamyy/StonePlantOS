@@ -4,8 +4,12 @@ import { useState, useTransition } from "react";
 import { signInAction, signUpAction, resetPasswordAction } from "./actions";
 import MaadiLogo from "@/app/components/MaadiLogo";
 import ThemeToggle from "@/app/components/ThemeToggle";
+import LanguageSwitcher from "@/app/components/LanguageSwitcher";
+import { useLocale } from "@/app/components/LocaleProvider";
+import { translateRole } from "@/lib/i18n";
 
 export default function LoginForm({ nextPath }: { nextPath: string }) {
+  const { locale, t } = useLocale();
   const [mode, setMode] = useState<"signin" | "signup" | "reset">("signin");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -40,7 +44,8 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
         className="pointer-events-none absolute inset-0 opacity-[0.06] bg-[radial-gradient(var(--outline)_1px,transparent_1px)] [background-size:24px_24px]"
       />
 
-      <div className="fixed top-4 right-4 z-20">
+      <div className="fixed top-4 end-4 z-20 flex items-center gap-2">
+        <LanguageSwitcher variant="pill" />
         <ThemeToggle variant="pill" />
       </div>
 
@@ -53,7 +58,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
               WireCut OS
             </h1>
             <p className="font-label-sm text-label-sm uppercase text-outline tracking-wider mt-0.5">
-              Maadi Marble Multi-Wire Saw ERP
+              {t("login.subtitle")}
             </p>
           </div>
         </div>
@@ -73,7 +78,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
                 : "text-outline hover:text-on-surface"
             }`}
           >
-            Sign In
+            {t("login.tab.signin")}
           </button>
           <button
             type="button"
@@ -88,7 +93,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
                 : "text-outline hover:text-on-surface"
             }`}
           >
-            First Setup
+            {t("login.tab.signup")}
           </button>
           <button
             type="button"
@@ -103,7 +108,7 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
                 : "text-outline hover:text-on-surface"
             }`}
           >
-            Reset Pass
+            {t("login.tab.reset")}
           </button>
         </div>
 
@@ -127,13 +132,13 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
           {mode === "signup" && (
             <div className="space-y-1">
               <label className="block font-label-sm text-label-sm uppercase text-on-surface-variant">
-                Full Name
+                {t("login.fullName")}
               </label>
               <input
                 type="text"
                 name="fullName"
                 required
-                placeholder="Plant Manager / Engineer"
+                placeholder={t("login.fullNamePlaceholder")}
                 className="w-full h-10 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md focus:outline-none focus:border-secondary"
               />
             </div>
@@ -141,12 +146,13 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
 
           <div className="space-y-1">
             <label className="block font-label-sm text-label-sm uppercase text-on-surface-variant">
-              Work Email
+              {t("login.workEmail")}
             </label>
             <input
               type="email"
               name="email"
               required
+              dir="ltr"
               placeholder="engineer@marbelila.com"
               className="w-full h-10 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md focus:outline-none focus:border-secondary"
             />
@@ -155,13 +161,14 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
           {mode !== "reset" && (
             <div className="space-y-1">
               <label className="block font-label-sm text-label-sm uppercase text-on-surface-variant">
-                Password
+                {t("login.password")}
               </label>
               <input
                 type="password"
                 name="password"
                 required
                 minLength={6}
+                dir="ltr"
                 placeholder="••••••••"
                 className="w-full h-10 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md focus:outline-none focus:border-secondary"
               />
@@ -174,26 +181,30 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
             className="w-full h-10 bg-secondary text-on-secondary rounded-lg font-label-md text-label-md uppercase tracking-wider font-semibold hover:bg-secondary-fixed transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
           >
             {isPending
-              ? "AUTHENTICATING..."
+              ? t("login.authenticating")
               : mode === "signin"
-              ? "SIGN IN TO WIRECUT OS"
-              : mode === "signup"
-              ? "CREATE ACCOUNT (FIRST USER = ADMIN)"
-              : "SEND PASSWORD RESET"}
+                ? t("login.btn.signin")
+                : mode === "signup"
+                  ? t("login.btn.signup")
+                  : t("login.btn.reset")}
           </button>
         </form>
 
         <div className="pt-3 border-t border-outline-variant/60 text-xs text-outline space-y-1">
           <p>
-            <strong>Role-Based Access Control (RLS):</strong> First registered account is automatically promoted to{" "}
-            <code className="text-primary font-semibold">admin</code>.
+            <strong>{t("login.rlsTitle")}</strong> {t("login.rlsDesc")}{" "}
+            <code className="text-primary font-semibold">
+              {translateRole("admin", locale)}
+            </code>
+            .
           </p>
           <p>
-            Roles: <code className="text-on-surface-variant">admin</code> ·{" "}
-            <code className="text-on-surface-variant">supervisor</code> ·{" "}
-            <code className="text-on-surface-variant">operator</code> ·{" "}
-            <code className="text-on-surface-variant">accountant</code> ·{" "}
-            <code className="text-on-surface-variant">viewer</code>
+            {t("login.rolesLabel")}{" "}
+            <code className="text-on-surface-variant">{translateRole("admin", locale)}</code> ·{" "}
+            <code className="text-on-surface-variant">{translateRole("supervisor", locale)}</code> ·{" "}
+            <code className="text-on-surface-variant">{translateRole("operator", locale)}</code> ·{" "}
+            <code className="text-on-surface-variant">{translateRole("accountant", locale)}</code> ·{" "}
+            <code className="text-on-surface-variant">{translateRole("viewer", locale)}</code>
           </p>
         </div>
       </div>

@@ -253,9 +253,21 @@ html[data-text-scale="large"] {
   }
 
   html[dir="rtl"],
-  html[dir="rtl"] body {
+  html[dir="rtl"] body,
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] h4,
+  html[dir="rtl"] input,
+  html[dir="rtl"] select,
+  html[dir="rtl"] textarea,
+  html[dir="rtl"] button {
     font-family: "Cairo", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-    letter-spacing: 0;
+  }
+
+  /* Prevent letter-spacing from breaking Arabic cursive ligatures */
+  html[dir="rtl"] *:not(.font-mono):not(code):not(pre):not([dir="ltr"]) {
+    letter-spacing: 0 !important;
   }
 
   body {
@@ -384,6 +396,8 @@ html.light .bg-surface-container,
   }
   #main-content {
     padding-top: 0 !important;
+    padding-inline-start: 0 !important;
     padding-left: 0 !important;
+    padding-right: 0 !important;
   }
 }

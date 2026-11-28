@@ -28,7 +28,7 @@ export function PageHeroBanner({
       />
       <MaadiLogo
         variant="watermark"
-        className="hidden xl:block absolute right-6 top-1/2 -translate-y-1/2"
+        className="hidden xl:block absolute end-6 top-1/2 -translate-y-1/2"
       />
 
       <div className="relative z-10 flex items-start sm:items-center gap-space-md min-w-0 flex-1">

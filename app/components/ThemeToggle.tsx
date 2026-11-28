@@ -1,6 +1,7 @@
 "use client";
 
 import { useTheme } from "./ThemeProvider";
+import { useLocale } from "./LocaleProvider";
 
 interface ThemeToggleProps {
   variant?: "icon" | "pill";
@@ -12,15 +13,17 @@ export default function ThemeToggle({
   className = "",
 }: ThemeToggleProps) {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLocale();
   const isLight = theme === "light";
+  const label = isLight ? t("common.themeSwitchToDark") : t("common.themeSwitchToLight");
 
   if (variant === "pill") {
     return (
       <button
         type="button"
         onClick={toggleTheme}
-        aria-label={`Switch to ${isLight ? "Dark" : "Light"} Mode (Alt+T)`}
-        title={`Switch to ${isLight ? "Dark" : "Light"} Mode (Alt+T)`}
+        aria-label={label}
+        title={label}
         className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface-container border border-outline-variant hover:border-secondary/60 hover:bg-surface-container-high text-on-surface text-xs font-medium transition-colors cursor-pointer shadow-xs ${className}`}
       >
         <span
@@ -29,7 +32,7 @@ export default function ThemeToggle({
         >
           {isLight ? "dark_mode" : "light_mode"}
         </span>
-        <span>{isLight ? "Dark Mode" : "Light Mode"}</span>
+        <span>{isLight ? t("common.themeDark") : t("common.themeLight")}</span>
       </button>
     );
   }
@@ -38,8 +41,8 @@ export default function ThemeToggle({
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label={`Switch to ${isLight ? "Dark" : "Light"} Mode (Alt+T)`}
-      title={`Switch to ${isLight ? "Dark" : "Light"} Mode (Alt+T)`}
+      aria-label={label}
+      title={label}
       className={`w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-secondary/60 hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-secondary transition-colors cursor-pointer shrink-0 ${className}`}
     >
       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">

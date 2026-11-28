@@ -11,6 +11,8 @@ import {
 import { getSmartAlertFeed } from "@/lib/alert-center-server";
 import { PlatformConfigProvider } from "@/app/components/PlatformConfigProvider";
 import { ToastProvider } from "@/app/components/ToastProvider";
+import { DashboardLocaleSync } from "@/app/components/LocaleProvider";
+import { getDashboardLocale } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const config = await getPlatformConfig();
@@ -34,6 +36,7 @@ export default async function DashboardLayout({
   }
 
   const supabase = await createUserServerClient();
+  const locale = await getDashboardLocale();
   const [dqRes, platformConfig, machines, alertFeed] = await Promise.all([
     supabase
       .from("data_quality_score")
@@ -41,7 +44,7 @@ export default async function DashboardLayout({
       .maybeSingle(),
     getPlatformConfig(),
     getMachinesRegistry(),
-    getSmartAlertFeed(supabase),
+    getSmartAlertFeed(supabase, locale),
   ]);
 
   const openAlerts = alertFeed.counts.total;
@@ -60,6 +63,7 @@ export default async function DashboardLayout({
 
   return (
     <ToastProvider>
+      <DashboardLocaleSync locale={locale} />
       <PlatformConfigProvider config={platformConfig} machines={machines}>
         <DashboardShell
           profile={profile}

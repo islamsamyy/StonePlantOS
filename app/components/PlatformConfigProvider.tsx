@@ -64,9 +64,7 @@ export function PlatformConfigProvider({
       "data-density",
       config.appearance_config.compact_tables ? "compact" : "comfortable"
     );
-    root.lang = config.localization_config.locale;
-    root.dir = config.localization_config.locale === "ar" ? "rtl" : "ltr";
-  }, [config.appearance_config, config.localization_config.locale]);
+  }, [config.appearance_config]);
 
   const formatCurrency = useCallback(
     (

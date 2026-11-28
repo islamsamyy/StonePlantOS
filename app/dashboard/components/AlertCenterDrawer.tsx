@@ -3,21 +3,23 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { AlertCategory, SmartAlert } from "@/lib/alert-center";
+import { useLocale } from "@/app/components/LocaleProvider";
+import type { TranslationKey } from "@/lib/i18n";
 
 const SNOOZE_KEY = "wirecut:snoozed-alerts-v1";
-const SNOOZE_TTL_MS = 12 * 3600 * 1000; // 12-hour shift snooze
+const SNOOZE_TTL_MS = 12 * 3600 * 1000;
 
 type SnoozeMap = Record<string, number>;
 
 const CATEGORY_META: Record<
   AlertCategory,
-  { label: string; icon: string }
+  { labelKey: TranslationKey; icon: string }
 > = {
-  maintenance: { label: "PM", icon: "build" },
-  wire: { label: "Wires", icon: "line_weight" },
-  orders: { label: "Orders", icon: "receipt_long" },
-  inventory: { label: "Stock", icon: "inventory_2" },
-  data_quality: { label: "Data", icon: "rule" },
+  maintenance: { labelKey: "alerts.cat.maintenance", icon: "build" },
+  wire: { labelKey: "alerts.cat.wire", icon: "line_weight" },
+  orders: { labelKey: "alerts.cat.orders", icon: "receipt_long" },
+  inventory: { labelKey: "alerts.cat.inventory", icon: "inventory_2" },
+  data_quality: { labelKey: "alerts.cat.data_quality", icon: "rule" },
 };
 
 function readSnoozedMap(): SnoozeMap {
@@ -62,6 +64,7 @@ export default function AlertCenterDrawer({
   onClose: () => void;
   alerts: SmartAlert[];
 }) {
+  const { t } = useLocale();
   const [activeCategory, setActiveCategory] = useState<AlertCategory | "all">(
     "all"
   );
@@ -123,12 +126,12 @@ export default function AlertCenterDrawer({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Smart Alert Center"
+      aria-label={t("alerts.title")}
       className="fixed inset-0 z-[70] flex justify-end bg-black/55 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md h-full bg-surface-container border-l border-outline-variant shadow-2xl flex flex-col"
+        className="w-full max-w-md h-full bg-surface-container border-s border-outline-variant shadow-2xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -142,17 +145,17 @@ export default function AlertCenterDrawer({
                 notifications_active
               </span>
               <h2 className="font-headline-sm text-base font-bold text-on-surface truncate">
-                Smart Alert Center
+                {t("alerts.title")}
               </h2>
             </div>
             <p className="text-xs text-outline mt-0.5">
-              Unified plant inbox: PM, Wires, Stock, Orders &amp; Data Quality
+              {t("alerts.subtitle")}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Alert Center"
+            aria-label={t("alerts.close")}
             className="w-8 h-8 rounded-lg bg-surface-container border border-outline-variant hover:border-secondary text-on-surface-variant hover:text-on-surface flex items-center justify-center cursor-pointer"
           >
             <span className="material-symbols-outlined text-[18px]">close</span>
@@ -164,11 +167,11 @@ export default function AlertCenterDrawer({
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error/15 text-error font-semibold font-mono">
               <span className="w-1.5 h-1.5 rounded-full bg-error" />
-              {criticalCount} Critical
+              {t("alerts.critical", { count: criticalCount })}
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning-container text-warning font-semibold font-mono">
               <span className="w-1.5 h-1.5 rounded-full bg-warning" />
-              {warningCount} Warning
+              {t("alerts.warning", { count: warningCount })}
             </span>
           </div>
           {snoozedCount > 0 && (
@@ -177,7 +180,9 @@ export default function AlertCenterDrawer({
               onClick={() => setShowSnoozed((prev) => !prev)}
               className="text-[11px] font-medium text-secondary hover:underline cursor-pointer"
             >
-              {showSnoozed ? "Hide snoozed" : `Show ${snoozedCount} snoozed`}
+              {showSnoozed
+                ? t("alerts.hideSnoozed")
+                : t("alerts.showSnoozed", { count: snoozedCount })}
             </button>
           )}
         </div>
@@ -193,7 +198,9 @@ export default function AlertCenterDrawer({
                 : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high"
             }`}
           >
-            All ({showSnoozed ? alerts.length : activeAlerts.length})
+            {t("alerts.all", {
+              count: showSnoozed ? alerts.length : activeAlerts.length,
+            })}
           </button>
           {(Object.keys(CATEGORY_META) as AlertCategory[]).map((cat) => {
             const meta = CATEGORY_META[cat];
@@ -213,7 +220,7 @@ export default function AlertCenterDrawer({
                 <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                   {meta.icon}
                 </span>
-                <span>{meta.label}</span>
+                <span>{t(meta.labelKey)}</span>
                 {count > 0 && (
                   <span className="font-mono text-[10.5px] opacity-85">
                     ({count})
@@ -235,10 +242,10 @@ export default function AlertCenterDrawer({
                 verified
               </span>
               <div className="text-sm font-semibold text-on-surface">
-                All Clear in This View
+                {t("alerts.allClear")}
               </div>
               <p className="text-xs text-outline">
-                No active alerts match the selected category.
+                {t("alerts.allClearDesc")}
               </p>
             </div>
           ) : (
@@ -279,7 +286,7 @@ export default function AlertCenterDrawer({
                             {alert.title}
                           </span>
                           {alert.badge && (
-                            <span className="px-1.5 py-0.5 rounded bg-surface-container-lowest/80 border border-outline-variant/60 font-mono text-[10px] text-on-surface-variant">
+                            <span className="px-1.5 py-0.5 rounded bg-surface-container-lowest/80 border border-outline-variant/60 font-mono text-[10px] text-on-surface-variant" dir="ltr">
                               {alert.badge}
                             </span>
                           )}
@@ -297,8 +304,8 @@ export default function AlertCenterDrawer({
                       onClick={onClose}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-secondary hover:underline"
                     >
-                      <span>Inspect &amp; Resolve</span>
-                      <span className="material-symbols-outlined text-[14px]">
+                      <span>{t("alerts.inspectResolve")}</span>
+                      <span className="material-symbols-outlined text-[14px] rtl:rotate-180">
                         arrow_forward
                       </span>
                     </Link>
@@ -306,13 +313,13 @@ export default function AlertCenterDrawer({
                       <button
                         type="button"
                         onClick={() => handleSnooze(alert.id)}
-                        title="Snooze for this 12h shift"
+                        title={t("alerts.snoozeTitle")}
                         className="text-[11px] font-medium text-outline hover:text-on-surface flex items-center gap-1 cursor-pointer"
                       >
                         <span className="material-symbols-outlined text-[14px]">
                           snooze
                         </span>
-                        <span>Snooze 12h</span>
+                        <span>{t("alerts.snooze12h")}</span>
                       </button>
                     )}
                   </div>
@@ -330,14 +337,14 @@ export default function AlertCenterDrawer({
               onClick={onClose}
               className="text-on-surface-variant hover:text-secondary font-medium"
             >
-              Data Quality
+              {t("alerts.footerDq")}
             </Link>
             <Link
               href="/dashboard/maintenance"
               onClick={onClose}
               className="text-on-surface-variant hover:text-secondary font-medium"
             >
-              PM Schedule
+              {t("alerts.footerPm")}
             </Link>
           </div>
           {snoozedCount > 0 && (
@@ -346,7 +353,7 @@ export default function AlertCenterDrawer({
               onClick={handleRestoreAll}
               className="text-outline hover:text-on-surface font-medium cursor-pointer"
             >
-              Clear snoozed
+              {t("alerts.clearSnoozed")}
             </button>
           )}
         </div>

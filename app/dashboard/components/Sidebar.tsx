@@ -5,76 +5,78 @@ import { usePathname } from "next/navigation";
 import type { UserRole } from "@/lib/auth";
 import MaadiLogo from "@/app/components/MaadiLogo";
 import ThemeToggle from "@/app/components/ThemeToggle";
+import { useLocale } from "@/app/components/LocaleProvider";
 import { usePlatformConfig } from "@/app/components/PlatformConfigProvider";
 import { isModuleEnabled } from "@/lib/platform-config";
+import { translateRole, type TranslationKey } from "@/lib/i18n";
 
 interface NavItem {
-  label: string;
+  labelKey: TranslationKey;
   href: string;
   icon: string;
   roles?: UserRole[];
 }
 
 interface NavSection {
-  section: string;
+  sectionKey: TranslationKey;
   items: NavItem[];
 }
 
 const NAV_SECTIONS: NavSection[] = [
   {
-    section: "PRODUCTION",
+    sectionKey: "nav.section.production",
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-      { label: "Operations & Cut Tracking", href: "/dashboard/operations", icon: "precision_manufacturing" },
-      { label: "Live Jobs", href: "/dashboard/live-jobs", icon: "timelapse" },
-      { label: "Wires & Diamond Wear", href: "/dashboard/wires", icon: "line_weight" },
-      { label: "Stones & Blocks", href: "/dashboard/stones", icon: "view_in_ar" },
-      { label: "Operators", href: "/dashboard/operators", icon: "badge" },
-      { label: "Operator Shift Log", href: "/dashboard/operator-log", icon: "assignment_ind" },
+      { labelKey: "nav.item.dashboard", href: "/dashboard", icon: "dashboard" },
+      { labelKey: "nav.item.operations", href: "/dashboard/operations", icon: "precision_manufacturing" },
+      { labelKey: "nav.item.liveJobs", href: "/dashboard/live-jobs", icon: "timelapse" },
+      { labelKey: "nav.item.wires", href: "/dashboard/wires", icon: "line_weight" },
+      { labelKey: "nav.item.stones", href: "/dashboard/stones", icon: "view_in_ar" },
+      { labelKey: "nav.item.operators", href: "/dashboard/operators", icon: "badge" },
+      { labelKey: "nav.item.operatorLog", href: "/dashboard/operator-log", icon: "assignment_ind" },
     ],
   },
   {
-    section: "ANALYTICS",
+    sectionKey: "nav.section.analytics",
     items: [
-      { label: "KPI Scorecard & SPC", href: "/dashboard/kpi-scorecard", icon: "analytics" },
-      { label: "Machine Health & Predictive", href: "/dashboard/machine-health", icon: "monitoring" },
-      { label: "Energy", href: "/dashboard/energy", icon: "bolt" },
-      { label: "Downtime", href: "/dashboard/downtime", icon: "warning" },
+      { labelKey: "nav.item.kpiScorecard", href: "/dashboard/kpi-scorecard", icon: "analytics" },
+      { labelKey: "nav.item.machineHealth", href: "/dashboard/machine-health", icon: "monitoring" },
+      { labelKey: "nav.item.energy", href: "/dashboard/energy", icon: "bolt" },
+      { labelKey: "nav.item.downtime", href: "/dashboard/downtime", icon: "warning" },
     ],
   },
   {
-    section: "OPTIMIZATION",
+    sectionKey: "nav.section.optimization",
     items: [
-      { label: "OR Suite & Scheduler", href: "/dashboard/optimization", icon: "hub" },
+      { labelKey: "nav.item.optimization", href: "/dashboard/optimization", icon: "hub" },
     ],
   },
   {
-    section: "DATA",
+    sectionKey: "nav.section.data",
     items: [
       {
-        label: "Upload Log & CSV ETL",
+        labelKey: "nav.item.upload",
         href: "/dashboard/upload",
         icon: "upload_file",
         roles: ["admin", "supervisor", "operator"],
       },
-      { label: "Import History", href: "/dashboard/import-history", icon: "history" },
-      { label: "Data Quality", href: "/dashboard/data-quality", icon: "rule" },
+      { labelKey: "nav.item.importHistory", href: "/dashboard/import-history", icon: "history" },
+      { labelKey: "nav.item.dataQuality", href: "/dashboard/data-quality", icon: "rule" },
     ],
   },
   {
-    section: "ERP",
+    sectionKey: "nav.section.erp",
     items: [
-      { label: "Block Yard & Slab Stock", href: "/dashboard/block-yard", icon: "warehouse" },
-      { label: "Inventory", href: "/dashboard/inventory", icon: "inventory_2" },
-      { label: "Maintenance", href: "/dashboard/maintenance", icon: "build" },
+      { labelKey: "nav.item.blockYard", href: "/dashboard/block-yard", icon: "warehouse" },
+      { labelKey: "nav.item.inventory", href: "/dashboard/inventory", icon: "inventory_2" },
+      { labelKey: "nav.item.maintenance", href: "/dashboard/maintenance", icon: "build" },
       {
-        label: "Costing",
+        labelKey: "nav.item.costing",
         href: "/dashboard/costing",
         icon: "request_quote",
         roles: ["admin", "accountant", "supervisor"],
       },
       {
-        label: "Orders & Customers",
+        labelKey: "nav.item.orders",
         href: "/dashboard/orders",
         icon: "receipt_long",
         roles: ["admin", "accountant", "supervisor"],
@@ -82,22 +84,22 @@ const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    section: "ADMIN",
+    sectionKey: "nav.section.admin",
     items: [
       {
-        label: "Users & Roles",
+        labelKey: "nav.item.users",
         href: "/dashboard/users",
         icon: "manage_accounts",
         roles: ["admin", "supervisor"],
       },
       {
-        label: "Audit Log",
+        labelKey: "nav.item.auditLog",
         href: "/dashboard/audit-log",
         icon: "policy",
         roles: ["admin", "supervisor"],
       },
       {
-        label: "Settings",
+        labelKey: "nav.item.settings",
         href: "/dashboard/settings",
         icon: "settings",
         roles: ["admin", "supervisor"],
@@ -127,6 +129,7 @@ export default function Sidebar({
 }) {
   const pathname = usePathname();
   const { config } = usePlatformConfig();
+  const { locale, t } = useLocale();
 
   const isItemActive = (href: string) => {
     if (href === "/dashboard") {
@@ -145,10 +148,10 @@ export default function Sidebar({
         />
       )}
       <aside
-        aria-label="Primary Navigation"
-        className={`fixed left-0 top-0 h-screen w-[252px] bg-surface-container-low border-r border-outline-variant z-50 flex flex-col justify-between select-none transition-transform duration-200 ease-out shadow-sm ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
-        } ${desktopOpen ? "lg:translate-x-0" : "lg:-translate-x-full"}`}
+        aria-label={t("nav.header.primaryNav")}
+        className={`fixed start-0 top-0 h-screen w-[252px] bg-surface-container-low border-e border-outline-variant z-50 flex flex-col justify-between select-none transition-transform duration-200 ease-out shadow-sm ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"
+        } ${desktopOpen ? "lg:translate-x-0" : "lg:-translate-x-full lg:rtl:translate-x-full"}`}
       >
       {/* Top Header & Plant Badge */}
       <div className="flex flex-col shrink-0">
@@ -164,7 +167,9 @@ export default function Sidebar({
                 {config.platform_title}
               </span>
               <span className="text-[11px] font-medium text-outline leading-tight truncate mt-0.5">
-                {config.platform_subtitle}
+                {locale === "ar" && config.platform_subtitle === "Multi-Wire Saw ERP"
+                  ? t("common.appSubtitle")
+                  : config.platform_subtitle}
               </span>
             </div>
           </Link>
@@ -172,11 +177,11 @@ export default function Sidebar({
           <button
             type="button"
             onClick={onCollapse}
-            aria-label="Close side menu"
-            title="Close side menu (Ctrl+B)"
+            aria-label={t("nav.header.closeSidebar")}
+            title={t("nav.header.closeSidebar")}
             className="w-8 h-8 rounded-lg bg-surface-container/70 hover:bg-surface-container-high border border-outline-variant/60 text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors shrink-0 cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+            <span className="material-symbols-outlined text-[18px] rtl:rotate-180" aria-hidden="true">
               chevron_left
             </span>
           </button>
@@ -190,7 +195,7 @@ export default function Sidebar({
             </span>
           </div>
           <span className="font-label-sm text-[10px] uppercase text-secondary font-data-metric font-semibold">
-            {userRole}
+            {translateRole(userRole, locale)}
           </span>
         </div>
       </div>
@@ -208,9 +213,9 @@ export default function Sidebar({
           if (visibleItems.length === 0) return null;
 
           return (
-            <div key={group.section} className="space-y-1">
+            <div key={group.sectionKey} className="space-y-1">
               <div className="px-2.5 pt-1.5 pb-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-outline">
-                {group.section}
+                {t(group.sectionKey)}
               </div>
               <nav className="space-y-0.5">
                 {visibleItems.map((item) => {
@@ -230,13 +235,13 @@ export default function Sidebar({
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-current opacity-80"
+                          className="absolute start-0 top-1.5 bottom-1.5 w-1 rounded-e-full bg-current opacity-80"
                         />
                       )}
                       <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
                         {item.icon}
                       </span>
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate">{t(item.labelKey)}</span>
                     </Link>
                   );
                 })}
@@ -252,20 +257,20 @@ export default function Sidebar({
           <div className="flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-tertiary" aria-hidden="true" />
             <span className="text-[11px] font-medium text-tertiary">
-              System Online
+              {t("common.systemOnline")}
             </span>
           </div>
           <span className="font-mono text-[11px] text-on-surface-variant">
-            {machineCount} {machineCount === 1 ? "Saw" : "Saws"}
+            {machineCount} {machineCount === 1 ? t("common.saw") : t("common.saws")}
           </span>
         </div>
         <div className="flex items-center justify-between px-2 text-[11px] text-outline">
           <span className="flex items-center gap-1">
             <span className="material-symbols-outlined text-[13px]" aria-hidden="true">precision_manufacturing</span>
-            {totalOperations} Ops
+            {totalOperations} {t("common.opsShort")}
           </span>
           <span className="font-mono text-on-surface-variant">
-            Quality: {dqScorePct !== null ? `${dqScorePct.toFixed(1)}%` : "—"}
+            {t("common.quality")}: {dqScorePct !== null ? `${dqScorePct.toFixed(1)}%` : "—"}
           </span>
         </div>
         <ThemeToggle variant="pill" className="w-full justify-center" />

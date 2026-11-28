@@ -77,7 +77,7 @@ export default function MaadiLogo({
           {renderImg(72, 30, "max-h-5")}
         </div>
         {sectionLabel && (
-          <span className="font-label-sm text-[10px] font-semibold uppercase tracking-wider text-outline pr-1">
+          <span className="font-label-sm text-[10px] font-semibold uppercase tracking-wider text-outline pe-1">
             {sectionLabel}
           </span>
         )}

@@ -1,16 +1,17 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useLocale } from "./LocaleProvider";
 
 export type TextScale = "compact" | "default" | "large";
 
 const STORAGE_KEY = "wirecut:text-scale";
 const ORDER: TextScale[] = ["compact", "default", "large"];
 
-const LABELS: Record<TextScale, { badge: string; title: string }> = {
-  compact: { badge: "A-", title: "Text size: Compact (click to switch to Standard)" },
-  default: { badge: "A", title: "Text size: Standard (click to switch to Large)" },
-  large: { badge: "A+", title: "Text size: Large / High Readability (click to switch to Compact)" },
+const BADGES: Record<TextScale, string> = {
+  compact: "A-",
+  default: "A",
+  large: "A+",
 };
 
 const listeners = new Set<() => void>();
@@ -45,6 +46,7 @@ export function setTextScale(next: TextScale) {
 
 export default function ReadabilityToggle() {
   const scale = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const { t } = useLocale();
 
   const cycleScale = () => {
     const idx = ORDER.indexOf(scale);
@@ -52,17 +54,23 @@ export default function ReadabilityToggle() {
     setTextScale(next);
   };
 
-  const meta = LABELS[scale];
+  const title =
+    scale === "compact"
+      ? t("common.textScaleCompact")
+      : scale === "large"
+        ? t("common.textScaleLarge")
+        : t("common.textScaleDefault");
 
   return (
     <button
       type="button"
       onClick={cycleScale}
-      title={meta.title}
-      aria-label={meta.title}
+      title={title}
+      aria-label={title}
+      dir="ltr"
       className="h-9 min-w-9 px-2 rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-secondary/60 hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center font-headline-sm text-xs font-bold tracking-tight transition-colors cursor-pointer shrink-0"
     >
-      {meta.badge}
+      {BADGES[scale]}
     </button>
   );
 }

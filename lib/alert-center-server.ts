@@ -6,6 +6,7 @@ import {
   type AlertSummaryCounts,
   type SmartAlert,
 } from "./alert-center";
+import { createTranslator, type Locale } from "./i18n";
 
 export interface SmartAlertFeed {
   alerts: SmartAlert[];
@@ -17,8 +18,10 @@ export interface SmartAlertFeed {
  * Gracefully degrades if any individual table is empty or restricted by RLS.
  */
 export async function getSmartAlertFeed(
-  supabase: SupabaseClient<Database>
+  supabase: SupabaseClient<Database>,
+  locale: Locale = "en"
 ): Promise<SmartAlertFeed> {
+  const t = createTranslator(locale);
   const [checksRes, tasksRes, opsRes, wiresRes, wireKpisRes, invRes, ordersRes] =
     await Promise.all([
       supabase
@@ -97,7 +100,9 @@ export async function getSmartAlertFeed(
 
   const dataChecks = (checksRes.data ?? []).map((c) => ({
     id: c.id,
-    check_name: c.field ? `Check: ${c.field}` : "Data Quality Check",
+    check_name: c.field
+      ? t("alerts.msg.dqCheckPrefix", { field: c.field })
+      : t("alerts.msg.dqCheckDefault"),
     severity: c.severity ?? "Check",
     message: c.message ?? "",
     op_id: c.operation_id ?? null,
@@ -141,5 +146,6 @@ export async function getSmartAlertFeed(
     wires,
     inventoryItems,
     openOrders,
+    locale,
   });
 }

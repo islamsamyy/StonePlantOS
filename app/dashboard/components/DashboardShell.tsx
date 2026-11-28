@@ -7,6 +7,7 @@ import Sidebar from "./Sidebar";
 import Header from "./Header";
 import CommandPalette from "./CommandPalette";
 import AlertCenterDrawer from "./AlertCenterDrawer";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 const STORAGE_KEY = "wirecut:sidebar-open";
 
@@ -31,6 +32,7 @@ export default function DashboardShell({
   dqScorePct: number | null;
   children: ReactNode;
 }) {
+  const { t } = useLocale();
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -110,9 +112,9 @@ export default function DashboardShell({
     <div className="min-h-screen bg-surface text-on-surface">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-secondary focus:text-on-secondary focus:font-semibold focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-secondary focus:text-on-secondary focus:font-semibold focus:shadow-lg"
       >
-        Skip to main content
+        {t("common.skipToMain")}
       </a>
 
       <Sidebar
@@ -153,8 +155,8 @@ export default function DashboardShell({
       <div
         id="main-content"
         tabIndex={-1}
-        className={`pt-16 min-h-screen bg-surface focus:outline-none transition-[padding-left] duration-200 ease-out ${
-          desktopOpen ? "lg:pl-[252px]" : "lg:pl-0"
+        className={`pt-16 min-h-screen bg-surface focus:outline-none transition-[padding] duration-200 ease-out ${
+          desktopOpen ? "lg:ps-[252px]" : "lg:ps-0"
         }`}
       >
         {children}

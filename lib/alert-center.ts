@@ -1,5 +1,6 @@
 import { evaluatePmTask, type MachineCumulativeUsage, type PmTaskInput } from "./maintenance-engine";
 import { predictWireRemainingLife } from "./wire-life";
+import { createTranslator, translateStatus, type Locale } from "./i18n";
 
 export type AlertCategory =
   | "maintenance"
@@ -66,6 +67,7 @@ export interface SmartAlertInputs {
     customer_name?: string | null;
   }>;
   nowMs?: number;
+  locale?: Locale;
 }
 
 const SEVERITY_RANK: Record<AlertSeverity, number> = {
@@ -92,6 +94,8 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
   counts: AlertSummaryCounts;
 } {
   const nowMs = inputs.nowMs ?? Date.now();
+  const locale: Locale = inputs.locale ?? "en";
+  const t = createTranslator(locale);
   const alerts: SmartAlert[] = [];
 
   // 1. Preventive Maintenance (Overdue & Due Soon)
@@ -107,8 +111,13 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
         id: `pm:${task.id}`,
         category: "maintenance",
         severity: "critical",
-        title: `PM Overdue: ${task.title}`,
-        detail: `${Math.round(evaluated.progressPct)}% of ${task.interval_value} ${evaluated.unitLabel} interval reached on ${task.machine_code}.`,
+        title: t("alerts.msg.pmOverdueTitle", { title: task.title }),
+        detail: t("alerts.msg.pmOverdueDetail", {
+          pct: Math.round(evaluated.progressPct),
+          interval: task.interval_value,
+          unit: evaluated.unitLabel,
+          machine: task.machine_code,
+        }),
         href: "/dashboard/maintenance",
         badge: task.machine_code,
         timestamp: task.last_completed_at ?? task.created_at,
@@ -118,8 +127,12 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
         id: `pm:${task.id}`,
         category: "maintenance",
         severity: "warning",
-        title: `PM Due Soon: ${task.title}`,
-        detail: `${evaluated.remainingValue.toFixed(1)} ${evaluated.unitLabel} remaining (${Math.round(evaluated.progressPct)}% elapsed).`,
+        title: t("alerts.msg.pmDueSoonTitle", { title: task.title }),
+        detail: t("alerts.msg.pmDueSoonDetail", {
+          remaining: evaluated.remainingValue.toFixed(1),
+          unit: evaluated.unitLabel,
+          pct: Math.round(evaluated.progressPct),
+        }),
         href: "/dashboard/maintenance",
         badge: task.machine_code,
         timestamp: task.last_completed_at ?? task.created_at,
@@ -143,18 +156,29 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
         id: `wire:${wire.id}`,
         category: "wire",
         severity: "critical",
-        title: `Wire End-of-Life: ${label}`,
-        detail: `${pred.lifeRemainingPct.toFixed(0)}% bead life left (${pred.currentBeadMm.toFixed(2)} mm vs ${pred.minBeadMm.toFixed(2)} mm min).`,
+        title: t("alerts.msg.wireRetireTitle", { label }),
+        detail: t("alerts.msg.wireRetireDetail", {
+          pct: pred.lifeRemainingPct.toFixed(0),
+          current: pred.currentBeadMm.toFixed(2),
+          min: pred.minBeadMm.toFixed(2),
+        }),
         href: "/dashboard/wires",
         badge: wire.brand || label,
       });
     } else if (pred.urgency === "inspect") {
+      const est =
+        pred.estimatedRemainingM2 !== null
+          ? t("alerts.msg.wireEstM2", { m2: Math.round(pred.estimatedRemainingM2) })
+          : "";
       alerts.push({
         id: `wire:${wire.id}`,
         category: "wire",
         severity: "warning",
-        title: `Inspect Wire Wear: ${label}`,
-        detail: `${pred.lifeRemainingPct.toFixed(0)}% bead life remaining${pred.estimatedRemainingM2 !== null ? ` (~${Math.round(pred.estimatedRemainingM2)} m² est.)` : ""}.`,
+        title: t("alerts.msg.wireInspectTitle", { label }),
+        detail: t("alerts.msg.wireInspectDetail", {
+          pct: pred.lifeRemainingPct.toFixed(0),
+          est,
+        }),
         href: "/dashboard/wires",
         badge: wire.brand || label,
       });
@@ -170,8 +194,8 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
         id: `inv:${item.id}`,
         category: "inventory",
         severity: "critical",
-        title: `Stockout: ${item.name}`,
-        detail: `0 ${unit} on hand (min threshold ${item.min_qty} ${unit}). Immediate reorder required.`,
+        title: t("alerts.msg.stockoutTitle", { name: item.name }),
+        detail: t("alerts.msg.stockoutDetail", { unit, min: item.min_qty }),
         href: "/dashboard/inventory",
         badge: item.sku,
       });
@@ -180,8 +204,12 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
         id: `inv:${item.id}`,
         category: "inventory",
         severity: "warning",
-        title: `Low Stock: ${item.name}`,
-        detail: `${item.qty_on_hand} ${unit} left (at or below min ${item.min_qty} ${unit}).`,
+        title: t("alerts.msg.lowStockTitle", { name: item.name }),
+        detail: t("alerts.msg.lowStockDetail", {
+          qty: item.qty_on_hand,
+          unit,
+          min: item.min_qty,
+        }),
         href: "/dashboard/inventory",
         badge: item.sku,
       });
@@ -201,14 +229,21 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
     const dueMs = Date.parse(order.due_date);
     if (!Number.isFinite(dueMs)) continue;
     const diffMs = dueMs - nowMs;
+    const customer = order.customer_name ? ` — ${order.customer_name}` : "";
+    const localizedStatus = translateStatus(order.status, locale);
     if (diffMs < 0) {
       const daysLate = Math.max(1, Math.ceil(Math.abs(diffMs) / (86400 * 1000)));
       alerts.push({
         id: `order:${order.id}`,
         category: "orders",
         severity: "critical",
-        title: `Overdue Order: ${order.order_number}`,
-        detail: `${daysLate}d past due (${order.due_date})${order.customer_name ? ` — ${order.customer_name}` : ""} · Status: ${order.status}.`,
+        title: t("alerts.msg.orderOverdueTitle", { order: order.order_number }),
+        detail: t("alerts.msg.orderOverdueDetail", {
+          days: daysLate,
+          dueDate: order.due_date,
+          customer,
+          status: localizedStatus,
+        }),
         href: "/dashboard/orders",
         badge: order.order_number,
         timestamp: order.due_date,
@@ -218,8 +253,12 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
         id: `order:${order.id}`,
         category: "orders",
         severity: "warning",
-        title: `Order Due Soon: ${order.order_number}`,
-        detail: `Due ${order.due_date}${order.customer_name ? ` — ${order.customer_name}` : ""} · Status: ${order.status}.`,
+        title: t("alerts.msg.orderDueSoonTitle", { order: order.order_number }),
+        detail: t("alerts.msg.orderDueSoonDetail", {
+          dueDate: order.due_date,
+          customer,
+          status: localizedStatus,
+        }),
         href: "/dashboard/orders",
         badge: order.order_number,
         timestamp: order.due_date,
@@ -240,8 +279,8 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
       id: `dq:${check.id}`,
       category: "data_quality",
       severity,
-      title: check.check_name || "Data Quality Anomaly",
-      detail: check.message || "Review flagged operation data.",
+      title: check.check_name || t("alerts.msg.dqTitle"),
+      detail: check.message || t("alerts.msg.dqDetail"),
       href: check.op_id
         ? `/dashboard/operations/${check.op_id}`
         : "/dashboard/data-quality",

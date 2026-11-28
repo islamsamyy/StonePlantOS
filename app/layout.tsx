@@ -2,6 +2,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "./components/ThemeProvider";
+import { LocaleProvider } from "./components/LocaleProvider";
+import { getServerLocale } from "@/lib/i18n/server";
+import { getDir } from "@/lib/i18n/types";
 
 export const metadata: Metadata = {
   title: "Maadi Marble | WireCut OS - Multi-Wire Saw ERP",
@@ -29,14 +32,18 @@ const THEME_INIT_SCRIPT = `
 })();
 `;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialLocale = await getServerLocale();
+  const dir = getDir(initialLocale);
+
   return (
     <html
-      lang="en"
+      lang={initialLocale}
+      dir={dir}
       className="dark h-full antialiased"
       suppressHydrationWarning
     >
@@ -57,7 +64,9 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-surface text-on-surface antialiased">
-        <ThemeProvider>{children}</ThemeProvider>
+        <LocaleProvider initialLocale={initialLocale}>
+          <ThemeProvider>{children}</ThemeProvider>
+        </LocaleProvider>
       </body>
     </html>
   );

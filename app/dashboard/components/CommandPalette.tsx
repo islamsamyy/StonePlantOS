@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { UserRole } from "@/lib/auth";
+import { useLocale } from "@/app/components/LocaleProvider";
 import { usePlatformConfig } from "@/app/components/PlatformConfigProvider";
 import { isModuleEnabled } from "@/lib/platform-config";
+import type { TranslationKey } from "@/lib/i18n";
 
 interface CommandItem {
   id: string;
-  label: string;
-  section: string;
+  labelKey: TranslationKey;
+  sectionKey: TranslationKey;
   href: string;
   icon: string;
   keywords: string;
@@ -17,29 +19,29 @@ interface CommandItem {
 }
 
 const COMMAND_ITEMS: CommandItem[] = [
-  { id: "dash", label: "Multi-Wire Production Dashboard", section: "Production", href: "/dashboard", icon: "dashboard", keywords: "home overview kpi summary" },
-  { id: "ops", label: "Operations & Cut Tracking", section: "Production", href: "/dashboard/operations", icon: "precision_manufacturing", keywords: "cuts slabs blocks jobs" },
-  { id: "live", label: "Live Jobs Telemetry", section: "Production", href: "/dashboard/live-jobs", icon: "timelapse", keywords: "realtime active running saw" },
-  { id: "wires", label: "Wires & Diamond Wear", section: "Production", href: "/dashboard/wires", icon: "line_weight", keywords: "beads consumption life predictor" },
-  { id: "stones", label: "Stones & Block Performance", section: "Production", href: "/dashboard/stones", icon: "view_in_ar", keywords: "marble granite hardness speed" },
-  { id: "operators", label: "Machine Operators", section: "Production", href: "/dashboard/operators", icon: "badge", keywords: "staff shifts crew" },
-  { id: "oplog", label: "Operator Shift Handover Log", section: "Production", href: "/dashboard/operator-log", icon: "assignment_ind", keywords: "handover notes shift" },
-  { id: "scorecard", label: "Executive KPI Scorecard & SPC", section: "Analytics", href: "/dashboard/kpi-scorecard", icon: "analytics", keywords: "oee mtbf mttr cpk spc otd kerf" },
-  { id: "health", label: "Machine Health & Predictive", section: "Analytics", href: "/dashboard/machine-health", icon: "monitoring", keywords: "current vibration motor wear" },
-  { id: "energy", label: "Energy & Power Analytics", section: "Analytics", href: "/dashboard/energy", icon: "bolt", keywords: "kwh electricity power factor" },
-  { id: "downtime", label: "Downtime & Stoppage Analysis", section: "Analytics", href: "/dashboard/downtime", icon: "warning", keywords: "stops idle gaps failures" },
-  { id: "or", label: "OR Suite & Scheduler", section: "Optimization", href: "/dashboard/optimization", icon: "hub", keywords: "operations research yield knapsack gantt quote eoq forecast monte carlo" },
-  { id: "yard", label: "Block Yard & Slab Stock", section: "ERP", href: "/dashboard/block-yard", icon: "warehouse", keywords: "quarry raw blocks bundles finished goods" },
-  { id: "inv", label: "Inventory & Spares", section: "ERP", href: "/dashboard/inventory", icon: "inventory_2", keywords: "stock warehouse locations movements" },
-  { id: "maint", label: "Preventive Maintenance & PM", section: "ERP", href: "/dashboard/maintenance", icon: "build", keywords: "pm tasks overdue work orders" },
-  { id: "cost", label: "Wire Cutting Cost Analysis", section: "ERP", href: "/dashboard/costing", icon: "request_quote", keywords: "margin profit usd egp cost per m2", roles: ["admin", "accountant", "supervisor"] },
-  { id: "orders", label: "Customer Orders & Print Sheets", section: "ERP", href: "/dashboard/orders", icon: "receipt_long", keywords: "sales dispatch qc print", roles: ["admin", "accountant", "supervisor"] },
-  { id: "upload", label: "Upload Log & CSV ETL", section: "Data", href: "/dashboard/upload", icon: "upload_file", keywords: "import ingest file", roles: ["admin", "supervisor", "operator"] },
-  { id: "imports", label: "Import History", section: "Data", href: "/dashboard/import-history", icon: "history", keywords: "batches uploads" },
-  { id: "dq", label: "Data Quality & Anomalies", section: "Data", href: "/dashboard/data-quality", icon: "rule", keywords: "checks alerts validation" },
-  { id: "users", label: "Users & Roles", section: "Admin", href: "/dashboard/users", icon: "manage_accounts", keywords: "permissions access", roles: ["admin", "supervisor"] },
-  { id: "audit", label: "Security & Audit Log", section: "Admin", href: "/dashboard/audit-log", icon: "policy", keywords: "diff history changes", roles: ["admin", "supervisor"] },
-  { id: "settings", label: "Platform Settings Control Center", section: "Admin", href: "/dashboard/settings", icon: "settings", keywords: "branding theme currency shifts machines", roles: ["admin", "supervisor"] },
+  { id: "dash", labelKey: "nav.title.dashboard", sectionKey: "nav.section.production", href: "/dashboard", icon: "dashboard", keywords: "home overview kpi summary لوحة الانتاج مؤشرات الرئيسية" },
+  { id: "ops", labelKey: "nav.title.operations", sectionKey: "nav.section.production", href: "/dashboard/operations", icon: "precision_manufacturing", keywords: "cuts slabs blocks jobs عمليات نشر الواح كتل" },
+  { id: "live", labelKey: "nav.title.liveJobs", sectionKey: "nav.section.production", href: "/dashboard/live-jobs", icon: "timelapse", keywords: "realtime active running saw وظائف حية تشغيل مباشر" },
+  { id: "wires", labelKey: "nav.title.wires", sectionKey: "nav.section.production", href: "/dashboard/wires", icon: "line_weight", keywords: "beads consumption life predictor اسلاك خرز ماسي استهلاك تآكل" },
+  { id: "stones", labelKey: "nav.title.stones", sectionKey: "nav.section.production", href: "/dashboard/stones", icon: "view_in_ar", keywords: "marble granite hardness speed احجار رخام جرانيت صلابة كتل" },
+  { id: "operators", labelKey: "nav.title.operators", sectionKey: "nav.section.production", href: "/dashboard/operators", icon: "badge", keywords: "staff shifts crew مشغلين فنيين ورديات" },
+  { id: "oplog", labelKey: "nav.title.operatorLog", sectionKey: "nav.section.production", href: "/dashboard/operator-log", icon: "assignment_ind", keywords: "handover notes shift سجل الورديات تسليم ملاحظات" },
+  { id: "scorecard", labelKey: "nav.title.kpiScorecard", sectionKey: "nav.section.analytics", href: "/dashboard/kpi-scorecard", icon: "analytics", keywords: "oee mtbf mttr cpk spc otd kerf بطاقة الاداء مؤشرات" },
+  { id: "health", labelKey: "nav.title.machineHealth", sectionKey: "nav.section.analytics", href: "/dashboard/machine-health", icon: "monitoring", keywords: "current vibration motor wear صحة الماكينة صيانة تنبؤية محرك" },
+  { id: "energy", labelKey: "nav.title.energy", sectionKey: "nav.section.analytics", href: "/dashboard/energy", icon: "bolt", keywords: "kwh electricity power factor طاقة كهرباء استهلاك" },
+  { id: "downtime", labelKey: "nav.title.downtime", sectionKey: "nav.section.analytics", href: "/dashboard/downtime", icon: "warning", keywords: "stops idle gaps failures اعطال توقفات فواصل" },
+  { id: "or", labelKey: "nav.title.optimization", sectionKey: "nav.section.optimization", href: "/dashboard/optimization", icon: "hub", keywords: "operations research yield knapsack gantt quote eoq forecast monte carlo بحوث العمليات تحسين جدولة" },
+  { id: "yard", labelKey: "nav.title.blockYard", sectionKey: "nav.section.erp", href: "/dashboard/block-yard", icon: "warehouse", keywords: "quarry raw blocks bundles finished goods ساحة الكتل مخزون الالواح" },
+  { id: "inv", labelKey: "nav.title.inventory", sectionKey: "nav.section.erp", href: "/dashboard/inventory", icon: "inventory_2", keywords: "stock warehouse locations movements مخزون مستودع قطع غيار" },
+  { id: "maint", labelKey: "nav.title.maintenance", sectionKey: "nav.section.erp", href: "/dashboard/maintenance", icon: "build", keywords: "pm tasks overdue work orders صيانة وقائية اوامر عمل" },
+  { id: "cost", labelKey: "nav.title.costing", sectionKey: "nav.section.erp", href: "/dashboard/costing", icon: "request_quote", keywords: "margin profit usd egp cost per m2 تكاليف هامش ربح", roles: ["admin", "accountant", "supervisor"] },
+  { id: "orders", labelKey: "nav.title.orders", sectionKey: "nav.section.erp", href: "/dashboard/orders", icon: "receipt_long", keywords: "sales dispatch qc print طلبات عملاء شحن طباعة", roles: ["admin", "accountant", "supervisor"] },
+  { id: "upload", labelKey: "nav.title.upload", sectionKey: "nav.section.data", href: "/dashboard/upload", icon: "upload_file", keywords: "import ingest file رفع ملف استيراد سجل", roles: ["admin", "supervisor", "operator"] },
+  { id: "imports", labelKey: "nav.title.importHistory", sectionKey: "nav.section.data", href: "/dashboard/import-history", icon: "history", keywords: "batches uploads سجل الاستيراد دفعات" },
+  { id: "dq", labelKey: "nav.title.dataQuality", sectionKey: "nav.section.data", href: "/dashboard/data-quality", icon: "rule", keywords: "checks alerts validation جودة البيانات فحص شذوذ" },
+  { id: "users", labelKey: "nav.title.users", sectionKey: "nav.section.admin", href: "/dashboard/users", icon: "manage_accounts", keywords: "permissions access مستخدمين صلاحيات ادوار", roles: ["admin", "supervisor"] },
+  { id: "audit", labelKey: "nav.title.auditLog", sectionKey: "nav.section.admin", href: "/dashboard/audit-log", icon: "policy", keywords: "diff history changes سجل المراجعة الامان التغييرات", roles: ["admin", "supervisor"] },
+  { id: "settings", labelKey: "nav.title.settings", sectionKey: "nav.section.admin", href: "/dashboard/settings", icon: "settings", keywords: "branding theme currency shifts machines اعدادات المصنع العملة اللغة", roles: ["admin", "supervisor"] },
 ];
 
 export default function CommandPalette({
@@ -53,6 +55,7 @@ export default function CommandPalette({
 }) {
   const router = useRouter();
   const { config } = usePlatformConfig();
+  const { t } = useLocale();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -69,11 +72,11 @@ export default function CommandPalette({
     if (!q) return allowed;
     return allowed.filter(
       (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.section.toLowerCase().includes(q) ||
+        t(item.labelKey).toLowerCase().includes(q) ||
+        t(item.sectionKey).toLowerCase().includes(q) ||
         item.keywords.toLowerCase().includes(q)
     );
-  }, [query, userRole, config.feature_flags]);
+  }, [query, userRole, config.feature_flags, t]);
 
   useEffect(() => {
     if (open) {
@@ -116,7 +119,7 @@ export default function CommandPalette({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Quick Jump Command Palette"
+      aria-label={t("nav.palette.aria")}
       className="fixed inset-0 z-[70] flex items-start justify-center pt-[12vh] px-4 bg-black/60 backdrop-blur-xs"
       onClick={onClose}
     >
@@ -137,10 +140,10 @@ export default function CommandPalette({
               setQuery(e.target.value);
               setActiveIndex(0);
             }}
-            placeholder="Jump to module, KPI, OR tool, or setting..."
+            placeholder={t("nav.palette.placeholder")}
             className="flex-1 bg-transparent text-on-surface text-[15px] placeholder:text-outline focus:outline-none"
           />
-          <kbd className="px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant text-[11px] font-mono text-outline">
+          <kbd className="px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant text-[11px] font-mono text-outline" dir="ltr">
             ESC
           </kbd>
         </div>
@@ -148,7 +151,7 @@ export default function CommandPalette({
         <div className="max-h-[55vh] overflow-y-auto p-2 space-y-0.5">
           {visibleItems.length === 0 ? (
             <div className="py-8 text-center text-sm text-outline">
-              No matching modules for &ldquo;{query}&rdquo;
+              {t("nav.palette.noMatches", { query })}
             </div>
           ) : (
             visibleItems.map((item, idx) => {
@@ -159,7 +162,7 @@ export default function CommandPalette({
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => handleSelect(item.href)}
-                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-start transition-colors cursor-pointer ${
                     selected
                       ? "bg-primary-container/20 text-on-surface border border-secondary/40"
                       : "text-on-surface-variant hover:bg-surface-container-high border border-transparent"
@@ -175,11 +178,11 @@ export default function CommandPalette({
                       {item.icon}
                     </span>
                     <span className="text-[14px] font-medium truncate">
-                      {item.label}
+                      {t(item.labelKey)}
                     </span>
                   </div>
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-outline shrink-0">
-                    {item.section}
+                    {t(item.sectionKey)}
                   </span>
                 </button>
               );
@@ -189,10 +192,10 @@ export default function CommandPalette({
 
         <div className="px-4 py-2 border-t border-outline-variant bg-surface-container-low/80 flex items-center justify-between text-[11px] text-outline">
           <div className="flex items-center gap-3">
-            <span>↑↓ Navigate</span>
-            <span>↵ Open</span>
+            <span>{t("nav.palette.navigate")}</span>
+            <span>{t("nav.palette.open")}</span>
           </div>
-          <span className="font-mono">Ctrl+K</span>
+          <span className="font-mono" dir="ltr">Ctrl+K</span>
         </div>
       </div>
     </div>

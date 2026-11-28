@@ -105,4 +105,62 @@ describe("Smart Alert Center aggregator", () => {
     expect(result.counts.total).toBe(0);
     expect(result.alerts).toEqual([]);
   });
+
+  it("localizes alert titles and details to Arabic when locale is 'ar' while preserving codes", () => {
+    const result = buildSmartAlerts({
+      nowMs: fixedNow,
+      locale: "ar",
+      pmTasks: [
+        {
+          id: 1,
+          code: "PM-01",
+          machine_code: "MWS-01",
+          title: "Roller Bearing Grease",
+          trigger_type: "operating_hours",
+          interval_value: 200,
+          last_completed_at: null,
+          last_completed_hours: 100,
+          last_completed_area_m2: 0,
+          created_at: "2026-01-01T00:00:00Z",
+          status: "scheduled",
+        },
+      ],
+      machineUsageByCode: {
+        "MWS-01": { totalHours: 350, totalAreaM2: 4000 },
+      },
+      wires: [
+        {
+          id: 10,
+          serial: "W-CRIT",
+          brand: "Diamant",
+          status: "active",
+          initial_bead_mm: 7.3,
+          min_bead_mm: 6.1,
+          current_bead_mm: 6.15,
+          total_area_m2: 1800,
+        },
+      ],
+      inventoryItems: [
+        { id: 20, sku: "WIRE-99", name: "Diamond Wire Roll", qty_on_hand: 0, min_qty: 5, unit: "roll" },
+      ],
+      openOrders: [
+        { id: 30, order_number: "ORD-101", status: "in_production", due_date: "2026-11-20" },
+      ],
+      dataChecks: [],
+    });
+
+    expect(result.alerts).toHaveLength(4);
+    const pm = result.alerts.find((a) => a.id === "pm:1");
+    const wire = result.alerts.find((a) => a.id === "wire:10");
+    const inv = result.alerts.find((a) => a.id === "inv:20");
+    const ord = result.alerts.find((a) => a.id === "order:30");
+
+    expect(pm?.title).toContain("صيانة وقائية متأخرة");
+    expect(pm?.detail).toContain("MWS-01");
+    expect(wire?.title).toContain("W-CRIT");
+    expect(wire?.title).not.toContain("End-of-Life");
+    expect(inv?.title).toContain("نفاد المخزون");
+    expect(ord?.title).toContain("ORD-101");
+    expect(ord?.title).toContain("طلب متأخر");
+  });
 });
