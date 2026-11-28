@@ -13,6 +13,8 @@ import { PageHeroBanner } from "../components/PageHeroBanner";
 import OptimizationWorkbench, {
   type StoneRateBenchmark,
 } from "./OptimizationWorkbench";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -23,11 +25,13 @@ export const metadata = {
 };
 
 export default async function OptimizationPage() {
-  const [supabase, config, machines] = await Promise.all([
+  const [supabase, config, machines, locale] = await Promise.all([
     createUserServerClient(),
     getPlatformConfig(),
     getMachinesRegistry(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
 
   const [
     ordersRes,
@@ -216,14 +220,22 @@ export default async function OptimizationPage() {
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       <PageHeroBanner
         icon="hub"
-        sectionTag="OPERATIONS RESEARCH SUITE"
-        title="Optimization, Scheduling, Quoting & Simulation Hub"
+        sectionTag={l("OPERATIONS RESEARCH SUITE", "منظومة بحوث العمليات")}
+        title={l(
+          "Optimization, Scheduling, Quoting & Simulation Hub",
+          "مركز التحسين والجدولة والتسعير والمحاكاة"
+        )}
         badge={
           <span className="px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {schedulableJobs.length} OPEN JOBS · {yardBlocks.length} YARD BLOCKS · {machineCodes.length} SAW{machineCodes.length === 1 ? "" : "S"}
+            {schedulableJobs.length} {l("OPEN JOBS", "أمر مفتوح")} · {yardBlocks.length}{" "}
+            {l("YARD BLOCKS", "بلوك بالساحة")} · {machineCodes.length}{" "}
+            {l(`SAW${machineCodes.length === 1 ? "" : "S"}`, "منشار")}
           </span>
         }
-        description="Deterministic Operations Research engines powered by live plant data: Cutting Yield DP (OR-1), Block Allocation (OR-2), Parallel-Saw Scheduler & Gantt (OR-3), Commercial Quote & Monte Carlo Delivery Promise (OR-4/10), Inventory EOQ/ABC & Holt Forecast (OR-8/9), and Capacity What-If (OR-11)."
+        description={l(
+          "Deterministic Operations Research engines powered by live plant data: Cutting Yield DP (OR-1), Block Allocation (OR-2), Parallel-Saw Scheduler & Gantt (OR-3), Commercial Quote & Monte Carlo Delivery Promise (OR-4/10), Inventory EOQ/ABC & Holt Forecast (OR-8/9), and Capacity What-If (OR-11).",
+          "محركات بحوث عمليات مبنية على بيانات المصنع الفعلية: تحسين عائد القص (OR-1)، تخصيص البلوكات (OR-2)، جدولة المناشير ومخطط جانت (OR-3)، التسعير التجاري ومحاكاة مونت كارلو لمواعيد التسليم (OR-4/10)، سياسات المخزون EOQ/ABC وتوقعات الطلب (OR-8/9)، ومحاكاة الطاقة الإنتاجية (OR-11)."
+        )}
       />
 
       <OptimizationWorkbench

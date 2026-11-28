@@ -18,6 +18,7 @@ import {
   type ForecastResult,
   type InventoryPolicyRow,
 } from "@/lib/or/reliability-inventory";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 export interface StoneRateBenchmark {
   name: string;
@@ -59,6 +60,7 @@ export interface OrWorkbenchProps {
 type OrTab = "yield" | "schedule" | "quote" | "inventory" | "whatif";
 
 export default function OptimizationWorkbench(props: OrWorkbenchProps) {
+  const { l } = useLocale();
   const [tab, setTab] = useState<OrTab>("yield");
   const loc = props.localization;
   const money = (v: number | null | undefined, d = 0) =>
@@ -222,11 +224,11 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
   );
 
   const tabs: Array<{ id: OrTab; label: string; icon: string }> = [
-    { id: "yield", label: "OR-1 Yield & Thickness Mix", icon: "grid_on" },
-    { id: "schedule", label: "OR-2/3 Scheduler & Allocation", icon: "view_timeline" },
-    { id: "quote", label: "OR-4/10 Quote & Monte Carlo", icon: "calculate" },
-    { id: "inventory", label: "OR-8/9 EOQ/ABC & Forecast", icon: "inventory" },
-    { id: "whatif", label: "OR-11 Capacity What-If", icon: "tune" },
+    { id: "yield", label: l("OR-1 Yield & Thickness Mix", "OR-1 عائد القص ومزيج السماكات"), icon: "grid_on" },
+    { id: "schedule", label: l("OR-2/3 Scheduler & Allocation", "OR-2/3 الجدولة وتخصيص البلوكات"), icon: "view_timeline" },
+    { id: "quote", label: l("OR-4/10 Quote & Monte Carlo", "OR-4/10 التسعير ومحاكاة التسليم"), icon: "calculate" },
+    { id: "inventory", label: l("OR-8/9 EOQ/ABC & Forecast", "OR-8/9 المخزون EOQ والتنبؤ"), icon: "inventory" },
+    { id: "whatif", label: l("OR-11 Capacity What-If", "OR-11 محاكاة الطاقة الإنتاجية"), icon: "tune" },
   ];
 
   return (
@@ -255,35 +257,35 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
           <div className="lg:col-span-5 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3 font-mono text-xs">
             <h2 className="font-headline-sm text-headline-sm font-sans font-semibold text-on-surface">
-              Block Geometry &amp; Selling Prices
+              {l("Block Geometry & Selling Prices", "أبعاد البلوك وأسعار البيع")}
             </h2>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-[10px] uppercase text-outline block mb-1">Length (mm)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l("Length (mm)", "الطول (mm)")}</label>
                 <input type="number" value={blockL} onChange={(e) => setBlockL(Number(e.target.value) || 0)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
               <div>
-                <label className="text-[10px] uppercase text-outline block mb-1">Width / Cut Axis (mm)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l("Width / Cut Axis (mm)", "العرض / محور القص (mm)")}</label>
                 <input type="number" value={blockW} onChange={(e) => setBlockW(Number(e.target.value) || 0)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
               <div>
-                <label className="text-[10px] uppercase text-outline block mb-1">Height (mm)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l("Height (mm)", "الارتفاع (mm)")}</label>
                 <input type="number" value={blockH} onChange={(e) => setBlockH(Number(e.target.value) || 0)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
               <div>
-                <label className="text-[10px] uppercase text-outline block mb-1">Wire Kerf Ø (mm)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l("Wire Kerf Ø (mm)", "سماكة قطع السلك Ø (mm)")}</label>
                 <input type="number" step="0.1" value={kerfMm} onChange={(e) => setKerfMm(Number(e.target.value) || 7.3)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
               <div>
-                <label className="text-[10px] uppercase text-outline block mb-1">20mm Price ({loc.currency_symbol}/m²)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l(`20mm Price (${loc.currency_symbol}/m²)`, `سعر 20mm (${loc.currency_symbol}/m²)`)}</label>
                 <input type="number" value={price20} onChange={(e) => setPrice20(Number(e.target.value) || 0)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
               <div>
-                <label className="text-[10px] uppercase text-outline block mb-1">30mm Price ({loc.currency_symbol}/m²)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l(`30mm Price (${loc.currency_symbol}/m²)`, `سعر 30mm (${loc.currency_symbol}/m²)`)}</label>
                 <input type="number" value={price30} onChange={(e) => setPrice30(Number(e.target.value) || 0)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
               <div className="col-span-2">
-                <label className="text-[10px] uppercase text-outline block mb-1">40mm Price ({loc.currency_symbol}/m²)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l(`40mm Price (${loc.currency_symbol}/m²)`, `سعر 40mm (${loc.currency_symbol}/m²)`)}</label>
                 <input type="number" value={price40} onChange={(e) => setPrice40(Number(e.target.value) || 0)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
             </div>
@@ -291,36 +293,36 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
 
           <div className="lg:col-span-7 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-4 font-mono text-xs">
             <h2 className="font-headline-sm text-headline-sm font-sans font-semibold text-on-surface">
-              Optimal Thickness Mix (Bounded Knapsack DP)
+              {l("Optimal Thickness Mix (Bounded Knapsack DP)", "المزيج الأمثل للسماكات (البرمجة الديناميكية DP)")}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/50">
-                <span className="text-[10px] text-outline uppercase">Pure 20mm</span>
-                <div className="text-lg font-bold text-on-surface mt-0.5">{yield20.slabCount} slabs · {fmt(yield20.totalAreaM2, 1, "m²")}</div>
+                <span className="text-[10px] text-outline uppercase">{l("Pure 20mm", "20mm خالص")}</span>
+                <div className="text-lg font-bold text-on-surface mt-0.5">{yield20.slabCount} {l("slabs", "لوح")} · {fmt(yield20.totalAreaM2, 1, "m²")}</div>
                 <div className="text-secondary font-bold">{money(yield20.estimatedRevenue)}</div>
-                <div className="text-[10px] text-outline">Kerf loss: {fmt(yield20.kerfLossPct, 1)}% · Leftover: {fmt(yield20.leftoverMm, 0)}mm</div>
+                <div className="text-[10px] text-outline">{l("Kerf loss:", "فاقد القطع:")} {fmt(yield20.kerfLossPct, 1)}% · {l("Leftover:", "المتبقي:")} {fmt(yield20.leftoverMm, 0)}mm</div>
               </div>
               <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/50">
-                <span className="text-[10px] text-outline uppercase">Pure 30mm</span>
-                <div className="text-lg font-bold text-on-surface mt-0.5">{yield30.slabCount} slabs · {fmt(yield30.totalAreaM2, 1, "m²")}</div>
+                <span className="text-[10px] text-outline uppercase">{l("Pure 30mm", "30mm خالص")}</span>
+                <div className="text-lg font-bold text-on-surface mt-0.5">{yield30.slabCount} {l("slabs", "لوح")} · {fmt(yield30.totalAreaM2, 1, "m²")}</div>
                 <div className="text-secondary font-bold">{money(yield30.estimatedRevenue)}</div>
-                <div className="text-[10px] text-outline">Kerf loss: {fmt(yield30.kerfLossPct, 1)}% · Leftover: {fmt(yield30.leftoverMm, 0)}mm</div>
+                <div className="text-[10px] text-outline">{l("Kerf loss:", "فاقد القطع:")} {fmt(yield30.kerfLossPct, 1)}% · {l("Leftover:", "المتبقي:")} {fmt(yield30.leftoverMm, 0)}mm</div>
               </div>
               <div className="p-3 rounded-lg bg-tertiary/10 border border-tertiary/40">
-                <span className="text-[10px] text-tertiary uppercase font-bold">Optimal Mix ★</span>
-                <div className="text-lg font-bold text-on-surface mt-0.5">{optimalMix.totalSlabs} slabs · {fmt(optimalMix.totalAreaM2, 1, "m²")}</div>
+                <span className="text-[10px] text-tertiary uppercase font-bold">{l("Optimal Mix ★", "المزيج الأمثل ★")}</span>
+                <div className="text-lg font-bold text-on-surface mt-0.5">{optimalMix.totalSlabs} {l("slabs", "لوح")} · {fmt(optimalMix.totalAreaM2, 1, "m²")}</div>
                 <div className="text-tertiary font-bold">{money(optimalMix.totalRevenue)}</div>
-                <div className="text-[10px] text-outline">Leftover: {fmt(optimalMix.leftoverMm, 0)}mm</div>
+                <div className="text-[10px] text-outline">{l("Leftover:", "المتبقي:")} {fmt(optimalMix.leftoverMm, 0)}mm</div>
               </div>
             </div>
 
             <div className="p-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant/50 space-y-2">
-              <div className="text-[10px] uppercase text-outline">Recommended Slicing Recipe</div>
+              <div className="text-[10px] uppercase text-outline">{l("Recommended Slicing Recipe", "وصفة التقطيع الموصى بها")}</div>
               <div className="flex flex-wrap gap-2">
                 {optimalMix.items.map((it) => (
                   <div key={it.thicknessMm} className="px-3 py-2 rounded-lg bg-surface-container border border-secondary/40">
                     <span className="text-secondary font-bold">{it.slabCount} × {it.thicknessMm}mm</span>
-                    <span className="text-outline ml-2">({fmt(it.areaM2, 1, "m²")} · {money(it.revenue)})</span>
+                    <span className="text-outline ms-2">({fmt(it.areaM2, 1, "m²")} · {money(it.revenue)})</span>
                   </div>
                 ))}
               </div>
@@ -336,10 +338,12 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
                 <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface">
-                  Parallel-Machine Saw Scheduler &amp; Gantt Timeline (OR-3)
+                  {l("Parallel-Machine Saw Scheduler & Gantt Timeline (OR-3)", "مجدول المناشير المتوازية ومخطط جانت (OR-3)")}
                 </h2>
                 <p className="font-mono text-[11px] text-outline">
-                  Makespan: {fmt(schedule.makespanHours, 1, "h")} · On-Time: {fmt(schedule.onTimePct, 0, "%")} · Late Jobs: {schedule.lateJobsCount}
+                  {l("Makespan:", "المدى الزمني الكلي:")} {fmt(schedule.makespanHours, 1, "h")} ·{" "}
+                  {l("On-Time:", "في الموعد:")} {fmt(schedule.onTimePct, 0, "%")} ·{" "}
+                  {l("Late Jobs:", "أوامر متأخرة:")} {schedule.lateJobsCount}
                 </p>
               </div>
               <div className="flex items-center gap-1.5 font-mono text-xs">
@@ -362,10 +366,13 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
 
             {schedule.slots.length === 0 ? (
               <div className="p-6 text-center text-xs font-mono text-outline bg-surface-container-lowest rounded-lg">
-                No open unallocated order lines to schedule. Create sales orders in /dashboard/orders to generate a saw Gantt schedule.
+                {l(
+                  "No open unallocated order lines to schedule. Create sales orders in Orders to generate a saw Gantt schedule.",
+                  "لا توجد بنود طلبات مفتوحة وغير مخصصة للجدولة. أنشئ طلبات مبيعات من صفحة الطلبات لتوليد جدول جانت للمناشير."
+                )}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3" dir="ltr">
                 {props.machineCodes.map((mCode) => {
                   const mSlots = schedule.slots.filter((s) => s.machineCode === mCode);
                   const maxH = Math.max(1, schedule.makespanHours);
@@ -374,7 +381,7 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
                       <div className="flex justify-between font-mono text-xs">
                         <span className="font-bold text-secondary">{mCode}</span>
                         <span className="text-outline">
-                          Load: {fmt(schedule.machineHours[mCode] ?? 0, 1, "h")} ({mSlots.length} jobs)
+                          {l("Load:", "الحمل:")} {fmt(schedule.machineHours[mCode] ?? 0, 1, "h")} ({mSlots.length} {l("jobs", "أمر")})
                         </span>
                       </div>
                       <div className="relative h-10 rounded-lg bg-surface-container-lowest border border-outline-variant/50 overflow-hidden flex">
@@ -387,8 +394,8 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
                             <div
                               key={sl.job.id}
                               style={{ width: `${wPct}%` }}
-                              title={`${sl.job.orderNumber} (${sl.job.stoneName}) — ${fmt(sl.job.processingHours, 1)}h${sl.isLate ? ` · LATE ${fmt(sl.tardinessHours, 1)}h` : ""}`}
-                              className={`h-full border-r border-surface-container-lowest px-2 flex flex-col justify-center text-[10px] font-mono truncate ${
+                              title={`${sl.job.orderNumber} (${sl.job.stoneName}) — ${fmt(sl.job.processingHours, 1)}h${sl.isLate ? ` · ${l("LATE", "متأخر")} ${fmt(sl.tardinessHours, 1)}h` : ""}`}
+                              className={`h-full border-e border-surface-container-lowest px-2 flex flex-col justify-center text-[10px] font-mono truncate ${
                                 sl.isLate
                                   ? "bg-error/25 text-error"
                                   : "bg-secondary/25 text-on-surface"
@@ -411,30 +418,33 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
           <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface">
-                Optimal Yard Block → Sales Order Allocation (OR-2)
+                {l("Optimal Yard Block → Sales Order Allocation (OR-2)", "التخصيص الأمثل لبلوكات الساحة على طلبات المبيعات (OR-2)")}
               </h2>
               <span className="font-mono text-xs text-outline">
-                {props.allocationMatches.length} block match(es) · Unfulfilled gap: {fmt(props.unfulfilledAreaM2, 1, "m²")}
+                {props.allocationMatches.length} {l("block match(es)", "تطابق بلوك")} · {l("Unfulfilled gap:", "الفجوة غير المغطاة:")} {fmt(props.unfulfilledAreaM2, 1, "m²")}
               </span>
             </div>
             <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-              <table className="w-full text-left border-collapse text-xs font-mono">
+              <table className="w-full text-start border-collapse text-xs font-mono">
                 <thead>
                   <tr className="bg-surface-container-low text-outline text-[10px] uppercase h-8">
-                    <th className="px-3 py-1.5">Block Code</th>
-                    <th className="px-3 py-1.5">Assigned Order</th>
-                    <th className="px-3 py-1.5">Stone</th>
-                    <th className="px-3 py-1.5 text-right">Block Yield</th>
-                    <th className="px-3 py-1.5 text-right">Assigned</th>
-                    <th className="px-3 py-1.5 text-right">Surplus Stock</th>
-                    <th className="px-3 py-1.5 text-right">Est. Margin</th>
+                    <th className="px-3 py-1.5">{l("Block Code", "كود البلوك")}</th>
+                    <th className="px-3 py-1.5">{l("Assigned Order", "الطلب المخصص")}</th>
+                    <th className="px-3 py-1.5">{l("Stone", "الحجر")}</th>
+                    <th className="px-3 py-1.5 text-end">{l("Block Yield", "عائد البلوك")}</th>
+                    <th className="px-3 py-1.5 text-end">{l("Assigned", "المخصص")}</th>
+                    <th className="px-3 py-1.5 text-end">{l("Surplus Stock", "الفائض للمخزون")}</th>
+                    <th className="px-3 py-1.5 text-end">{l("Est. Margin", "الهامش التقديري")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container-high/40">
                   {props.allocationMatches.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-4 py-5 text-center text-outline">
-                        Add raw blocks in /dashboard/block-yard and open orders in /dashboard/orders to compute optimal block assignments.
+                        {l(
+                          "Add raw blocks in Block Yard and open orders in Orders to compute optimal block assignments.",
+                          "أضف بلوكات خام في ساحة البلوكات وطلبات مفتوحة في صفحة الطلبات لحساب التخصيص الأمثل."
+                        )}
                       </td>
                     </tr>
                   ) : (
@@ -443,10 +453,10 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
                         <td className="px-3 py-2 text-secondary font-bold">{m.blockCode}</td>
                         <td className="px-3 py-2 font-bold">{m.orderNumber}</td>
                         <td className="px-3 py-2 font-sans">{m.stoneName}</td>
-                        <td className="px-3 py-2 text-right">{fmt(m.yieldAreaM2, 1, "m²")}</td>
-                        <td className="px-3 py-2 text-right text-tertiary font-bold">{fmt(m.assignedAreaM2, 1, "m²")}</td>
-                        <td className="px-3 py-2 text-right text-outline">{fmt(m.surplusAreaM2, 1, "m²")}</td>
-                        <td className="px-3 py-2 text-right font-bold">{money(m.estimatedMargin)}</td>
+                        <td className="px-3 py-2 text-end">{fmt(m.yieldAreaM2, 1, "m²")}</td>
+                        <td className="px-3 py-2 text-end text-tertiary font-bold">{fmt(m.assignedAreaM2, 1, "m²")}</td>
+                        <td className="px-3 py-2 text-end text-outline">{fmt(m.surplusAreaM2, 1, "m²")}</td>
+                        <td className="px-3 py-2 text-end font-bold">{money(m.estimatedMargin)}</td>
                       </tr>
                     ))
                   )}
@@ -462,11 +472,13 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-md font-mono text-xs">
           <div className="lg:col-span-5 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
             <h2 className="font-headline-sm text-headline-sm font-sans font-semibold text-on-surface">
-              Commercial Quote &amp; Delivery Inputs
+              {l("Commercial Quote & Delivery Inputs", "مدخلات التسعير التجاري وموعد التسليم")}
             </h2>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="text-[10px] uppercase text-outline block mb-1">Stone Variety (live historical rate)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">
+                  {l("Stone Variety (live historical rate)", "نوع الحجر (المعدل التاريخي الفعلي)")}
+                </label>
                 <select value={selectedStone} onChange={(e) => setSelectedStone(e.target.value)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 font-sans">
                   {props.stoneBenchmarks.map((s) => (
                     <option key={s.name} value={s.name}>
@@ -476,23 +488,23 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
                 </select>
               </div>
               <div>
-                <label className="text-[10px] uppercase text-outline block mb-1">Order Area (m²)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l("Order Area (m²)", "مساحة الطلب (m²)")}</label>
                 <input type="number" value={quoteArea} onChange={(e) => setQuoteArea(Number(e.target.value) || 1)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
               <div>
-                <label className="text-[10px] uppercase text-outline block mb-1">Thickness (mm)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l("Thickness (mm)", "السماكة (mm)")}</label>
                 <input type="number" value={quoteThick} onChange={(e) => setQuoteThick(Number(e.target.value) || 20)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
               <div>
-                <label className="text-[10px] uppercase text-outline block mb-1">Target Margin (%)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l("Target Margin (%)", "هامش الربح المستهدف (%)")}</label>
                 <input type="number" value={targetMarginPct} onChange={(e) => setTargetMarginPct(Number(e.target.value) || 0)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
               <div>
-                <label className="text-[10px] uppercase text-outline block mb-1">Block Cost ({loc.currency_symbol}/m³)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l(`Block Cost (${loc.currency_symbol}/m³)`, `تكلفة البلوك (${loc.currency_symbol}/m³)`)}</label>
                 <input type="number" value={blockCostM3} onChange={(e) => setBlockCostM3(Number(e.target.value) || 0)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
               <div className="col-span-2">
-                <label className="text-[10px] uppercase text-outline block mb-1">Customer Requested Lead Time (Days)</label>
+                <label className="text-[10px] uppercase text-outline block mb-1">{l("Customer Requested Lead Time (Days)", "مدة التسليم المطلوبة من العميل (أيام)")}</label>
                 <input type="number" value={promiseTargetDays} onChange={(e) => setPromiseTargetDays(Number(e.target.value) || 1)} className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5" />
               </div>
             </div>
@@ -501,54 +513,57 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
           <div className="lg:col-span-7 space-y-space-md">
             <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
               <h2 className="font-headline-sm text-headline-sm font-sans font-semibold text-on-surface">
-                Recommended Quote Breakdown (OR-4)
+                {l("Recommended Quote Breakdown (OR-4)", "تفصيل عرض السعر الموصى به (OR-4)")}
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-lg bg-tertiary/10 border border-tertiary/40">
-                  <span className="text-[10px] text-tertiary uppercase block">Recommended / m²</span>
+                  <span className="text-[10px] text-tertiary uppercase block">{l("Recommended / m²", "السعر الموصى به / m²")}</span>
                   <span className="text-xl font-bold text-tertiary">{money(quoteResult.recommendedPricePerM2, 2)}</span>
                 </div>
                 <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/50">
-                  <span className="text-[10px] text-outline uppercase block">Total Quote</span>
+                  <span className="text-[10px] text-outline uppercase block">{l("Total Quote", "إجمالي العرض")}</span>
                   <span className="text-xl font-bold text-on-surface">{money(quoteResult.recommendedTotalQuote)}</span>
                 </div>
                 <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/50">
-                  <span className="text-[10px] text-outline uppercase block">Break-Even / m²</span>
+                  <span className="text-[10px] text-outline uppercase block">{l("Break-Even / m²", "نقطة التعادل / m²")}</span>
                   <span className="text-lg font-bold text-secondary">{money(quoteResult.breakEvenPricePerM2, 2)}</span>
                 </div>
                 <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/50">
-                  <span className="text-[10px] text-outline uppercase block">Est. Cut Hours</span>
+                  <span className="text-[10px] text-outline uppercase block">{l("Est. Cut Hours", "ساعات القص التقديرية")}</span>
                   <span className="text-lg font-bold text-on-surface">{fmt(quoteResult.estimatedHours, 1, "h")}</span>
                 </div>
               </div>
               <div className="grid grid-cols-5 gap-2 text-[11px] pt-2 border-t border-outline-variant/30">
-                <div><span className="text-outline block">Material</span><strong>{money(quoteResult.materialCost)}</strong></div>
-                <div><span className="text-outline block">Wire</span><strong>{money(quoteResult.wireCost)}</strong></div>
-                <div><span className="text-outline block">Power</span><strong>{money(quoteResult.powerCost)}</strong></div>
-                <div><span className="text-outline block">Labour</span><strong>{money(quoteResult.labourCost)}</strong></div>
-                <div><span className="text-outline block">Depr.</span><strong>{money(quoteResult.depreciationCost)}</strong></div>
+                <div><span className="text-outline block">{l("Material", "الخامة")}</span><strong>{money(quoteResult.materialCost)}</strong></div>
+                <div><span className="text-outline block">{l("Wire", "السلك")}</span><strong>{money(quoteResult.wireCost)}</strong></div>
+                <div><span className="text-outline block">{l("Power", "الكهرباء")}</span><strong>{money(quoteResult.powerCost)}</strong></div>
+                <div><span className="text-outline block">{l("Labour", "العمالة")}</span><strong>{money(quoteResult.labourCost)}</strong></div>
+                <div><span className="text-outline block">{l("Depr.", "الإهلاك")}</span><strong>{money(quoteResult.depreciationCost)}</strong></div>
               </div>
             </div>
 
             <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
               <h2 className="font-headline-sm text-headline-sm font-sans font-semibold text-on-surface">
-                Monte Carlo Delivery Promise (OR-10 · {fmtInt(monteCarlo.runs)} Simulations)
+                {l(
+                  `Monte Carlo Delivery Promise (OR-10 · ${fmtInt(monteCarlo.runs)} Simulations)`,
+                  `وعد التسليم بمحاكاة مونت كارلو (OR-10 · ${fmtInt(monteCarlo.runs)} محاكاة)`
+                )}
               </h2>
               <div className="grid grid-cols-4 gap-3">
                 <div className="p-2.5 rounded-lg bg-surface-container-lowest">
-                  <span className="text-[10px] text-outline block">P50 (Median)</span>
-                  <strong className="text-base">{fmt(monteCarlo.p50Days, 1, "days")}</strong>
+                  <span className="text-[10px] text-outline block">{l("P50 (Median)", "P50 (الوسيط)")}</span>
+                  <strong className="text-base">{fmt(monteCarlo.p50Days, 1, l("days", "يوم"))}</strong>
                 </div>
                 <div className="p-2.5 rounded-lg bg-surface-container-lowest">
-                  <span className="text-[10px] text-outline block">P80 (Safe)</span>
-                  <strong className="text-base text-secondary">{fmt(monteCarlo.p80Days, 1, "days")}</strong>
+                  <span className="text-[10px] text-outline block">{l("P80 (Safe)", "P80 (آمن)")}</span>
+                  <strong className="text-base text-secondary">{fmt(monteCarlo.p80Days, 1, l("days", "يوم"))}</strong>
                 </div>
                 <div className="p-2.5 rounded-lg bg-surface-container-lowest">
-                  <span className="text-[10px] text-outline block">P95 (Worst)</span>
-                  <strong className="text-base text-warning">{fmt(monteCarlo.p95Days, 1, "days")}</strong>
+                  <span className="text-[10px] text-outline block">{l("P95 (Worst)", "P95 (أقصى حد)")}</span>
+                  <strong className="text-base text-warning">{fmt(monteCarlo.p95Days, 1, l("days", "يوم"))}</strong>
                 </div>
                 <div className="p-2.5 rounded-lg bg-surface-container-lowest">
-                  <span className="text-[10px] text-outline block">On-Time Prob ({promiseTargetDays}d)</span>
+                  <span className="text-[10px] text-outline block">{l(`On-Time Prob (${promiseTargetDays}d)`, `احتمال التسليم بالموعد (${promiseTargetDays} يوم)`)}</span>
                   <strong className={`text-base ${(monteCarlo.onTimeProbabilityPct ?? 0) >= 80 ? "text-tertiary" : "text-error"}`}>
                     {fmt(monteCarlo.onTimeProbabilityPct, 0, "%")}
                   </strong>
@@ -565,20 +580,23 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
           <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="font-headline-sm text-headline-sm font-sans font-semibold text-on-surface">
-                Production Demand Forecast (OR-9 · Holt Exponential Smoothing)
+                {l(
+                  "Production Demand Forecast (OR-9 · Holt Exponential Smoothing)",
+                  "التنبؤ بطلب الإنتاج (OR-9 · التمهيد الأسي لهولت)"
+                )}
               </h2>
               <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary uppercase font-bold text-[10px]">
-                Confidence: {props.demandForecast.confidence} · MAPE: {fmt(props.demandForecast.mapePct, 1, "%")}
+                {l("Confidence:", "مستوى الثقة:")} {props.demandForecast.confidence} · MAPE: {fmt(props.demandForecast.mapePct, 1, "%")}
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-                <span className="text-[10px] text-outline uppercase block">Next Month Forecast</span>
+                <span className="text-[10px] text-outline uppercase block">{l("Next Month Forecast", "توقع الشهر القادم")}</span>
                 <span className="text-xl font-bold text-secondary">{fmt(props.demandForecast.nextPeriodForecast, 0, "m²")}</span>
               </div>
               {props.demandForecast.points.slice(-3).map((pt) => (
                 <div key={pt.period} className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-                  <span className="text-[10px] text-outline uppercase block">Horizon {pt.period}</span>
+                  <span className="text-[10px] text-outline uppercase block">{l("Horizon", "الفترة")} {pt.period}</span>
                   <span className="text-lg font-bold text-on-surface">{fmt(pt.forecast, 0, "m²")}</span>
                 </div>
               ))}
@@ -587,27 +605,30 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
 
           <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
             <h2 className="font-headline-sm text-headline-sm font-sans font-semibold text-on-surface">
-              Inventory Optimization Policy (OR-8 · ABC Pareto · EOQ · Reorder Point)
+              {l(
+                "Inventory Optimization Policy (OR-8 · ABC Pareto · EOQ · Reorder Point)",
+                "سياسة تحسين المخزون (OR-8 · تصنيف ABC · كمية الطلب الاقتصادي EOQ · نقطة إعادة الطلب)"
+              )}
             </h2>
             <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-start border-collapse">
                 <thead>
                   <tr className="bg-surface-container-low text-outline text-[10px] uppercase h-9">
                     <th className="px-3 py-2">SKU</th>
-                    <th className="px-3 py-2">Item</th>
+                    <th className="px-3 py-2">{l("Item", "الصنف")}</th>
                     <th className="px-3 py-2 text-center">ABC</th>
-                    <th className="px-3 py-2 text-right">EOQ</th>
-                    <th className="px-3 py-2 text-right">Safety Stock</th>
-                    <th className="px-3 py-2 text-right">ROP</th>
-                    <th className="px-3 py-2 text-right">Days Supply</th>
-                    <th className="px-3 py-2 text-center">Action</th>
+                    <th className="px-3 py-2 text-end">EOQ</th>
+                    <th className="px-3 py-2 text-end">{l("Safety Stock", "مخزون الأمان")}</th>
+                    <th className="px-3 py-2 text-end">{l("ROP", "نقطة الطلب")}</th>
+                    <th className="px-3 py-2 text-end">{l("Days Supply", "أيام التغطية")}</th>
+                    <th className="px-3 py-2 text-center">{l("Action", "الإجراء")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container-high/40">
                   {props.inventoryPolicies.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="px-4 py-5 text-center text-outline">
-                        No inventory SKUs found.
+                        {l("No inventory SKUs found.", "لا توجد أصناف مخزون مسجلة.")}
                       </td>
                     </tr>
                   ) : (
@@ -616,17 +637,17 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
                         <td className="px-3 py-2 text-secondary font-bold">{p.sku}</td>
                         <td className="px-3 py-2 font-sans">{p.name}</td>
                         <td className="px-3 py-2 text-center font-bold">{p.abcClass}</td>
-                        <td className="px-3 py-2 text-right">{fmtInt(p.eoq)}</td>
-                        <td className="px-3 py-2 text-right">{fmtInt(p.safetyStock)}</td>
-                        <td className="px-3 py-2 text-right font-bold">{fmtInt(p.reorderPoint)}</td>
-                        <td className="px-3 py-2 text-right">{fmt(p.daysOfSupply, 1, "d")}</td>
+                        <td className="px-3 py-2 text-end">{fmtInt(p.eoq)}</td>
+                        <td className="px-3 py-2 text-end">{fmtInt(p.safetyStock)}</td>
+                        <td className="px-3 py-2 text-end font-bold">{fmtInt(p.reorderPoint)}</td>
+                        <td className="px-3 py-2 text-end">{fmt(p.daysOfSupply, 1, l("d", "ي"))}</td>
                         <td className="px-3 py-2 text-center">
                           {p.needsReorder ? (
                             <span className="px-2 py-0.5 rounded bg-error/15 text-error font-bold uppercase text-[10px]">
-                              ORDER {p.eoq}
+                              {l(`ORDER ${p.eoq}`, `اطلب ${p.eoq}`)}
                             </span>
                           ) : (
-                            <span className="text-tertiary">OK</span>
+                            <span className="text-tertiary">{l("OK", "كافٍ")}</span>
                           )}
                         </td>
                       </tr>
@@ -644,49 +665,49 @@ export default function OptimizationWorkbench(props: OrWorkbenchProps) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-md font-mono text-xs">
           <div className="lg:col-span-5 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-4">
             <h2 className="font-headline-sm text-headline-sm font-sans font-semibold text-on-surface">
-              Capacity Expansion Controls (OR-11)
+              {l("Capacity Expansion Controls (OR-11)", "ضوابط توسعة الطاقة الإنتاجية (OR-11)")}
             </h2>
             <div>
-              <label className="flex justify-between mb-1"><span>Active Multi-Wire Saws</span><strong className="text-secondary">{simSaws}</strong></label>
+              <label className="flex justify-between mb-1"><span>{l("Active Multi-Wire Saws", "المناشير النشطة")}</span><strong className="text-secondary">{simSaws}</strong></label>
               <input type="range" min={1} max={6} value={simSaws} onChange={(e) => setSimSaws(Number(e.target.value))} className="w-full accent-secondary" />
             </div>
             <div>
-              <label className="flex justify-between mb-1"><span>Operating Shift Hours / Day</span><strong className="text-secondary">{simShiftH}h</strong></label>
+              <label className="flex justify-between mb-1"><span>{l("Operating Shift Hours / Day", "ساعات التشغيل / اليوم")}</span><strong className="text-secondary">{simShiftH}h</strong></label>
               <input type="range" min={8} max={24} step={2} value={simShiftH} onChange={(e) => setSimShiftH(Number(e.target.value))} className="w-full accent-secondary" />
             </div>
             <div>
-              <label className="flex justify-between mb-1"><span>Work Days / Week</span><strong className="text-secondary">{simDaysWk} days</strong></label>
+              <label className="flex justify-between mb-1"><span>{l("Work Days / Week", "أيام العمل / الأسبوع")}</span><strong className="text-secondary">{simDaysWk} {l("days", "أيام")}</strong></label>
               <input type="range" min={5} max={7} value={simDaysWk} onChange={(e) => setSimDaysWk(Number(e.target.value))} className="w-full accent-secondary" />
             </div>
             <div>
-              <label className="flex justify-between mb-1"><span>Target Utilization</span><strong className="text-secondary">{simUtil}%</strong></label>
+              <label className="flex justify-between mb-1"><span>{l("Target Utilization", "نسبة التشغيل المستهدفة")}</span><strong className="text-secondary">{simUtil}%</strong></label>
               <input type="range" min={40} max={95} value={simUtil} onChange={(e) => setSimUtil(Number(e.target.value))} className="w-full accent-secondary" />
             </div>
           </div>
 
           <div className="lg:col-span-7 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-4">
             <h2 className="font-headline-sm text-headline-sm font-sans font-semibold text-on-surface">
-              Baseline vs What-If Scenario Impact
+              {l("Baseline vs What-If Scenario Impact", "مقارنة الوضع الحالي بسيناريو التوسعة")}
             </h2>
             <div className="grid grid-cols-2 gap-3">
               {[
                 {
-                  label: "Weekly Cutting Hours",
+                  label: l("Weekly Cutting Hours", "ساعات القص الأسبوعية"),
                   base: fmt(baselineSim.weeklyCuttingHours, 0, "h"),
                   next: fmt(scenarioSim.weeklyCuttingHours, 0, "h"),
                 },
                 {
-                  label: "Monthly Area Capacity",
+                  label: l("Monthly Area Capacity", "طاقة المساحة الشهرية"),
                   base: fmt(baselineSim.monthlyAreaCapacityM2, 0, "m²"),
                   next: fmt(scenarioSim.monthlyAreaCapacityM2, 0, "m²"),
                 },
                 {
-                  label: "Open Backlog Clear Time",
-                  base: fmt(baselineSim.backlogClearDays, 1, "days"),
-                  next: fmt(scenarioSim.backlogClearDays, 1, "days"),
+                  label: l("Open Backlog Clear Time", "زمن إنهاء الطلبات المتراكمة"),
+                  base: fmt(baselineSim.backlogClearDays, 1, l("days", "يوم")),
+                  next: fmt(scenarioSim.backlogClearDays, 1, l("days", "يوم")),
                 },
                 {
-                  label: "Monthly Contribution",
+                  label: l("Monthly Contribution", "هامش المساهمة الشهري"),
                   base: money(baselineSim.monthlyContribution),
                   next: money(scenarioSim.monthlyContribution),
                 },

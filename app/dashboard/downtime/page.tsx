@@ -24,6 +24,8 @@ import {
 import { saveOperationStopReasonAction } from "../operations/actions";
 import { saveDowntimeReasonAction } from "./actions";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL, translateDowntimeCategory } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +40,13 @@ export default async function DowntimePage({
 }: {
   searchParams: Promise<GlobalFilterParams>;
 }) {
-  const [rawParams, profile, supabase] = await Promise.all([
+  const [rawParams, profile, supabase, locale] = await Promise.all([
     searchParams,
     getCurrentProfile(),
     createUserServerClient(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
   const filters = parseGlobalFilters(rawParams);
 
   const canEdit =
@@ -255,16 +259,19 @@ export default async function DowntimePage({
       <PageHeroBanner
         icon="timer_off"
         iconColorClass="text-warning"
-        sectionTag="ANALYTICS"
-        title="Downtime Analytics & Changeover Timeline"
+        sectionTag={l("ANALYTICS", "التحليلات")}
+        title={l("Downtime Analytics & Changeover Timeline", "تحليل التوقفات والجدول الزمني للتبديلات")}
         badge={
           <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {validGaps.length} VALID GAPS • {overlapGaps.length} OVERLAPS
+            {validGaps.length} {l("VALID GAPS", "فاصل صالح")} • {overlapGaps.length} {l("OVERLAPS", "تداخل")}
           </span>
         }
         description={
           <>
-            Gaps between consecutive operations (<code className="font-mono">started_at - LAG(ended_at)</code>) from <code className="font-mono">downtime_gaps</code> SQL view, with editable categorization.
+            {l("Gaps between consecutive operations", "الفواصل بين العمليات المتتالية")} (
+            <code className="font-mono">started_at - LAG(ended_at)</code>) {l("from", "من")}{" "}
+            <code className="font-mono">downtime_gaps</code>{" "}
+            {l("SQL view, with editable categorization.", "مع تصنيف قابل للتعديل.")}
           </>
         }
         actions={
@@ -275,103 +282,113 @@ export default async function DowntimePage({
             <span className="material-symbols-outlined text-[15px]">
               file_download
             </span>
-            Export Downtime CSV
+            {l("Export Downtime CSV", "تصدير التوقفات CSV")}
           </a>
         }
       />
 
-      {/* KPI Blocks: Differentiating In-Operation Stops vs Countable Downtime vs Friday Off-Shift & Holidays */}
+      {/* KPI Blocks */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            1. In-Operation Stops (Speed = 0 / أثناء العملية)
+            {l("1. In-Operation Stops (Speed = 0)", "1. التوقفات أثناء العملية (السرعة = 0)")}
           </span>
           <div className="font-data-display text-data-display text-warning font-bold mt-1">
             {fmt(totalInOpStopH, 2)}{" "}
             <span className="text-[14px] font-normal text-on-surface-variant">
-              hours ({fmtInt(totalInOpStopMin, "min")})
+              {l("hours", "ساعة")} ({fmtInt(totalInOpStopMin, "min")})
             </span>
           </div>
           <span className="text-[11px] text-tertiary mt-1 block">
-            {allInOpStops.length} stops in cuts • Active efficiency:{" "}
-            {fmt(activeCutEfficiencyPct, 1, "%")}
+            {allInOpStops.length} {l("stops in cuts", "توقف أثناء القص")} •{" "}
+            {l("Active efficiency:", "كفاءة التشغيل النشط:")} {fmt(activeCutEfficiencyPct, 1, "%")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            2. Machine Rest &amp; Downtime (راحة وتوقفات المكنة)
+            {l("2. Machine Rest & Downtime", "2. راحة وتوقفات الماكينة")}
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
             {fmt(totalMachineRestH, 1, "h")}
           </div>
           <span className="text-[11px] text-on-surface-variant mt-1 block">
-            Mean: {fmt(meanMachineRestH, 2, "h")} across{" "}
-            {machineRestGapCount} gaps (Fri → Sat 08:00 excluded)
+            {l("Mean:", "المتوسط:")} {fmt(meanMachineRestH, 2, "h")} {l("across", "عبر")}{" "}
+            {machineRestGapCount} {l("gaps (Fri → Sat 08:00 excluded)", "فواصل (استبعاد الجمعة ← السبت 08:00)")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            3. Friday Off-Shift &amp; Holidays (إجازة الجمعة والعطلات)
+            {l("3. Friday Off-Shift & Holidays", "3. إجازة الجمعة والعطلات")}
           </span>
           <div className="font-data-display text-data-display text-primary font-bold mt-1">
             {fmt(totalHolidayH, 1, "h")}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            {holidayGapCount} off-shift windows (Mean: {fmt(meanHolidayH, 1, "h")} • Countable:{" "}
-            {fmt(totalDowntimeH, 1, "h")})
+            {holidayGapCount} {l("off-shift windows", "فترة عطلة")} ({l("Mean:", "المتوسط:")}{" "}
+            {fmt(meanHolidayH, 1, "h")} • {l("Countable:", "المحتسب:")} {fmt(totalDowntimeH, 1, "h")})
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            Overlaps &amp; Reversal Factor
+            {l("Overlaps & Reversal Factor", "التداخلات ومعامل عكس الاتجاه")}
           </span>
           <div className="font-data-display text-data-display text-error font-bold mt-1">
             {fmtInt(overlapGaps.length)}{" "}
             <span className="text-[14px] font-normal text-on-surface-variant">
-              overlaps
+              {l("overlaps", "تداخل")}
             </span>
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Reversal overhead: {fmt(reversalOverheadMin, 2)} min / cycle
+            {l("Reversal overhead:", "فاقد عكس الاتجاه:")} {fmt(reversalOverheadMin, 2)}{" "}
+            {l("min / cycle", "دقيقة / دورة")}
           </span>
         </div>
       </div>
 
-      {/* Section 1: In-Operation Stops Log (وقف وبدأ امتى أثناء العملية من شيت الماكينة) */}
+      {/* Section 1: In-Operation Stops Log */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex items-center justify-between pb-1 flex-wrap gap-2">
           <div>
             <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              In-Operation Stops Schedule — Zero Velocity in Machine Log (توقفات أثناء العملية: وقف وبدأ امتى)
+              {l(
+                "In-Operation Stops Schedule — Zero Velocity in Machine Log",
+                "جدول التوقفات أثناء العملية — توقف السرعة في سجل الماكينة"
+              )}
             </h2>
             <span className="font-mono text-[11px] text-outline block">
-              Exact stop and resume timestamps inside active cuts when sheet velocity is 0 (1-minute resolution)
+              {l(
+                "Exact stop and resume timestamps inside active cuts when sheet velocity is 0 (1-minute resolution)",
+                "أوقات التوقف والاستئناف الدقيقة داخل عمليات القص عندما تكون السرعة صفراً (دقة دقيقة واحدة)"
+              )}
             </span>
           </div>
           <span className="px-2.5 py-1 rounded bg-warning-container text-warning font-mono text-xs font-bold">
-            {allInOpStops.length} IN-OPERATION STOPS • {fmt(totalInOpStopMin, 1, "min")}
+            {allInOpStops.length} {l("IN-OPERATION STOPS", "توقف أثناء التشغيل")} • {fmt(totalInOpStopMin, 1, "min")}
           </span>
         </div>
 
         {allInOpStops.length === 0 ? (
           <div className="py-6 text-center text-outline font-mono text-xs bg-surface-container-lowest rounded-lg">
-            No in-operation zero-velocity stops (≥ 1 min) detected in uploaded telemetry logs yet.
+            {l(
+              "No in-operation zero-velocity stops (≥ 1 min) detected in uploaded telemetry logs yet.",
+              "لم تُرصد توقفات سرعة صفرية (≥ دقيقة) في سجلات القياس المرفوعة بعد."
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-            <table className="w-full text-left border-collapse text-body-sm">
+            <table className="w-full text-start border-collapse text-body-sm">
               <thead>
                 <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                  <th className="px-3 py-2">Operation</th>
-                  <th className="px-3 py-2">Stop #</th>
-                  <th className="px-3 py-2">Stopped At (وقف امتى)</th>
-                  <th className="px-3 py-2">Resumed At (بدأ امتى)</th>
-                  <th className="px-3 py-2 text-right">Stop Duration</th>
-                  <th className="px-3 py-2 text-right">Cut Depth</th>
-                  <th className="px-3 py-2">Category &amp; Reason (سبب التوقف)</th>
+                  <th className="px-3 py-2">{l("Operation", "العملية")}</th>
+                  <th className="px-3 py-2">{l("Stop #", "توقف #")}</th>
+                  <th className="px-3 py-2">{l("Stopped At", "وقت التوقف")}</th>
+                  <th className="px-3 py-2">{l("Resumed At", "وقت الاستئناف")}</th>
+                  <th className="px-3 py-2 text-end">{l("Stop Duration", "مدة التوقف")}</th>
+                  <th className="px-3 py-2 text-end">{l("Cut Depth", "عمق القص")}</th>
+                  <th className="px-3 py-2">{l("Category & Reason", "الفئة وسبب التوقف")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -385,13 +402,13 @@ export default async function DowntimePage({
                         href={`/dashboard/operations/${st.operation_id}`}
                         className="hover:underline"
                       >
-                        OP #{st.operation_id}
+                        {l(`OP #${st.operation_id}`, `عملية #${st.operation_id}`)}
                       </Link>
                     </td>
                     <td className="px-3 py-2 text-on-surface">
-                      Stop #{st.stop_no}
+                      {l(`Stop #${st.stop_no}`, `توقف #${st.stop_no}`)}
                       <span className="block text-[9px] text-outline uppercase">
-                        {st.source}
+                        {st.source === "telemetry" ? l("telemetry", "قياسات") : l("manual", "يدوي")}
                       </span>
                     </td>
                     <td className="px-3 py-2 text-warning font-semibold">
@@ -400,10 +417,10 @@ export default async function DowntimePage({
                     <td className="px-3 py-2 text-tertiary font-semibold">
                       {st.resumed_at}
                     </td>
-                    <td className="px-3 py-2 text-right font-bold text-on-surface">
+                    <td className="px-3 py-2 text-end font-bold text-on-surface">
                       {fmt(st.duration_min, 1, "min")}
                     </td>
-                    <td className="px-3 py-2 text-right text-outline">
+                    <td className="px-3 py-2 text-end text-outline">
                       {st.feed_pos_mm !== null
                         ? `${fmt(st.feed_pos_mm, 1)} mm`
                         : "—"}
@@ -432,7 +449,7 @@ export default async function DowntimePage({
                           >
                             {inOpStopCategories.map((c) => (
                               <option key={c} value={c}>
-                                {c}
+                                {translateDowntimeCategory(c, locale)}
                               </option>
                             ))}
                           </select>
@@ -440,19 +457,19 @@ export default async function DowntimePage({
                             type="text"
                             name="reason"
                             defaultValue={st.reason ?? ""}
-                            placeholder="سبب التوقف..."
+                            placeholder={l("Stop reason...", "سبب التوقف...")}
                             className="flex-1 min-w-[130px] bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface font-sans"
                           />
                           <button
                             type="submit"
                             className="px-2.5 py-1 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase hover:opacity-90"
                           >
-                            Save
+                            {l("Save", "حفظ")}
                           </button>
                         </form>
                       ) : (
                         <span className="font-sans text-xs text-on-surface">
-                          {st.category}
+                          {translateDowntimeCategory(st.category, locale)}
                           {st.reason ? ` — ${st.reason}` : ""}
                         </span>
                       )}
@@ -469,23 +486,26 @@ export default async function DowntimePage({
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
         <div className="flex items-center justify-between pb-1 flex-wrap gap-2">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            Downtime &amp; Changeover Event Log (downtime_gaps SQL View)
+            {l("Downtime & Changeover Event Log", "سجل أحداث التوقف وتبديل البلوكات")} (downtime_gaps)
           </h2>
           <span className="font-mono text-[11px] text-outline">
-            Assign changeover category &amp; notes directly per operation gap
+            {l(
+              "Assign changeover category & notes directly per operation gap",
+              "حدّد فئة التبديل والملاحظات مباشرة لكل فاصل بين عمليتين"
+            )}
           </span>
         </div>
 
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-left border-collapse text-body-sm">
+          <table className="w-full text-start border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">Gap Transition</th>
-                <th className="px-3 py-2">Prev End → Next Start</th>
-                <th className="px-3 py-2 text-right">Gap Duration</th>
-                <th className="px-3 py-2">Gap Classification (النوع)</th>
-                <th className="px-3 py-2">Wire Serial</th>
-                <th className="px-3 py-2">Downtime Category &amp; Reason</th>
+                <th className="px-3 py-2">{l("Gap Transition", "الانتقال بين العمليتين")}</th>
+                <th className="px-3 py-2">{l("Prev End → Next Start", "نهاية السابقة ← بدء التالية")}</th>
+                <th className="px-3 py-2 text-end">{l("Gap Duration", "مدة الفاصل")}</th>
+                <th className="px-3 py-2">{l("Gap Classification", "تصنيف الفاصل")}</th>
+                <th className="px-3 py-2">{l("Wire Serial", "رقم السلك")}</th>
+                <th className="px-3 py-2">{l("Downtime Category & Reason", "فئة وسبب التوقف")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -510,23 +530,23 @@ export default async function DowntimePage({
                           href={`/dashboard/operations/${ev.prev_operation_id}`}
                           className="hover:underline"
                         >
-                          OP #{ev.prev_operation_id}
+                          {l(`OP #${ev.prev_operation_id}`, `عملية #${ev.prev_operation_id}`)}
                         </Link>{" "}
                         →{" "}
                         <Link
                           href={`/dashboard/operations/${opId}`}
                           className="hover:underline"
                         >
-                          OP #{opId}
+                          {l(`OP #${opId}`, `عملية #${opId}`)}
                         </Link>
                       </td>
                       <td className="px-3 py-2.5 text-outline text-[11px]">
                         {fmtDate(ev.gap_start)} → {fmtDate(ev.gap_end)}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-bold">
+                      <td className="px-3 py-2.5 text-end font-bold">
                         {isOverlap ? (
                           <span className="text-error">
-                            {fmt(metrics.netDowntimeH, 2, "h")} (OVERLAP)
+                            {fmt(metrics.netDowntimeH, 2, "h")} ({l("OVERLAP", "تداخل")})
                           </span>
                         ) : (
                           <div>
@@ -535,8 +555,8 @@ export default async function DowntimePage({
                             </span>
                             {hasFridayExclusion && (
                               <span className="block text-[10px] font-normal text-outline">
-                                Raw {fmt(metrics.rawGapH, 1, "h")} −{" "}
-                                {fmt(metrics.weekendExcludedH, 1, "h")} Fri off
+                                {l("Raw", "إجمالي")} {fmt(metrics.rawGapH, 1, "h")} −{" "}
+                                {fmt(metrics.weekendExcludedH, 1, "h")} {l("Fri off", "جمعة")}
                               </span>
                             )}
                           </div>
@@ -545,21 +565,21 @@ export default async function DowntimePage({
                       <td className="px-3 py-2.5">
                         {isOverlap ? (
                           <span className="px-2 py-0.5 rounded bg-error/15 text-error text-[10px] font-bold uppercase">
-                            Overlap Check
+                            {l("Overlap Check", "فحص تداخل")}
                           </span>
                         ) : gapClass === "holiday" ? (
                           <span className="px-2 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold uppercase">
                             {hasFridayExclusion && (metrics.netDowntimeH ?? 0) === 0
-                              ? "Friday Off-Shift (إجازة الجمعة)"
-                              : "Holiday / Off-Shift (إجازة)"}
+                              ? l("Friday Off-Shift", "إجازة الجمعة")
+                              : l("Holiday / Off-Shift", "إجازة / خارج الوردية")}
                           </span>
                         ) : hasFridayExclusion ? (
                           <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary text-[10px] font-bold uppercase">
-                            Post-Sat 08:00 Downtime (بعد 8 ص السبت)
+                            {l("Post-Sat 08:00 Downtime", "توقف بعد 8 ص السبت")}
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary text-[10px] font-bold uppercase">
-                            Machine Rest / Setup (راحة المكنة)
+                            {l("Machine Rest / Setup", "راحة الماكينة / تجهيز")}
                           </span>
                         )}
                       </td>
@@ -586,7 +606,7 @@ export default async function DowntimePage({
                             >
                               {downtimeCategories.map((c) => (
                                 <option key={c} value={c}>
-                                  {c}
+                                  {translateDowntimeCategory(c, locale)}
                                 </option>
                               ))}
                             </select>
@@ -594,19 +614,20 @@ export default async function DowntimePage({
                               type="text"
                               name="reason"
                               defaultValue={ev.reason ?? ""}
-                              placeholder="Add operator note..."
+                              placeholder={l("Add operator note...", "أضف ملاحظة المشغل...")}
                               className="flex-1 min-w-[160px] bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface font-sans"
                             />
                             <button
                               type="submit"
                               className="px-2.5 py-1 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase hover:bg-secondary-fixed transition-colors"
                             >
-                              Save
+                              {l("Save", "حفظ")}
                             </button>
                           </form>
                         ) : (
                           <span className="font-sans text-xs text-on-surface">
-                            {ev.category} {ev.reason ? `— ${ev.reason}` : ""}
+                            {translateDowntimeCategory(ev.category ?? "", locale)}{" "}
+                            {ev.reason ? `— ${ev.reason}` : ""}
                           </span>
                         )}
                       </td>

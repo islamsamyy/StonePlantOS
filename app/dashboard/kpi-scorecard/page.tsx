@@ -18,6 +18,8 @@ import {
 } from "@/lib/filters";
 import { computeExecutiveScorecard } from "@/lib/kpi-scorecard";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { getDashboardLocale } from "@/lib/i18n/server";
+import { createL } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -32,11 +34,13 @@ export default async function KpiScorecardPage({
 }: {
   searchParams: Promise<GlobalFilterParams>;
 }) {
-  const [rawParams, supabase, config] = await Promise.all([
+  const [rawParams, supabase, config, locale] = await Promise.all([
     searchParams,
     createUserServerClient(),
     getPlatformConfig(),
+    getDashboardLocale(),
   ]);
+  const l = createL(locale);
   const filters = parseGlobalFilters(rawParams);
 
   const [
@@ -165,26 +169,37 @@ export default async function KpiScorecardPage({
 
   const loc = config.localization_config;
   const spc = scorecard.thicknessSpc;
+  const spcStatusLabel =
+    spc.status === "capable"
+      ? l("Capable", "قادر إحصائيًا")
+      : spc.status === "marginal"
+        ? l("Marginal", "حدّي")
+        : spc.status === "incapable"
+          ? l("Incapable", "غير قادر")
+          : l("Insufficient Data", "بيانات غير كافية");
 
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       <PageHeroBanner
         icon="analytics"
-        sectionTag="EXECUTIVE KPI SCORECARD"
-        title="Industrial OEE, Reliability, Throughput & SPC"
+        sectionTag={l("EXECUTIVE KPI SCORECARD", "بطاقة الأداء التنفيذية")}
+        title={l("Industrial OEE, Reliability, Throughput & SPC", "كفاءة المعدات OEE والاعتمادية والإنتاجية وضبط الجودة SPC")}
         badge={
           <span className="px-2.5 py-0.5 rounded-full bg-tertiary/15 text-tertiary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            OEE: {fmt(scorecard.oeePct, 1, "%")} · {ops.length} OPS ANALYZED
+            OEE: {fmt(scorecard.oeePct, 1, "%")} · {ops.length} {l("OPS ANALYZED", "عملية محلّلة")}
           </span>
         }
-        description="World-class manufacturing scorecard combining Equipment Effectiveness (OEE), MTBF/MTTR reliability, Throughput Accounting (Contribution/Saw-Hour & Cost of Downtime), OTD, and Statistical Process Control (Cpk)."
+        description={l(
+          "World-class manufacturing scorecard combining Equipment Effectiveness (OEE), MTBF/MTTR reliability, Throughput Accounting (Contribution/Saw-Hour & Cost of Downtime), OTD, and Statistical Process Control (Cpk).",
+          "بطاقة أداء صناعية شاملة تجمع بين فعالية المعدات الكلية (OEE) واعتمادية الصيانة (MTBF/MTTR) ومحاسبة الإنتاجية (الهامش/ساعة المنشار وتكلفة التوقف) والالتزام بالتسليم (OTD) وضبط الجودة الإحصائي (SPC / Cpk)."
+        )}
         actions={
           <Link
             href="/dashboard/optimization"
             className="px-space-sm py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm uppercase font-semibold flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors"
           >
             <span className="material-symbols-outlined text-[16px]">hub</span>
-            Open OR Optimization Hub
+            {l("Open OR Optimization Hub", "فتح مركز التحسين الهندسي OR")}
           </Link>
         }
       />
@@ -194,10 +209,14 @@ export default async function KpiScorecardPage({
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              1. Overall Equipment Effectiveness (OEE = Availability × Performance × Quality)
+              {l(
+                "1. Overall Equipment Effectiveness (OEE = Availability × Performance × Quality)",
+                "1. الفعالية الكلية للمعدات (OEE = الإتاحة × الأداء × الجودة)"
+              )}
             </h2>
             <p className="font-mono text-[11px] text-outline">
-              Target Output Rate: {config.kpi_config.target_rate_m2_h} m²/h · Target Working Utilization: {config.kpi_config.utilization_target_pct}%
+              {l("Target Output Rate:", "معدل الإنتاج المستهدف:")} {config.kpi_config.target_rate_m2_h} m²/h ·{" "}
+              {l("Target Working Utilization:", "نسبة التشغيل المستهدفة:")} {config.kpi_config.utilization_target_pct}%
             </p>
           </div>
           <div className="font-mono text-2xl font-bold text-secondary">
@@ -208,22 +227,31 @@ export default async function KpiScorecardPage({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono">
           {[
             {
-              label: "Availability (Working Utilization)",
+              label: l("Availability (Working Utilization)", "الإتاحة (نسبة التشغيل الفعلية)"),
               val: scorecard.availabilityPct,
               color: "bg-secondary",
-              sub: "Cutting h ÷ working span (excl. weekend/holidays)",
+              sub: l(
+                "Cutting h ÷ working span (excl. weekend/holidays)",
+                "ساعات القص ÷ نافذة العمل (باستثناء الإجازات)"
+              ),
             },
             {
-              label: "Performance (Speed vs Target)",
+              label: l("Performance (Speed vs Target)", "الأداء (السرعة مقابل المستهدف)"),
               val: scorecard.performancePct,
               color: "bg-primary",
-              sub: `Actual rate vs ${config.kpi_config.target_rate_m2_h} m²/h benchmark`,
+              sub: l(
+                `Actual rate vs ${config.kpi_config.target_rate_m2_h} m²/h benchmark`,
+                `المعدل الفعلي مقابل معيار ${config.kpi_config.target_rate_m2_h} m²/h`
+              ),
             },
             {
-              label: "Quality (First-Pass Slab Yield)",
+              label: l("Quality (First-Pass Slab Yield)", "الجودة (نسبة الألواح السليمة)"),
               val: scorecard.qualityPct,
               color: "bg-tertiary",
-              sub: "(Total slabs − rejected slabs) ÷ total slabs",
+              sub: l(
+                "(Total slabs − rejected slabs) ÷ total slabs",
+                "(إجمالي الألواح − الألواح المرفوضة) ÷ إجمالي الألواح"
+              ),
             },
           ].map((item) => (
             <div
@@ -254,51 +282,51 @@ export default async function KpiScorecardPage({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm font-mono">
         <div className="bg-surface-container rounded-lg p-space-md border border-outline-variant/60">
           <span className="text-[10px] uppercase text-outline">
-            Contribution Margin / Saw-Hour
+            {l("Contribution Margin / Saw-Hour", "هامش المساهمة / ساعة المنشار")}
           </span>
           <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
             {formatMoney(scorecard.contributionPerSawHour, loc, { decimals: 0 })}
             <span className="text-xs font-normal text-outline"> / h</span>
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Revenue/h: {formatMoney(scorecard.revenuePerSawHour, loc, { decimals: 0 })}
+            {l("Revenue/h:", "الإيراد/ساعة:")} {formatMoney(scorecard.revenuePerSawHour, loc, { decimals: 0 })}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-md border border-error/40">
           <span className="text-[10px] uppercase text-error">
-            Estimated Cost of Downtime
+            {l("Estimated Cost of Downtime", "التكلفة التقديرية للتوقفات")}
           </span>
           <div className="font-data-display text-data-display text-error font-bold mt-1">
             {formatMoney(scorecard.costOfDowntime, loc, { decimals: 0 })}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Countable downtime × contribution/saw-h
+            {l("Countable downtime × contribution/saw-h", "ساعات التوقف المحتسبة × هامش ساعة المنشار")}
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-md border border-outline-variant/60">
           <span className="text-[10px] uppercase text-outline">
-            Wire Cost Share &amp; Kerf Loss
+            {l("Wire Cost Share & Kerf Loss", "حصة تكلفة السلك وفاقد القطع (Kerf)")}
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
             {fmt(scorecard.wireCostSharePct, 1, "%")}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Kerf Loss @ {config.erp_config.default_slab_thickness_mm}mm:{" "}
+            {l("Kerf Loss @", "فاقد القطع عند")} {config.erp_config.default_slab_thickness_mm}mm:{" "}
             <strong>{fmt(scorecard.kerfLossPct, 1, "%")}</strong>
           </span>
         </div>
 
         <div className="bg-surface-container rounded-lg p-space-md border border-outline-variant/60">
           <span className="text-[10px] uppercase text-outline">
-            On-Time Delivery &amp; Backlog
+            {l("On-Time Delivery & Backlog", "التسليم في الموعد وحجم الطلبات المفتوحة")}
           </span>
           <div className="font-data-display text-data-display text-on-surface font-bold mt-1">
             {fmt(scorecard.otdPct, 1, "%")}
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            Open Backlog: <strong>{fmt(scorecard.backlogDays, 1, "days")}</strong> ({fmt(openOrderAreaM2, 0, "m²")})
+            {l("Open Backlog:", "المتراكم المفتوح:")} <strong>{fmt(scorecard.backlogDays, 1, l("days", "يوم"))}</strong> ({fmt(openOrderAreaM2, 0, "m²")})
           </span>
         </div>
       </div>
@@ -307,29 +335,40 @@ export default async function KpiScorecardPage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
         <div className="lg:col-span-6 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3 font-mono">
           <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
-            2. Maintenance Reliability (MTBF · MTTR · PM Ratio)
+            {l(
+              "2. Maintenance Reliability (MTBF · MTTR · PM Ratio)",
+              "2. اعتمادية الصيانة (MTBF · MTTR · نسبة الصيانة الوقائية)"
+            )}
           </h2>
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-              <span className="text-[10px] uppercase text-outline block">MTBF (Mean Time Between Failures)</span>
+              <span className="text-[10px] uppercase text-outline block">
+                {l("MTBF (Mean Time Between Failures)", "MTBF (متوسط الزمن بين الأعطال)")}
+              </span>
               <span className="text-xl font-bold text-secondary mt-1 block">
                 {fmt(scorecard.mtbfHours, 1, "h")}
               </span>
             </div>
             <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-              <span className="text-[10px] uppercase text-outline block">MTTR (Mean Time To Repair)</span>
+              <span className="text-[10px] uppercase text-outline block">
+                {l("MTTR (Mean Time To Repair)", "MTTR (متوسط زمن الإصلاح)")}
+              </span>
               <span className="text-xl font-bold text-on-surface mt-1 block">
                 {fmt(scorecard.mttrHours, 1, "h")}
               </span>
             </div>
             <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-              <span className="text-[10px] uppercase text-outline block">PM Compliance / Planned Ratio</span>
+              <span className="text-[10px] uppercase text-outline block">
+                {l("PM Compliance / Planned Ratio", "الالتزام بالوقائية / نسبة المخططة")}
+              </span>
               <span className="text-lg font-bold text-tertiary mt-1 block">
                 {fmt(scorecard.pmCompliancePct, 0, "%")} / {fmt(scorecard.plannedMaintRatioPct, 0, "%")}
               </span>
             </div>
             <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-              <span className="text-[10px] uppercase text-outline block">Avg Block Changeover Time</span>
+              <span className="text-[10px] uppercase text-outline block">
+                {l("Avg Block Changeover Time", "متوسط زمن تبديل البلوك")}
+              </span>
               <span className="text-lg font-bold text-primary mt-1 block">
                 {fmt(scorecard.avgChangeoverHours, 2, "h")}
               </span>
@@ -340,7 +379,10 @@ export default async function KpiScorecardPage({
         <div className="lg:col-span-6 bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3 font-mono">
           <div className="flex items-center justify-between">
             <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold font-sans">
-              3. Statistical Process Control (Slab Thickness SPC &amp; Cpk)
+              {l(
+                "3. Statistical Process Control (Slab Thickness SPC & Cpk)",
+                "3. ضبط الجودة الإحصائي (سماكة الألواح SPC و Cpk)"
+              )}
             </h2>
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
@@ -353,13 +395,13 @@ export default async function KpiScorecardPage({
                   : "bg-surface-container-high text-outline"
               }`}
             >
-              {spc.status.replace("_", " ")}
+              {spcStatusLabel}
             </span>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5 text-xs">
             <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-              <span className="text-[10px] text-outline block">MEAN / σ</span>
+              <span className="text-[10px] text-outline block">{l("MEAN / σ", "المتوسط / σ")}</span>
               <span className="font-bold text-on-surface mt-0.5 block">
                 {fmt(spc.mean, 2)} ± {fmt(spc.stdDev, 3)} mm
               </span>
@@ -371,7 +413,7 @@ export default async function KpiScorecardPage({
               </span>
             </div>
             <div className="p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
-              <span className="text-[10px] text-outline block">SAMPLES / 3σ OOC</span>
+              <span className="text-[10px] text-outline block">{l("SAMPLES / 3σ OOC", "العينات / خارج 3σ")}</span>
               <span className="font-bold text-on-surface mt-0.5 block">
                 {fmtInt(spc.sampleCount)} /{" "}
                 <span className={spc.outOfControlCount > 0 ? "text-error" : "text-tertiary"}>
@@ -381,9 +423,10 @@ export default async function KpiScorecardPage({
             </div>
           </div>
           <p className="text-[11px] text-outline">
-            Control limits: LCL = {fmt(spc.lcl, 2, "mm")} · UCL = {fmt(spc.ucl, 2, "mm")} (evaluated against ±1.0 mm tolerance; log caliper readings in{" "}
+            {l("Control limits:", "حدود التحكم:")} LCL = {fmt(spc.lcl, 2, "mm")} · UCL = {fmt(spc.ucl, 2, "mm")}{" "}
+            {l("(evaluated against ±1.0 mm tolerance; log caliper readings in", "(مقيمة مقابل سماحية ±1.0 mm؛ سجّل قراءات الميكرومتر في")}{" "}
             <Link href="/dashboard/orders" className="text-secondary underline">
-              Orders → Quality
+              {l("Orders → Quality", "الطلبات ← الجودة")}
             </Link>
             ).
           </p>
