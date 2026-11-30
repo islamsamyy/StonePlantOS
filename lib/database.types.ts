@@ -2864,6 +2864,33 @@ export type Database = {
       }
       get_my_role: { Args: never; Returns: string }
       import_log_payload: { Args: { p_payload: Json }; Returns: Json }
+      log_roller_groove_event: {
+        Args: {
+          p_condition?: string | null
+          p_cost?: number
+          p_diameter_after_mm?: number | null
+          p_drum_id: number
+          p_event_type?: string
+          p_groove_depth_mm?: number | null
+          p_groove_set_id?: number | null
+          p_notes?: string | null
+          p_performed_at?: string
+          p_performed_by?: string | null
+          p_vendor?: string | null
+          p_work_order_id?: number | null
+        }
+        Returns: Json
+      }
+      mount_roller_drum: {
+        Args: {
+          p_drum_id: number
+          p_notes?: string | null
+          p_performed_at?: string
+          p_performed_by?: string | null
+          p_target_machine_code?: string | null
+        }
+        Returns: Json
+      }
       next_operation_id: { Args: never; Returns: number }
     }
     Enums: {

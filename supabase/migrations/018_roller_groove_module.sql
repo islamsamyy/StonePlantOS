@@ -174,7 +174,7 @@ CREATE POLICY "roller_groove_events_insert_role" ON public.roller_groove_events
   FOR INSERT TO authenticated
   WITH CHECK (
     (SELECT public.get_my_role()) IN ('admin', 'supervisor')
-    OR ((SELECT public.get_my_role()) = 'operator' AND event_type = 'inspection')
+    OR ((SELECT public.get_my_role()) = 'operator' AND event_type = 'inspection' AND cost = 0)
   );
 
 DROP POLICY IF EXISTS "roller_groove_events_update_admin" ON public.roller_groove_events;
@@ -255,7 +255,16 @@ DECLARE
   v_set_id bigint;
 BEGIN
   IF NEW.groove_set IS NULL THEN
+    NEW.roller_drum_id := NULL;
+    NEW.groove_set_id := NULL;
     RETURN NEW;
+  END IF;
+
+  -- If groove_set changed on UPDATE without an explicit new groove_set_id, re-resolve it
+  IF TG_OP = 'UPDATE'
+     AND OLD.groove_set IS DISTINCT FROM NEW.groove_set
+     AND NEW.groove_set_id IS NOT DISTINCT FROM OLD.groove_set_id THEN
+    NEW.groove_set_id := NULL;
   END IF;
 
   IF NEW.roller_drum_id IS NULL THEN
@@ -761,3 +770,316 @@ ORDER BY machine_code ASC NULLS LAST, groove_set ASC;
 GRANT SELECT ON public.roller_drum_kpis TO authenticated;
 GRANT SELECT ON public.roller_groove_set_kpis TO authenticated;
 GRANT SELECT ON public.roller_groove_kpis TO authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 9. Transactional RPCs: `mount_roller_drum` & `log_roller_groove_event`
+-- Ensures atomic drum swaps and RLS-safe operator inspections.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.mount_roller_drum(
+  p_drum_id bigint,
+  p_target_machine_code text DEFAULT NULL,
+  p_performed_by text DEFAULT NULL,
+  p_performed_at timestamp without time zone DEFAULT now(),
+  p_notes text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_role text;
+  v_drum public.roller_drums%ROWTYPE;
+  v_prev RECORD;
+  v_target text;
+  v_actor text;
+BEGIN
+  v_role := public.get_my_role();
+  IF v_role NOT IN ('admin', 'supervisor') THEN
+    RAISE EXCEPTION 'Only admins and supervisors can mount or unmount roller drums.';
+  END IF;
+
+  SELECT * INTO v_drum
+  FROM public.roller_drums
+  WHERE id = p_drum_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Roller drum not found.';
+  END IF;
+  IF v_drum.status = 'retired' THEN
+    RAISE EXCEPTION 'Cannot mount a retired roller drum.';
+  END IF;
+
+  v_target := NULLIF(TRIM(COALESCE(p_target_machine_code, '')), '');
+  v_actor := COALESCE(NULLIF(TRIM(COALESCE(p_performed_by, '')), ''), 'Supervisor');
+
+  -- Short-circuit no-ops
+  IF v_target IS NULL AND v_drum.status = 'spare' AND v_drum.mounted_machine_code IS NULL THEN
+    RETURN jsonb_build_object('serial', v_drum.serial, 'action', 'noop');
+  END IF;
+  IF v_target IS NOT NULL AND v_drum.status = 'mounted' AND v_drum.mounted_machine_code = v_target THEN
+    RETURN jsonb_build_object('serial', v_drum.serial, 'action', 'noop');
+  END IF;
+
+  IF v_target IS NULL THEN
+    UPDATE public.roller_drums
+    SET status = 'spare',
+        mounted_machine_code = NULL,
+        mounted_at = NULL,
+        updated_at = p_performed_at
+    WHERE id = p_drum_id;
+
+    INSERT INTO public.roller_groove_events (
+      drum_id, event_type, machine_code, diameter_before_mm, diameter_after_mm,
+      performed_by, performed_at, notes, created_by
+    ) VALUES (
+      p_drum_id, 'unmount', v_drum.mounted_machine_code,
+      v_drum.current_diameter_mm, v_drum.current_diameter_mm,
+      v_actor, p_performed_at,
+      COALESCE(NULLIF(p_notes, ''), 'Unmounted from ' || COALESCE(v_drum.mounted_machine_code, 'machine') || ' to spare stock'),
+      auth.uid()
+    );
+
+    RETURN jsonb_build_object('serial', v_drum.serial, 'action', 'unmounted');
+  END IF;
+
+  -- Unmount any drum occupying (v_target, v_drum.roller_position)
+  FOR v_prev IN
+    SELECT id, serial, current_diameter_mm
+    FROM public.roller_drums
+    WHERE mounted_machine_code = v_target
+      AND roller_position = v_drum.roller_position
+      AND status = 'mounted'
+      AND id <> p_drum_id
+    FOR UPDATE
+  LOOP
+    UPDATE public.roller_drums
+    SET status = 'spare',
+        mounted_machine_code = NULL,
+        mounted_at = NULL,
+        updated_at = p_performed_at
+    WHERE id = v_prev.id;
+
+    INSERT INTO public.roller_groove_events (
+      drum_id, event_type, machine_code, diameter_before_mm, diameter_after_mm,
+      performed_by, performed_at, notes, created_by
+    ) VALUES (
+      v_prev.id, 'unmount', v_target,
+      v_prev.current_diameter_mm, v_prev.current_diameter_mm,
+      v_actor, p_performed_at,
+      'Swapped out on ' || v_target || ' for ' || v_drum.serial,
+      auth.uid()
+    );
+  END LOOP;
+
+  -- If moving from another machine, log unmount from old machine
+  IF v_drum.mounted_machine_code IS NOT NULL AND v_drum.mounted_machine_code <> v_target THEN
+    INSERT INTO public.roller_groove_events (
+      drum_id, event_type, machine_code, diameter_before_mm, diameter_after_mm,
+      performed_by, performed_at, notes, created_by
+    ) VALUES (
+      p_drum_id, 'unmount', v_drum.mounted_machine_code,
+      v_drum.current_diameter_mm, v_drum.current_diameter_mm,
+      v_actor, p_performed_at,
+      'Moved from ' || v_drum.mounted_machine_code || ' to ' || v_target,
+      auth.uid()
+    );
+  END IF;
+
+  UPDATE public.roller_drums
+  SET status = 'mounted',
+      mounted_machine_code = v_target,
+      mounted_at = p_performed_at,
+      updated_at = p_performed_at
+  WHERE id = p_drum_id;
+
+  INSERT INTO public.roller_groove_events (
+    drum_id, event_type, machine_code, diameter_before_mm, diameter_after_mm,
+    performed_by, performed_at, notes, created_by
+  ) VALUES (
+    p_drum_id, 'mount', v_target,
+    v_drum.current_diameter_mm, v_drum.current_diameter_mm,
+    v_actor, p_performed_at,
+    COALESCE(NULLIF(p_notes, ''), 'Mounted on ' || v_target),
+    auth.uid()
+  );
+
+  RETURN jsonb_build_object('serial', v_drum.serial, 'action', 'mounted', 'machine_code', v_target);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.log_roller_groove_event(
+  p_drum_id bigint,
+  p_groove_set_id bigint DEFAULT NULL,
+  p_event_type text DEFAULT 'inspection',
+  p_diameter_after_mm numeric DEFAULT NULL,
+  p_groove_depth_mm numeric DEFAULT NULL,
+  p_condition text DEFAULT NULL,
+  p_cost numeric DEFAULT 0,
+  p_vendor text DEFAULT NULL,
+  p_work_order_id bigint DEFAULT NULL,
+  p_performed_by text DEFAULT NULL,
+  p_performed_at timestamp without time zone DEFAULT now(),
+  p_notes text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_role text;
+  v_is_manager boolean;
+  v_drum public.roller_drums%ROWTYPE;
+  v_diam_before numeric;
+  v_diam_after numeric;
+  v_cost numeric;
+  v_vendor text;
+  v_wo_id bigint;
+  v_event_id bigint;
+BEGIN
+  v_role := public.get_my_role();
+  v_is_manager := v_role IN ('admin', 'supervisor');
+
+  IF NOT v_is_manager AND NOT (v_role = 'operator' AND p_event_type = 'inspection') THEN
+    RAISE EXCEPTION 'Only admins and supervisors can log non-inspection groove events.';
+  END IF;
+
+  IF p_event_type NOT IN ('inspection', 'regroove', 'recoat', 'repair', 'retire') THEN
+    RAISE EXCEPTION 'Invalid event type: %', p_event_type;
+  END IF;
+
+  SELECT * INTO v_drum
+  FROM public.roller_drums
+  WHERE id = p_drum_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Roller drum not found.';
+  END IF;
+
+  -- Verify groove_set_id belongs to p_drum_id
+  IF p_groove_set_id IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.roller_groove_sets
+      WHERE id = p_groove_set_id AND drum_id = p_drum_id
+    ) THEN
+      RAISE EXCEPTION 'Selected groove set does not belong to this roller drum.';
+    END IF;
+  END IF;
+
+  v_diam_before := v_drum.current_diameter_mm;
+  v_diam_after := COALESCE(p_diameter_after_mm, v_diam_before);
+
+  IF p_event_type = 'regroove' AND p_diameter_after_mm IS NULL THEN
+    v_diam_after := GREATEST(0.1, v_diam_before - v_drum.regroove_depth_loss_mm);
+  END IF;
+
+  IF p_event_type = 'recoat' THEN
+    IF p_diameter_after_mm IS NULL OR p_diameter_after_mm <= v_drum.min_diameter_mm THEN
+      RAISE EXCEPTION 'Recoat diameter must be greater than minimum diameter (% mm).', v_drum.min_diameter_mm;
+    END IF;
+  END IF;
+
+  -- Enforce operator restrictions
+  IF v_is_manager THEN
+    v_cost := GREATEST(0, COALESCE(p_cost, 0));
+    v_vendor := NULLIF(TRIM(COALESCE(p_vendor, '')), '');
+    v_wo_id := p_work_order_id;
+  ELSE
+    v_cost := 0;
+    v_vendor := NULL;
+    v_wo_id := NULL;
+  END IF;
+
+  INSERT INTO public.roller_groove_events (
+    drum_id, groove_set_id, event_type, machine_code,
+    diameter_before_mm, diameter_after_mm, groove_depth_mm,
+    condition, cost, vendor, work_order_id,
+    performed_by, performed_at, notes, created_by
+  ) VALUES (
+    p_drum_id, p_groove_set_id, p_event_type, v_drum.mounted_machine_code,
+    v_diam_before, v_diam_after, p_groove_depth_mm,
+    NULLIF(TRIM(COALESCE(p_condition, '')), ''),
+    v_cost, v_vendor, v_wo_id,
+    COALESCE(NULLIF(TRIM(COALESCE(p_performed_by, '')), ''), 'Operator'),
+    p_performed_at,
+    NULLIF(TRIM(COALESCE(p_notes, '')), ''),
+    auth.uid()
+  )
+  RETURNING id INTO v_event_id;
+
+  IF p_event_type = 'inspection' THEN
+    IF p_diameter_after_mm IS NOT NULL THEN
+      UPDATE public.roller_drums
+      SET current_diameter_mm = v_diam_after,
+          updated_at = p_performed_at
+      WHERE id = p_drum_id;
+    END IF;
+    IF p_groove_set_id IS NOT NULL THEN
+      UPDATE public.roller_groove_sets
+      SET last_inspected_at = p_performed_at,
+          updated_at = p_performed_at
+      WHERE id = p_groove_set_id AND drum_id = p_drum_id;
+    END IF;
+  ELSIF p_event_type = 'regroove' THEN
+    UPDATE public.roller_drums
+    SET current_diameter_mm = v_diam_after,
+        updated_at = p_performed_at
+    WHERE id = p_drum_id;
+
+    IF p_groove_set_id IS NOT NULL THEN
+      UPDATE public.roller_groove_sets
+      SET regroove_count = regroove_count + 1,
+          manual_offset_uses = 0,
+          last_regrooved_at = p_performed_at,
+          last_inspected_at = p_performed_at,
+          status = 'active',
+          updated_at = p_performed_at
+      WHERE id = p_groove_set_id AND drum_id = p_drum_id;
+    ELSE
+      UPDATE public.roller_groove_sets
+      SET regroove_count = regroove_count + 1,
+          manual_offset_uses = 0,
+          last_regrooved_at = p_performed_at,
+          last_inspected_at = p_performed_at,
+          status = 'active',
+          updated_at = p_performed_at
+      WHERE drum_id = p_drum_id;
+    END IF;
+  ELSIF p_event_type = 'recoat' THEN
+    UPDATE public.roller_drums
+    SET initial_diameter_mm = v_diam_after,
+        current_diameter_mm = v_diam_after,
+        updated_at = p_performed_at
+    WHERE id = p_drum_id;
+
+    UPDATE public.roller_groove_sets
+    SET regroove_count = 0,
+        manual_offset_uses = 0,
+        last_regrooved_at = p_performed_at,
+        last_inspected_at = p_performed_at,
+        status = 'active',
+        updated_at = p_performed_at
+    WHERE drum_id = p_drum_id;
+  ELSIF p_event_type = 'retire' THEN
+    UPDATE public.roller_drums
+    SET status = 'retired',
+        mounted_machine_code = NULL,
+        mounted_at = NULL,
+        updated_at = p_performed_at
+    WHERE id = p_drum_id;
+
+    UPDATE public.roller_groove_sets
+    SET status = 'retired',
+        updated_at = p_performed_at
+    WHERE drum_id = p_drum_id;
+  END IF;
+
+  RETURN jsonb_build_object('event_id', v_event_id, 'serial', v_drum.serial);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.mount_roller_drum(bigint, text, text, timestamp without time zone, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.log_roller_groove_event(bigint, bigint, text, numeric, numeric, text, numeric, text, bigint, text, timestamp without time zone, text) TO authenticated;

@@ -748,3 +748,87 @@ export function computeGrooveCostAnalytics(
     perDrum,
   };
 }
+
+/**
+ * Formats a Date into naive Africa/Cairo wall-clock ISO (`YYYY-MM-DDTHH:mm:ss`)
+ * matching `operations.started_at` / `ended_at` storage conventions.
+ */
+export function formatCairoTimestamp(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  })
+    .format(date)
+    .replace(" ", "T");
+}
+
+export function validateRecoatDiameter(
+  diameterAfterMm: number | null | undefined,
+  minDiameterMm: number
+): { ok: true } | { ok: false; message: string } {
+  if (
+    diameterAfterMm === null ||
+    diameterAfterMm === undefined ||
+    !Number.isFinite(diameterAfterMm)
+  ) {
+    return {
+      ok: false,
+      message: "Please enter the fresh coating diameter (mm) after recoating.",
+    };
+  }
+  if (diameterAfterMm <= minDiameterMm) {
+    return {
+      ok: false,
+      message: `Recoat diameter (${diameterAfterMm} mm) must be greater than minimum diameter (${minDiameterMm} mm).`,
+    };
+  }
+  return { ok: true };
+}
+
+export interface GrooveSetUpdateInput {
+  pitchMm: number;
+  targetSlabThicknessMm: number;
+  maxUses: number;
+  manualOffsetUses: number;
+  status: "active" | "standby" | "worn" | "regrooving" | "retired";
+  hasWireDiameter: boolean;
+  wireDiameterMm: number | null;
+  hasNotes: boolean;
+  notes: string;
+  updatedAt: string;
+}
+
+export function buildGrooveSetUpdatePayload(input: GrooveSetUpdateInput) {
+  const payload: {
+    pitch_mm: number;
+    target_slab_thickness_mm: number;
+    max_uses: number;
+    manual_offset_uses: number;
+    status: GrooveSetUpdateInput["status"];
+    updated_at: string;
+    wire_diameter_mm?: number | null;
+    notes?: string | null;
+  } = {
+    pitch_mm: input.pitchMm,
+    target_slab_thickness_mm: input.targetSlabThicknessMm,
+    max_uses: input.maxUses,
+    manual_offset_uses: input.manualOffsetUses,
+    status: input.status,
+    updated_at: input.updatedAt,
+  };
+
+  if (input.hasWireDiameter) {
+    payload.wire_diameter_mm = input.wireDiameterMm;
+  }
+  if (input.hasNotes) {
+    payload.notes = input.notes.trim() || null;
+  }
+
+  return payload;
+}

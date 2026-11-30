@@ -6,6 +6,11 @@ import { getCurrentProfile, requireRole } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
+import {
+  buildGrooveSetUpdatePayload,
+  formatCairoTimestamp,
+  validateRecoatDiameter,
+} from "@/lib/analytics/groove-intelligence";
 
 const nullablePositiveNumber = z.preprocess(
   (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
@@ -56,6 +61,7 @@ const mountDrumSchema = z.object({
 
 const updateGrooveSetSchema = z.object({
   id: z.coerce.number().int().positive(),
+  drumSerial: z.string().trim().max(64).optional().or(z.literal("")),
   pitchMm: z.coerce.number().positive().max(200),
   targetSlabThicknessMm: z.coerce.number().positive().max(200),
   wireDiameterMm: nullablePositiveNumber,
@@ -82,7 +88,7 @@ const logGrooveEventSchema = z.object({
   createWorkOrder: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean()),
 });
 
-function revalidateGroovePaths(serial?: string) {
+function revalidateGroovePaths(serial?: string | null) {
   revalidatePath("/dashboard/grooves");
   if (serial) {
     revalidatePath(`/dashboard/grooves/${encodeURIComponent(serial)}`);
@@ -128,43 +134,10 @@ export async function registerRollerDrumAction(
     const d = parsed.data;
     const currentDiam = d.currentDiameterMm ?? d.initialDiameterMm;
     const machineCode = d.mountedMachineCode?.trim() || null;
-    const nowIso = new Date().toISOString().slice(0, 19);
+    const nowCairo = formatCairoTimestamp();
     const supabase = await createUserServerClient();
 
-    // If mounting immediately, unmount any existing drum in the same (machine, position) slot
-    if (machineCode) {
-      const { data: existingMounted } = await supabase
-        .from("roller_drums")
-        .select("id, serial, current_diameter_mm")
-        .eq("mounted_machine_code", machineCode)
-        .eq("roller_position", d.rollerPosition)
-        .eq("status", "mounted");
-
-      for (const prev of existingMounted ?? []) {
-        await supabase
-          .from("roller_drums")
-          .update({
-            status: "spare",
-            mounted_machine_code: null,
-            mounted_at: null,
-            updated_at: nowIso,
-          })
-          .eq("id", prev.id);
-
-        await supabase.from("roller_groove_events").insert({
-          drum_id: prev.id,
-          event_type: "unmount",
-          machine_code: machineCode,
-          diameter_before_mm: prev.current_diameter_mm,
-          diameter_after_mm: prev.current_diameter_mm,
-          performed_by: profile.full_name ?? profile.email ?? "Supervisor",
-          performed_at: nowIso,
-          notes: `Auto-unmounted to mount ${d.serial} on ${machineCode}`,
-          created_by: profile.id,
-        });
-      }
-    }
-
+    // Insert as 'spare' first so any duplicate-serial failure never unmounts an active drum
     const { data: inserted, error: insertErr } = await supabase
       .from("roller_drums")
       .insert({
@@ -179,9 +152,10 @@ export async function registerRollerDrumAction(
         regroove_depth_loss_mm: d.regrooveDepthLossMm,
         groove_sets_count: d.grooveSetsCount,
         purchase_cost: d.purchaseCost,
-        status: machineCode ? "mounted" : "spare",
-        mounted_machine_code: machineCode,
-        mounted_at: machineCode ? nowIso : null,
+        status: "spare",
+        mounted_machine_code: null,
+        mounted_at: null,
+        installed_at: nowCairo,
         notes: d.notes || null,
       })
       .select("id, serial")
@@ -212,21 +186,28 @@ export async function registerRollerDrumAction(
       .insert(setsPayload);
 
     if (setsErr) {
-      return { ok: false, message: `Drum created, but groove sets failed: ${setsErr.message}` };
+      return {
+        ok: false,
+        message: `Drum created, but groove sets failed: ${setsErr.message}`,
+      };
     }
 
+    // Atomically mount onto target machine via transactional RPC if requested
     if (machineCode) {
-      await supabase.from("roller_groove_events").insert({
-        drum_id: inserted.id,
-        event_type: "mount",
-        machine_code: machineCode,
-        diameter_before_mm: currentDiam,
-        diameter_after_mm: currentDiam,
-        performed_by: profile.full_name ?? profile.email ?? "Supervisor",
-        performed_at: nowIso,
-        notes: `Initial mount on ${machineCode}`,
-        created_by: profile.id,
+      const { error: mountErr } = await supabase.rpc("mount_roller_drum", {
+        p_drum_id: inserted.id,
+        p_target_machine_code: machineCode,
+        p_performed_by: profile.full_name ?? profile.email ?? "Supervisor",
+        p_performed_at: nowCairo,
+        p_notes: `Initial mount on ${machineCode}`,
       });
+      if (mountErr) {
+        revalidateGroovePaths(inserted.serial);
+        return {
+          ok: false,
+          message: `Drum ${inserted.serial} created as spare, but mount failed: ${mountErr.message}`,
+        };
+      }
     }
 
     revalidateGroovePaths(inserted.serial);
@@ -263,129 +244,33 @@ export async function mountRollerDrumAction(
 
     const { drumId, notes } = parsed.data;
     const targetMachine = parsed.data.targetMachineCode?.trim() || null;
-    const nowIso = new Date().toISOString().slice(0, 19);
+    const nowCairo = formatCairoTimestamp();
     const supabase = await createUserServerClient();
 
-    const { data: drum, error: fetchErr } = await supabase
-      .from("roller_drums")
-      .select("*")
-      .eq("id", drumId)
-      .single();
-
-    if (fetchErr || !drum) {
-      return { ok: false, message: "Roller drum not found." };
-    }
-    if (drum.status === "retired") {
-      return { ok: false, message: "Cannot mount a retired roller drum." };
-    }
-
-    const performer = profile.full_name ?? profile.email ?? "Supervisor";
-
-    // Unmount action (targetMachine is empty -> return to spare)
-    if (!targetMachine) {
-      const prevMachine = drum.mounted_machine_code;
-      const { error: updErr } = await supabase
-        .from("roller_drums")
-        .update({
-          status: "spare",
-          mounted_machine_code: null,
-          mounted_at: null,
-          updated_at: nowIso,
-        })
-        .eq("id", drumId);
-
-      if (updErr) return { ok: false, message: updErr.message };
-
-      await supabase.from("roller_groove_events").insert({
-        drum_id: drumId,
-        event_type: "unmount",
-        machine_code: prevMachine,
-        diameter_before_mm: drum.current_diameter_mm,
-        diameter_after_mm: drum.current_diameter_mm,
-        performed_by: performer,
-        performed_at: nowIso,
-        notes: notes || `Unmounted from ${prevMachine ?? "machine"} to spare stock`,
-        created_by: profile.id,
-      });
-
-      revalidateGroovePaths(drum.serial);
-      return { ok: true, message: `Drum ${drum.serial} unmounted to spare stock.` };
-    }
-
-    // Mounting onto targetMachine: first unmount any currently mounted drum in the same slot
-    const { data: occupying } = await supabase
-      .from("roller_drums")
-      .select("id, serial, current_diameter_mm")
-      .eq("mounted_machine_code", targetMachine)
-      .eq("roller_position", drum.roller_position)
-      .eq("status", "mounted")
-      .neq("id", drumId);
-
-    for (const prev of occupying ?? []) {
-      await supabase
-        .from("roller_drums")
-        .update({
-          status: "spare",
-          mounted_machine_code: null,
-          mounted_at: null,
-          updated_at: nowIso,
-        })
-        .eq("id", prev.id);
-
-      await supabase.from("roller_groove_events").insert({
-        drum_id: prev.id,
-        event_type: "unmount",
-        machine_code: targetMachine,
-        diameter_before_mm: prev.current_diameter_mm,
-        diameter_after_mm: prev.current_diameter_mm,
-        performed_by: performer,
-        performed_at: nowIso,
-        notes: `Swapped out on ${targetMachine} for ${drum.serial}`,
-        created_by: profile.id,
-      });
-    }
-
-    // If this drum was mounted on a different machine, log unmount from old machine
-    if (drum.mounted_machine_code && drum.mounted_machine_code !== targetMachine) {
-      await supabase.from("roller_groove_events").insert({
-        drum_id: drumId,
-        event_type: "unmount",
-        machine_code: drum.mounted_machine_code,
-        diameter_before_mm: drum.current_diameter_mm,
-        diameter_after_mm: drum.current_diameter_mm,
-        performed_by: performer,
-        performed_at: nowIso,
-        notes: `Moved from ${drum.mounted_machine_code} to ${targetMachine}`,
-        created_by: profile.id,
-      });
-    }
-
-    const { error: mountErr } = await supabase
-      .from("roller_drums")
-      .update({
-        status: "mounted",
-        mounted_machine_code: targetMachine,
-        mounted_at: nowIso,
-        updated_at: nowIso,
-      })
-      .eq("id", drumId);
-
-    if (mountErr) return { ok: false, message: mountErr.message };
-
-    await supabase.from("roller_groove_events").insert({
-      drum_id: drumId,
-      event_type: "mount",
-      machine_code: targetMachine,
-      diameter_before_mm: drum.current_diameter_mm,
-      diameter_after_mm: drum.current_diameter_mm,
-      performed_by: performer,
-      performed_at: nowIso,
-      notes: notes || `Mounted on ${targetMachine}`,
-      created_by: profile.id,
+    const { data, error } = await supabase.rpc("mount_roller_drum", {
+      p_drum_id: drumId,
+      p_target_machine_code: targetMachine,
+      p_performed_by: profile.full_name ?? profile.email ?? "Supervisor",
+      p_performed_at: nowCairo,
+      p_notes: notes || null,
     });
 
-    revalidateGroovePaths(drum.serial);
-    return { ok: true, message: `Drum ${drum.serial} mounted on ${targetMachine}.` };
+    if (error) {
+      return { ok: false, message: error.message };
+    }
+
+    const res = (data ?? {}) as { serial?: string; action?: string };
+    revalidateGroovePaths(res.serial ?? null);
+
+    if (res.action === "noop") {
+      return { ok: true, message: `No change needed for ${res.serial ?? "drum"}.` };
+    }
+    return {
+      ok: true,
+      message: targetMachine
+        ? `Drum ${res.serial ?? ""} mounted on ${targetMachine}.`
+        : `Drum ${res.serial ?? ""} unmounted to spare stock.`,
+    };
   } catch (err) {
     return {
       ok: false,
@@ -400,15 +285,19 @@ export async function updateGrooveSetAction(
 ): Promise<ActionResult> {
   try {
     await requireRole(["admin", "supervisor"]);
+    const hasWireDiameter = formData.has("wireDiameterMm");
+    const hasNotes = formData.has("notes");
+
     const parsed = updateGrooveSetSchema.safeParse({
       id: formData.get("id"),
+      drumSerial: formData.get("drumSerial") || "",
       pitchMm: formData.get("pitchMm"),
       targetSlabThicknessMm: formData.get("targetSlabThicknessMm"),
-      wireDiameterMm: formData.get("wireDiameterMm"),
+      wireDiameterMm: hasWireDiameter ? formData.get("wireDiameterMm") : null,
       maxUses: formData.get("maxUses"),
       manualOffsetUses: formData.get("manualOffsetUses") || 0,
       status: formData.get("status"),
-      notes: formData.get("notes") || "",
+      notes: hasNotes ? formData.get("notes") : "",
     });
 
     if (!parsed.success) {
@@ -420,24 +309,27 @@ export async function updateGrooveSetAction(
 
     const d = parsed.data;
     const supabase = await createUserServerClient();
+    const payload = buildGrooveSetUpdatePayload({
+      pitchMm: d.pitchMm,
+      targetSlabThicknessMm: d.targetSlabThicknessMm,
+      maxUses: d.maxUses,
+      manualOffsetUses: d.manualOffsetUses,
+      status: d.status,
+      hasWireDiameter,
+      wireDiameterMm: d.wireDiameterMm,
+      hasNotes,
+      notes: d.notes ?? "",
+      updatedAt: formatCairoTimestamp(),
+    });
 
     const { error } = await supabase
       .from("roller_groove_sets")
-      .update({
-        pitch_mm: d.pitchMm,
-        target_slab_thickness_mm: d.targetSlabThicknessMm,
-        wire_diameter_mm: d.wireDiameterMm,
-        max_uses: d.maxUses,
-        manual_offset_uses: d.manualOffsetUses,
-        status: d.status,
-        notes: d.notes || null,
-        updated_at: new Date().toISOString().slice(0, 19),
-      })
+      .update(payload)
       .eq("id", d.id);
 
     if (error) return { ok: false, message: error.message };
 
-    revalidateGroovePaths();
+    revalidateGroovePaths(d.drumSerial || null);
     return { ok: true, message: "Groove set configuration updated." };
   } catch (err) {
     return {
@@ -490,7 +382,7 @@ export async function logGrooveEventAction(
     const supabase = await createUserServerClient();
     const { data: drum, error: drumErr } = await supabase
       .from("roller_drums")
-      .select("*")
+      .select("id, serial, min_diameter_mm, mounted_machine_code")
       .eq("id", d.drumId)
       .single();
 
@@ -498,158 +390,60 @@ export async function logGrooveEventAction(
       return { ok: false, message: "Roller drum not found." };
     }
 
-    const nowIso = new Date().toISOString().slice(0, 19);
-    const diameterBefore = drum.current_diameter_mm;
-    let diameterAfter = d.diameterAfterMm ?? diameterBefore;
-
-    if (d.eventType === "regroove" && d.diameterAfterMm === null) {
-      diameterAfter = Math.max(0.1, diameterBefore - drum.regroove_depth_loss_mm);
+    if (d.eventType === "recoat") {
+      const check = validateRecoatDiameter(d.diameterAfterMm, drum.min_diameter_mm);
+      if (!check.ok) {
+        return { ok: false, message: check.message };
+      }
     }
 
-    if (d.eventType === "recoat" && d.diameterAfterMm === null) {
-      return {
-        ok: false,
-        message: "Please enter the fresh coating diameter (mm) after recoating.",
-      };
-    }
-
+    const nowCairo = formatCairoTimestamp();
     let workOrderId: number | null = null;
+
     if (d.createWorkOrder && isManager) {
       const config = await getPlatformConfig();
       const prefix = config.erp_config.work_order_prefix || "WO-";
       const woNumber = `${prefix}GRV-${Date.now().toString().slice(-6)}`;
-      const { data: wo } = await supabase
+      const { data: wo, error: woErr } = await supabase
         .from("work_orders")
         .insert({
           wo_number: woNumber,
           title: `Roller ${d.eventType.toUpperCase()}: ${drum.serial}`,
           machine_code: drum.mounted_machine_code ?? config.erp_config.default_machine_code,
-          priority: d.eventType === "recoat" ? "high" : "medium",
+          priority: d.eventType === "recoat" ? "high" : "normal",
           status: "open",
           description: d.notes || `${d.eventType} logged for drum ${drum.serial}`,
           created_by: profile.id,
         })
         .select("id")
         .single();
-      workOrderId = wo?.id ?? null;
+
+      if (woErr || !wo) {
+        return {
+          ok: false,
+          message: `Failed to create linked Work Order: ${woErr?.message ?? "Unknown error"}`,
+        };
+      }
+      workOrderId = wo.id;
     }
 
-    const { error: evErr } = await supabase.from("roller_groove_events").insert({
-      drum_id: d.drumId,
-      groove_set_id: d.grooveSetId,
-      event_type: d.eventType,
-      machine_code: drum.mounted_machine_code,
-      diameter_before_mm: diameterBefore,
-      diameter_after_mm: diameterAfter,
-      groove_depth_mm: d.grooveDepthMm,
-      condition: d.condition || null,
-      cost: d.cost,
-      vendor: d.vendor || null,
-      work_order_id: workOrderId,
-      performed_by: d.performedBy || profile.full_name || profile.email || "Operator",
-      performed_at: nowIso,
-      notes: d.notes || null,
-      created_by: profile.id,
+    const { error: rpcErr } = await supabase.rpc("log_roller_groove_event", {
+      p_drum_id: d.drumId,
+      p_groove_set_id: d.grooveSetId,
+      p_event_type: d.eventType,
+      p_diameter_after_mm: d.diameterAfterMm,
+      p_groove_depth_mm: d.grooveDepthMm,
+      p_condition: d.condition || null,
+      p_cost: isManager ? d.cost : 0,
+      p_vendor: isManager ? (d.vendor || null) : null,
+      p_work_order_id: workOrderId,
+      p_performed_by: d.performedBy || profile.full_name || profile.email || "Operator",
+      p_performed_at: nowCairo,
+      p_notes: d.notes || null,
     });
 
-    if (evErr) return { ok: false, message: evErr.message };
-
-    // Apply state transitions
-    if (d.eventType === "inspection") {
-      if (d.diameterAfterMm !== null) {
-        await supabase
-          .from("roller_drums")
-          .update({ current_diameter_mm: diameterAfter, updated_at: nowIso })
-          .eq("id", d.drumId);
-      }
-      if (d.grooveSetId) {
-        await supabase
-          .from("roller_groove_sets")
-          .update({ last_inspected_at: nowIso, updated_at: nowIso })
-          .eq("id", d.grooveSetId);
-      }
-    } else if (d.eventType === "regroove") {
-      await supabase
-        .from("roller_drums")
-        .update({ current_diameter_mm: diameterAfter, updated_at: nowIso })
-        .eq("id", d.drumId);
-
-      if (d.grooveSetId) {
-        const { data: setRow } = await supabase
-          .from("roller_groove_sets")
-          .select("regroove_count")
-          .eq("id", d.grooveSetId)
-          .single();
-
-        await supabase
-          .from("roller_groove_sets")
-          .update({
-            regroove_count: (setRow?.regroove_count ?? 0) + 1,
-            manual_offset_uses: 0,
-            last_regrooved_at: nowIso,
-            last_inspected_at: nowIso,
-            status: "active",
-            updated_at: nowIso,
-          })
-          .eq("id", d.grooveSetId);
-      } else {
-        // Drum-wide regroove resets all sets on this drum
-        const { data: allSets } = await supabase
-          .from("roller_groove_sets")
-          .select("id, regroove_count")
-          .eq("drum_id", d.drumId);
-
-        for (const s of allSets ?? []) {
-          await supabase
-            .from("roller_groove_sets")
-            .update({
-              regroove_count: (s.regroove_count ?? 0) + 1,
-              manual_offset_uses: 0,
-              last_regrooved_at: nowIso,
-              last_inspected_at: nowIso,
-              status: "active",
-              updated_at: nowIso,
-            })
-            .eq("id", s.id);
-        }
-      }
-    } else if (d.eventType === "recoat") {
-      const nextInitial = Math.max(diameterAfter, drum.min_diameter_mm + 1);
-      await supabase
-        .from("roller_drums")
-        .update({
-          initial_diameter_mm: nextInitial,
-          current_diameter_mm: diameterAfter,
-          updated_at: nowIso,
-        })
-        .eq("id", d.drumId);
-
-      await supabase
-        .from("roller_groove_sets")
-        .update({
-          regroove_count: 0,
-          manual_offset_uses: 0,
-          last_regrooved_at: nowIso,
-          last_inspected_at: nowIso,
-          status: "active",
-          updated_at: nowIso,
-        })
-        .eq("drum_id", d.drumId);
-    } else if (d.eventType === "retire") {
-      await supabase
-        .from("roller_drums")
-        .update({
-          status: "retired",
-          mounted_machine_code: null,
-          mounted_at: null,
-          updated_at: nowIso,
-        })
-        .eq("id", d.drumId);
-
-      await supabase
-        .from("roller_groove_sets")
-        .update({ status: "retired", updated_at: nowIso })
-        .eq("drum_id", d.drumId);
+    if (rpcErr) {
+      return { ok: false, message: rpcErr.message };
     }
 
     revalidateGroovePaths(drum.serial);

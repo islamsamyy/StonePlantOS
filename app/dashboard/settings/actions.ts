@@ -388,6 +388,7 @@ export async function updateModulesAndIntegrationsAction(
       modules: {
         live_jobs: formData.get("mod_live_jobs") === "on",
         wires: formData.get("mod_wires") === "on",
+        grooves: formData.get("mod_grooves") === "on",
         stones: formData.get("mod_stones") === "on",
         operators: formData.get("mod_operators") === "on",
         machine_health: formData.get("mod_machine_health") === "on",

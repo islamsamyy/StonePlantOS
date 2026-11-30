@@ -5,6 +5,9 @@ import {
   computeGrooveQualityCorrelation,
   recommendNextGrooveByMachine,
   computeGrooveCostAnalytics,
+  formatCairoTimestamp,
+  validateRecoatDiameter,
+  buildGrooveSetUpdatePayload,
   type GrooveEventSummary,
   type GrooveQualityRecordInput,
   type GrooveStopInput,
@@ -350,5 +353,55 @@ describe("computeGrooveCostAnalytics", () => {
     expect(zeroAreaSummary.avgRegrooveCost).toBeNull();
     expect(zeroAreaSummary.perDrum[0].amortizedCostPerM2).toBeNull();
     expect(zeroAreaSummary.perDrum[0].projectedCostPerM2AtEndOfLife).toBeNull();
+  });
+});
+
+describe("groove action helpers (review regression guards)", () => {
+  it("formats naive Africa/Cairo wall-clock timestamps for last_regrooved_at alignment", () => {
+    // 2026-11-30T10:00:00Z is 2026-11-30T12:00:00 in Africa/Cairo (UTC+2 in November)
+    const cairo = formatCairoTimestamp(new Date("2026-11-30T10:00:00Z"));
+    expect(cairo).toBe("2026-11-30T12:00:00");
+  });
+
+  it("rejects recoat diameter <= min_diameter_mm and accepts valid fresh diameter", () => {
+    expect(validateRecoatDiameter(280, 290).ok).toBe(false);
+    expect(validateRecoatDiameter(290, 290).ok).toBe(false);
+    expect(validateRecoatDiameter(null, 290).ok).toBe(false);
+    expect(validateRecoatDiameter(320, 290).ok).toBe(true);
+  });
+
+  it("preserves wire_diameter_mm and notes when omitted from inline groove-set form", () => {
+    const partial = buildGrooveSetUpdatePayload({
+      pitchMm: 22.5,
+      targetSlabThicknessMm: 20,
+      maxUses: 35,
+      manualOffsetUses: 2,
+      status: "active",
+      hasWireDiameter: false,
+      wireDiameterMm: null,
+      hasNotes: false,
+      notes: "",
+      updatedAt: "2026-11-30T12:00:00",
+    });
+
+    expect("wire_diameter_mm" in partial).toBe(false);
+    expect("notes" in partial).toBe(false);
+    expect(partial.max_uses).toBe(35);
+
+    const full = buildGrooveSetUpdatePayload({
+      pitchMm: 22.5,
+      targetSlabThicknessMm: 20,
+      maxUses: 35,
+      manualOffsetUses: 2,
+      status: "active",
+      hasWireDiameter: true,
+      wireDiameterMm: 7.5,
+      hasNotes: true,
+      notes: "Checked",
+      updatedAt: "2026-11-30T12:00:00",
+    });
+
+    expect(full.wire_diameter_mm).toBe(7.5);
+    expect(full.notes).toBe("Checked");
   });
 });

@@ -66,7 +66,7 @@ export default async function DrumDetailPage({
   const drum = drumData as RollerDrumKpiRow;
   const drumId = drum.drum_id!;
 
-  const [setsRes, eventsRes, opsRes, opDiamRes, machinesRes] = await Promise.all([
+  const [setsRes, eventsRes, costEventsRes, opsRes, opDiamRes, machinesRes] = await Promise.all([
     supabase
       .from("roller_groove_set_kpis")
       .select("*")
@@ -78,6 +78,10 @@ export default async function DrumDetailPage({
       .eq("drum_id", drumId)
       .order("performed_at", { ascending: false })
       .limit(100),
+    supabase
+      .from("roller_groove_events")
+      .select("drum_id, event_type, cost")
+      .eq("drum_id", drumId),
     supabase
       .from("operation_kpis")
       .select("*")
@@ -137,7 +141,7 @@ export default async function DrumDetailPage({
   });
   const costSummary = computeGrooveCostAnalytics(
     [drum],
-    events.map((e) => ({
+    (costEventsRes.data ?? []).map((e) => ({
       drum_id: e.drum_id,
       event_type: e.event_type,
       cost: e.cost,

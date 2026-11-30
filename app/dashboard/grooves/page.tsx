@@ -77,6 +77,7 @@ export default async function GroovesPage({ searchParams }: GroovesPageProps) {
     drumsRes,
     setsRes,
     eventsRes,
+    costEventsRes,
     machinesRes,
     opsRes,
     opDetailsRes,
@@ -97,6 +98,9 @@ export default async function GroovesPage({ searchParams }: GroovesPageProps) {
       .select("*")
       .order("performed_at", { ascending: false })
       .limit(80),
+    supabase
+      .from("roller_groove_events")
+      .select("drum_id, event_type, cost"),
     supabase
       .from("machines")
       .select("code, name, status")
@@ -170,7 +174,7 @@ export default async function GroovesPage({ searchParams }: GroovesPageProps) {
 
   const costSummary = computeGrooveCostAnalytics(
     allDrums,
-    allEvents.map((ev) => ({
+    (costEventsRes.data ?? []).map((ev) => ({
       drum_id: ev.drum_id,
       event_type: ev.event_type,
       cost: ev.cost,

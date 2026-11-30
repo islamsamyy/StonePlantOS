@@ -569,6 +569,7 @@ export function GrooveSetInlineEditForm({
   return (
     <form action={formAction} className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
       <input type="hidden" name="id" value={grooveSet.groove_set_id ?? ""} />
+      <input type="hidden" name="drumSerial" value={grooveSet.drum_serial ?? ""} />
       <input
         type="number"
         step="0.1"
