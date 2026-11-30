@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   DAY_OF_WEEK_OPTIONS,
   type MachineRecord,
@@ -15,7 +16,6 @@ import {
   deleteMachineAction,
   deletePlantHolidayAction,
   deleteWorkShiftAction,
-  updateRollerGrooveAction,
   updateScheduleConfigAction,
   upsertMachineAction,
   upsertWorkShiftAction,
@@ -28,58 +28,6 @@ import {
   SettingsSectionCard,
   useSettingsAction,
 } from "../components/SettingsFormFeedback";
-
-function GrooveRowForm({
-  groove,
-  canManage,
-}: {
-  groove: RollerGrooveKpiRow;
-  canManage: boolean;
-}) {
-  const { formAction, isPending } = useSettingsAction(updateRollerGrooveAction);
-  const { locale, l } = useLocale();
-  if (!canManage) {
-    return (
-      <span>
-        {translateStatus(groove.status ?? "", locale)} — {groove.notes ?? "—"}
-      </span>
-    );
-  }
-  return (
-    <form action={formAction} className="flex flex-wrap items-center gap-1.5">
-      <input type="hidden" name="grooveSet" value={groove.groove_set ?? 1} />
-      <select
-        name="status"
-        defaultValue={groove.status ?? "active"}
-        className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
-      >
-        <option value="active">{translateStatus("active", locale)}</option>
-        <option value="worn">{translateStatus("worn", locale)}</option>
-        <option value="re-grooving">{translateStatus("re-grooving", locale)}</option>
-      </select>
-      <input
-        type="number"
-        name="maxUses"
-        defaultValue={groove.max_uses ?? 50}
-        className="w-16 bg-surface-container border border-outline-variant rounded px-1.5 py-1 text-[11px] text-end"
-      />
-      <input
-        type="text"
-        name="notes"
-        defaultValue={groove.notes ?? ""}
-        placeholder={l("Notes...", "ملاحظات...")}
-        className="flex-1 min-w-[130px] bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] font-sans"
-      />
-      <button
-        type="submit"
-        disabled={isPending}
-        className="px-2.5 py-1 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase disabled:opacity-50 cursor-pointer"
-      >
-        {isPending ? "..." : l("Update", "تحديث")}
-      </button>
-    </form>
-  );
-}
 
 function DeleteMachineButton({ code }: { code: string }) {
   const { formAction, isPending } = useSettingsAction(deleteMachineAction);
@@ -288,28 +236,43 @@ export function MachinesGroovesTab({
       {/* Roller Groove Sets */}
       <SettingsSectionCard
         icon="tire_repair"
-        title={l("Guide Roller Groove Sets 1–6 (roller_groove_kpis)", "مجموعات مجاري البكرات التوجيهية 1–6 (roller_groove_kpis)")}
+        title={l("Mounted Guide Roller Groove Sets", "مجموعات أخاديد البكرات التوجيهية المُركّبة")}
         subtitle={l(
-          "Track cumulative sawn area, cutting hours, wear status, and max-use replacement thresholds per guide roller groove set.",
-          "تتبّع المساحة التراكمية المنشورة وساعات النشر وحالة التآكل وحدود الاستبدال لكل مجموعة مجاري على البكرات التوجيهية."
+          "Live summary of currently mounted roller groove sets. Manage serialized drums, regrooving, recoating, and scheduling in the dedicated Roller & Groove module.",
+          "ملخص حي لمجموعات الأخاديد المُركّبة حالياً. لإدارة الأسطوانات وإعادة التخديد والتلبيس والجدولة، افتح وحدة الرولر والأخاديد المتخصصة."
         )}
       >
+        <div className="flex justify-end mb-3">
+          <Link
+            href="/dashboard/grooves"
+            className="px-3 py-1.5 rounded-lg bg-secondary/15 text-secondary border border-secondary/30 font-mono text-xs font-semibold hover:bg-secondary/25 transition"
+          >
+            {l("Open Roller & Groove Module →", "فتح وحدة الرولر والأخاديد ←")}
+          </Link>
+        </div>
         <div className="overflow-x-auto rounded-lg bg-surface-container-lowest border border-outline-variant/40">
           <table className="w-full text-start border-collapse text-xs">
             <thead>
               <tr className="bg-surface-container-low text-outline text-[10px] uppercase tracking-wider h-9 font-mono">
+                <th className="px-3 py-2">{l("Machine / Drum", "الماكينة / الرولر")}</th>
                 <th className="px-3 py-2">{l("Groove Set", "مجموعة المجاري")}</th>
                 <th className="px-3 py-2 text-center">{l("Ops Used", "العمليات")}</th>
                 <th className="px-3 py-2 text-end">{l("Total Area (m²)", "إجمالي المساحة (m²)")}</th>
                 <th className="px-3 py-2 text-end">{l("Cutting Hours", "ساعات النشر")}</th>
                 <th className="px-3 py-2">{l("Last Used At", "آخر استخدام")}</th>
                 <th className="px-3 py-2 text-end">{l("Current / Max", "الحالي / الأقصى")}</th>
-                <th className="px-3 py-2">{l("Status, Max Uses & Notes", "الحالة والحد الأقصى والملاحظات")}</th>
+                <th className="px-3 py-2">{l("Status", "الحالة")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono">
               {grooves.map((g) => (
-                <tr key={g.groove_set} className="hover:bg-surface-container-high/30">
+                <tr
+                  key={g.groove_set_id ?? `${g.machine_code ?? "m"}-${g.groove_set}`}
+                  className="hover:bg-surface-container-high/30"
+                >
+                  <td className="px-3 py-2.5 text-on-surface-variant text-[11px]">
+                    {g.machine_code ?? "—"} {g.drum_serial ? `(${g.drum_serial})` : ""}
+                  </td>
                   <td className="px-3 py-2.5 text-secondary font-bold">
                     {l(`Set #${g.groove_set}`, `مجموعة #${g.groove_set}`)}
                   </td>
@@ -329,7 +292,9 @@ export function MachinesGroovesTab({
                     {fmtInt(g.current_uses)} / {fmtInt(g.max_uses)}
                   </td>
                   <td className="px-3 py-2">
-                    <GrooveRowForm groove={g} canManage={canManage} />
+                    <span className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface text-[10px] uppercase">
+                      {translateStatus(g.status ?? "active", locale)}
+                    </span>
                   </td>
                 </tr>
               ))}

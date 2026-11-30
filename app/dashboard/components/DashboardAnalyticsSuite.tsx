@@ -395,7 +395,7 @@ export default function DashboardAnalyticsSuite({
                   {t("dash.suite.grooveWear")}
                 </h3>
                 <Link
-                  href="/dashboard/settings"
+                  href="/dashboard/grooves"
                   className="font-mono text-[11px] text-secondary hover:underline"
                 >
                   {t("dash.suite.manageGrooves")} {arrow}
@@ -407,9 +407,13 @@ export default function DashboardAnalyticsSuite({
                   const max = g.max_uses ?? 100;
                   const pct = max > 0 ? Math.min(100, (uses / max) * 100) : 0;
                   return (
-                    <div key={g.groove_set} className="space-y-1">
+                    <div
+                      key={g.groove_set_id ?? `${g.machine_code ?? "m"}-${g.groove_set}`}
+                      className="space-y-1"
+                    >
                       <div className="flex items-center justify-between">
                         <span className="text-on-surface font-semibold font-sans">
+                          {g.machine_code ? `${g.machine_code} · ` : ""}
                           {t("dash.suite.grooveSetLabel", {
                             set: g.groove_set ?? "—",
                             status: translateStatus(g.status ?? "", locale),

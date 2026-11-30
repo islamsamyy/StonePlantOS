@@ -52,6 +52,7 @@ const MODULE_LABELS: Record<
 > = {
   live_jobs: { labelEn: "Live Jobs Telemetry", labelAr: "التشغيل المباشر والقياسات", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
   wires: { labelEn: "Wires & Diamond Wear", labelAr: "الأسلاك وتآكل الماس", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
+  grooves: { labelEn: "Roller Grooves & Drums", labelAr: "أخاديد الرولر والأسطوانات", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
   stones: { labelEn: "Stones & Blocks", labelAr: "الأحجار والبلوكات", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
   operators: { labelEn: "Operators & Shifts", labelAr: "المشغلون والورديات", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
   machine_health: { labelEn: "Machine Health", labelAr: "صحة الماكينة", groupEn: "ANALYTICS", groupAr: "التحليلات" },

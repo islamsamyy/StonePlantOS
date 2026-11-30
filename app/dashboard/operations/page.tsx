@@ -285,7 +285,7 @@ export default async function OperationsPage({
 
         <div>
           <label htmlFor="ops-filter-groove" className="block text-[11px] font-medium text-outline mb-1">
-            {l("Groove Set (1–6)", "مجموعة المجاري (1–6)")}
+            {l("Groove Set (1–24)", "مجموعة المجاري (1–24)")}
           </label>
           <select
             id="ops-filter-groove"
@@ -294,7 +294,7 @@ export default async function OperationsPage({
             className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface text-body-sm"
           >
             <option value="all">{l("All Groove Sets", "جميع مجموعات المجاري")}</option>
-            {[1, 2, 3, 4, 5, 6].map((g) => (
+            {Array.from({ length: 24 }, (_, i) => i + 1).map((g) => (
               <option key={g} value={String(g)}>
                 {l(`Groove Set #${g}`, `مجموعة مجاري #${g}`)}
               </option>

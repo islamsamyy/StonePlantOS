@@ -196,6 +196,8 @@ export interface WorkOrderReportRow {
 
 export interface RollerGrooveReportRow {
   grooveSet: number;
+  machineCode?: string | null;
+  drumSerial?: string | null;
   currentUses: number;
   maxUses: number;
   totalAreaM2: number;
@@ -854,6 +856,8 @@ export async function loadReportDataset(args: {
 
   const rollerGrooves: RollerGrooveReportRow[] = (groovesRes.data ?? []).map((rg) => ({
     grooveSet: rg.groove_set ?? 0,
+    machineCode: rg.machine_code ?? null,
+    drumSerial: rg.drum_serial ?? null,
     currentUses: rg.current_uses ?? 0,
     maxUses: rg.max_uses ?? 0,
     totalAreaM2: Math.round((rg.total_area_m2 ?? 0) * 10) / 10,

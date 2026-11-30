@@ -163,17 +163,20 @@ export default async function InventoryPage() {
           </span>
         </div>
 
-        <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
+        <Link
+          href="/dashboard/grooves"
+          className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60 hover:border-secondary transition block"
+        >
           <span className="font-label-sm text-[10px] uppercase text-outline">
             {l("Guide Roller Grooves", "مجموعات أخاديد الرولر")}
           </span>
           <div className="font-data-display text-data-display text-tertiary font-bold mt-1">
-            {l(`Sets 1–${grooves.length}`, `مجموعات 1–${grooves.length}`)}
+            {l(`${grooves.length} Active Sets`, `${grooves.length} مجموعات نشطة`)}
           </div>
-          <span className="text-[11px] text-outline mt-1 block">
-            {l("Tracked via roller_groove_kpis", "متابعة عبر roller_groove_kpis")}
+          <span className="text-[11px] text-secondary mt-1 block hover:underline">
+            {l("Open Roller & Groove Module →", "فتح وحدة الرولر والأخاديد ←")}
           </span>
-        </div>
+        </Link>
       </div>
 
       {/* Forms: Create Inventory Item & Record Stock Movement */}

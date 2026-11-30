@@ -581,7 +581,7 @@ export default function OperationDataForm({
         </div>
         <div>
           <label className="block text-[10px] uppercase text-outline mb-1">
-            {l("Groove Set (1–6)", "مجموعة الأخاديد (1–6)")}
+            {l("Groove Set (1–24)", "مجموعة الأخاديد (1–24)")}
           </label>
           <select
             value={grooveSet}
@@ -589,7 +589,7 @@ export default function OperationDataForm({
             className="w-full h-8 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
           >
             <option value="">—</option>
-            {[1, 2, 3, 4, 5, 6].map((g) => (
+            {Array.from({ length: 24 }, (_, i) => i + 1).map((g) => (
               <option key={g} value={String(g)}>
                 #{g}
               </option>

@@ -56,7 +56,7 @@ const operationFormSchema = z.object({
   wire_serial: z.string().trim().optional().nullable(),
   operator_start: z.string().trim().optional().nullable(),
   operator_end: z.string().trim().optional().nullable(),
-  groove_set: z.coerce.number().int().min(1).max(6).nullable().optional(),
+  groove_set: z.coerce.number().int().min(1).max(24).nullable().optional(),
   groove_use_no: z.coerce.number().int().positive().nullable().optional(),
   wire_state: z.enum(["First use", "Second use"]).nullable().optional(),
   cutting_direction: z
