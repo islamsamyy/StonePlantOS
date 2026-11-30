@@ -128,6 +128,7 @@ export const lookupsConfigSchema = z.object({
 export const MODULE_KEYS = [
   "live_jobs",
   "wires",
+  "grooves",
   "stones",
   "operators",
   "machine_health",
@@ -153,6 +154,7 @@ export const featureFlagsSchema = z.object({
     .object({
       live_jobs: z.boolean().default(true),
       wires: z.boolean().default(true),
+      grooves: z.boolean().default(true),
       stones: z.boolean().default(true),
       operators: z.boolean().default(true),
       machine_health: z.boolean().default(true),
@@ -173,6 +175,7 @@ export const featureFlagsSchema = z.object({
     .default({
       live_jobs: true,
       wires: true,
+      grooves: true,
       stones: true,
       operators: true,
       machine_health: true,
@@ -461,6 +464,7 @@ export function formatMoney(
 export const ROUTE_TO_MODULE_KEY: Record<string, ModuleKey> = {
   "/dashboard/live-jobs": "live_jobs",
   "/dashboard/wires": "wires",
+  "/dashboard/grooves": "grooves",
   "/dashboard/stones": "stones",
   "/dashboard/operators": "operators",
   "/dashboard/machine-health": "machine_health",

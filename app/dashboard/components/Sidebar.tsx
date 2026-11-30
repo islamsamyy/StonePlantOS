@@ -30,6 +30,7 @@ const NAV_SECTIONS: NavSection[] = [
       { labelKey: "nav.item.operations", href: "/dashboard/operations", icon: "precision_manufacturing" },
       { labelKey: "nav.item.liveJobs", href: "/dashboard/live-jobs", icon: "timelapse" },
       { labelKey: "nav.item.wires", href: "/dashboard/wires", icon: "line_weight" },
+      { labelKey: "nav.item.grooves", href: "/dashboard/grooves", icon: "donut_large" },
       { labelKey: "nav.item.stones", href: "/dashboard/stones", icon: "view_in_ar" },
       { labelKey: "nav.item.operators", href: "/dashboard/operators", icon: "badge" },
       { labelKey: "nav.item.operatorLog", href: "/dashboard/operator-log", icon: "assignment_ind" },
