@@ -23,6 +23,7 @@ const COMMAND_ITEMS: CommandItem[] = [
   { id: "ops", labelKey: "nav.title.operations", sectionKey: "nav.section.production", href: "/dashboard/operations", icon: "precision_manufacturing", keywords: "cuts slabs blocks jobs عمليات نشر الواح كتل" },
   { id: "live", labelKey: "nav.title.liveJobs", sectionKey: "nav.section.production", href: "/dashboard/live-jobs", icon: "timelapse", keywords: "realtime active running saw وظائف حية تشغيل مباشر" },
   { id: "wires", labelKey: "nav.title.wires", sectionKey: "nav.section.production", href: "/dashboard/wires", icon: "line_weight", keywords: "beads consumption life predictor اسلاك خرز ماسي استهلاك تآكل" },
+  { id: "grooves", labelKey: "nav.title.grooves", sectionKey: "nav.section.production", href: "/dashboard/grooves", icon: "donut_large", keywords: "roller drum polyurethane regroove recoat pitch أخاديد رولر أسطوانات بولي يوريثان تخديد" },
   { id: "stones", labelKey: "nav.title.stones", sectionKey: "nav.section.production", href: "/dashboard/stones", icon: "view_in_ar", keywords: "marble granite hardness speed احجار رخام جرانيت صلابة كتل" },
   { id: "operators", labelKey: "nav.title.operators", sectionKey: "nav.section.production", href: "/dashboard/operators", icon: "badge", keywords: "staff shifts crew مشغلين فنيين ورديات" },
   { id: "oplog", labelKey: "nav.title.operatorLog", sectionKey: "nav.section.production", href: "/dashboard/operator-log", icon: "assignment_ind", keywords: "handover notes shift سجل الورديات تسليم ملاحظات" },

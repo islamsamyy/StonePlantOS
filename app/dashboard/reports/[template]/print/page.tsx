@@ -1404,9 +1404,11 @@ export default async function ReportPrintPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {data.rollerGrooves.map((rg) => (
-                    <tr key={rg.grooveSet}>
-                      <td className="px-2 py-1 text-center font-bold">#{rg.grooveSet}</td>
+                  {data.rollerGrooves.map((rg, idx) => (
+                    <tr key={`${rg.machineCode ?? "m"}-${rg.drumSerial ?? idx}-${rg.grooveSet}`}>
+                      <td className="px-2 py-1 text-center font-bold">
+                        {rg.machineCode ? `${rg.machineCode} · ` : ""}#{rg.grooveSet}
+                      </td>
                       <td className="px-2 py-1 text-end">{rg.currentUses} / {rg.maxUses}</td>
                       <td className="px-2 py-1 text-end">{rg.totalAreaM2}</td>
                       <td className="px-2 py-1 text-end">{rg.totalHours}</td>

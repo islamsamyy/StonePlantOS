@@ -574,7 +574,7 @@ export default function OperatorSheetForm({
             </div>
             <div>
               <label className="block text-[10px] uppercase text-outline mb-1">
-                {tr("Groove Set (1–6)", "مجموعة المجاري (1–6)")}
+                {tr("Groove Set (1–24)", "مجموعة المجاري (1–24)")}
               </label>
               <select
                 value={grooveSet}
@@ -582,7 +582,7 @@ export default function OperatorSheetForm({
                 className="w-full h-8 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
               >
                 <option value="">—</option>
-                {[1, 2, 3, 4, 5, 6].map((g) => (
+                {Array.from({ length: 24 }, (_, i) => i + 1).map((g) => (
                   <option key={g} value={String(g)}>
                     {tr(`Groove #${g}`, `مجموعة مجاري #${g}`)}
                   </option>

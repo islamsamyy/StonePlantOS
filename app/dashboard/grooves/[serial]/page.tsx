@@ -272,7 +272,7 @@ export default async function DrumDetailPage({
           </span>
           <div className="text-2xl font-bold text-tertiary">
             {canViewCosts
-              ? `${money(drumCost?.amortizedCostPerM2, 2)}/m²`
+              ? formatMoney(drumCost?.amortizedCostPerM2, loc, { decimals: 2, suffix: "/m²" })
               : fmtDate(drum.last_inspected_at)}
           </div>
           {canViewCosts && (
@@ -283,7 +283,7 @@ export default async function DrumDetailPage({
               </div>
               <div className="text-[11px] text-on-surface-variant">
                 {l("Projected EOL:", "المتوقع بنهاية العمر:")}{" "}
-                {money(drumCost?.projectedCostPerM2AtEndOfLife, 2)}/m²
+                {formatMoney(drumCost?.projectedCostPerM2AtEndOfLife, loc, { decimals: 2, suffix: "/m²" })}
               </div>
             </>
           )}

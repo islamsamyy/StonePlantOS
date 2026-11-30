@@ -560,7 +560,7 @@ export default async function GroovesPage({ searchParams }: GroovesPageProps) {
                     {canViewCosts && (
                       <td className="px-4 py-3 text-on-surface">
                         <div className="font-semibold">
-                          {money(drum.cost_per_m2, 2)}/m²
+                          {formatMoney(drum.cost_per_m2, loc, { decimals: 2, suffix: "/m²" })}
                         </div>
                         <div className="text-[10px] text-outline">
                           {money(drum.total_lifecycle_cost, 0)} {l("total", "إجمالي")}
@@ -578,7 +578,7 @@ export default async function GroovesPage({ searchParams }: GroovesPageProps) {
               {filteredDrums.length === 0 && (
                 <tr>
                   <td
-                    colSpan={canManage ? 8 : 7}
+                    colSpan={6 + (canViewCosts ? 1 : 0) + (canManage ? 1 : 0)}
                     className="px-4 py-6 text-center text-outline"
                   >
                     {l("No roller drums match your filters.", "لا توجد أسطوانات مطابقة للتصفية.")}

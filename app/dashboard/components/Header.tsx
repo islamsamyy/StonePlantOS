@@ -22,6 +22,7 @@ const ROUTE_META: Record<
   "/dashboard/operations": { sectionKey: "nav.section.production", titleKey: "nav.title.operations" },
   "/dashboard/live-jobs": { sectionKey: "nav.section.production", titleKey: "nav.title.liveJobs" },
   "/dashboard/wires": { sectionKey: "nav.section.production", titleKey: "nav.title.wires" },
+  "/dashboard/grooves": { sectionKey: "nav.section.production", titleKey: "nav.title.grooves" },
   "/dashboard/stones": { sectionKey: "nav.section.production", titleKey: "nav.title.stones" },
   "/dashboard/operators": { sectionKey: "nav.section.production", titleKey: "nav.title.operators" },
   "/dashboard/operator-log": { sectionKey: "nav.section.production", titleKey: "nav.title.operatorLog" },
