@@ -13,6 +13,8 @@ export type DataQualityScoreRow = Database["public"]["Views"]["data_quality_scor
 export type OperationStepCalcRow = Database["public"]["Views"]["operation_steps_calc"]["Row"];
 export type OperationCostKpiRow = Database["public"]["Views"]["operation_cost_kpis"]["Row"];
 export type RollerGrooveKpiRow = Database["public"]["Views"]["roller_groove_kpis"]["Row"];
+export type RollerDrumKpiRow = Database["public"]["Views"]["roller_drum_kpis"]["Row"];
+export type RollerGrooveSetKpiRow = Database["public"]["Views"]["roller_groove_set_kpis"]["Row"];
 
 /**
  * Formats a numeric value with tabular precision.

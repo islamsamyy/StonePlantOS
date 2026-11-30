@@ -649,6 +649,7 @@ export type Database = {
           cut_straightness: string | null
           cutting_direction: string | null
           groove_set: number | null
+          groove_set_id: number | null
           groove_use_no: number | null
           notes: string | null
           operation_id: number
@@ -658,6 +659,7 @@ export type Database = {
           power_before: number | null
           roller_condition: string | null
           roller_diameter_mm: number | null
+          roller_drum_id: number | null
           spool_a1_condition: string | null
           spool_a2_condition: string | null
           tables_condition: string | null
@@ -675,6 +677,7 @@ export type Database = {
           cut_straightness?: string | null
           cutting_direction?: string | null
           groove_set?: number | null
+          groove_set_id?: number | null
           groove_use_no?: number | null
           notes?: string | null
           operation_id: number
@@ -684,6 +687,7 @@ export type Database = {
           power_before?: number | null
           roller_condition?: string | null
           roller_diameter_mm?: number | null
+          roller_drum_id?: number | null
           spool_a1_condition?: string | null
           spool_a2_condition?: string | null
           tables_condition?: string | null
@@ -701,6 +705,7 @@ export type Database = {
           cut_straightness?: string | null
           cutting_direction?: string | null
           groove_set?: number | null
+          groove_set_id?: number | null
           groove_use_no?: number | null
           notes?: string | null
           operation_id?: number
@@ -710,6 +715,7 @@ export type Database = {
           power_before?: number | null
           roller_condition?: string | null
           roller_diameter_mm?: number | null
+          roller_drum_id?: number | null
           spool_a1_condition?: string | null
           spool_a2_condition?: string | null
           tables_condition?: string | null
@@ -1462,6 +1468,221 @@ export type Database = {
             columns: ["operation_id"]
             isOneToOne: false
             referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roller_drums: {
+        Row: {
+          coating_material: string
+          created_at: string
+          current_diameter_mm: number
+          groove_sets_count: number
+          id: number
+          initial_diameter_mm: number
+          installed_at: string
+          manufacturer: string | null
+          min_diameter_mm: number
+          mounted_at: string | null
+          mounted_machine_code: string | null
+          name: string
+          notes: string | null
+          purchase_cost: number
+          regroove_depth_loss_mm: number
+          roller_position: string
+          serial: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          coating_material?: string
+          created_at?: string
+          current_diameter_mm?: number
+          groove_sets_count?: number
+          id?: number
+          initial_diameter_mm?: number
+          installed_at?: string
+          manufacturer?: string | null
+          min_diameter_mm?: number
+          mounted_at?: string | null
+          mounted_machine_code?: string | null
+          name: string
+          notes?: string | null
+          purchase_cost?: number
+          regroove_depth_loss_mm?: number
+          roller_position?: string
+          serial: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          coating_material?: string
+          created_at?: string
+          current_diameter_mm?: number
+          groove_sets_count?: number
+          id?: number
+          initial_diameter_mm?: number
+          installed_at?: string
+          manufacturer?: string | null
+          min_diameter_mm?: number
+          mounted_at?: string | null
+          mounted_machine_code?: string | null
+          name?: string
+          notes?: string | null
+          purchase_cost?: number
+          regroove_depth_loss_mm?: number
+          roller_position?: string
+          serial?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roller_drums_mounted_machine_code_fkey"
+            columns: ["mounted_machine_code"]
+            isOneToOne: false
+            referencedRelation: "machines"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      roller_groove_events: {
+        Row: {
+          condition: string | null
+          cost: number
+          created_at: string
+          created_by: string | null
+          diameter_after_mm: number | null
+          diameter_before_mm: number | null
+          drum_id: number
+          event_type: string
+          groove_depth_mm: number | null
+          groove_set_id: number | null
+          id: number
+          machine_code: string | null
+          notes: string | null
+          performed_at: string
+          performed_by: string | null
+          vendor: string | null
+          work_order_id: number | null
+        }
+        Insert: {
+          condition?: string | null
+          cost?: number
+          created_at?: string
+          created_by?: string | null
+          diameter_after_mm?: number | null
+          diameter_before_mm?: number | null
+          drum_id: number
+          event_type: string
+          groove_depth_mm?: number | null
+          groove_set_id?: number | null
+          id?: number
+          machine_code?: string | null
+          notes?: string | null
+          performed_at?: string
+          performed_by?: string | null
+          vendor?: string | null
+          work_order_id?: number | null
+        }
+        Update: {
+          condition?: string | null
+          cost?: number
+          created_at?: string
+          created_by?: string | null
+          diameter_after_mm?: number | null
+          diameter_before_mm?: number | null
+          drum_id?: number
+          event_type?: string
+          groove_depth_mm?: number | null
+          groove_set_id?: number | null
+          id?: number
+          machine_code?: string | null
+          notes?: string | null
+          performed_at?: string
+          performed_by?: string | null
+          vendor?: string | null
+          work_order_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roller_groove_events_drum_id_fkey"
+            columns: ["drum_id"]
+            isOneToOne: false
+            referencedRelation: "roller_drums"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roller_groove_events_groove_set_id_fkey"
+            columns: ["groove_set_id"]
+            isOneToOne: false
+            referencedRelation: "roller_groove_sets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roller_groove_events_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roller_groove_sets: {
+        Row: {
+          drum_id: number
+          groove_set: number
+          id: number
+          last_inspected_at: string | null
+          last_regrooved_at: string | null
+          manual_offset_uses: number
+          max_uses: number
+          notes: string | null
+          pitch_mm: number
+          regroove_count: number
+          status: string
+          target_slab_thickness_mm: number
+          updated_at: string
+          wire_diameter_mm: number | null
+        }
+        Insert: {
+          drum_id: number
+          groove_set: number
+          id?: number
+          last_inspected_at?: string | null
+          last_regrooved_at?: string | null
+          manual_offset_uses?: number
+          max_uses?: number
+          notes?: string | null
+          pitch_mm?: number
+          regroove_count?: number
+          status?: string
+          target_slab_thickness_mm?: number
+          updated_at?: string
+          wire_diameter_mm?: number | null
+        }
+        Update: {
+          drum_id?: number
+          groove_set?: number
+          id?: number
+          last_inspected_at?: string | null
+          last_regrooved_at?: string | null
+          manual_offset_uses?: number
+          max_uses?: number
+          notes?: string | null
+          pitch_mm?: number
+          regroove_count?: number
+          status?: string
+          target_slab_thickness_mm?: number
+          updated_at?: string
+          wire_diameter_mm?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roller_groove_sets_drum_id_fkey"
+            columns: ["drum_id"]
+            isOneToOne: false
+            referencedRelation: "roller_drums"
             referencedColumns: ["id"]
           },
         ]
@@ -2315,6 +2536,7 @@ export type Database = {
           downtime_before_h: number | null
           ended_at: string | null
           groove_set: number | null
+          groove_set_id: number | null
           groove_use_no: number | null
           hours: number | null
           line_m: number | null
@@ -2336,6 +2558,7 @@ export type Database = {
           prev_operation_id: number | null
           rate_m2_h: number | null
           raw_gap_before_h: number | null
+          roller_drum_id: number | null
           slabs: number | null
           started_at: string | null
           status: string | null
@@ -2491,19 +2714,96 @@ export type Database = {
           },
         ]
       }
-      roller_groove_kpis: {
+      roller_drum_kpis: {
         Row: {
-          current_uses: number | null
-          groove_set: number | null
+          active_sets_count: number | null
+          coating_life_pct: number | null
+          coating_material: string | null
+          coating_remaining_mm: number | null
+          cost_per_m2: number | null
+          current_diameter_mm: number | null
+          drum_id: number | null
+          estimated_regrooves_left: number | null
+          groove_sets_count: number | null
+          initial_diameter_mm: number | null
+          installed_at: string | null
           last_inspected_at: string | null
           last_used_at: string | null
-          logged_operations: number | null
-          manual_offset_uses: number | null
-          max_uses: number | null
+          manufacturer: string | null
+          min_diameter_mm: number | null
+          mounted_at: string | null
+          mounted_machine_code: string | null
+          name: string | null
           notes: string | null
+          purchase_cost: number | null
+          recoat_events_count: number | null
+          regroove_depth_loss_mm: number | null
+          regroove_events_count: number | null
+          roller_position: string | null
+          serial: string | null
           status: string | null
           total_area_m2: number | null
           total_hours: number | null
+          total_lifecycle_cost: number | null
+          total_operations: number | null
+          total_service_cost: number | null
+          worn_sets_count: number | null
+        }
+        Relationships: []
+      }
+      roller_groove_kpis: {
+        Row: {
+          current_diameter_mm: number | null
+          current_uses: number | null
+          drum_id: number | null
+          drum_name: string | null
+          drum_serial: string | null
+          groove_set: number | null
+          groove_set_id: number | null
+          last_inspected_at: string | null
+          last_regrooved_at: string | null
+          last_used_at: string | null
+          logged_operations: number | null
+          machine_code: string | null
+          manual_offset_uses: number | null
+          max_uses: number | null
+          min_diameter_mm: number | null
+          notes: string | null
+          pitch_mm: number | null
+          regroove_count: number | null
+          status: string | null
+          target_slab_thickness_mm: number | null
+          total_area_m2: number | null
+          total_hours: number | null
+        }
+        Relationships: []
+      }
+      roller_groove_set_kpis: {
+        Row: {
+          current_diameter_mm: number | null
+          current_uses: number | null
+          drum_id: number | null
+          drum_name: string | null
+          drum_serial: string | null
+          drum_status: string | null
+          groove_set: number | null
+          groove_set_id: number | null
+          last_inspected_at: string | null
+          last_regrooved_at: string | null
+          last_used_at: string | null
+          logged_operations: number | null
+          machine_code: string | null
+          manual_offset_uses: number | null
+          max_uses: number | null
+          min_diameter_mm: number | null
+          notes: string | null
+          pitch_mm: number | null
+          regroove_count: number | null
+          status: string | null
+          target_slab_thickness_mm: number | null
+          total_area_m2: number | null
+          total_hours: number | null
+          wire_diameter_mm: number | null
         }
         Relationships: []
       }

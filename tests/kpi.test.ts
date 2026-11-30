@@ -56,6 +56,8 @@ const makeOp = (overrides: Partial<OperationKpiRow> = {}): OperationKpiRow => ({
   open_infos: 0,
   raw_gap_before_h: null,
   weekend_excluded_h: null,
+  roller_drum_id: null,
+  groove_set_id: null,
   ...overrides,
 });
 
