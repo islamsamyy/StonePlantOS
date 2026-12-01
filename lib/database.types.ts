@@ -14,6 +14,162 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_conversations: {
+        Row: {
+          created_at: string
+          id: string
+          locale: string
+          machine_code: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          locale?: string
+          machine_code?: string | null
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          locale?: string
+          machine_code?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_conversations_machine_code_fkey"
+            columns: ["machine_code"]
+            isOneToOne: false
+            referencedRelation: "machines"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "ai_conversations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_memory_notes: {
+        Row: {
+          category: string
+          content: string
+          created_at: string
+          created_by: string | null
+          id: number
+          is_active: boolean
+          is_pinned: boolean
+          machine_code: string | null
+          scope: string
+          source_conversation_id: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          content: string
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          is_active?: boolean
+          is_pinned?: boolean
+          machine_code?: string | null
+          scope?: string
+          source_conversation_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          is_active?: boolean
+          is_pinned?: boolean
+          machine_code?: string | null
+          scope?: string
+          source_conversation_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_memory_notes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_memory_notes_machine_code_fkey"
+            columns: ["machine_code"]
+            isOneToOne: false
+            referencedRelation: "machines"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "ai_memory_notes_source_conversation_id_fkey"
+            columns: ["source_conversation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_messages: {
+        Row: {
+          content: string
+          conversation_id: string
+          created_at: string
+          evidence: Json
+          id: number
+          mode: string
+          provider: string | null
+          role: string
+          tool_calls: Json
+        }
+        Insert: {
+          content: string
+          conversation_id: string
+          created_at?: string
+          evidence?: Json
+          id?: number
+          mode?: string
+          provider?: string | null
+          role: string
+          tool_calls?: Json
+        }
+        Update: {
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          evidence?: Json
+          id?: number
+          mode?: string
+          provider?: string | null
+          role?: string
+          tool_calls?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "ai_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
