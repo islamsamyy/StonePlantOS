@@ -1,7 +1,7 @@
 import type { AiProviderKind, AiProviderStatus } from "./types";
 
 const DEFAULT_MODELS: Record<Exclude<AiProviderKind, "deterministic">, string> = {
-  google: "gemini-2.5-flash",
+  google: "gemini-3.8-flash",
   openai: "gpt-4o-mini",
   anthropic: "claude-3-5-haiku-latest",
 };
