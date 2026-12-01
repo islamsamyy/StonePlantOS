@@ -14,12 +14,16 @@
     "seed:logs": "tsx scripts/seed-real-logs.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.146",
+    "@ai-sdk/google": "^3.0.152",
+    "@ai-sdk/openai": "^3.0.147",
     "@radix-ui/react-separator": "^1.2.0",
     "@radix-ui/react-slot": "^1.5.0",
     "@radix-ui/react-tabs": "^1.2.1",
     "@radix-ui/react-tooltip": "^1.4.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.109.0",
+    "ai": "^6.0.340",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.73.0",
