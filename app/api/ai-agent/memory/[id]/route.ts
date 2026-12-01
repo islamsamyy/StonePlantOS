@@ -5,6 +5,7 @@ import {
   MANAGER_AI_ROLES,
   updateMemoryNoteSchema,
 } from "../../../../../lib/ai-agent/types";
+import { isMissingRelationError } from "../../../../../lib/ai-agent/tools";
 
 export async function PATCH(
   req: NextRequest,
@@ -42,10 +43,23 @@ export async function PATCH(
       })
       .eq("id", numericId)
       .select("*")
-      .single();
+      .maybeSingle();
 
     if (error) {
+      if (isMissingRelationError(error)) {
+        return NextResponse.json(
+          { error: "AI memory tables not initialized yet." },
+          { status: 503 }
+        );
+      }
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    if (!data) {
+      return NextResponse.json(
+        { error: "Memory note not found or not permitted." },
+        { status: 404 }
+      );
     }
 
     return NextResponse.json({ note: data });
@@ -74,13 +88,27 @@ export async function DELETE(
     }
 
     const supabase = await createUserServerClient();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("ai_memory_notes")
       .delete()
-      .eq("id", numericId);
+      .eq("id", numericId)
+      .select("id");
 
     if (error) {
+      if (isMissingRelationError(error)) {
+        return NextResponse.json(
+          { error: "AI memory tables not initialized yet." },
+          { status: 503 }
+        );
+      }
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    if (!data || data.length === 0) {
+      return NextResponse.json(
+        { error: "Memory note not found or not permitted." },
+        { status: 404 }
+      );
     }
 
     return NextResponse.json({ deleted: true });

@@ -263,8 +263,8 @@ export default function AiAgentWorkspace({
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
                   providerStatus.mode === "llm" && !preferOffline
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                    : "border-sky-500/30 bg-sky-500/10 text-sky-300"
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                    : "border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300"
                 }`}
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -332,7 +332,7 @@ export default function AiAgentWorkspace({
       </div>
 
       {!persistenceAvailable ? (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 flex items-center gap-2">
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
           <span className="material-symbols-outlined text-[18px]">info</span>
           <span>{t("aiAgent.banner.migration")}</span>
         </div>
@@ -508,13 +508,13 @@ export default function AiAgentWorkspace({
             ) : null}
 
             {fallbackNotice ? (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
                 {fallbackNotice}
               </div>
             ) : null}
 
             {error ? (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-900 dark:text-rose-200">
                 {error}
               </div>
             ) : null}

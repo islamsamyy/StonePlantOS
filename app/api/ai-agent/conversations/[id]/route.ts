@@ -61,13 +61,27 @@ export async function DELETE(
     const { id } = await context.params;
     const supabase = await createUserServerClient();
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("ai_conversations")
       .delete()
-      .eq("id", id);
+      .eq("id", id)
+      .select("id");
 
     if (error) {
+      if (isMissingRelationError(error)) {
+        return NextResponse.json(
+          { error: "AI memory tables not initialized yet." },
+          { status: 503 }
+        );
+      }
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    if (!data || data.length === 0) {
+      return NextResponse.json(
+        { error: "Conversation not found or not permitted." },
+        { status: 404 }
+      );
     }
 
     return NextResponse.json({ deleted: true });

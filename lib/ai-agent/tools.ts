@@ -104,7 +104,10 @@ export async function getExecutiveOverview(
   const totalHours = ops.reduce((s, r) => s + safeNum(r.hours), 0);
   const totalWireM = ops.reduce((s, r) => s + safeNum(r.line_m), 0);
   const totalKwh = ops.reduce((s, r) => s + safeNum(r.power_used_kwh), 0);
-  const totalDowntimeH = ops.reduce((s, r) => s + safeNum(r.downtime_before_h), 0);
+  const totalDowntimeH = ops.reduce(
+    (s, r) => s + Math.max(0, safeNum(r.downtime_before_h)),
+    0
+  );
 
   const avgRate = totalHours > 0 ? totalArea / totalHours : 0;
   const avgWirePerM2 = totalArea > 0 ? totalWireM / totalArea : 0;
@@ -343,7 +346,7 @@ export async function getWirePerformance(
     .select(
       "wire_serial, wire_status, operations_count, total_area_m2, total_line_used_m, line_per_m2, estimated_bead_diameter_mm, bead_diameter_min_mm"
     )
-    .order("line_per_m2", { ascending: false })
+    .order("line_per_m2", { ascending: false, nullsFirst: false })
     .limit(50);
 
   const wires = data ?? [];
@@ -519,23 +522,56 @@ export async function getDowntimeAndStops(
   const cutoff = sinceIso(ctx.days);
   let gapQ = ctx.supabase
     .from("downtime_gaps")
-    .select("operation_id, gap_start, gap_hours, category, reason")
-    .order("gap_hours", { ascending: false })
+    .select("operation_id, gap_start, gap_hours, is_overlap, category, reason")
+    .neq("is_overlap", true)
+    .order("gap_hours", { ascending: false, nullsFirst: false })
     .limit(200);
   if (cutoff) gapQ = gapQ.gte("gap_start", cutoff);
 
-  let stopQ = ctx.supabase
-    .from("operation_stops")
-    .select("operation_id, category, duration_min, reason, stopped_at")
-    .order("duration_min", { ascending: false })
-    .limit(200);
-  if (cutoff) stopQ = stopQ.gte("stopped_at", cutoff);
+  // operation_stops.stopped_at is HH:MM wall-clock text, so filter stops via matching operation_ids
+  let opIds: number[] | null = null;
+  if (cutoff || ctx.machineCode) {
+    let opQ = ctx.supabase
+      .from("operation_kpis")
+      .select("operation_id")
+      .order("started_at", { ascending: false })
+      .limit(500);
+    if (cutoff) opQ = opQ.gte("started_at", cutoff);
+    if (ctx.machineCode) opQ = opQ.eq("machine_code", ctx.machineCode);
+    const { data: opRows } = await opQ;
+    opIds = (opRows ?? [])
+      .map((r) => r.operation_id)
+      .filter((id): id is number => typeof id === "number");
+  }
 
-  const [gapsRes, stopsRes] = await Promise.all([gapQ, stopQ]);
-  const gaps = gapsRes.data ?? [];
+  let stopPromise: PromiseLike<{
+    data: Array<{
+      operation_id: number;
+      category: string;
+      duration_min: number;
+      reason: string | null;
+      stopped_at: string;
+    }> | null;
+  }>;
+  if (opIds !== null && opIds.length === 0) {
+    stopPromise = Promise.resolve({ data: [] });
+  } else {
+    let stopQ = ctx.supabase
+      .from("operation_stops")
+      .select("operation_id, category, duration_min, reason, stopped_at")
+      .order("duration_min", { ascending: false })
+      .limit(200);
+    if (opIds !== null) stopQ = stopQ.in("operation_id", opIds);
+    stopPromise = stopQ;
+  }
+
+  const [gapsRes, stopsRes] = await Promise.all([gapQ, stopPromise]);
+  const gaps = (gapsRes.data ?? []).filter(
+    (g) => g.is_overlap !== true && safeNum(g.gap_hours) >= 0
+  );
   const stops = stopsRes.data ?? [];
 
-  const totalGapHours = gaps.reduce((s, g) => s + safeNum(g.gap_hours), 0);
+  const totalGapHours = gaps.reduce((s, g) => s + Math.max(0, safeNum(g.gap_hours)), 0);
   const totalInOpHours =
     stops.reduce((s, st) => s + safeNum(st.duration_min), 0) / 60;
 
@@ -615,7 +651,7 @@ export async function getStoneAndBlockAnalytics(
       .select(
         "stone_name, operations_count, total_area_m2, speed_m2_h, line_per_m2, power_per_m2_kwh"
       )
-      .order("total_area_m2", { ascending: false })
+      .order("total_area_m2", { ascending: false, nullsFirst: false })
       .limit(15),
     ctx.supabase.from("raw_blocks").select("status, volume_m3").limit(500),
     ctx.supabase.from("slab_bundles").select("status, area_m2").limit(500),
@@ -626,7 +662,7 @@ export async function getStoneAndBlockAnalytics(
   const bundles = bundlesRes.data ?? [];
   const inYardBlocks = blocks.filter((b) => b.status === "in_yard").length;
   const availableSlabsM2 = bundles
-    .filter((b) => b.status === "available")
+    .filter((b) => b.status === "in_stock")
     .reduce((s, b) => s + safeNum(b.area_m2), 0);
 
   const evidence: EvidenceBlock[] = [
@@ -708,7 +744,10 @@ export async function getOrdersAndInventory(
   const items = invRes.data ?? [];
   const today = new Date().toISOString().slice(0, 10);
   const openOrders = orders.filter(
-    (o) => !["delivered", "cancelled", "completed"].includes(o.status ?? "")
+    (o) =>
+      !["fulfilled", "delivered", "dispatched", "cancelled", "completed"].includes(
+        o.status ?? ""
+      )
   );
   const overdueOrders = openOrders.filter(
     (o) => typeof o.due_date === "string" && o.due_date < today
@@ -887,7 +926,7 @@ export async function getOperatorPerformance(
     .select(
       "operator_name, operations_count, total_area_m2, avg_rate_m2_h, total_downtime_before_h, loop_mismatch_count"
     )
-    .order("total_area_m2", { ascending: false })
+    .order("total_area_m2", { ascending: false, nullsFirst: false })
     .limit(15);
 
   const ops = data ?? [];
@@ -961,16 +1000,49 @@ export async function searchFactoryMemory(
   }
 
   const allNotes = (data ?? []) as AiMemoryNoteRow[];
-  const q = (query ?? "").trim().toLowerCase();
-  const filtered = q
-    ? allNotes.filter(
-        (n) =>
-          n.is_pinned ||
-          n.title.toLowerCase().includes(q) ||
-          n.content.toLowerCase().includes(q) ||
-          n.category.toLowerCase().includes(q)
-      )
-    : allNotes;
+  const STOPWORDS = new Set([
+    "show",
+    "me",
+    "the",
+    "factory",
+    "memory",
+    "memories",
+    "note",
+    "notes",
+    "about",
+    "for",
+    "what",
+    "do",
+    "you",
+    "remember",
+    "saved",
+    "pinned",
+    "list",
+    "all",
+    "اعرض",
+    "الذاكرة",
+    "ذاكرة",
+    "الملاحظات",
+    "ملاحظات",
+    "المحفوظة",
+    "عن",
+    "في",
+    "من",
+  ]);
+  const tokens = (query ?? "")
+    .trim()
+    .toLowerCase()
+    .split(/[\s,.:;!?؟،]+/)
+    .filter((tok) => tok.length >= 2 && !STOPWORDS.has(tok));
+
+  const filtered =
+    tokens.length > 0
+      ? allNotes.filter((n) => {
+          if (n.is_pinned) return true;
+          const haystack = `${n.title} ${n.content} ${n.category}`.toLowerCase();
+          return tokens.some((tok) => haystack.includes(tok));
+        })
+      : allNotes;
 
   const topNotes = filtered.slice(0, 10);
   const evidence: EvidenceBlock[] =

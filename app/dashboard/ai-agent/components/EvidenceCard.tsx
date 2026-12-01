@@ -3,16 +3,16 @@
 import type { EvidenceBlock } from "@/lib/ai-agent/types";
 
 const TONE_CLASS: Record<string, string> = {
-  good: "text-emerald-400",
-  warn: "text-amber-400",
-  critical: "text-rose-400",
+  good: "text-emerald-700 dark:text-emerald-400",
+  warn: "text-amber-700 dark:text-amber-400",
+  critical: "text-rose-700 dark:text-rose-400",
   default: "text-on-surface",
 };
 
 const ALERT_CLASS: Record<string, string> = {
-  info: "border-sky-500/30 bg-sky-500/10 text-sky-200",
-  warn: "border-amber-500/30 bg-amber-500/10 text-amber-200",
-  critical: "border-rose-500/30 bg-rose-500/10 text-rose-200",
+  info: "border-sky-500/30 bg-sky-500/10 text-sky-900 dark:text-sky-200",
+  warn: "border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200",
+  critical: "border-rose-500/30 bg-rose-500/10 text-rose-900 dark:text-rose-200",
 };
 
 export default function EvidenceCard({ block }: { block: EvidenceBlock }) {

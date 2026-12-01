@@ -157,7 +157,6 @@ CREATE POLICY "ai_memory_notes_select_mgr" ON public.ai_memory_notes
   FOR SELECT TO authenticated
   USING (
     (SELECT public.get_my_role()) IN ('admin', 'supervisor', 'accountant')
-    AND is_active = true
     AND (
       scope = 'plant'
       OR created_by = (SELECT auth.uid())

@@ -77,9 +77,9 @@ export async function POST(req: NextRequest) {
           .from("ai_messages")
           .select("role, content")
           .eq("conversation_id", conversationId)
-          .order("created_at", { ascending: true })
+          .order("created_at", { ascending: false })
           .limit(20);
-        history = (prevMsgs ?? []).map((m) => ({
+        history = [...(prevMsgs ?? [])].reverse().map((m) => ({
           role: m.role === "assistant" ? "assistant" : "user",
           content: m.content,
         }));
