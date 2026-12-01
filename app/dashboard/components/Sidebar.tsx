@@ -39,6 +39,12 @@ const NAV_SECTIONS: NavSection[] = [
   {
     sectionKey: "nav.section.analytics",
     items: [
+      {
+        labelKey: "nav.item.aiAgent",
+        href: "/dashboard/ai-agent",
+        icon: "smart_toy",
+        roles: ["admin", "supervisor", "accountant"],
+      },
       { labelKey: "nav.item.reports", href: "/dashboard/reports", icon: "print" },
       { labelKey: "nav.item.kpiScorecard", href: "/dashboard/kpi-scorecard", icon: "analytics" },
       { labelKey: "nav.item.benchmarking", href: "/dashboard/benchmarking", icon: "leaderboard" },

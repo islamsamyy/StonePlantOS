@@ -27,6 +27,7 @@ const ROUTE_META: Record<
   "/dashboard/operators": { sectionKey: "nav.section.production", titleKey: "nav.title.operators" },
   "/dashboard/operator-log": { sectionKey: "nav.section.production", titleKey: "nav.title.operatorLog" },
   "/dashboard/kpi-scorecard": { sectionKey: "nav.section.analytics", titleKey: "nav.title.kpiScorecard" },
+  "/dashboard/ai-agent": { sectionKey: "nav.section.analytics", titleKey: "nav.title.aiAgent" },
   "/dashboard/reports": { sectionKey: "nav.section.analytics", titleKey: "nav.title.reports" },
   "/dashboard/benchmarking": { sectionKey: "nav.section.analytics", titleKey: "nav.title.benchmarking" },
   "/dashboard/wallboard": { sectionKey: "nav.section.analytics", titleKey: "nav.title.wallboard" },
