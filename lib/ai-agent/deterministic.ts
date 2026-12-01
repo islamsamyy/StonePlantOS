@@ -220,22 +220,22 @@ function summarizeToolResult(
     case "search_factory_memory":
       if (res.memoryWarning) {
         return isAr
-          ? `**ذاكرة المصنع:** يرجى تطبيق الترحيل \`019_ai_agent_memory.sql\` في Supabase لتفعيل الذاكرة الدائمة.`
+          ? `**ذاكرة المصنع:** يرجى تطبيق الترحيل \`019_ai_agent_memory.sql\` لتفعيل الذاكرة الدائمة.`
           : `**Factory Memory:** ${res.memoryWarning}`;
       }
       return isAr
-        ? `**ذاكرة المصنع:** تم العثور على **${s.count}** ملاحظة محفوظة في Supabase.`
-        : `**Factory Memory:** Found **${s.count}** saved memory note(s) in Supabase.`;
+        ? `**ذاكرة المصنع:** تم العثور على **${s.count}** ملاحظة محفوظة.`
+        : `**Factory Memory:** Found **${s.count}** saved memory note(s).`;
 
     case "save_factory_memory":
       if (res.memoryWarning || !s.saved) {
         return isAr
-          ? `تعذر حفظ الملاحظة في Supabase: ${res.memoryWarning ?? s.error ?? "تحقق من الترحيل 019"}`
+          ? `تعذر حفظ الملاحظة: ${res.memoryWarning ?? s.error ?? "تحقق من الترحيل 019"}`
           : `Could not save memory note: ${res.memoryWarning ?? s.error ?? "check migration 019"}`;
       }
       return isAr
-        ? `تم حفظ الملاحظة بنجاح في **ذاكرة المصنع (Supabase)** وستظهر تلقائياً في التحليلات القادمة.`
-        : `Saved to **Supabase Factory Memory**. I will automatically recall this note in future analyses.`;
+        ? `تم حفظ الملاحظة بنجاح في **ذاكرة المصنع** وستظهر تلقائياً في التحليلات القادمة.`
+        : `Saved to **Factory Memory**. I will automatically recall this note in future analyses.`;
 
     default:
       return "";

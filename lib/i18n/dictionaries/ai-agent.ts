@@ -1,14 +1,14 @@
 export const AI_AGENT_EN = {
   "aiAgent.badge.llm": "Live AI · {provider}",
-  "aiAgent.badge.local": "Supabase Local Analyst",
+  "aiAgent.badge.local": "Local Data Analyst",
   "aiAgent.badge.offlineToggle": "Local Mode",
   "aiAgent.header.subtitle":
-    "Ask questions across live Supabase KPI views & persistent factory memory.",
+    "Ask questions across live plant KPIs & persistent factory memory.",
   "aiAgent.conversations.title": "Conversations",
   "aiAgent.conversations.new": "New Analysis",
   "aiAgent.conversations.empty": "No saved conversations yet.",
   "aiAgent.conversations.delete": "Delete conversation",
-  "aiAgent.memory.title": "Supabase Memory",
+  "aiAgent.memory.title": "Factory Memory",
   "aiAgent.memory.button": "Memory ({count})",
   "aiAgent.memory.add": "Add Memory Note",
   "aiAgent.memory.empty": "No saved factory memory notes yet.",
@@ -24,14 +24,14 @@ export const AI_AGENT_EN = {
   "aiAgent.chat.placeholder":
     "Ask about costs, margins, wire wear, grooves, downtime, orders — or type 'Remember: ...'",
   "aiAgent.chat.send": "Analyze",
-  "aiAgent.chat.thinking": "Querying live Supabase views...",
+  "aiAgent.chat.thinking": "Analyzing live plant data...",
   "aiAgent.chat.emptyTitle": "WireCut OS Manager AI Analyst",
   "aiAgent.chat.emptySubtitle":
-    "Grounded in your live RLS-enforced Supabase views and persistent factory memory. Works out of the box locally or with Gemini / OpenAI / Anthropic.",
+    "Grounded in your live plant data and persistent factory memory. Works locally or with Gemini / OpenAI / Anthropic.",
   "aiAgent.chat.pinAnswer": "Pin to Memory",
-  "aiAgent.chat.toolsUsed": "Supabase sources:",
+  "aiAgent.chat.toolsUsed": "Data sources:",
   "aiAgent.banner.migration":
-    "Persistent chat history & memory notes require applying supabase/migrations/019_ai_agent_memory.sql in Supabase. Live read-only analysis still works below.",
+    "Persistent chat history & memory notes require applying database migration 019_ai_agent_memory.sql. Live read-only analysis still works below.",
   "aiAgent.accessDenied.title": "Manager Access Required",
   "aiAgent.accessDenied.body":
     "The AI Data Agent module is restricted to Admin, Supervisor, and Accountant roles because it analyzes costing, margins, and plant-wide KPIs.",
@@ -50,15 +50,15 @@ export const AI_AGENT_EN = {
 
 export const AI_AGENT_AR = {
   "aiAgent.badge.llm": "ذكاء اصطناعي حي · {provider}",
-  "aiAgent.badge.local": "محلل Supabase المحلي",
+  "aiAgent.badge.local": "المحلل المحلي للبيانات",
   "aiAgent.badge.offlineToggle": "الوضع المحلي",
   "aiAgent.header.subtitle":
-    "اسأل وحلّل بيانات الإنتاج والتكاليف مباشرة من Supabase مع ذاكرة مصنع دائمة.",
+    "اسأل وحلّل بيانات الإنتاج والتكاليف مباشرة مع ذاكرة مصنع دائمة.",
   "aiAgent.conversations.title": "المحادثات",
   "aiAgent.conversations.new": "تحليل جديد",
   "aiAgent.conversations.empty": "لا توجد محادثات محفوظة بعد.",
   "aiAgent.conversations.delete": "حذف المحادثة",
-  "aiAgent.memory.title": "ذاكرة Supabase",
+  "aiAgent.memory.title": "ذاكرة المصنع",
   "aiAgent.memory.button": "الذاكرة ({count})",
   "aiAgent.memory.add": "إضافة ملاحظة للذاكرة",
   "aiAgent.memory.empty": "لا توجد ملاحظات محفوظة في ذاكرة المصنع بعد.",
@@ -74,14 +74,14 @@ export const AI_AGENT_AR = {
   "aiAgent.chat.placeholder":
     "اسأل عن التكاليف والهوامش والأسلاك والأخاديد والتوقفات والطلبات — أو اكتب 'تذكر: ...'",
   "aiAgent.chat.send": "تحليل",
-  "aiAgent.chat.thinking": "جاري الاستعلام من بيانات Supabase الحية...",
+  "aiAgent.chat.thinking": "جاري تحليل بيانات المصنع الحية...",
   "aiAgent.chat.emptyTitle": "المساعد الذكي لمدير مصنع WireCut OS",
   "aiAgent.chat.emptySubtitle":
-    "مرتبط مباشرة بمؤشرات Supabase وذاكرة المصنع الدائمة. يعمل فوراً محلياً أو عبر Gemini / OpenAI / Anthropic.",
+    "مرتبط مباشرة بمؤشرات المصنع الحية وذاكرة المصنع الدائمة. يعمل فوراً محلياً أو عبر Gemini / OpenAI / Anthropic.",
   "aiAgent.chat.pinAnswer": "تثبيت في الذاكرة",
-  "aiAgent.chat.toolsUsed": "مصادر Supabase:",
+  "aiAgent.chat.toolsUsed": "مصادر البيانات:",
   "aiAgent.banner.migration":
-    "لحفظ سجل المحادثات وذاكرة المصنع، يرجى تطبيق ملف الترحيل supabase/migrations/019_ai_agent_memory.sql في Supabase. التحليل الحي للقراءة يعمل مباشرة الآن.",
+    "لحفظ سجل المحادثات وذاكرة المصنع، يرجى تطبيق ملف الترحيل 019_ai_agent_memory.sql في قاعدة البيانات. التحليل الحي للقراءة يعمل مباشرة الآن.",
   "aiAgent.accessDenied.title": "صلاحية إدارية مطلوبة",
   "aiAgent.accessDenied.body":
     "وحدة المساعد الذكي للبيانات مخصصة لأدوار المدير والمشرف والمحاسب فقط لأنها تحلل التكاليف والهوامش ومؤشرات المصنع.",

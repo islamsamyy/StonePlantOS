@@ -1050,7 +1050,7 @@ export async function searchFactoryMemory(
       ? [
           {
             kind: "table",
-            title: lbl(ctx.locale, "Supabase Factory Memory", "ذاكرة المصنع المحفوظة"),
+            title: lbl(ctx.locale, "Factory Memory", "ذاكرة المصنع المحفوظة"),
             columns: [
               lbl(ctx.locale, "Category", "الفئة"),
               lbl(ctx.locale, "Title", "العنوان"),
@@ -1135,7 +1135,7 @@ export async function saveFactoryMemory(
       {
         kind: "alert",
         severity: "info",
-        title: lbl(ctx.locale, "Saved to Supabase Memory", "تم الحفظ في ذاكرة Supabase"),
+        title: lbl(ctx.locale, "Saved to Factory Memory", "تم الحفظ في ذاكرة المصنع"),
         message: `${input.title}: ${input.content}`,
       },
     ],

@@ -276,7 +276,7 @@ async function runVercelAiSdkTurn(
       ];
 
   return {
-    content: result.text.trim() || (isAr ? "تم تحليل البيانات المرفقة." : "Analysis complete — see attached live Supabase evidence."),
+    content: result.text.trim() || (isAr ? "تم تحليل البيانات المرفقة." : "Analysis complete — see attached live plant evidence."),
     mode: "llm",
     provider,
     toolCalls: collectedToolCalls,
@@ -319,8 +319,8 @@ export async function runAiAgentTurn(
     const errMsg = err instanceof Error ? err.message : "LLM provider error";
     const notice =
       params.ctx.locale === "ar"
-        ? `تعذر الاتصال بمزود الذكاء الاصطناعي (${errMsg}) — تم التبديل تلقائياً إلى المحلل المحلي المباشر لبيانات Supabase.`
-        : `LLM provider unavailable (${errMsg}) — automatically switched to the Local Supabase Analyst.`;
+        ? `تعذر الاتصال بمزود الذكاء الاصطناعي (${errMsg}) — تم التبديل تلقائياً إلى المحلل المحلي المباشر لبيانات المصنع.`
+        : `LLM provider unavailable (${errMsg}) — automatically switched to the Local Data Analyst.`;
     return {
       ...fallback,
       fallbackNotice: notice,
