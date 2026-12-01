@@ -60,6 +60,7 @@ const MODULE_LABELS: Record<
   downtime: { labelEn: "Downtime Analysis", labelAr: "تحليل التوقفات", groupEn: "ANALYTICS", groupAr: "التحليلات" },
   benchmarking: { labelEn: "Benchmarking & Forecasts", labelAr: "المقارنات والتنبؤات", groupEn: "ANALYTICS", groupAr: "التحليلات" },
   reports: { labelEn: "Reports Center (Print/PDF)", labelAr: "مركز التقارير والطباعة", groupEn: "ANALYTICS", groupAr: "التحليلات" },
+  ai_agent: { labelEn: "AI Data Agent & Memory", labelAr: "المساعد الذكي للبيانات والذاكرة", groupEn: "ANALYTICS", groupAr: "التحليلات" },
   wallboard: { labelEn: "Executive Wallboard TV", labelAr: "الشاشة التنفيذية (TV)", groupEn: "ANALYTICS", groupAr: "التحليلات" },
   upload: { labelEn: "Upload Log & CSV ETL", labelAr: "رفع السجلات وملفات CSV", groupEn: "DATA", groupAr: "البيانات" },
   import_history: { labelEn: "Import History", labelAr: "سجل الاستيراد", groupEn: "DATA", groupAr: "البيانات" },

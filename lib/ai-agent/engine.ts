@@ -241,7 +241,7 @@ async function runVercelAiSdkTurn(
     `Audience: Factory / Operations Manager. Be concise, analytical, and action-oriented.`,
     `Language: Reply in ${effectiveCtx.locale === "ar" ? "Arabic (العربية)" : "English"}, matching the user's message.`,
     `Strict Data Integrity: Always call the provided Supabase tools before citing numbers. Never invent KPIs or mutate operational ERP data.`,
-    `Plant KPI Targets: Utilization >= ${effectiveCtx.config.kpi_config.utilization_target_pct}%, Rate >= ${effectiveCtx.config.kpi_config.target_rate_m2_h} m²/h, Max Wire Wear <= ${effectiveCtx.config.kpi_config.max_wire_per_m2} m/m², Max Cost <= ${effectiveCtx.config.kpi_config.max_cost_per_m2} ${effectiveCtx.config.localization.currency_code}/m².`,
+    `Plant KPI Targets: Utilization >= ${effectiveCtx.config.kpi_config.utilization_target_pct}%, Rate >= ${effectiveCtx.config.kpi_config.target_rate_m2_h} m²/h, Max Wire Wear <= ${effectiveCtx.config.kpi_config.max_wire_per_m2} m/m², Max Cost <= ${effectiveCtx.config.kpi_config.max_cost_per_m2} ${effectiveCtx.config.localization_config.currency_code}/m².`,
     `Active Context: Machine = ${effectiveCtx.machineCode ?? "ALL"}, Default Window = ${effectiveCtx.days} days.`,
     `Persistent Supabase Factory Memory:\n${memoryBlock}`,
   ].join("\n\n");

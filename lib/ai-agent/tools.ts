@@ -255,7 +255,7 @@ export async function getCostingAndMargins(
     .sort((a, b) => safeNum(b.cost_per_m2) - safeNum(a.cost_per_m2))
     .slice(0, 5);
 
-  const money = (v: number) => formatMoney(v, ctx.config.localization);
+  const money = (v: number) => formatMoney(v, ctx.config.localization_config);
 
   const evidence: EvidenceBlock[] = [
     {
@@ -526,10 +526,10 @@ export async function getDowntimeAndStops(
 
   let stopQ = ctx.supabase
     .from("operation_stops")
-    .select("operation_id, category, duration_min, reason, started_at")
+    .select("operation_id, category, duration_min, reason, stopped_at")
     .order("duration_min", { ascending: false })
     .limit(200);
-  if (cutoff) stopQ = stopQ.gte("started_at", cutoff);
+  if (cutoff) stopQ = stopQ.gte("stopped_at", cutoff);
 
   const [gapsRes, stopsRes] = await Promise.all([gapQ, stopQ]);
   const gaps = gapsRes.data ?? [];
@@ -618,7 +618,7 @@ export async function getStoneAndBlockAnalytics(
       .order("total_area_m2", { ascending: false })
       .limit(15),
     ctx.supabase.from("raw_blocks").select("status, volume_m3").limit(500),
-    ctx.supabase.from("slab_bundles").select("status, total_area_m2").limit(500),
+    ctx.supabase.from("slab_bundles").select("status, area_m2").limit(500),
   ]);
 
   const stones = stonesRes.data ?? [];
@@ -627,7 +627,7 @@ export async function getStoneAndBlockAnalytics(
   const inYardBlocks = blocks.filter((b) => b.status === "in_yard").length;
   const availableSlabsM2 = bundles
     .filter((b) => b.status === "available")
-    .reduce((s, b) => s + safeNum(b.total_area_m2), 0);
+    .reduce((s, b) => s + safeNum(b.area_m2), 0);
 
   const evidence: EvidenceBlock[] = [
     {
@@ -695,12 +695,12 @@ export async function getOrdersAndInventory(
   const [ordersRes, invRes] = await Promise.all([
     ctx.supabase
       .from("orders")
-      .select("order_number, status, due_date, total_area_m2")
+      .select("order_number, status, due_date")
       .order("due_date", { ascending: true })
       .limit(100),
     ctx.supabase
       .from("inventory_items")
-      .select("sku, name, qty_on_hand, reorder_level, unit")
+      .select("sku, name, qty_on_hand, min_level, unit")
       .limit(200),
   ]);
 
@@ -714,7 +714,7 @@ export async function getOrdersAndInventory(
     (o) => typeof o.due_date === "string" && o.due_date < today
   );
   const lowStock = items.filter(
-    (i) => safeNum(i.qty_on_hand) <= safeNum(i.reorder_level)
+    (i) => safeNum(i.qty_on_hand) <= safeNum(i.min_level)
   );
 
   const evidence: EvidenceBlock[] = [
@@ -752,7 +752,7 @@ export async function getOrdersAndInventory(
         i.sku ?? "-",
         i.name ?? "-",
         `${fmtNum(safeNum(i.qty_on_hand), 1)} ${i.unit ?? ""}`.trim(),
-        fmtNum(safeNum(i.reorder_level), 1),
+        fmtNum(safeNum(i.min_level), 1),
       ]),
     });
   }
@@ -768,7 +768,7 @@ export async function getOrdersAndInventory(
         sku: i.sku,
         name: i.name,
         qty_on_hand: safeNum(i.qty_on_hand),
-        reorder_level: safeNum(i.reorder_level),
+        min_level: safeNum(i.min_level),
       })),
     },
     evidence,
