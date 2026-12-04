@@ -289,6 +289,200 @@ export async function saveOperatorDirectoryAction(formData: FormData) {
   revalidatePath("/dashboard/operator-log");
 }
 
+export interface OperatorActionResult {
+  ok: boolean;
+  message: string;
+  operatorName?: string;
+}
+
+export async function upsertOperatorDirectoryAction(
+  _prev: OperatorActionResult | null,
+  formData: FormData
+): Promise<OperatorActionResult> {
+  try {
+    await requireRole(["admin", "supervisor"]);
+
+    const parsed = operatorDirectorySchema.safeParse({
+      id: formData.get("id"),
+      name: formData.get("name"),
+      default_shift_code: formData.get("default_shift_code") || null,
+      employee_code: formData.get("employee_code") || null,
+      phone: formData.get("phone") || null,
+      notes: formData.get("notes") || null,
+    });
+
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid operator data.",
+      };
+    }
+
+    const d = parsed.data;
+    const supabase = await createUserServerClient();
+
+    if (d.id) {
+      const { data: existing, error: fetchErr } = await supabase
+        .from("operators")
+        .select("id, name")
+        .eq("id", d.id)
+        .maybeSingle();
+
+      if (fetchErr || !existing) {
+        return {
+          ok: false,
+          message: fetchErr?.message ?? "Operator not found.",
+        };
+      }
+
+      const isRename = existing.name !== d.name;
+      if (isRename) {
+        const { data: conflict } = await supabase
+          .from("operators")
+          .select("id")
+          .eq("name", d.name)
+          .neq("id", d.id)
+          .maybeSingle();
+
+        if (conflict) {
+          return {
+            ok: false,
+            message: `Operator "${d.name}" already exists in the directory.`,
+          };
+        }
+      }
+
+      const { error } = await supabase
+        .from("operators")
+        .update({
+          name: d.name,
+          default_shift_code: d.default_shift_code || null,
+          employee_code: d.employee_code || null,
+          phone: d.phone || null,
+          notes: d.notes || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", d.id);
+
+      if (error) {
+        return { ok: false, message: error.message };
+      }
+
+      // Propagate rename to historical shift logs & operation_details so KPIs stay linked
+      if (isRename) {
+        await Promise.all([
+          supabase
+            .from("operation_operator_shifts")
+            .update({ operator_name: d.name })
+            .eq("operator_id", d.id),
+          supabase
+            .from("operation_operator_shifts")
+            .update({ operator_name: d.name })
+            .eq("operator_name", existing.name),
+          supabase
+            .from("operation_details")
+            .update({ operator_start: d.name })
+            .eq("operator_start", existing.name),
+          supabase
+            .from("operation_details")
+            .update({ operator_end: d.name })
+            .eq("operator_end", existing.name),
+        ]);
+        revalidatePath(`/dashboard/operators/${encodeURIComponent(existing.name)}`);
+      }
+
+      revalidatePath("/dashboard/operators");
+      revalidatePath(`/dashboard/operators/${encodeURIComponent(d.name)}`);
+      revalidatePath("/dashboard/operator-log");
+      revalidatePath("/dashboard/operations");
+      revalidatePath("/dashboard");
+
+      return {
+        ok: true,
+        message: `Updated operator "${d.name}".`,
+        operatorName: d.name,
+      };
+    }
+
+    const { error } = await supabase.from("operators").upsert(
+      {
+        name: d.name,
+        default_shift_code: d.default_shift_code || null,
+        employee_code: d.employee_code || null,
+        phone: d.phone || null,
+        notes: d.notes || null,
+        is_active: true,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "name" }
+    );
+
+    if (error) {
+      return { ok: false, message: error.message };
+    }
+
+    revalidatePath("/dashboard/operators");
+    revalidatePath(`/dashboard/operators/${encodeURIComponent(d.name)}`);
+    revalidatePath("/dashboard/operator-log");
+
+    return {
+      ok: true,
+      message: `Added operator "${d.name}".`,
+      operatorName: d.name,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to save operator.",
+    };
+  }
+}
+
+export async function deleteOperatorDirectoryAction(
+  id: number
+): Promise<OperatorActionResult> {
+  try {
+    await requireRole(["admin", "supervisor"]);
+
+    if (!Number.isFinite(id) || id <= 0) {
+      return { ok: false, message: "Invalid operator ID." };
+    }
+
+    const supabase = await createUserServerClient();
+    const { data: existing } = await supabase
+      .from("operators")
+      .select("id, name")
+      .eq("id", id)
+      .maybeSingle();
+
+    const { error } = await supabase.from("operators").delete().eq("id", id);
+    if (error) {
+      return { ok: false, message: error.message };
+    }
+
+    revalidatePath("/dashboard/operators");
+    if (existing?.name) {
+      revalidatePath(`/dashboard/operators/${encodeURIComponent(existing.name)}`);
+    }
+    revalidatePath("/dashboard/operator-log");
+    revalidatePath("/dashboard/operations");
+    revalidatePath("/dashboard");
+
+    return {
+      ok: true,
+      message: existing?.name
+        ? `Deleted operator "${existing.name}" from directory.`
+        : "Operator deleted from directory.",
+      operatorName: existing?.name,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to delete operator.",
+    };
+  }
+}
+
 export async function toggleOperatorActiveAction(formData: FormData) {
   await requireRole(["admin", "supervisor"]);
   const id = Number(formData.get("id"));

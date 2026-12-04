@@ -8,10 +8,7 @@ import {
   type OperatorDirectoryRow,
   type WorkShiftConfig,
 } from "@/lib/operator-shifts";
-import {
-  saveOperatorDirectoryAction,
-  toggleOperatorActiveAction,
-} from "../operator-log/actions";
+import { OperatorsDirectoryPanel } from "./OperatorsDirectoryPanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL } from "@/lib/i18n";
@@ -57,7 +54,6 @@ export default async function OperatorsPage() {
       ? shiftsRes.data
       : DEFAULT_WORK_SHIFTS;
   const directory: OperatorDirectoryRow[] = directoryRes.data ?? [];
-  const shiftByCode = new Map(workShifts.map((s) => [s.code, s]));
 
   const totalArea = operators.reduce(
     (acc, o) => acc + (o.total_area_m2 ?? 0),
@@ -217,180 +213,16 @@ export default async function OperatorsPage() {
       </div>
 
       {/* Operators Directory Management */}
-      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant/40">
-          <div>
-            <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              {l("Operators Directory", "دليل العمال والمشغلين")}
-            </h2>
-            <p className="font-mono text-[11px] text-outline">
-              {l(
-                "Registered machine operators available in the Operator Shift Log form. Any operator can work Day or Night shift.",
-                "مشغلو الماكينات المسجلون والمتاحون في نموذج سجل الورديات. يمكن لأي مشغل العمل في الوردية الصباحية أو المسائية."
-              )}
-            </p>
-          </div>
-        </div>
-
-        {canManage && (
-          <form
-            action={saveOperatorDirectoryAction}
-            className="bg-surface-container-low rounded-lg p-3 border border-outline-variant/50 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end font-mono text-xs"
-          >
-            <div>
-              <label className="block text-[10px] font-sans uppercase text-outline mb-1">
-                {l("Operator Name *", "اسم المشغل *")}
-              </label>
-              <input
-                type="text"
-                name="name"
-                required
-                placeholder={l("e.g. Song / Ahmed", "مثال: أحمد / سونج")}
-                className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-sans"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-sans uppercase text-outline mb-1">
-                {l("Usual Shift (Optional)", "الوردية المعتادة (اختياري)")}
-              </label>
-              <select
-                name="default_shift_code"
-                defaultValue=""
-                className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-sans"
-              >
-                <option value="">{l("Flexible / Rotating", "مرن / متغير")}</option>
-                {workShifts.map((sh) => (
-                  <option key={sh.code} value={sh.code}>
-                    {sh.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[10px] font-sans uppercase text-outline mb-1">
-                {l("Employee Code", "كود الموظف")}
-              </label>
-              <input
-                type="text"
-                name="employee_code"
-                placeholder="OP-01"
-                className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-sans uppercase text-outline mb-1">
-                {l("Phone", "الهاتف")}
-              </label>
-              <input
-                type="text"
-                name="phone"
-                placeholder="010..."
-                className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-sans uppercase text-outline mb-1">
-                {l("Notes", "ملاحظات")}
-              </label>
-              <input
-                type="text"
-                name="notes"
-                placeholder={l("Optional note", "ملاحظة اختيارية")}
-                className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-sans"
-              />
-            </div>
-            <button
-              type="submit"
-              className="h-9 px-4 rounded bg-secondary text-on-secondary font-bold uppercase text-[11px] hover:bg-secondary-fixed transition-colors cursor-pointer"
-            >
-              {l("+ Add Operator", "+ إضافة مشغل")}
-            </button>
-          </form>
-        )}
-
-        {directory.length > 0 && (
-          <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-            <table className="w-full text-start border-collapse text-body-sm">
-              <thead>
-                <tr className="bg-surface-container-low text-outline font-label-sm text-[10px] uppercase tracking-wider h-9">
-                  <th className="px-3 py-2 text-start">{l("Operator", "المشغل")}</th>
-                  <th className="px-3 py-2 text-start">{l("Usual Shift", "الوردية المعتادة")}</th>
-                  <th className="px-3 py-2 text-start">{l("Code", "الكود")}</th>
-                  <th className="px-3 py-2 text-start">{l("Phone", "الهاتف")}</th>
-                  <th className="px-3 py-2 text-start">{l("Status", "الحالة")}</th>
-                  {canManage && <th className="px-3 py-2 text-end">{l("Action", "إجراء")}</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-                {directory.map((op) => {
-                  const sh = op.default_shift_code
-                    ? shiftByCode.get(op.default_shift_code)
-                    : null;
-                  return (
-                    <tr
-                      key={op.id ?? op.name}
-                      className="hover:bg-surface-container-high/40 transition-colors"
-                    >
-                      <td className="px-3 py-2 font-sans font-semibold text-on-surface text-start">
-                        {op.name}
-                      </td>
-                      <td className="px-3 py-2 text-[11px] text-start font-sans">
-                        {sh ? (
-                          <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-semibold">
-                            {sh.name}
-                          </span>
-                        ) : (
-                          <span className="text-outline">{l("Flexible", "مرن / متغير")}</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-outline text-start">
-                        {op.employee_code || "—"}
-                      </td>
-                      <td className="px-3 py-2 text-outline text-start">
-                        <span dir="ltr">{op.phone || "—"}</span>
-                      </td>
-                      <td className="px-3 py-2 text-start font-sans">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                            op.is_active !== false
-                              ? "bg-tertiary/15 text-tertiary"
-                              : "bg-outline/20 text-outline"
-                          }`}
-                        >
-                          {op.is_active !== false ? l("Active", "نشط") : l("Inactive", "غير نشط")}
-                        </span>
-                      </td>
-                      {canManage && op.id && (
-                        <td className="px-3 py-2 text-end">
-                          <form action={toggleOperatorActiveAction}>
-                            <input type="hidden" name="id" value={op.id} />
-                            <input
-                              type="hidden"
-                              name="is_active"
-                              value={op.is_active !== false ? "false" : "true"}
-                            />
-                            <button
-                              type="submit"
-                              className="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-[10px] text-on-surface hover:border-secondary cursor-pointer font-sans"
-                            >
-                              {op.is_active !== false ? l("Deactivate", "تعطيل") : l("Activate", "تفعيل")}
-                            </button>
-                          </form>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <OperatorsDirectoryPanel
+        directory={directory}
+        workShifts={workShifts}
+        canManage={canManage}
+      />
 
       {/* Operators Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-space-md">
         {operators.map((op) => {
-          const name = op.operator_name ?? l("Unassigned", "غير معيّن");
+          const rawName = op.operator_name ?? "Unassigned";
           const isUnassigned = !op.operator_name || op.operator_name === "Unassigned";
           const mismatches = op.loop_mismatch_count ?? 0;
           const totalJobsForOp = op.operations_count ?? 0;
@@ -398,14 +230,16 @@ export default async function OperatorsPage() {
             totalJobsForOp > 0
               ? ((totalJobsForOp - mismatches) / totalJobsForOp) * 100
               : null;
+          const operatorHref = `/dashboard/operators/${encodeURIComponent(rawName)}`;
 
           return (
-            <div
-              key={op.operator_name ?? "unassigned"}
-              className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md flex flex-col justify-between hover:bg-surface-container-high transition-colors"
+            <Link
+              key={rawName}
+              href={operatorHref}
+              className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md flex flex-col justify-between hover:bg-surface-container-high hover:border-secondary/50 transition-colors group"
             >
               <div>
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <div className="w-10 h-10 rounded-full bg-surface-container-highest border border-outline-variant flex items-center justify-center text-primary font-bold">
                       <span className="material-symbols-outlined text-[20px]">
@@ -413,8 +247,8 @@ export default async function OperatorsPage() {
                       </span>
                     </div>
                     <div>
-                      <h3 className="font-headline-sm text-body-lg text-on-surface font-semibold leading-tight">
-                        {isUnassigned ? l("Unassigned", "غير معيّن") : name}
+                      <h3 className="font-headline-sm text-body-lg text-on-surface group-hover:text-secondary transition-colors font-semibold leading-tight">
+                        {isUnassigned ? l("Unassigned", "غير معيّن") : rawName}
                       </h3>
                       <span className="font-label-sm text-[10px] text-outline uppercase block mt-0.5 font-mono">
                         {isUnassigned
@@ -428,6 +262,12 @@ export default async function OperatorsPage() {
                       </span>
                     </div>
                   </div>
+                  <span className="px-2 py-0.5 rounded bg-secondary/10 text-secondary text-[10px] font-sans font-semibold inline-flex items-center gap-1 shrink-0">
+                    {l("Operations", "العمليات")}
+                    <span className="material-symbols-outlined text-[13px]">
+                      open_in_new
+                    </span>
+                  </span>
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-2 font-mono text-[11px]">
@@ -471,7 +311,7 @@ export default async function OperatorsPage() {
                   </strong>
                 </span>
               </div>
-            </div>
+            </Link>
           );
         })}
       </div>
@@ -503,7 +343,14 @@ export default async function OperatorsPage() {
                   className="hover:bg-surface-container-high/40 transition-colors"
                 >
                   <td className="px-4 py-2.5 text-on-surface font-sans font-semibold text-start">
-                    {op.operator_name === "Unassigned" ? l("Unassigned", "غير معيّن") : op.operator_name}
+                    <Link
+                      href={`/dashboard/operators/${encodeURIComponent(op.operator_name ?? "Unassigned")}`}
+                      className="text-on-surface hover:text-secondary hover:underline inline-flex items-center gap-1"
+                    >
+                      {op.operator_name === "Unassigned"
+                        ? l("Unassigned", "غير معيّن")
+                        : op.operator_name}
+                    </Link>
                   </td>
                   <td className="px-4 py-2.5 text-center text-on-surface font-semibold">
                     {fmtInt(op.operations_count)}
