@@ -3,10 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+import { createServiceRoleClient } from "@/lib/db";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/platform-config";
 import { formatCairoTimestamp } from "@/lib/analytics/groove-intelligence";
-import { parseQuickBlocks } from "@/lib/groove-sheet";
+import {
+  buildDemoGrooveSheetRows,
+  DEMO_DRUM_SERIAL,
+  DEMO_GROOVE_SHEET_TAG,
+  parseQuickBlocks,
+} from "@/lib/groove-sheet";
 
 const LOCKED_STATUSES = new Set(["worn", "regrooving", "retired"]);
 
@@ -323,6 +329,266 @@ export async function quickAddCutRowAction(
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to add cut row.",
+    };
+  }
+}
+
+export async function seedDummyGrooveSheetAction(
+  machineCode: string
+): Promise<ActionResult> {
+  try {
+    const profile = await requireRole(["admin", "supervisor", "operator"]);
+    const supabase = createServiceRoleClient();
+    const actor = profile.full_name || profile.email || "Demo Seeder";
+
+    // Prevent duplicate demo seeding
+    const { data: existingDemo } = await supabase
+      .from("operation_details")
+      .select("operation_id")
+      .ilike("notes", `%${DEMO_GROOVE_SHEET_TAG}%`)
+      .limit(1);
+
+    if (existingDemo && existingDemo.length > 0) {
+      return {
+        ok: false,
+        message: "Demo test data is already loaded. Delete it first before re-seeding.",
+      };
+    }
+
+    // Ensure machine has a mounted drum; if not, create DRUM-DEMO-TEST
+    let { data: mountedDrum } = await supabase
+      .from("roller_drums")
+      .select("id, groove_sets_count, current_diameter_mm")
+      .eq("mounted_machine_code", machineCode)
+      .eq("status", "mounted")
+      .order("roller_position", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    const nowIso = formatCairoTimestamp();
+
+    if (!mountedDrum) {
+      const { data: createdDrum, error: drumErr } = await supabase
+        .from("roller_drums")
+        .insert({
+          serial: DEMO_DRUM_SERIAL,
+          name: `${machineCode} — Demo Test Drum (320 Ø)`,
+          roller_position: "main_set",
+          coating_material: "Polyurethane 90A",
+          initial_diameter_mm: 320,
+          current_diameter_mm: 320,
+          min_diameter_mm: 290,
+          regroove_depth_loss_mm: 3.5,
+          groove_sets_count: 7,
+          status: "mounted",
+          mounted_machine_code: machineCode,
+          mounted_at: nowIso,
+          installed_at: nowIso,
+          notes: DEMO_GROOVE_SHEET_TAG,
+        })
+        .select("id, groove_sets_count, current_diameter_mm")
+        .single();
+
+      if (drumErr || !createdDrum) {
+        return {
+          ok: false,
+          message: drumErr?.message ?? "Failed to create demo roller drum.",
+        };
+      }
+
+      const setsPayload = Array.from({ length: 7 }, (_, i) => ({
+        drum_id: createdDrum.id,
+        groove_set: i + 1,
+        pitch_mm: 22.5,
+        target_slab_thickness_mm: 20,
+        max_uses: 30,
+        manual_offset_uses: 0,
+        status: "active",
+        notes: DEMO_GROOVE_SHEET_TAG,
+      }));
+
+      const { error: setsErr } = await supabase
+        .from("roller_groove_sets")
+        .insert(setsPayload);
+
+      if (setsErr) {
+        return { ok: false, message: setsErr.message };
+      }
+
+      mountedDrum = createdDrum;
+    }
+
+    const { data: grooveSets } = await supabase
+      .from("roller_groove_sets")
+      .select("id, groove_set, status")
+      .eq("drum_id", mountedDrum.id)
+      .order("groove_set", { ascending: true });
+
+    const setsList = grooveSets ?? [];
+    if (setsList.length === 0) {
+      return { ok: false, message: "Mounted drum has no groove sets." };
+    }
+
+    const { data: maxOp } = await supabase
+      .from("operations")
+      .select("id")
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const startOpId = (maxOp?.id ?? 116) + 1;
+    const demoRows = buildDemoGrooveSheetRows(startOpId, setsList.length);
+
+    const baseMs = Date.now() - demoRows.length * 4 * 3600 * 1000;
+    const opsPayload = demoRows.map((r, idx) => ({
+      id: r.operation_id,
+      machine_code: machineCode,
+      started_at: new Date(baseMs + idx * 4 * 3600 * 1000)
+        .toISOString()
+        .slice(0, 19),
+      ended_at: new Date(baseMs + idx * 4 * 3600 * 1000 + 3 * 3600 * 1000)
+        .toISOString()
+        .slice(0, 19),
+      status: "completed",
+    }));
+
+    const { error: opsErr } = await supabase.from("operations").insert(opsPayload);
+    if (opsErr) {
+      return { ok: false, message: opsErr.message };
+    }
+
+    const detailsPayload = demoRows.map((r) => ({
+      operation_id: r.operation_id,
+      groove_set: r.groove_set,
+      operator_start: actor,
+      notes: DEMO_GROOVE_SHEET_TAG,
+    }));
+
+    const { error: detErr } = await supabase
+      .from("operation_details")
+      .insert(detailsPayload);
+    if (detErr) {
+      return { ok: false, message: detErr.message };
+    }
+
+    const stonesPayload = demoRows.flatMap((r) =>
+      r.blocks.map((b) => ({
+        operation_id: r.operation_id,
+        stone_name: b.stone_name,
+        slabs: b.slabs,
+      }))
+    );
+
+    if (stonesPayload.length > 0) {
+      const { error: stErr } = await supabase
+        .from("operation_stones")
+        .insert(stonesPayload);
+      if (stErr) {
+        return { ok: false, message: stErr.message };
+      }
+    }
+
+    // Mark 2 sample grooves as worn so the blue vertical line is immediately visible
+    for (const r of demoRows) {
+      if (!r.markWornHere) continue;
+      const targetSet = setsList.find((s) => s.groove_set === r.groove_set);
+      if (!targetSet || (targetSet.status !== "active" && targetSet.status !== "standby")) {
+        continue;
+      }
+
+      await supabase
+        .from("roller_groove_sets")
+        .update({
+          status: "worn",
+          worn_at_operation_id: r.operation_id,
+          worn_at: nowIso,
+          worn_by: actor,
+          last_inspected_at: nowIso,
+          updated_at: nowIso,
+        })
+        .eq("id", targetSet.id);
+
+      await supabase.from("roller_groove_events").insert({
+        drum_id: mountedDrum.id,
+        groove_set_id: targetSet.id,
+        event_type: "inspection",
+        machine_code: machineCode,
+        diameter_before_mm: mountedDrum.current_diameter_mm,
+        diameter_after_mm: mountedDrum.current_diameter_mm,
+        condition: "Worn",
+        cost: 0,
+        performed_by: actor,
+        performed_at: nowIso,
+        notes: DEMO_GROOVE_SHEET_TAG,
+      });
+    }
+
+    revalidateSheetPaths();
+    return {
+      ok: true,
+      message: `Loaded ${demoRows.length} demo cuts (#${startOpId}–#${startOpId + demoRows.length - 1}) onto ${machineCode}.`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to load demo data.",
+    };
+  }
+}
+
+export async function deleteDummyGrooveSheetAction(): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "operator"]);
+    const supabase = createServiceRoleClient();
+    const nowIso = formatCairoTimestamp();
+
+    const { data: demoDetails } = await supabase
+      .from("operation_details")
+      .select("operation_id")
+      .ilike("notes", `%${DEMO_GROOVE_SHEET_TAG}%`);
+
+    const demoOpIds = (demoDetails ?? []).map((d) => d.operation_id);
+
+    if (demoOpIds.length > 0) {
+      await supabase
+        .from("roller_groove_sets")
+        .update({
+          status: "active",
+          worn_at_operation_id: null,
+          worn_at: null,
+          worn_by: null,
+          updated_at: nowIso,
+        })
+        .in("worn_at_operation_id", demoOpIds);
+
+      await supabase
+        .from("operations")
+        .delete()
+        .in("id", demoOpIds);
+    }
+
+    await supabase
+      .from("roller_groove_events")
+      .delete()
+      .ilike("notes", `%${DEMO_GROOVE_SHEET_TAG}%`);
+
+    await supabase
+      .from("roller_drums")
+      .delete()
+      .eq("serial", DEMO_DRUM_SERIAL);
+
+    revalidateSheetPaths();
+    return {
+      ok: true,
+      message:
+        demoOpIds.length > 0
+          ? `Deleted ${demoOpIds.length} demo cuts and restored affected grooves.`
+          : "Demo test data cleaned up.",
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to delete demo data.",
     };
   }
 }

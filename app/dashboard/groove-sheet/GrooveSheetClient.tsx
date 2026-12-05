@@ -13,9 +13,11 @@ import {
   type GrooveSheetSetInfo,
 } from "@/lib/groove-sheet";
 import {
+  deleteDummyGrooveSheetAction,
   markGrooveWornAction,
   quickAddCutRowAction,
   reopenGrooveAction,
+  seedDummyGrooveSheetAction,
   setOperationGrooveAction,
 } from "./actions";
 
@@ -54,6 +56,7 @@ interface GrooveSheetClientProps {
   userRole: string;
   canEdit: boolean;
   rowLimit: number;
+  hasDemoData: boolean;
 }
 
 export default function GrooveSheetClient({
@@ -67,6 +70,7 @@ export default function GrooveSheetClient({
   userRole,
   canEdit,
   rowLimit,
+  hasDemoData,
 }: GrooveSheetClientProps) {
   const router = useRouter();
   const { locale } = useLocale();
@@ -211,6 +215,28 @@ export default function GrooveSheetClient({
     });
   };
 
+  const handleSeedDemo = () => {
+    if (!canEdit) return;
+    startTransition(async () => {
+      const res = await seedDummyGrooveSheetAction(selectedMachineCode);
+      setFeedback(res);
+      if (res.ok) {
+        router.refresh();
+      }
+    });
+  };
+
+  const handleDeleteDemo = () => {
+    if (!canEdit) return;
+    startTransition(async () => {
+      const res = await deleteDummyGrooveSheetAction();
+      setFeedback(res);
+      if (res.ok) {
+        router.refresh();
+      }
+    });
+  };
+
   const todayLabel = new Date().toLocaleDateString(
     locale === "ar" ? "ar-EG" : "en-US",
     { year: "numeric", month: "short", day: "numeric" }
@@ -315,6 +341,33 @@ export default function GrooveSheetClient({
               <span className="material-symbols-outlined text-[16px]">donut_large</span>
               {l("Drum Manager", "إدارة الرولر")}
             </Link>
+
+            {canEdit &&
+              (hasDemoData ? (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleDeleteDemo}
+                  className="px-3 py-1.5 rounded-lg bg-error/15 hover:bg-error/25 text-error text-xs font-semibold border border-error/40 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <span className="material-symbols-outlined text-[16px]">
+                    delete_sweep
+                  </span>
+                  {l("Delete Demo Data", "حذف البيانات التجريبية")}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleSeedDemo}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 text-xs font-semibold border border-amber-500/40 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <span className="material-symbols-outlined text-[16px]">
+                    science
+                  </span>
+                  {l("Load Demo Data", "إضافة بيانات تجريبية")}
+                </button>
+              ))}
           </div>
         </div>
 

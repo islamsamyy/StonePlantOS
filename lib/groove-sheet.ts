@@ -24,6 +24,54 @@ export interface ParsedBlockEntry {
 
 const LOCKED_GROOVE_STATUSES = new Set(["worn", "regrooving", "retired"]);
 export const OPERATOR_REOPEN_WINDOW_MS = 15 * 60 * 1000;
+export const DEMO_GROOVE_SHEET_TAG = "[DEMO_GROOVE_SHEET]";
+export const DEMO_DRUM_SERIAL = "DRUM-DEMO-TEST";
+
+export interface DemoCutTemplate {
+  offset: number;
+  groove_set: number;
+  blocks: ParsedBlockEntry[];
+  markWornHere?: boolean;
+}
+
+const RAW_DEMO_CUTS: Array<{
+  groove: number;
+  blocks: ParsedBlockEntry[];
+  markWornHere?: boolean;
+}> = [
+  { groove: 4, blocks: [{ stone_name: "S.E", slabs: 88 }] },
+  { groove: 4, blocks: [{ stone_name: "Italian Carrara", slabs: 86 }] },
+  { groove: 1, blocks: [{ stone_name: "S.E", slabs: 35 }, { stone_name: "S.E", slabs: 76 }] },
+  { groove: 2, blocks: [{ stone_name: "Rubica Silver", slabs: 80 }] },
+  { groove: 3, blocks: [{ stone_name: "Italian Carrara", slabs: 52 }, { stone_name: "Italian Carrara", slabs: 73 }] },
+  { groove: 3, blocks: [{ stone_name: "Tundra Grey", slabs: 73 }, { stone_name: "Tundra Grey", slabs: 41 }], markWornHere: true },
+  { groove: 6, blocks: [{ stone_name: "Spanish E", slabs: 55 }, { stone_name: "Spanish E", slabs: 27 }] },
+  { groove: 1, blocks: [{ stone_name: "S.E", slabs: 88 }, { stone_name: "S.E", slabs: 24 }], markWornHere: true },
+  { groove: 4, blocks: [{ stone_name: "Daino", slabs: 88 }, { stone_name: "S.E", slabs: 25 }] },
+  { groove: 5, blocks: [{ stone_name: "S.E", slabs: 56 }, { stone_name: "Daino", slabs: 55 }] },
+];
+
+/**
+ * Generates deterministic demo cut rows modeled on the factory paper sheet,
+ * clamping groove numbers to the drum's actual `grooveCount`.
+ */
+export function buildDemoGrooveSheetRows(
+  startOpId: number,
+  grooveCount: number
+): Array<{
+  operation_id: number;
+  groove_set: number;
+  blocks: ParsedBlockEntry[];
+  markWornHere: boolean;
+}> {
+  const safeCount = Math.max(1, Math.min(24, grooveCount));
+  return RAW_DEMO_CUTS.map((item, idx) => ({
+    operation_id: startOpId + idx,
+    groove_set: ((item.groove - 1) % safeCount) + 1,
+    blocks: item.blocks,
+    markWornHere: Boolean(item.markWornHere),
+  }));
+}
 
 /**
  * Parses operator shorthand inputs such as slabs `"88/24"` and stones `"Daino / S.E"`

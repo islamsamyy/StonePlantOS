@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildDemoGrooveSheetRows,
   canReopenGrooveSet,
   computeGrooveCellState,
   formatOperationSlabsAndStones,
@@ -181,5 +182,21 @@ describe("canReopenGrooveSet", () => {
   it("denies viewer and accountant", () => {
     expect(canReopenGrooveSet("viewer", "2026-12-05T12:19:00Z", nowMs)).toBe(false);
     expect(canReopenGrooveSet("accountant", "2026-12-05T12:19:00Z", nowMs)).toBe(false);
+  });
+});
+
+describe("buildDemoGrooveSheetRows", () => {
+  it("builds 10 sequential demo cuts with clamped groove numbers and worn markers", () => {
+    const rows = buildDemoGrooveSheetRows(117, 7);
+    expect(rows).toHaveLength(10);
+    expect(rows[0].operation_id).toBe(117);
+    expect(rows[9].operation_id).toBe(126);
+    expect(rows.every((r) => r.groove_set >= 1 && r.groove_set <= 7)).toBe(true);
+    expect(rows.filter((r) => r.markWornHere)).toHaveLength(2);
+  });
+
+  it("clamps groove_set when drum has fewer grooves", () => {
+    const rows = buildDemoGrooveSheetRows(200, 3);
+    expect(rows.every((r) => r.groove_set >= 1 && r.groove_set <= 3)).toBe(true);
   });
 });

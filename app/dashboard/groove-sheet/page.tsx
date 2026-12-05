@@ -4,6 +4,8 @@ import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL } from "@/lib/i18n";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import {
+  DEMO_DRUM_SERIAL,
+  DEMO_GROOVE_SHEET_TAG,
   formatOperationSlabsAndStones,
   type GrooveSheetSetInfo,
 } from "@/lib/groove-sheet";
@@ -49,7 +51,7 @@ export default async function GrooveSheetPage({
   const canEdit =
     userRole === "admin" || userRole === "supervisor" || userRole === "operator";
 
-  const [machinesRes, drumsRes, stonesRes, maxOpRes] = await Promise.all([
+  const [machinesRes, drumsRes, stonesRes, maxOpRes, demoCheckRes] = await Promise.all([
     supabase
       .from("machines")
       .select("code, name, is_default, status")
@@ -70,7 +72,16 @@ export default async function GrooveSheetPage({
       .order("id", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("operation_details")
+      .select("operation_id")
+      .ilike("notes", `%${DEMO_GROOVE_SHEET_TAG}%`)
+      .limit(1),
   ]);
+
+  const hasDemoData =
+    (demoCheckRes.data?.length ?? 0) > 0 ||
+    (drumsRes.data ?? []).some((d) => d.serial === DEMO_DRUM_SERIAL);
 
   const machines: SheetMachineOption[] = (machinesRes.data ?? []).map((m) => ({
     code: m.code,
@@ -192,7 +203,10 @@ export default async function GrooveSheetPage({
       groove_set: det?.groove_set ?? null,
       slabs_label: slabsLabel,
       stones_label: stonesLabel,
-      notes: det?.notes ?? null,
+      notes:
+        det?.notes && det.notes.includes(DEMO_GROOVE_SHEET_TAG)
+          ? l("Demo", "تجريبي")
+          : (det?.notes ?? null),
     };
   });
 
@@ -224,6 +238,7 @@ export default async function GrooveSheetPage({
         userRole={userRole}
         canEdit={canEdit}
         rowLimit={rowLimit}
+        hasDemoData={hasDemoData}
       />
     </div>
   );
