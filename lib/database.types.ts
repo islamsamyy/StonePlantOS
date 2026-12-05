@@ -1631,8 +1631,13 @@ export type Database = {
       roller_drums: {
         Row: {
           coating_material: string
+          core_diameter_mm: number
           created_at: string
           current_diameter_mm: number
+          drawing_no: string | null
+          groove_angle_deg: number
+          groove_depth_mm: number
+          groove_radius_mm: number
           groove_sets_count: number
           id: number
           initial_diameter_mm: number
@@ -1647,13 +1652,21 @@ export type Database = {
           regroove_depth_loss_mm: number
           roller_position: string
           serial: string
+          set_pieces_count: number
+          slot_pitch_mm: number
           status: string
+          total_grooves: number
           updated_at: string
         }
         Insert: {
           coating_material?: string
+          core_diameter_mm?: number
           created_at?: string
           current_diameter_mm?: number
+          drawing_no?: string | null
+          groove_angle_deg?: number
+          groove_depth_mm?: number
+          groove_radius_mm?: number
           groove_sets_count?: number
           id?: number
           initial_diameter_mm?: number
@@ -1668,13 +1681,21 @@ export type Database = {
           regroove_depth_loss_mm?: number
           roller_position?: string
           serial: string
+          set_pieces_count?: number
+          slot_pitch_mm?: number
           status?: string
+          total_grooves?: number
           updated_at?: string
         }
         Update: {
           coating_material?: string
+          core_diameter_mm?: number
           created_at?: string
           current_diameter_mm?: number
+          drawing_no?: string | null
+          groove_angle_deg?: number
+          groove_depth_mm?: number
+          groove_radius_mm?: number
           groove_sets_count?: number
           id?: number
           initial_diameter_mm?: number
@@ -1689,7 +1710,10 @@ export type Database = {
           regroove_depth_loss_mm?: number
           roller_position?: string
           serial?: string
+          set_pieces_count?: number
+          slot_pitch_mm?: number
           status?: string
+          total_grooves?: number
           updated_at?: string
         }
         Relationships: [
@@ -1719,6 +1743,7 @@ export type Database = {
           notes: string | null
           performed_at: string
           performed_by: string | null
+          qc_metadata: Json | null
           vendor: string | null
           work_order_id: number | null
         }
@@ -1738,6 +1763,7 @@ export type Database = {
           notes?: string | null
           performed_at?: string
           performed_by?: string | null
+          qc_metadata?: Json | null
           vendor?: string | null
           work_order_id?: number | null
         }
@@ -1757,6 +1783,7 @@ export type Database = {
           notes?: string | null
           performed_at?: string
           performed_by?: string | null
+          qc_metadata?: Json | null
           vendor?: string | null
           work_order_id?: number | null
         }
@@ -2913,6 +2940,12 @@ export type Database = {
           total_operations: number | null
           total_service_cost: number | null
           worn_sets_count: number | null
+          drawing_no: string | null
+          core_diameter_mm: number | null
+          slot_pitch_mm: number | null
+          total_grooves: number | null
+          groove_depth_mm: number | null
+          set_pieces_count: number | null
         }
         Relationships: []
       }
@@ -3047,6 +3080,7 @@ export type Database = {
           p_notes?: string | null
           p_performed_at?: string
           p_performed_by?: string | null
+          p_qc_metadata?: Json | null
           p_vendor?: string | null
           p_work_order_id?: number | null
         }

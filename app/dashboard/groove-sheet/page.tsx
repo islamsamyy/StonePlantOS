@@ -61,7 +61,7 @@ export default async function GrooveSheetPage({
     supabase
       .from("roller_drums")
       .select(
-        "id, serial, name, roller_position, current_diameter_mm, min_diameter_mm, groove_sets_count, mounted_machine_code, status"
+        "id, serial, name, roller_position, initial_diameter_mm, current_diameter_mm, min_diameter_mm, groove_sets_count, mounted_machine_code, status, drawing_no, slot_pitch_mm, total_grooves, set_pieces_count"
       )
       .eq("status", "mounted")
       .order("mounted_at", { ascending: false }),
@@ -107,9 +107,14 @@ export default async function GrooveSheetPage({
         id: primaryDrumRow.id,
         serial: primaryDrumRow.serial,
         name: primaryDrumRow.name,
+        initial_diameter_mm: primaryDrumRow.initial_diameter_mm,
         current_diameter_mm: primaryDrumRow.current_diameter_mm,
         min_diameter_mm: primaryDrumRow.min_diameter_mm,
         groove_sets_count: primaryDrumRow.groove_sets_count,
+        drawing_no: primaryDrumRow.drawing_no,
+        slot_pitch_mm: primaryDrumRow.slot_pitch_mm,
+        total_grooves: primaryDrumRow.total_grooves,
+        set_pieces_count: primaryDrumRow.set_pieces_count,
       }
     : null;
 

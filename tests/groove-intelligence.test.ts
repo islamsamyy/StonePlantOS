@@ -52,6 +52,12 @@ function makeDrum(overrides: Partial<RollerDrumKpiRow> = {}): RollerDrumKpiRow {
     cost_per_m2: 1.35,
     last_used_at: "2026-11-28T16:00:00",
     last_inspected_at: "2026-11-25T10:00:00",
+    drawing_no: "DX3623J.50.5-22",
+    core_diameter_mm: 272,
+    slot_pitch_mm: 3.1,
+    total_grooves: 736,
+    groove_depth_mm: 1.2,
+    set_pieces_count: 4,
     ...overrides,
   };
 }

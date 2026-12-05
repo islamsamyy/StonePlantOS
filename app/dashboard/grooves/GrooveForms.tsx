@@ -6,6 +6,10 @@ import { createL, translateStatus } from "@/lib/i18n";
 import type { ActionResult } from "@/lib/platform-config";
 import type { RollerDrumKpiRow, RollerGrooveSetKpiRow } from "@/lib/kpi";
 import {
+  BETO_DX3623J_SPECS,
+  evaluateFourRollerMatch,
+} from "@/lib/groove-sheet";
+import {
   registerRollerDrumAction,
   mountRollerDrumAction,
   updateGrooveSetAction,
@@ -142,7 +146,7 @@ export function RegisterDrumForm({
                 type="number"
                 step="0.1"
                 name="initialDiameterMm"
-                defaultValue="320"
+                defaultValue={String(BETO_DX3623J_SPECS.initialDiameterMm)}
                 required
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
@@ -155,7 +159,7 @@ export function RegisterDrumForm({
                 type="number"
                 step="0.1"
                 name="currentDiameterMm"
-                defaultValue="320"
+                defaultValue={String(BETO_DX3623J_SPECS.initialDiameterMm)}
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
             </label>
@@ -167,7 +171,7 @@ export function RegisterDrumForm({
                 type="number"
                 step="0.1"
                 name="minDiameterMm"
-                defaultValue="290"
+                defaultValue={String(BETO_DX3623J_SPECS.minDiameterMm)}
                 required
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
@@ -180,7 +184,7 @@ export function RegisterDrumForm({
                 type="number"
                 step="0.1"
                 name="regrooveDepthLossMm"
-                defaultValue="3.5"
+                defaultValue={String(BETO_DX3623J_SPECS.defaultRegrooveLossMm)}
                 required
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
@@ -194,7 +198,7 @@ export function RegisterDrumForm({
                 min="1"
                 max="24"
                 name="grooveSetsCount"
-                defaultValue="6"
+                defaultValue={String(BETO_DX3623J_SPECS.defaultGrooveSetsCount)}
                 required
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
@@ -227,13 +231,49 @@ export function RegisterDrumForm({
             </label>
             <label className="space-y-1">
               <span className="text-[10px] uppercase text-outline block">
-                {l("Default Pitch (mm)", "الخطوة الافتراضية (مم)")}
+                {l("Wire Spacing (mm)", "تباعد السلك (مم)")}
               </span>
               <input
                 type="number"
                 step="0.1"
                 name="defaultPitchMm"
-                defaultValue="22.5"
+                defaultValue={String(BETO_DX3623J_SPECS.defaultWireSpacingMm)}
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] uppercase text-outline block">
+                {l("Slot Pitch (mm)", "خطوة الأخدود (مم)")}
+              </span>
+              <input
+                type="number"
+                step="0.01"
+                name="slotPitchMm"
+                defaultValue={String(BETO_DX3623J_SPECS.slotPitchMm)}
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] uppercase text-outline block">
+                {l("Total Grooves", "إجمالي الأخاديد")}
+              </span>
+              <input
+                type="number"
+                min="1"
+                name="totalGrooves"
+                defaultValue={String(BETO_DX3623J_SPECS.totalGrooves)}
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] uppercase text-outline block">
+                {l("Wire Ø (mm)", "قطر السلك (مم)")}
+              </span>
+              <input
+                type="number"
+                step="0.05"
+                name="defaultWireDiameterMm"
+                defaultValue={String(BETO_DX3623J_SPECS.defaultWireDiameterMm)}
                 className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
               />
             </label>
@@ -355,6 +395,22 @@ export function LogGrooveEventForm({
     (s) => String(s.drum_id ?? "") === selectedDrumId
   );
 
+  const [r1, setR1] = useState("");
+  const [r2, setR2] = useState("");
+  const [r3, setR3] = useState("");
+  const [r4, setR4] = useState("");
+
+  const toNum = (v: string) => {
+    const n = Number(v);
+    return v.trim() !== "" && Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const fourMatch = evaluateFourRollerMatch([
+    toNum(r1),
+    toNum(r2),
+    toNum(r3),
+    toNum(r4),
+  ]);
+
   return (
     <form
       action={formAction}
@@ -469,20 +525,20 @@ export function LogGrooveEventForm({
             step="0.1"
             name="diameterAfterMm"
             required={eventType === "recoat"}
-            placeholder={eventType === "recoat" ? "320.0" : l("Auto if blank", "تلقائي")}
+            placeholder={eventType === "recoat" ? "330.0" : l("Auto if blank", "تلقائي")}
             className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
           />
         </label>
 
         <label className="space-y-1">
           <span className="text-[10px] uppercase text-outline block">
-            {l("Groove Depth (mm)", "عمق الأخدود (مم)")}
+            {l("Groove Depth (1.20 ±0.01 mm)", "عمق الأخدود (1.20 ±0.01 مم)")}
           </span>
           <input
             type="number"
-            step="0.1"
+            step="0.01"
             name="grooveDepthMm"
-            placeholder="4.5"
+            placeholder="1.20"
             className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
           />
         </label>
@@ -527,6 +583,112 @@ export function LogGrooveEventForm({
           />
         </label>
       </div>
+
+      {/* DX3623J.50.5-22 Engineering QC Strip: 4-Roller Matched Set (±0.02 mm) & Regroove Checklist */}
+      {(eventType === "inspection" || eventType === "regroove" || eventType === "recoat") && (
+        <div className="rounded-lg border border-outline-variant/60 bg-surface-container-low p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] uppercase font-bold text-secondary">
+              {l(
+                "DX3623J.50.5-22 QC — 4-Roller Matched Set (±0.02 mm) & Geometry",
+                "فحص جودة المخرطة DX3623J — تطابق الـ 4 رولرات (±0.02 مم) والأبعاد"
+              )}
+            </span>
+            {fourMatch.count >= 2 && (
+              <span
+                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                  fourMatch.withinSpec
+                    ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/40"
+                    : "bg-error/15 text-error border border-error/40"
+                }`}
+              >
+                {fourMatch.withinSpec
+                  ? l(
+                      `PASS · Spread ${fourMatch.spreadMm?.toFixed(3)} mm (≤ 0.04 mm)`,
+                      `مطابق · الفرق ${fourMatch.spreadMm?.toFixed(3)} مم (≤ 0.04 مم)`
+                    )
+                  : l(
+                      `OUT OF TOLERANCE · Spread ${fourMatch.spreadMm?.toFixed(3)} mm (> 0.04 mm)`,
+                      `خارج السماحية · الفرق ${fourMatch.spreadMm?.toFixed(3)} مم (> 0.04 مم)`
+                    )}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+            {[
+              { name: "r1Mm", label: "R1 Ø", val: r1, set: setR1 },
+              { name: "r2Mm", label: "R2 Ø", val: r2, set: setR2 },
+              { name: "r3Mm", label: "R3 Ø", val: r3, set: setR3 },
+              { name: "r4Mm", label: "R4 Ø", val: r4, set: setR4 },
+            ].map((item) => (
+              <label key={item.name} className="space-y-1">
+                <span className="text-[10px] text-outline block">{item.label}</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  name={item.name}
+                  value={item.val}
+                  onChange={(e) => item.set(e.target.value)}
+                  placeholder="320.00"
+                  className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-on-surface"
+                />
+              </label>
+            ))}
+
+            <label className="space-y-1">
+              <span className="text-[10px] text-outline block">
+                {l("Pitch (3.10±0.02)", "الخطوة (3.10)")}
+              </span>
+              <input
+                type="number"
+                step="0.01"
+                name="qcSlotPitchMm"
+                placeholder="3.10"
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-on-surface"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[10px] text-outline block">
+                {l("Runout (≤0.04)", "الرفّة (≤0.04)")}
+              </span>
+              <input
+                type="number"
+                step="0.005"
+                name="qcRunoutMm"
+                placeholder="0.02"
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-on-surface"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[10px] text-outline block">
+                {l("Taper % (≥80%)", "تلامس المسلوب %")}
+              </span>
+              <input
+                type="number"
+                step="1"
+                min="0"
+                max="100"
+                name="qcTaperContactPct"
+                placeholder="85"
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded px-2 py-1 text-on-surface"
+              />
+            </label>
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-[11px] text-on-surface-variant cursor-pointer">
+            <input type="checkbox" name="qcBalanceG25" value="true" className="rounded" />
+            <span>
+              {l(
+                "Dynamic Balance verified ≥ G2.5 (ISO 1940-1) & permanent alignment marks applied",
+                "تم التحقق من الاتزان الديناميكي G2.5 (ISO 1940-1) ووضع علامات المحاذاة"
+              )}
+            </span>
+          </label>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         {canManageAll ? (

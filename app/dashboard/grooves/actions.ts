@@ -11,6 +11,12 @@ import {
   formatCairoTimestamp,
   validateRecoatDiameter,
 } from "@/lib/analytics/groove-intelligence";
+import {
+  BETO_DX3623J_SPECS,
+  evaluateFourRollerMatch,
+  evaluateGrooveQcChecklist,
+} from "@/lib/groove-sheet";
+import type { Json } from "@/lib/database.types";
 
 const nullablePositiveNumber = z.preprocess(
   (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
@@ -36,13 +42,18 @@ const registerDrumSchema = z
       .min(2)
       .max(80)
       .default("Polyurethane 90A"),
-    initialDiameterMm: z.coerce.number().positive().max(2000).default(320),
+    initialDiameterMm: z.coerce.number().positive().max(2000).default(BETO_DX3623J_SPECS.initialDiameterMm),
     currentDiameterMm: nullablePositiveNumber,
-    minDiameterMm: z.coerce.number().positive().max(1999).default(290),
-    regrooveDepthLossMm: z.coerce.number().positive().max(50).default(3.5),
-    grooveSetsCount: z.coerce.number().int().min(1).max(24).default(6),
-    defaultPitchMm: z.coerce.number().positive().max(200).default(22.5),
+    minDiameterMm: z.coerce.number().positive().max(1999).default(BETO_DX3623J_SPECS.minDiameterMm),
+    coreDiameterMm: z.coerce.number().positive().max(1999).default(BETO_DX3623J_SPECS.coreDiameterMm),
+    regrooveDepthLossMm: z.coerce.number().positive().max(50).default(BETO_DX3623J_SPECS.defaultRegrooveLossMm),
+    grooveSetsCount: z.coerce.number().int().min(1).max(24).default(BETO_DX3623J_SPECS.defaultGrooveSetsCount),
+    drawingNo: z.string().trim().max(64).default(BETO_DX3623J_SPECS.drawingNo),
+    slotPitchMm: z.coerce.number().positive().max(50).default(BETO_DX3623J_SPECS.slotPitchMm),
+    totalGrooves: z.coerce.number().int().positive().max(5000).default(BETO_DX3623J_SPECS.totalGrooves),
+    defaultPitchMm: z.coerce.number().positive().max(200).default(BETO_DX3623J_SPECS.defaultWireSpacingMm),
     defaultSlabThicknessMm: z.coerce.number().positive().max(200).default(20),
+    defaultWireDiameterMm: z.coerce.number().positive().max(20).default(BETO_DX3623J_SPECS.defaultWireDiameterMm),
     defaultMaxUses: z.coerce.number().int().min(1).max(500).default(30),
     purchaseCost: z.coerce.number().min(0).max(10_000_000).default(0),
     mountedMachineCode: z.string().trim().max(40).optional().or(z.literal("")),
@@ -86,6 +97,14 @@ const logGrooveEventSchema = z.object({
   performedBy: z.string().trim().max(100).optional().or(z.literal("")),
   notes: z.string().trim().max(600).optional().or(z.literal("")),
   createWorkOrder: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean()),
+  r1Mm: nullablePositiveNumber,
+  r2Mm: nullablePositiveNumber,
+  r3Mm: nullablePositiveNumber,
+  r4Mm: nullablePositiveNumber,
+  qcSlotPitchMm: nullablePositiveNumber,
+  qcRunoutMm: nullablePositiveNumber,
+  qcBalanceG25: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean()),
+  qcTaperContactPct: nullablePositiveNumber,
 });
 
 function revalidateGroovePaths(serial?: string | null) {
@@ -111,13 +130,18 @@ export async function registerRollerDrumAction(
       rollerPosition: formData.get("rollerPosition") || "main_set",
       manufacturer: formData.get("manufacturer") || "",
       coatingMaterial: formData.get("coatingMaterial") || "Polyurethane 90A",
-      initialDiameterMm: formData.get("initialDiameterMm") || 320,
+      initialDiameterMm: formData.get("initialDiameterMm") || BETO_DX3623J_SPECS.initialDiameterMm,
       currentDiameterMm: formData.get("currentDiameterMm"),
-      minDiameterMm: formData.get("minDiameterMm") || 290,
-      regrooveDepthLossMm: formData.get("regrooveDepthLossMm") || 3.5,
-      grooveSetsCount: formData.get("grooveSetsCount") || 6,
-      defaultPitchMm: formData.get("defaultPitchMm") || 22.5,
+      minDiameterMm: formData.get("minDiameterMm") || BETO_DX3623J_SPECS.minDiameterMm,
+      coreDiameterMm: formData.get("coreDiameterMm") || BETO_DX3623J_SPECS.coreDiameterMm,
+      regrooveDepthLossMm: formData.get("regrooveDepthLossMm") || BETO_DX3623J_SPECS.defaultRegrooveLossMm,
+      grooveSetsCount: formData.get("grooveSetsCount") || BETO_DX3623J_SPECS.defaultGrooveSetsCount,
+      drawingNo: formData.get("drawingNo") || BETO_DX3623J_SPECS.drawingNo,
+      slotPitchMm: formData.get("slotPitchMm") || BETO_DX3623J_SPECS.slotPitchMm,
+      totalGrooves: formData.get("totalGrooves") || BETO_DX3623J_SPECS.totalGrooves,
+      defaultPitchMm: formData.get("defaultPitchMm") || BETO_DX3623J_SPECS.defaultWireSpacingMm,
       defaultSlabThicknessMm: formData.get("defaultSlabThicknessMm") || 20,
+      defaultWireDiameterMm: formData.get("defaultWireDiameterMm") || BETO_DX3623J_SPECS.defaultWireDiameterMm,
       defaultMaxUses: formData.get("defaultMaxUses") || 30,
       purchaseCost: formData.get("purchaseCost") || 0,
       mountedMachineCode: formData.get("mountedMachineCode") || "",
@@ -149,8 +173,12 @@ export async function registerRollerDrumAction(
         initial_diameter_mm: d.initialDiameterMm,
         current_diameter_mm: currentDiam,
         min_diameter_mm: d.minDiameterMm,
+        core_diameter_mm: d.coreDiameterMm,
         regroove_depth_loss_mm: d.regrooveDepthLossMm,
         groove_sets_count: d.grooveSetsCount,
+        drawing_no: d.drawingNo || null,
+        slot_pitch_mm: d.slotPitchMm,
+        total_grooves: d.totalGrooves,
         purchase_cost: d.purchaseCost,
         status: "spare",
         mounted_machine_code: null,
@@ -176,6 +204,7 @@ export async function registerRollerDrumAction(
       groove_set: i + 1,
       pitch_mm: d.defaultPitchMm,
       target_slab_thickness_mm: d.defaultSlabThicknessMm,
+      wire_diameter_mm: d.defaultWireDiameterMm,
       max_uses: d.defaultMaxUses,
       manual_offset_uses: 0,
       status: "active",
@@ -361,6 +390,14 @@ export async function logGrooveEventAction(
       performedBy: formData.get("performedBy") || "",
       notes: formData.get("notes") || "",
       createWorkOrder: formData.get("createWorkOrder") || false,
+      r1Mm: formData.get("r1Mm"),
+      r2Mm: formData.get("r2Mm"),
+      r3Mm: formData.get("r3Mm"),
+      r4Mm: formData.get("r4Mm"),
+      qcSlotPitchMm: formData.get("qcSlotPitchMm"),
+      qcRunoutMm: formData.get("qcRunoutMm"),
+      qcBalanceG25: formData.get("qcBalanceG25") || false,
+      qcTaperContactPct: formData.get("qcTaperContactPct"),
     });
 
     if (!parsed.success) {
@@ -427,11 +464,50 @@ export async function logGrooveEventAction(
       workOrderId = wo.id;
     }
 
+    const fourMatch = evaluateFourRollerMatch([d.r1Mm, d.r2Mm, d.r3Mm, d.r4Mm]);
+    const qcCheck = evaluateGrooveQcChecklist({
+      grooveDepthMm: d.grooveDepthMm,
+      slotPitchMm: d.qcSlotPitchMm,
+      runoutMm: d.qcRunoutMm,
+      balanceG25:
+        d.eventType === "regroove" || d.eventType === "recoat"
+          ? d.qcBalanceG25
+          : null,
+      taperContactPct: d.qcTaperContactPct,
+    });
+
+    const effectiveDiameterAfter = d.diameterAfterMm ?? fourMatch.avgMm;
+    const hasQcPayload =
+      fourMatch.count > 0 ||
+      d.qcSlotPitchMm !== null ||
+      d.qcRunoutMm !== null ||
+      d.qcTaperContactPct !== null ||
+      d.qcBalanceG25;
+
+    const qcMetadata: Json | null = hasQcPayload
+      ? {
+          roller_diameters_mm: [d.r1Mm, d.r2Mm, d.r3Mm, d.r4Mm],
+          diameter_spread_mm: fourMatch.spreadMm,
+          diameter_within_tolerance: fourMatch.withinSpec,
+          slot_pitch_mm: d.qcSlotPitchMm,
+          runout_mm: d.qcRunoutMm,
+          balance_g25_verified: d.qcBalanceG25,
+          taper_contact_pct: d.qcTaperContactPct,
+          qc_all_passed: fourMatch.withinSpec && qcCheck.allPassed,
+          qc_warnings: [
+            ...(!fourMatch.withinSpec && fourMatch.spreadMm !== null
+              ? [`4-roller spread ${fourMatch.spreadMm.toFixed(3)} mm exceeds ±0.02 mm`]
+              : []),
+            ...qcCheck.warnings,
+          ],
+        }
+      : null;
+
     const { error: rpcErr } = await supabase.rpc("log_roller_groove_event", {
       p_drum_id: d.drumId,
       p_groove_set_id: d.grooveSetId,
       p_event_type: d.eventType,
-      p_diameter_after_mm: d.diameterAfterMm,
+      p_diameter_after_mm: effectiveDiameterAfter,
       p_groove_depth_mm: d.grooveDepthMm,
       p_condition: d.condition || null,
       p_cost: isManager ? d.cost : 0,
@@ -440,6 +516,7 @@ export async function logGrooveEventAction(
       p_performed_by: d.performedBy || profile.full_name || profile.email || "Operator",
       p_performed_at: nowCairo,
       p_notes: d.notes || null,
+      p_qc_metadata: qcMetadata,
     });
 
     if (rpcErr) {

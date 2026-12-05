@@ -27,6 +27,205 @@ export const OPERATOR_REOPEN_WINDOW_MS = 15 * 60 * 1000;
 export const DEMO_GROOVE_SHEET_TAG = "[DEMO_GROOVE_SHEET]";
 export const DEMO_DRUM_SERIAL = "DRUM-DEMO-TEST";
 
+/**
+ * Factory blueprint defaults from Changsha Beto drawing `DX3623J.50.5-22` (Maadi Marble).
+ */
+export const BETO_DX3623J_SPECS = {
+  drawingNo: "DX3623J.50.5-22",
+  manufacturer: "Changsha Beto New Material Technology Co., Ltd",
+  initialDiameterMm: 330,
+  coreDiameterMm: 272,
+  minDiameterMm: 290,
+  coatingLengthMm: 2300,
+  totalLengthMm: 2410,
+  slotPitchMm: 3.1,
+  slotPitchTolMm: 0.02,
+  totalGrooves: 736,
+  grooveDepthMm: 1.2,
+  grooveDepthTolMm: 0.01,
+  grooveAngleDeg: 75,
+  grooveRadiusMm: 0.35,
+  maxRunoutMm: 0.04,
+  setPiecesCount: 4,
+  setDiameterTolMm: 0.02, // ±0.02 mm => max 0.04 mm spread across the 4-pc set
+  balanceGrade: "G2.5 (ISO 1940-1)",
+  minTaperContactPct: 80,
+  defaultWireDiameterMm: 0.6,
+  defaultRegrooveLossMm: 2.8,
+  defaultGrooveSetsCount: 7,
+  defaultWireSpacingMm: 21.7,
+} as const;
+
+export interface GrooveCapacityResult {
+  grooveStep: number; // number of staggered groove sets (e.g. 7 for 20mm, 10 for 30mm)
+  wireSpacingMm: number; // grooveStep * slotPitchMm
+  maxWires: number; // Math.floor(totalGrooves / grooveStep)
+  maxSlabs: number; // maxWires (practical slab capacity per full cut)
+}
+
+/**
+ * Computes staggered groove sets & maximum slab capacity from roller slot pitch & total grooves.
+ * Example (DX3623J.50.5-22): 3.1 mm pitch, 736 grooves, 20 mm slab + 0.6 mm wire => 7 sets, 21.7 mm spacing, 105 slabs max.
+ */
+export function computeGrooveCapacity(params: {
+  slotPitchMm?: number | null;
+  totalGrooves?: number | null;
+  targetSlabThicknessMm: number;
+  wireDiameterMm?: number | null;
+}): GrooveCapacityResult {
+  const pitch =
+    params.slotPitchMm && params.slotPitchMm > 0
+      ? params.slotPitchMm
+      : BETO_DX3623J_SPECS.slotPitchMm;
+  const totalGrooves =
+    params.totalGrooves && params.totalGrooves > 0
+      ? Math.floor(params.totalGrooves)
+      : BETO_DX3623J_SPECS.totalGrooves;
+  const wire =
+    params.wireDiameterMm && params.wireDiameterMm > 0
+      ? params.wireDiameterMm
+      : BETO_DX3623J_SPECS.defaultWireDiameterMm;
+  const slab = Math.max(1, params.targetSlabThicknessMm);
+
+  // Target center-to-center wire spacing includes slab + kerf allowance (~wire + 1.0mm finish)
+  const desiredSpacing = slab + wire + 1.0;
+  const grooveStep = Math.max(1, Math.round(desiredSpacing / pitch));
+  const wireSpacingMm = Math.round(grooveStep * pitch * 100) / 100;
+  const maxWires = Math.floor(totalGrooves / grooveStep);
+
+  return {
+    grooveStep,
+    wireSpacingMm,
+    maxWires,
+    maxSlabs: maxWires,
+  };
+}
+
+export interface FourRollerMatchResult {
+  count: number;
+  minMm: number | null;
+  maxMm: number | null;
+  avgMm: number | null;
+  spreadMm: number | null;
+  maxAllowedSpreadMm: number;
+  withinSpec: boolean;
+}
+
+/**
+ * Checks Requirement #5 (DX3623J.50.5-22): Outer diameter of a 4-pc synchronized roller set
+ * must match within ±0.02 mm (total spread <= 0.04 mm).
+ */
+export function evaluateFourRollerMatch(
+  diameters: Array<number | null | undefined>,
+  tolerancePlusMinusMm = BETO_DX3623J_SPECS.setDiameterTolMm
+): FourRollerMatchResult {
+  const valid = diameters.filter(
+    (v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0
+  );
+  const maxAllowedSpreadMm = Math.round(tolerancePlusMinusMm * 2 * 1000) / 1000;
+
+  if (valid.length === 0) {
+    return {
+      count: 0,
+      minMm: null,
+      maxMm: null,
+      avgMm: null,
+      spreadMm: null,
+      maxAllowedSpreadMm,
+      withinSpec: true,
+    };
+  }
+
+  const minMm = Math.min(...valid);
+  const maxMm = Math.max(...valid);
+  const avgMm =
+    Math.round((valid.reduce((acc, v) => acc + v, 0) / valid.length) * 1000) /
+    1000;
+  const spreadMm = Math.round((maxMm - minMm) * 1000) / 1000;
+
+  return {
+    count: valid.length,
+    minMm,
+    maxMm,
+    avgMm,
+    spreadMm,
+    maxAllowedSpreadMm,
+    withinSpec: spreadMm <= maxAllowedSpreadMm + 1e-9,
+  };
+}
+
+export interface GrooveQcChecklistInput {
+  grooveDepthMm?: number | null;
+  slotPitchMm?: number | null;
+  runoutMm?: number | null;
+  balanceG25?: boolean | null;
+  taperContactPct?: number | null;
+}
+
+export interface GrooveQcChecklistResult {
+  allPassed: boolean;
+  warnings: string[];
+}
+
+export function evaluateGrooveQcChecklist(
+  input: GrooveQcChecklistInput
+): GrooveQcChecklistResult {
+  const warnings: string[] = [];
+
+  if (
+    typeof input.grooveDepthMm === "number" &&
+    Number.isFinite(input.grooveDepthMm)
+  ) {
+    const diff = Math.abs(input.grooveDepthMm - BETO_DX3623J_SPECS.grooveDepthMm);
+    if (diff > BETO_DX3623J_SPECS.grooveDepthTolMm + 1e-9) {
+      warnings.push(
+        `Groove depth ${input.grooveDepthMm.toFixed(2)} mm is outside 1.20 ± 0.01 mm`
+      );
+    }
+  }
+
+  if (
+    typeof input.slotPitchMm === "number" &&
+    Number.isFinite(input.slotPitchMm)
+  ) {
+    const diff = Math.abs(input.slotPitchMm - BETO_DX3623J_SPECS.slotPitchMm);
+    if (diff > BETO_DX3623J_SPECS.slotPitchTolMm + 1e-9) {
+      warnings.push(
+        `Slot pitch ${input.slotPitchMm.toFixed(2)} mm is outside 3.10 ± 0.02 mm`
+      );
+    }
+  }
+
+  if (
+    typeof input.runoutMm === "number" &&
+    Number.isFinite(input.runoutMm) &&
+    input.runoutMm > BETO_DX3623J_SPECS.maxRunoutMm + 1e-9
+  ) {
+    warnings.push(
+      `Concentricity runout ${input.runoutMm.toFixed(3)} mm exceeds 0.04 mm limit`
+    );
+  }
+
+  if (input.balanceG25 === false) {
+    warnings.push("Dynamic balance G2.5 (ISO 1940-1) not confirmed");
+  }
+
+  if (
+    typeof input.taperContactPct === "number" &&
+    Number.isFinite(input.taperContactPct) &&
+    input.taperContactPct < BETO_DX3623J_SPECS.minTaperContactPct
+  ) {
+    warnings.push(
+      `Taper surface contact ${input.taperContactPct}% is below 80% minimum`
+    );
+  }
+
+  return {
+    allPassed: warnings.length === 0,
+    warnings,
+  };
+}
+
 export interface DemoCutTemplate {
   offset: number;
   groove_set: number;

@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildDemoGrooveSheetRows,
   canReopenGrooveSet,
+  computeGrooveCapacity,
   computeGrooveCellState,
+  evaluateFourRollerMatch,
+  evaluateGrooveQcChecklist,
   formatOperationSlabsAndStones,
   isGrooveColumnLockedAtRow,
   parseQuickBlocks,
@@ -198,5 +201,71 @@ describe("buildDemoGrooveSheetRows", () => {
   it("clamps groove_set when drum has fewer grooves", () => {
     const rows = buildDemoGrooveSheetRows(200, 3);
     expect(rows.every((r) => r.groove_set >= 1 && r.groove_set <= 3)).toBe(true);
+  });
+});
+
+describe("DX3623J.50.5-22 engineering calculators", () => {
+  it("computes 7 groove sets and 105 max slabs for 20 mm slabs on 3.1 mm / 736 grooves", () => {
+    expect(
+      computeGrooveCapacity({
+        slotPitchMm: 3.1,
+        totalGrooves: 736,
+        targetSlabThicknessMm: 20,
+        wireDiameterMm: 0.6,
+      })
+    ).toEqual({
+      grooveStep: 7,
+      wireSpacingMm: 21.7,
+      maxWires: 105,
+      maxSlabs: 105,
+    });
+  });
+
+  it("computes 10 groove sets and 73 max slabs for 30 mm slabs on 3.1 mm / 736 grooves", () => {
+    expect(
+      computeGrooveCapacity({
+        slotPitchMm: 3.1,
+        totalGrooves: 736,
+        targetSlabThicknessMm: 30,
+        wireDiameterMm: 0.6,
+      })
+    ).toEqual({
+      grooveStep: 10,
+      wireSpacingMm: 31,
+      maxWires: 73,
+      maxSlabs: 73,
+    });
+  });
+
+  it("validates 4-roller matched diameter tolerance (±0.02 mm => 0.04 mm spread)", () => {
+    const ok = evaluateFourRollerMatch([320.0, 320.01, 319.99, 320.02]);
+    expect(ok.withinSpec).toBe(true);
+    expect(ok.spreadMm).toBe(0.03);
+
+    const fail = evaluateFourRollerMatch([320.0, 320.05, 319.98, 320.01]);
+    expect(fail.withinSpec).toBe(false);
+    expect(fail.spreadMm).toBe(0.07);
+  });
+
+  it("validates DX3623J regroove QC checklist specs", () => {
+    const pass = evaluateGrooveQcChecklist({
+      grooveDepthMm: 1.2,
+      slotPitchMm: 3.11,
+      runoutMm: 0.03,
+      balanceG25: true,
+      taperContactPct: 85,
+    });
+    expect(pass.allPassed).toBe(true);
+    expect(pass.warnings).toHaveLength(0);
+
+    const fail = evaluateGrooveQcChecklist({
+      grooveDepthMm: 1.25,
+      slotPitchMm: 3.15,
+      runoutMm: 0.06,
+      balanceG25: false,
+      taperContactPct: 70,
+    });
+    expect(fail.allPassed).toBe(false);
+    expect(fail.warnings).toHaveLength(5);
   });
 });

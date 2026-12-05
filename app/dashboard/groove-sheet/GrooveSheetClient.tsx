@@ -7,9 +7,12 @@ import { useLocale } from "@/app/components/LocaleProvider";
 import { createL } from "@/lib/i18n";
 import type { ActionResult } from "@/lib/platform-config";
 import {
+  BETO_DX3623J_SPECS,
   canReopenGrooveSet,
+  computeGrooveCapacity,
   computeGrooveCellState,
   isGrooveColumnLockedAtRow,
+  parseQuickBlocks,
   type GrooveSheetSetInfo,
 } from "@/lib/groove-sheet";
 import {
@@ -30,9 +33,14 @@ export interface SheetDrumInfo {
   id: number;
   serial: string;
   name: string;
+  initial_diameter_mm?: number | null;
   current_diameter_mm: number | null;
   min_diameter_mm: number | null;
   groove_sets_count: number;
+  drawing_no?: string | null;
+  slot_pitch_mm?: number | null;
+  total_grooves?: number | null;
+  set_pieces_count?: number | null;
 }
 
 export interface SheetOperationRow {
@@ -83,8 +91,23 @@ export default function GrooveSheetClient({
     grooveSet: number;
   } | null>(null);
   const [quickGroove, setQuickGroove] = useState<number | null>(null);
+  const [quickSlabsText, setQuickSlabsText] = useState("");
+  const [targetThicknessMm, setTargetThicknessMm] = useState<20 | 30>(20);
   const [feedback, setFeedback] = useState<ActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  const capacity = computeGrooveCapacity({
+    slotPitchMm: drum?.slot_pitch_mm ?? BETO_DX3623J_SPECS.slotPitchMm,
+    totalGrooves: drum?.total_grooves ?? BETO_DX3623J_SPECS.totalGrooves,
+    targetSlabThicknessMm: targetThicknessMm,
+  });
+
+  const quickSlabsTotal = parseQuickBlocks(quickSlabsText, "").reduce(
+    (sum, b) => sum + (b.slabs ?? 0),
+    0
+  );
+  const exceedsRollerCapacity =
+    quickSlabsTotal > 0 && quickSlabsTotal > capacity.maxSlabs;
 
   const [addState, addFormAction, isAdding] = useActionState<
     ActionResult | null,
@@ -105,6 +128,7 @@ export default function GrooveSheetClient({
       setFeedback(addState);
       if (addState.ok) {
         setQuickGroove(null);
+        setQuickSlabsText("");
       }
     }
   }, [addState]);
@@ -279,8 +303,35 @@ export default function GrooveSheetClient({
                   className="px-2.5 py-1 rounded-lg bg-primary/15 text-primary border border-primary/30 font-bold"
                   dir="ltr"
                 >
-                  {drum.current_diameter_mm ?? "—"} Ø
+                  {drum.initial_diameter_mm &&
+                  drum.current_diameter_mm &&
+                  drum.initial_diameter_mm !== drum.current_diameter_mm
+                    ? `${drum.initial_diameter_mm}→${drum.current_diameter_mm} Ø`
+                    : `${drum.current_diameter_mm ?? "—"} Ø`}
                 </span>
+                <span
+                  className="px-2.5 py-1 rounded-lg bg-surface-container-high border border-outline-variant/60 text-on-surface-variant"
+                  dir="ltr"
+                  title={drum.drawing_no ?? BETO_DX3623J_SPECS.drawingNo}
+                >
+                  {drum.slot_pitch_mm ?? BETO_DX3623J_SPECS.slotPitchMm} mm ·{" "}
+                  {drum.total_grooves ?? BETO_DX3623J_SPECS.totalGrooves}G
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTargetThicknessMm((prev) => (prev === 20 ? 30 : 20))
+                  }
+                  title={l(
+                    "Click to switch between 20 mm and 30 mm slab capacity",
+                    "اضغط للتبديل بين سعة طاولات 20 مم و 30 مم"
+                  )}
+                  className="px-2.5 py-1 rounded-lg bg-secondary/15 text-secondary border border-secondary/30 font-semibold cursor-pointer print:hidden"
+                  dir="ltr"
+                >
+                  {targetThicknessMm}mm → {capacity.grooveStep} {l("Sets", "جروف")} ·{" "}
+                  {l("Max", "حد")} {capacity.maxSlabs}
+                </button>
                 <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">
                   {l(
                     `${activeGroovesCount} / ${grooveSets.length} Active`,
@@ -818,10 +869,24 @@ export default function GrooveSheetClient({
                   <input
                     type="text"
                     name="slabsInput"
+                    value={quickSlabsText}
+                    onChange={(e) => setQuickSlabsText(e.target.value)}
                     placeholder="88 / 24"
                     dir="ltr"
-                    className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-3 py-2 text-sm font-mono text-on-surface"
+                    className={`w-full bg-surface-container-lowest border rounded-lg px-3 py-2 text-sm font-mono text-on-surface ${
+                      exceedsRollerCapacity
+                        ? "border-amber-500 ring-1 ring-amber-500/40"
+                        : "border-outline-variant"
+                    }`}
                   />
+                  {exceedsRollerCapacity && (
+                    <span className="text-[10px] font-mono text-amber-400 block">
+                      {l(
+                        `⚠ ${quickSlabsTotal} > max ${capacity.maxSlabs} slabs`,
+                        `⚠ ${quickSlabsTotal} يتجاوز سعة الرولر (${capacity.maxSlabs})`
+                      )}
+                    </span>
+                  )}
                 </label>
 
                 {/* Block / Stone Type */}
