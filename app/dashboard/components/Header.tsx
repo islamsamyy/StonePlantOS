@@ -26,6 +26,7 @@ const ROUTE_META: Record<
   "/dashboard/stones": { sectionKey: "nav.section.production", titleKey: "nav.title.stones" },
   "/dashboard/operators": { sectionKey: "nav.section.production", titleKey: "nav.title.operators" },
   "/dashboard/operator-log": { sectionKey: "nav.section.production", titleKey: "nav.title.operatorLog" },
+  "/dashboard/groove-sheet": { sectionKey: "nav.section.production", titleKey: "nav.title.grooveSheet" },
   "/dashboard/kpi-scorecard": { sectionKey: "nav.section.analytics", titleKey: "nav.title.kpiScorecard" },
   "/dashboard/ai-agent": { sectionKey: "nav.section.analytics", titleKey: "nav.title.aiAgent" },
   "/dashboard/reports": { sectionKey: "nav.section.analytics", titleKey: "nav.title.reports" },

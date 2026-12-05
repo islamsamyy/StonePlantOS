@@ -34,6 +34,7 @@ const NAV_SECTIONS: NavSection[] = [
       { labelKey: "nav.item.stones", href: "/dashboard/stones", icon: "view_in_ar" },
       { labelKey: "nav.item.operators", href: "/dashboard/operators", icon: "badge" },
       { labelKey: "nav.item.operatorLog", href: "/dashboard/operator-log", icon: "assignment_ind" },
+      { labelKey: "nav.item.grooveSheet", href: "/dashboard/groove-sheet", icon: "grid_on" },
     ],
   },
   {

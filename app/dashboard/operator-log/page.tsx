@@ -133,6 +133,13 @@ export default async function OperatorLogPage({
         actions={
           <>
             <Link
+              href="/dashboard/groove-sheet"
+              className="px-space-sm py-1.5 rounded-lg bg-primary text-on-primary hover:opacity-90 font-label-sm text-label-sm uppercase flex items-center gap-1.5 transition-opacity"
+            >
+              <span className="material-symbols-outlined text-[15px]">grid_on</span>
+              {l("Groove Sheet", "ورقة الجروف")}
+            </Link>
+            <Link
               href="/dashboard/operators"
               className="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm uppercase flex items-center gap-1.5 border border-outline-variant/60 transition-colors"
             >

@@ -468,6 +468,7 @@ export const ROUTE_TO_MODULE_KEY: Record<string, ModuleKey> = {
   "/dashboard/live-jobs": "live_jobs",
   "/dashboard/wires": "wires",
   "/dashboard/grooves": "grooves",
+  "/dashboard/groove-sheet": "grooves",
   "/dashboard/stones": "stones",
   "/dashboard/operators": "operators",
   "/dashboard/machine-health": "machine_health",

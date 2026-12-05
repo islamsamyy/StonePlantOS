@@ -263,6 +263,15 @@ export default async function GroovesPage({ searchParams }: GroovesPageProps) {
           "أصول أسطوانات البولي يوريثان المرقمة، وجدولة مجموعة الأخاديد التالية عبر الماكينات، وتشخيص الجودة والانقطاعات، وإهلاك تكاليف التخديد"
         )}
         badge={l("Asset Lifecycle Engine", "محرك دورة حياة الرولر")}
+        actions={
+          <Link
+            href="/dashboard/groove-sheet"
+            className="px-space-sm py-1.5 rounded-lg bg-primary text-on-primary hover:opacity-90 font-label-sm text-label-sm uppercase flex items-center gap-1.5 transition-opacity"
+          >
+            <span className="material-symbols-outlined text-[15px]">grid_on</span>
+            {l("Operator Groove Sheet", "ورقة سجل الجروف")}
+          </Link>
+        }
       />
 
       {/* 5-Card KPI Hero Strip */}

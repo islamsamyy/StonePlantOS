@@ -1800,6 +1800,9 @@ export type Database = {
           target_slab_thickness_mm: number
           updated_at: string
           wire_diameter_mm: number | null
+          worn_at: string | null
+          worn_at_operation_id: number | null
+          worn_by: string | null
         }
         Insert: {
           drum_id: number
@@ -1816,6 +1819,9 @@ export type Database = {
           target_slab_thickness_mm?: number
           updated_at?: string
           wire_diameter_mm?: number | null
+          worn_at?: string | null
+          worn_at_operation_id?: number | null
+          worn_by?: string | null
         }
         Update: {
           drum_id?: number
@@ -1832,6 +1838,9 @@ export type Database = {
           target_slab_thickness_mm?: number
           updated_at?: string
           wire_diameter_mm?: number | null
+          worn_at?: string | null
+          worn_at_operation_id?: number | null
+          worn_by?: string | null
         }
         Relationships: [
           {
@@ -2931,6 +2940,9 @@ export type Database = {
           target_slab_thickness_mm: number | null
           total_area_m2: number | null
           total_hours: number | null
+          worn_at: string | null
+          worn_at_operation_id: number | null
+          worn_by: string | null
         }
         Relationships: []
       }
@@ -2960,6 +2972,9 @@ export type Database = {
           total_area_m2: number | null
           total_hours: number | null
           wire_diameter_mm: number | null
+          worn_at: string | null
+          worn_at_operation_id: number | null
+          worn_by: string | null
         }
         Relationships: []
       }
@@ -3037,6 +3052,15 @@ export type Database = {
         }
         Returns: Json
       }
+      mark_groove_set_worn: {
+        Args: {
+          p_groove_set_id: number
+          p_notes?: string | null
+          p_operation_id?: number | null
+          p_performed_by?: string | null
+        }
+        Returns: Json
+      }
       mount_roller_drum: {
         Args: {
           p_drum_id: number
@@ -3044,6 +3068,14 @@ export type Database = {
           p_performed_at?: string
           p_performed_by?: string | null
           p_target_machine_code?: string | null
+        }
+        Returns: Json
+      }
+      reopen_groove_set: {
+        Args: {
+          p_groove_set_id: number
+          p_notes?: string | null
+          p_performed_by?: string | null
         }
         Returns: Json
       }

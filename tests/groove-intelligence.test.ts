@@ -84,6 +84,9 @@ function makeSet(
     total_area_m2: 1200,
     total_hours: 90,
     last_used_at: "2026-11-28T12:00:00",
+    worn_at_operation_id: null,
+    worn_at: null,
+    worn_by: null,
     ...overrides,
   };
 }
