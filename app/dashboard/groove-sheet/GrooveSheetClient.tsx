@@ -342,7 +342,7 @@ export default function GrooveSheetClient({
                   <span className="px-2.5 py-1 rounded-lg bg-blue-600/15 text-blue-400 border border-blue-500/40 font-semibold">
                     {l(
                       `${wornGroovesCount} Worn (Blue)`,
-                      `${wornGroovesCount} باظ (أزرق)`
+                      `${wornGroovesCount} مُستهلك (أزرق)`
                     )}
                   </span>
                 )}
@@ -437,7 +437,7 @@ export default function GrooveSheetClient({
               </span>
               {l(
                 "Blue vertical line = Groove worn / finished (locked)",
-                "الخط الأزرق الممتد = الجروف باظ / خلاص (مقفول)"
+                "الخط الأزرق الممتد = الجروف مُستهلك / منتهٍ (مُغلق)"
               )}
             </span>
           </div>
@@ -536,7 +536,7 @@ export default function GrooveSheetClient({
                           {isWorn ? (
                             <div className="flex flex-col items-center gap-1 mt-0.5">
                               <span className="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[9px] font-bold uppercase tracking-wider">
-                                {l("Worn", "خلاص")}
+                                {l("Worn", "مُستهلك")}
                               </span>
                               {canReopen && (
                                 <button
@@ -567,11 +567,11 @@ export default function GrooveSheetClient({
                                 }}
                                 title={l(
                                   "Mark this groove worn (blue line)",
-                                  "تعليم هذا الجروف إنه باظ (خط أزرق)"
+                                  "تعليم هذا الجروف كمُستهلك (خط أزرق)"
                                 )}
                                 className="mt-0.5 px-1.5 py-0.5 rounded text-[9px] text-outline hover:text-blue-400 hover:bg-blue-600/15 border border-transparent hover:border-blue-500/40 transition cursor-pointer print:hidden"
                               >
-                                {l("Mark Worn", "باظ")}
+                                {l("Mark Worn", "مُستهلك")}
                               </button>
                             )
                           )}
@@ -659,7 +659,7 @@ export default function GrooveSheetClient({
                                 className="absolute inset-0 flex justify-center pointer-events-none"
                                 title={l(
                                   `Groove #${g.groove_set} worn — locked`,
-                                  `جروف #${g.groove_set} باظ — مقفول`
+                                  `جروف #${g.groove_set} مُستهلك — مُغلق`
                                 )}
                               >
                                 <div className="w-2 h-full bg-blue-600 print:bg-blue-700" />
@@ -672,7 +672,7 @@ export default function GrooveSheetClient({
                                 className="absolute inset-0 flex flex-col items-center pointer-events-none"
                                 title={l(
                                   `Groove #${g.groove_set} marked worn from Cut #${op.operation_id}`,
-                                  `جروف #${g.groove_set} باظ بداية من قصة #${op.operation_id}`
+                                  `جروف #${g.groove_set} مُستهلك بداية من قصة #${op.operation_id}`
                                 )}
                               >
                                 <div className="h-1/2 flex items-end justify-center">
@@ -734,7 +734,7 @@ export default function GrooveSheetClient({
                                   className="w-full text-start px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 flex items-center gap-1.5 cursor-pointer"
                                 >
                                   <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0" />
-                                  {l("Mark Worn Here (Blue)", "باظ من هنا (أزرق)")}
+                                  {l("Mark Worn Here (Blue)", "تعليم كمُستهلك من هنا (أزرق)")}
                                 </button>
                                 <button
                                   type="button"
@@ -843,7 +843,7 @@ export default function GrooveSheetClient({
                           }
                           title={
                             isWorn
-                              ? l("Worn (locked)", "باظ (مقفول)")
+                              ? l("Worn (locked)", "مُستهلك (مُغلق)")
                               : l(`Groove #${g.groove_set}`, `جروف #${g.groove_set}`)
                           }
                           className={`w-9 h-9 rounded-lg font-mono text-sm font-bold border transition flex items-center justify-center ${

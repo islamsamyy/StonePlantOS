@@ -227,7 +227,7 @@ export default async function GrooveSheetPage({
           title={l("Operator Roller Groove Sheet", "ورقة سجل جروف الرولر للمشغلين")}
           description={l(
             "Digital replacement for the machine-side paper groove sheet. Tap a cell to mark the active groove (✓), lock worn grooves with a continuous blue line, and review slabs & block types synchronized with Operations.",
-            "البديل الرقمي لورقة سجل الجروف المعلّقة عند الماكينة. اضغط على الخلية لوضع علامة صح (✓) على الجروف المستخدم، وعلّم الجروف اللي يبوظ بالخط الأزرق الممتد لآخر الجدول، مع ربط تلقائي بعدد الطاولات ونوع البلوك من العمليات."
+            "البديل الرقمي لورقة سجل الجروف المعلّقة عند الماكينة. اضغط على الخلية لوضع علامة صح (✓) على الجروف المستخدم، وعلّم الجروف المُستهلك بالخط الأزرق الممتد لآخر الجدول، مع ربط تلقائي بعدد الطاولات ونوع البلوك من العمليات."
           )}
         />
       </div>
