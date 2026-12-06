@@ -27,6 +27,7 @@ import {
   evaluateOperationStabilitySeries,
   type WireStabilitySummary,
 } from "./wire-break-guard";
+import type { Json } from "./database.types";
 
 export interface OperationTelemetrySummaryRow {
   operation_id: number;
@@ -45,7 +46,7 @@ export interface OperationTelemetrySummaryRow {
   direction_changed: boolean;
   motor_peaks: MotorPeakStat[];
   in_op_stops: InOperationStopEvent[];
-  wire_stability?: WireStabilitySummary | null;
+  wire_stability?: WireStabilitySummary | Json | null;
   computed_at?: string;
 }
 
@@ -86,7 +87,9 @@ export function buildOperationTelemetrySummary(args: {
   fallbackEndA1M?: number | null;
   fallbackEndA2M?: number | null;
   wireGuardThresholds?: WireGuardThresholds;
-}): OperationTelemetrySummaryRow {
+}): Omit<OperationTelemetrySummaryRow, "wire_stability"> & {
+  wire_stability: WireStabilitySummary | null;
+} {
   const { operationId, points, steps } = args;
   const analysis = points.length > 0 ? analyzeTelemetryStops(points) : null;
 

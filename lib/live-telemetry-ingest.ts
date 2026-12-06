@@ -425,7 +425,7 @@ export function createSupabaseLiveTelemetryStore(
     async findRunningOperation(machineCode, explicitOpId) {
       let query = adminDb
         .from("operations")
-        .select("id, machine_code, wire_serial, status")
+        .select("id, machine_code, status")
         .eq("status", "running");
       if (explicitOpId) {
         query = query.eq("id", explicitOpId);
@@ -440,7 +440,7 @@ export function createSupabaseLiveTelemetryStore(
       return {
         id: data.id,
         machine_code: data.machine_code,
-        wire_serial: data.wire_serial,
+        wire_serial: null,
       };
     },
     async countOperationSteps(operationId) {

@@ -29,6 +29,7 @@ const NAV_SECTIONS: NavSection[] = [
       { labelKey: "nav.item.dashboard", href: "/dashboard", icon: "dashboard" },
       { labelKey: "nav.item.operations", href: "/dashboard/operations", icon: "precision_manufacturing" },
       { labelKey: "nav.item.liveJobs", href: "/dashboard/live-jobs", icon: "timelapse" },
+      { labelKey: "nav.item.wireGuard", href: "/dashboard/wire-guard", icon: "gpp_maybe" },
       { labelKey: "nav.item.wires", href: "/dashboard/wires", icon: "line_weight" },
       { labelKey: "nav.item.grooves", href: "/dashboard/grooves", icon: "donut_large" },
       { labelKey: "nav.item.stones", href: "/dashboard/stones", icon: "view_in_ar" },
@@ -58,6 +59,7 @@ const NAV_SECTIONS: NavSection[] = [
   {
     sectionKey: "nav.section.optimization",
     items: [
+      { labelKey: "nav.item.lean", href: "/dashboard/lean", icon: "factory" },
       { labelKey: "nav.item.optimization", href: "/dashboard/optimization", icon: "hub" },
     ],
   },

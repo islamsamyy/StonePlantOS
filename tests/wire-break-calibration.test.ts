@@ -4,6 +4,7 @@ import {
   computeWireBreakCalibration,
   extractPreBreakWindow,
   isConfirmedWireBreakStop,
+  type CalibrationOperationTelemetry,
 } from "../lib/analytics/wire-break-calibration";
 
 const DEFAULT_THRESHOLDS = kpiConfigSchema.parse({});
@@ -35,7 +36,7 @@ describe("lib/analytics/wire-break-calibration", () => {
   });
 
   it("strictly excludes legacy_1m operations from Dancer & Steady Torque calibration while allowing Tension", () => {
-    const telemetryByOp = new Map([
+    const telemetryByOp = new Map<number, CalibrationOperationTelemetry>([
       [
         10,
         {

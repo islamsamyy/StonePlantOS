@@ -73,7 +73,7 @@ export interface LiveDebounceResult {
   recommendedActionAr: string;
 }
 
-export interface NearMissEvent {
+export type NearMissEvent = {
   ts: string;
   depth_mm: number | null;
   risk_score: number;
@@ -91,9 +91,9 @@ export interface NearMissEvent {
     torqueImbalancePct: number | null;
     torqueFeedRatio: number | null;
   };
-}
+};
 
-export interface WireStabilitySummary {
+export type WireStabilitySummary = {
   resolution: StabilityResolution;
   max_dancer_peak: number | null;
   max_dancer_std: number | null;
@@ -109,7 +109,7 @@ export interface WireStabilitySummary {
   peak_risk_depth_mm: number | null;
   near_miss_count: number;
   near_miss_events: NearMissEvent[];
-}
+};
 
 export interface PreCutRiskInput {
   wireLifeRemainingPct?: number | null;

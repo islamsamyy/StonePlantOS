@@ -15,7 +15,7 @@ describe("Telemetry stability preservation in machine-log & summary", () => {
     const parsed = parseMachineLogCsv(csv, {
       operationId: 9001,
       cuttingDate: "2026-12-06",
-      samplingSec: 60,
+      bucketSeconds: 60,
     });
 
     expect(parsed.telemetry.length).toBeGreaterThanOrEqual(2);
@@ -106,7 +106,7 @@ describe("Telemetry stability preservation in machine-log & summary", () => {
     const parsed = parseMachineLogCsv(csv, {
       operationId: 9001,
       cuttingDate: "2026-12-06",
-      samplingSec: 60,
+      bucketSeconds: 60,
     });
     const summary = buildOperationTelemetrySummary({
       operationId: 9001,

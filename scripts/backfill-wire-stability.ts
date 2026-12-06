@@ -36,8 +36,8 @@ async function main() {
 
   const { data: batches, error } = await db
     .from("upload_batches")
-    .select("id, filename, storage_path, log_kind, operation_ids")
-    .eq("log_kind", "machine_log")
+    .select("id, filename, storage_path, kind")
+    .eq("kind", "machine_log")
     .not("storage_path", "is", null)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -47,28 +47,30 @@ async function main() {
     process.exit(1);
   }
 
+  const batchIds = (batches ?? []).map((b) => b.id);
+  const { data: linkedOps } =
+    batchIds.length > 0
+      ? await db
+          .from("operations")
+          .select("id, machine_code, started_at, batch_id")
+          .in("batch_id", batchIds)
+      : { data: [] };
+  const opByBatchId = new Map(
+    (linkedOps ?? []).filter((o) => o.batch_id).map((o) => [o.batch_id!, o])
+  );
+
   let upgraded = 0;
   let skipped = 0;
   const processedOps = new Set<number>();
 
   for (const b of batches ?? []) {
-    const opIds = Array.isArray(b.operation_ids) ? (b.operation_ids as number[]) : [];
-    const opId = opIds[0];
-    if (!opId || processedOps.has(opId) || !b.storage_path) {
+    const opRow = opByBatchId.get(b.id);
+    if (!opRow || processedOps.has(opRow.id) || !b.storage_path) {
       skipped++;
       continue;
     }
+    const opId = opRow.id;
     processedOps.add(opId);
-
-    const { data: opRow } = await db
-      .from("operations")
-      .select("id, machine_code, started_at")
-      .eq("id", opId)
-      .maybeSingle();
-    if (!opRow) {
-      skipped++;
-      continue;
-    }
 
     const { data: fileBlob, error: dlErr } = await db.storage
       .from("raw-logs")
@@ -80,11 +82,12 @@ async function main() {
     }
 
     const csvText = await fileBlob.text();
-    const cuttingDate = opRow.started_at ? opRow.started_at.slice(0, 10) : undefined;
+    const cuttingDate =
+      opRow.started_at?.slice(0, 10) || new Date().toISOString().slice(0, 10);
     const parsed = parseMachineLogCsv(csvText, {
       operationId: opId,
       cuttingDate,
-      samplingSec,
+      bucketSeconds: samplingSec,
     });
 
     if (parsed.telemetry.length === 0) {

@@ -59,6 +59,10 @@ function addDaysYmd(ymd, deltaDays) {
  *  - Skips pre-allocated blank comma rows (`,,,,,`)
  *  - Handles duplicate `Main3 Motor Temp` header (first -> `Main2 Motor Temp`, second -> `Main3 Motor Temp`)
  *  - Tracks monotonic epoch timestamp cursor (including midnight rollover) so only newly filled rows are returned
+ *
+ * @param {string} csvText
+ * @param {number | null} [lastSentEpochSec]
+ * @param {string | null} [baseDateYmd]
  */
 export function parseLiveCsvSnapshot(csvText, lastSentEpochSec = null, baseDateYmd = null) {
   const todayYmd = baseDateYmd || new Date().toISOString().slice(0, 10);
