@@ -64,7 +64,71 @@ export const kpiConfigSchema = z.object({
   motor_temp_crit_c: z.number().min(40).max(180).default(85),
   motor_torque_warn_pct: z.number().min(20).max(200).default(80),
   motor_torque_crit_pct: z.number().min(30).max(250).default(95),
+  // Wire Break Guard Physics Thresholds (Plant Defaults)
+  wbg_dancer_warn: z.number().min(0.2).max(20).default(2.0),
+  wbg_dancer_crit: z.number().min(0.5).max(30).default(3.5),
+  wbg_tension_drift_warn_n: z.number().min(1).max(100).default(12),
+  wbg_tension_drift_crit_n: z.number().min(2).max(150).default(22),
+  wbg_tension_imbalance_warn_n: z.number().min(1).max(100).default(10),
+  wbg_tension_imbalance_crit_n: z.number().min(2).max(150).default(18),
+  wbg_steady_torque_warn_pct: z.number().min(20).max(150).default(72),
+  wbg_steady_torque_crit_pct: z.number().min(30).max(180).default(85),
+  wbg_torque_imbalance_warn_pct: z.number().min(2).max(100).default(12),
+  wbg_torque_imbalance_crit_pct: z.number().min(4).max(120).default(20),
+  wbg_torque_feed_ratio_warn: z.number().min(10).max(250).default(50),
+  wbg_torque_feed_ratio_crit: z.number().min(15).max(300).default(65),
+  wbg_sustain_windows: z.number().int().min(1).max(20).default(3),
+  wbg_alert_cooldown_min: z.number().min(1).max(120).default(5),
 });
+
+export const wireGuardThresholdsSchema = z.object({
+  wbg_dancer_warn: kpiConfigSchema.shape.wbg_dancer_warn,
+  wbg_dancer_crit: kpiConfigSchema.shape.wbg_dancer_crit,
+  wbg_tension_drift_warn_n: kpiConfigSchema.shape.wbg_tension_drift_warn_n,
+  wbg_tension_drift_crit_n: kpiConfigSchema.shape.wbg_tension_drift_crit_n,
+  wbg_tension_imbalance_warn_n: kpiConfigSchema.shape.wbg_tension_imbalance_warn_n,
+  wbg_tension_imbalance_crit_n: kpiConfigSchema.shape.wbg_tension_imbalance_crit_n,
+  wbg_steady_torque_warn_pct: kpiConfigSchema.shape.wbg_steady_torque_warn_pct,
+  wbg_steady_torque_crit_pct: kpiConfigSchema.shape.wbg_steady_torque_crit_pct,
+  wbg_torque_imbalance_warn_pct: kpiConfigSchema.shape.wbg_torque_imbalance_warn_pct,
+  wbg_torque_imbalance_crit_pct: kpiConfigSchema.shape.wbg_torque_imbalance_crit_pct,
+  wbg_torque_feed_ratio_warn: kpiConfigSchema.shape.wbg_torque_feed_ratio_warn,
+  wbg_torque_feed_ratio_crit: kpiConfigSchema.shape.wbg_torque_feed_ratio_crit,
+  wbg_sustain_windows: kpiConfigSchema.shape.wbg_sustain_windows,
+  wbg_alert_cooldown_min: kpiConfigSchema.shape.wbg_alert_cooldown_min,
+});
+
+export type WireGuardThresholds = z.infer<typeof wireGuardThresholdsSchema>;
+
+export const wireGuardConfigOverrideSchema = wireGuardThresholdsSchema
+  .partial()
+  .strict();
+
+export type WireGuardConfigOverride = z.infer<typeof wireGuardConfigOverrideSchema>;
+
+export function resolveWireGuardThresholds(
+  kpiConfig: Partial<WireGuardThresholds> | null | undefined,
+  machineOverride?: Partial<WireGuardThresholds> | null
+): WireGuardThresholds {
+  const base = wireGuardThresholdsSchema.parse(kpiConfig ?? {});
+  if (!machineOverride || typeof machineOverride !== "object") {
+    return base;
+  }
+  const parsed = wireGuardConfigOverrideSchema.safeParse(machineOverride);
+  if (!parsed.success) {
+    // Merge only individually valid numeric keys
+    const merged: Record<string, number> = { ...base };
+    for (const key of Object.keys(base) as Array<keyof WireGuardThresholds>) {
+      const val = machineOverride[key];
+      if (typeof val === "number" && Number.isFinite(val)) {
+        merged[key] = val;
+      }
+    }
+    const retry = wireGuardThresholdsSchema.safeParse(merged);
+    return retry.success ? retry.data : base;
+  }
+  return { ...base, ...parsed.data };
+}
 
 export const scheduleConfigSchema = z.object({
   weekend_enabled: z.boolean().default(true),
@@ -146,6 +210,7 @@ export const MODULE_KEYS = [
   "costing",
   "orders",
   "audit_log",
+  "wire_guard",
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -154,6 +219,7 @@ export const featureFlagsSchema = z.object({
   modules: z
     .object({
       live_jobs: z.boolean().default(true),
+      wire_guard: z.boolean().default(true),
       wires: z.boolean().default(true),
       grooves: z.boolean().default(true),
       stones: z.boolean().default(true),
@@ -176,6 +242,7 @@ export const featureFlagsSchema = z.object({
     })
     .default({
       live_jobs: true,
+      wire_guard: true,
       wires: true,
       grooves: true,
       stones: true,
@@ -258,6 +325,7 @@ export interface MachineRecord {
   status: "active" | "maintenance" | "retired";
   is_default: boolean;
   notes: string | null;
+  wire_guard_config?: WireGuardConfigOverride | null;
 }
 
 export interface WorkShiftRecord {
@@ -466,6 +534,7 @@ export function formatMoney(
  */
 export const ROUTE_TO_MODULE_KEY: Record<string, ModuleKey> = {
   "/dashboard/live-jobs": "live_jobs",
+  "/dashboard/wire-guard": "wire_guard",
   "/dashboard/wires": "wires",
   "/dashboard/grooves": "grooves",
   "/dashboard/groove-sheet": "grooves",

@@ -1096,6 +1096,218 @@ export type Database = {
           },
         ]
       }
+      andon_calls: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          call_type: string
+          created_at: string
+          created_by: string | null
+          id: number
+          machine_code: string
+          notes: string | null
+          operation_id: number | null
+          raised_by: string | null
+          resolution_min: number | null
+          resolved_at: string | null
+          resolved_by: string | null
+          response_min: number | null
+          severity: string
+          status: string
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          call_type: string
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          machine_code?: string
+          notes?: string | null
+          operation_id?: number | null
+          raised_by?: string | null
+          resolution_min?: number | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          response_min?: number | null
+          severity?: string
+          status?: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          call_type?: string
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          machine_code?: string
+          notes?: string | null
+          operation_id?: number | null
+          raised_by?: string | null
+          resolution_min?: number | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          response_min?: number | null
+          severity?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      five_s_audits: {
+        Row: {
+          auditor_name: string | null
+          created_at: string
+          created_by: string | null
+          id: number
+          notes: string | null
+          set_in_order_score: number
+          shine_score: number
+          sort_score: number
+          standardize_score: number
+          sustain_score: number
+          total_score: number | null
+          zone: string
+        }
+        Insert: {
+          auditor_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          notes?: string | null
+          set_in_order_score: number
+          shine_score: number
+          sort_score: number
+          standardize_score: number
+          sustain_score: number
+          zone: string
+        }
+        Update: {
+          auditor_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: number
+          notes?: string | null
+          set_in_order_score?: number
+          shine_score?: number
+          sort_score?: number
+          standardize_score?: number
+          sustain_score?: number
+          zone?: string
+        }
+        Relationships: []
+      }
+      kaizen_actions: {
+        Row: {
+          after_kpi: string | null
+          before_kpi: string | null
+          category: string
+          countermeasure: string | null
+          created_at: string
+          created_by: string | null
+          due_date: string | null
+          fishbone_cause: string
+          id: number
+          owner_name: string | null
+          root_cause: string | null
+          status: string
+          title: string
+          updated_at: string
+          why_1: string | null
+          why_2: string | null
+          why_3: string | null
+          why_4: string | null
+          why_5: string | null
+        }
+        Insert: {
+          after_kpi?: string | null
+          before_kpi?: string | null
+          category?: string
+          countermeasure?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          fishbone_cause?: string
+          id?: number
+          owner_name?: string | null
+          root_cause?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          why_1?: string | null
+          why_2?: string | null
+          why_3?: string | null
+          why_4?: string | null
+          why_5?: string | null
+        }
+        Update: {
+          after_kpi?: string | null
+          before_kpi?: string | null
+          category?: string
+          countermeasure?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          fishbone_cause?: string
+          id?: number
+          owner_name?: string | null
+          root_cause?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          why_1?: string | null
+          why_2?: string | null
+          why_3?: string | null
+          why_4?: string | null
+          why_5?: string | null
+        }
+        Relationships: []
+      }
+      smed_changeovers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          external_min: number
+          id: number
+          internal_min: number
+          machine_code: string
+          next_operation_id: number | null
+          notes: string | null
+          operator_name: string | null
+          prev_operation_id: number | null
+          steps_json: Json
+          target_min: number
+          total_min: number | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          external_min?: number
+          id?: number
+          internal_min?: number
+          machine_code?: string
+          next_operation_id?: number | null
+          notes?: string | null
+          operator_name?: string | null
+          prev_operation_id?: number | null
+          steps_json?: Json
+          target_min?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          external_min?: number
+          id?: number
+          internal_min?: number
+          machine_code?: string
+          next_operation_id?: number | null
+          notes?: string | null
+          operator_name?: string | null
+          prev_operation_id?: number | null
+          steps_json?: Json
+          target_min?: number
+        }
+        Relationships: []
+      }
       offline_sync_receipts: {
         Row: {
           client_id: string
@@ -2027,6 +2239,7 @@ export type Database = {
           status: string
           updated_at: string
           wire_count: number | null
+          wire_guard_config: Json | null
         }
         Insert: {
           code: string
@@ -2044,6 +2257,7 @@ export type Database = {
           status?: string
           updated_at?: string
           wire_count?: number | null
+          wire_guard_config?: Json | null
         }
         Update: {
           code?: string
@@ -2061,6 +2275,7 @@ export type Database = {
           status?: string
           updated_at?: string
           wire_count?: number | null
+          wire_guard_config?: Json | null
         }
         Relationships: []
       }
@@ -2124,6 +2339,7 @@ export type Database = {
           spool_wire_used_m: number | null
           stop_count: number
           telemetry_points_count: number
+          wire_stability: Json
         }
         Insert: {
           active_cutting_minutes?: number
@@ -2143,6 +2359,7 @@ export type Database = {
           spool_wire_used_m?: number | null
           stop_count?: number
           telemetry_points_count?: number
+          wire_stability?: Json
         }
         Update: {
           active_cutting_minutes?: number
@@ -2162,6 +2379,7 @@ export type Database = {
           spool_wire_used_m?: number | null
           stop_count?: number
           telemetry_points_count?: number
+          wire_stability?: Json
         }
         Relationships: [
           {
@@ -2169,6 +2387,160 @@ export type Database = {
             columns: ["operation_id"]
             isOneToOne: true
             referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_telemetry_buffer: {
+        Row: {
+          channels: Json
+          created_at: string
+          id: number
+          machine_code: string
+          operation_id: number
+          ts: string
+        }
+        Insert: {
+          channels?: Json
+          created_at?: string
+          id?: number
+          machine_code?: string
+          operation_id: number
+          ts: string
+        }
+        Update: {
+          channels?: Json
+          created_at?: string
+          id?: number
+          machine_code?: string
+          operation_id?: number
+          ts?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_telemetry_buffer_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wire_guard_live_state: {
+        Row: {
+          consecutive_crit_windows: number
+          consecutive_extreme_windows: number
+          consecutive_multi_crit_windows: number
+          last_andon_at: string | null
+          last_risk_level: string
+          last_risk_score: number
+          last_sample_ts: string | null
+          last_signals_json: Json
+          machine_code: string
+          operation_id: number
+          updated_at: string
+        }
+        Insert: {
+          consecutive_crit_windows?: number
+          consecutive_extreme_windows?: number
+          consecutive_multi_crit_windows?: number
+          last_andon_at?: string | null
+          last_risk_level?: string
+          last_risk_score?: number
+          last_sample_ts?: string | null
+          last_signals_json?: Json
+          machine_code?: string
+          operation_id: number
+          updated_at?: string
+        }
+        Update: {
+          consecutive_crit_windows?: number
+          consecutive_extreme_windows?: number
+          consecutive_multi_crit_windows?: number
+          last_andon_at?: string | null
+          last_risk_level?: string
+          last_risk_score?: number
+          last_sample_ts?: string | null
+          last_signals_json?: Json
+          machine_code?: string
+          operation_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wire_guard_live_state_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: true
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wire_guard_events: {
+        Row: {
+          andon_call_id: number | null
+          created_at: string
+          depth_mm: number | null
+          id: number
+          machine_code: string
+          operation_id: number | null
+          reasons_ar: string[]
+          reasons_en: string[]
+          recommended_action_ar: string | null
+          recommended_action_en: string | null
+          risk_level: string
+          risk_score: number
+          signals_json: Json
+          source: string
+          triggered_at: string
+        }
+        Insert: {
+          andon_call_id?: number | null
+          created_at?: string
+          depth_mm?: number | null
+          id?: number
+          machine_code?: string
+          operation_id?: number | null
+          reasons_ar?: string[]
+          reasons_en?: string[]
+          recommended_action_ar?: string | null
+          recommended_action_en?: string | null
+          risk_level: string
+          risk_score: number
+          signals_json?: Json
+          source: string
+          triggered_at?: string
+        }
+        Update: {
+          andon_call_id?: number | null
+          created_at?: string
+          depth_mm?: number | null
+          id?: number
+          machine_code?: string
+          operation_id?: number | null
+          reasons_ar?: string[]
+          reasons_en?: string[]
+          recommended_action_ar?: string | null
+          recommended_action_en?: string | null
+          risk_level?: string
+          risk_score?: number
+          signals_json?: Json
+          source?: string
+          triggered_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wire_guard_events_operation_id_fkey"
+            columns: ["operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wire_guard_events_andon_call_id_fkey"
+            columns: ["andon_call_id"]
+            isOneToOne: false
+            referencedRelation: "andon_calls"
             referencedColumns: ["id"]
           },
         ]

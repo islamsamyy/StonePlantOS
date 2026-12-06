@@ -62,6 +62,12 @@ export const getMachinesRegistry = cache(async (): Promise<MachineRecord[]> => {
             : "active",
         is_default: Boolean(m.is_default),
         notes: m.notes,
+        wire_guard_config:
+          m.wire_guard_config &&
+          typeof m.wire_guard_config === "object" &&
+          !Array.isArray(m.wire_guard_config)
+            ? (m.wire_guard_config as MachineRecord["wire_guard_config"])
+            : null,
       }));
     }
 
