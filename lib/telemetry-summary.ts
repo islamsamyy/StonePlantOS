@@ -19,6 +19,14 @@ import {
   type StopCategoryBreakdown,
   type TelemetryPoint,
 } from "./advanced-kpis";
+import {
+  kpiConfigSchema,
+  type WireGuardThresholds,
+} from "./platform-config";
+import {
+  evaluateOperationStabilitySeries,
+  type WireStabilitySummary,
+} from "./wire-break-guard";
 
 export interface OperationTelemetrySummaryRow {
   operation_id: number;
@@ -37,6 +45,7 @@ export interface OperationTelemetrySummaryRow {
   direction_changed: boolean;
   motor_peaks: MotorPeakStat[];
   in_op_stops: InOperationStopEvent[];
+  wire_stability?: WireStabilitySummary | null;
   computed_at?: string;
 }
 
@@ -76,6 +85,7 @@ export function buildOperationTelemetrySummary(args: {
   startA2M?: number | null;
   fallbackEndA1M?: number | null;
   fallbackEndA2M?: number | null;
+  wireGuardThresholds?: WireGuardThresholds;
 }): OperationTelemetrySummaryRow {
   const { operationId, points, steps } = args;
   const analysis = points.length > 0 ? analyzeTelemetryStops(points) : null;
@@ -125,6 +135,15 @@ export function buildOperationTelemetrySummary(args: {
   const telemMap = new Map<number, TelemetryPoint[]>([[operationId, points]]);
   const motorPeaks = computeMotorPeaks([{ operation_id: operationId }], telemMap);
 
+  const wireStability =
+    points.length > 0
+      ? evaluateOperationStabilitySeries(
+          points,
+          steps,
+          args.wireGuardThresholds ?? kpiConfigSchema.parse({})
+        )
+      : null;
+
   return {
     operation_id: operationId,
     telemetry_points_count: points.length,
@@ -144,6 +163,7 @@ export function buildOperationTelemetrySummary(args: {
     direction_changed: directionChanged,
     motor_peaks: motorPeaks,
     in_op_stops: analysis?.in_operation_stops ?? [],
+    wire_stability: wireStability,
     computed_at: new Date().toISOString(),
   };
 }

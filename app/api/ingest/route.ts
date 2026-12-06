@@ -19,6 +19,11 @@ import {
 } from "@/lib/machine-log";
 import { isXlsxBuffer, xlsxBufferToCsv } from "@/lib/xlsx-reader";
 import { buildOperationTelemetrySummary } from "@/lib/telemetry-summary";
+import {
+  kpiConfigSchema,
+  resolveWireGuardThresholds,
+  type WireGuardThresholds,
+} from "@/lib/platform-config";
 import type { Json } from "@/lib/database.types";
 
 const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB per file
@@ -412,9 +417,35 @@ export async function processSingleCsvText(params: {
     }
   }
 
-  // Persist precomputed telemetry summary (migration 015) so dashboard & downtime skip 10k-row scans
+  // Persist precomputed telemetry summary (migration 015 + 024 wire_stability) so dashboard & downtime skip 10k-row scans
   if (parsed.telemetry.length > 0) {
     try {
+      // Load plant defaults + optional per-machine wire guard threshold overrides
+      let wbgThresholds = kpiConfigSchema.parse({});
+      let opMachineCode = "MWS-01";
+      try {
+        const [{ data: opRow }, { data: kpiSettings }] = await Promise.all([
+          adminDb
+            .from("operations")
+            .select("machine_code")
+            .eq("id", parsed.operation_id)
+            .maybeSingle(),
+          adminDb.from("settings").select("kpi_config").eq("id", 1).maybeSingle(),
+        ]);
+        opMachineCode = opRow?.machine_code || "MWS-01";
+        const { data: machRow } = await adminDb
+          .from("machines")
+          .select("wire_guard_config")
+          .eq("code", opMachineCode)
+          .maybeSingle();
+        wbgThresholds = resolveWireGuardThresholds(
+          (kpiSettings?.kpi_config ?? {}) as Partial<WireGuardThresholds>,
+          (machRow?.wire_guard_config ?? null) as Partial<WireGuardThresholds> | null
+        ) as typeof wbgThresholds;
+      } catch {
+        // Fallback to default thresholds if migration 024 not yet applied
+      }
+
       const summaryRow = buildOperationTelemetrySummary({
         operationId: parsed.operation_id,
         points: parsed.telemetry.map((t) => ({ ts: t.ts, channels: t.channels })),
@@ -434,15 +465,47 @@ export async function processSingleCsvText(params: {
         startA2M: parsed.header.line_length_a2_m,
         fallbackEndA1M: parsed.header.line_length_a1_end_m,
         fallbackEndA2M: parsed.header.line_length_a2_end_m,
+        wireGuardThresholds: wbgThresholds,
       });
       await adminDb.from("operation_telemetry_summary").upsert(
         {
           ...summaryRow,
           motor_peaks: summaryRow.motor_peaks as unknown as Json,
           in_op_stops: summaryRow.in_op_stops as unknown as Json,
+          wire_stability: (summaryRow.wire_stability ?? {}) as unknown as Json,
         },
         { onConflict: "operation_id" }
       );
+
+      // Persist detected CSV Near-Miss events into wire_guard_events (graceful if migration 024 not applied)
+      const nearMisses = summaryRow.wire_stability?.near_miss_events ?? [];
+      if (nearMisses.length > 0) {
+        try {
+          await adminDb
+            .from("wire_guard_events")
+            .delete()
+            .eq("operation_id", parsed.operation_id)
+            .eq("source", "csv_ingest");
+          await adminDb.from("wire_guard_events").insert(
+            nearMisses.map((ev) => ({
+              operation_id: parsed.operation_id,
+              machine_code: opMachineCode,
+              source: "csv_ingest" as const,
+              risk_score: ev.risk_score,
+              risk_level: ev.risk_level,
+              depth_mm: ev.depth_mm,
+              signals_json: ev.signals as unknown as Json,
+              reasons_en: ev.reasons_en,
+              reasons_ar: ev.reasons_ar,
+              recommended_action_en: ev.recommended_action_en,
+              recommended_action_ar: ev.recommended_action_ar,
+              triggered_at: ev.ts.replace("T", " "),
+            }))
+          );
+        } catch (wbgErr) {
+          console.warn("[ingest] wire_guard_events insert skipped:", wbgErr);
+        }
+      }
     } catch (sumErr) {
       console.error("[ingest] telemetry summary upsert warning:", sumErr);
     }
