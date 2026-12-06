@@ -44,6 +44,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname.startsWith("/stitch") ||
     pathname.startsWith("/icons") ||
+    pathname.startsWith("/fonts") ||
     pathname === "/offline" ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/sw.js" ||
@@ -68,6 +69,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|fonts/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2|woff)$).*)",
   ],
 };

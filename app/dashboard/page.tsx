@@ -23,6 +23,8 @@ import { getPlatformConfig } from "@/lib/platform-config-server";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n";
 import AdvancedKPIPanel from "./components/AdvancedKPIPanel";
+import TaktPacePanel from "./components/TaktPacePanel";
+import { computeTaktPace, isStopUnclassified } from "@/lib/lean";
 
 export const metadata: Metadata = {
   title: "Multi-Wire Production Dashboard",
@@ -62,6 +64,9 @@ export default async function DashboardPage({
     grooveKpisRes,
     summaryRes,
     dbStopsRes,
+    openOrdersRes,
+    orderLinesRes,
+    orderAllocsRes,
     platformConfig,
   ] = await Promise.all([
     opsQuery,
@@ -110,6 +115,16 @@ export default async function DashboardPage({
       .from("operation_stops")
       .select("operation_id, stop_no, duration_min, category")
       .limit(2000),
+    supabase
+      .from("orders")
+      .select("id, status, due_date")
+      .in("status", ["confirmed", "in_production"]),
+    supabase
+      .from("order_lines")
+      .select("id, order_id, required_area_m2"),
+    supabase
+      .from("order_allocations")
+      .select("order_line_id, allocated_area_m2"),
     getPlatformConfig(),
   ]);
 
@@ -313,6 +328,59 @@ export default async function DashboardPage({
     });
   }
 
+  // Compute Lean Takt Time vs Actual Pace + Unclassified Stop Loss
+  const allocByLine = new Map<number, number>();
+  for (const a of orderAllocsRes.data ?? []) {
+    allocByLine.set(
+      a.order_line_id,
+      (allocByLine.get(a.order_line_id) ?? 0) + Number(a.allocated_area_m2 ?? 0)
+    );
+  }
+  const remainingByOrder = new Map<number, number>();
+  for (const line of orderLinesRes.data ?? []) {
+    const rem = Math.max(
+      0,
+      Number(line.required_area_m2 ?? 0) - (allocByLine.get(line.id) ?? 0)
+    );
+    remainingByOrder.set(
+      line.order_id,
+      (remainingByOrder.get(line.order_id) ?? 0) + rem
+    );
+  }
+  const openOrderDemands = (openOrdersRes.data ?? []).map((o) => ({
+    orderId: o.id,
+    dueDate: o.due_date ?? null,
+    remainingAreaM2: remainingByOrder.get(o.id) ?? 0,
+  }));
+
+  const uniqueSaws = new Set(
+    filteredOps
+      .map((o) => o.machine_code)
+      .filter((c): c is string => Boolean(c))
+  );
+  const avgAreaPerSlab =
+    summary.totalAreaM2 !== null &&
+    summary.totalAreaM2 > 0 &&
+    summary.totalSlabs !== null &&
+    summary.totalSlabs > 0
+      ? summary.totalAreaM2 / summary.totalSlabs
+      : 4.5;
+
+  const taktSummary = computeTaktPace({
+    openOrders: openOrderDemands,
+    actualRateM2H: summary.outputRateM2H,
+    targetRateM2H: platformConfig.kpi_config.target_rate_m2_h,
+    activeSawsCount: Math.max(1, uniqueSaws.size),
+    workingDaysPerWeek: platformConfig.schedule_config.weekend_enabled ? 6 : 7,
+    avgAreaPerSlabM2: avgAreaPerSlab,
+  });
+
+  const unclassifiedCategoryEntry = advanced.categories.find((c) =>
+    isStopUnclassified(c.category)
+  );
+  const unclassifiedStopsCount = unclassifiedCategoryEntry?.count ?? 0;
+  const unclassifiedStopsPct = unclassifiedCategoryEntry?.pct ?? 0;
+
   return (
     <main className="relative bg-surface min-h-[calc(100vh-3.5rem)]">
       <div className="w-full max-w-[1440px] mx-auto p-margin-lg">
@@ -378,6 +446,13 @@ export default async function DashboardPage({
             summary={summary}
             dqScore={dqRes.data ?? null}
             wireCount={wires.length}
+          />
+
+          {/* 1b. LEAN TAKT TIME VS ACTUAL PACE & WASTE PULSE */}
+          <TaktPacePanel
+            takt={taktSummary}
+            unclassifiedStopsCount={unclassifiedStopsCount}
+            unclassifiedStopsPct={unclassifiedStopsPct}
           />
 
           {/* 2. ADVANCED ANALYTICS (new KPIs) */}

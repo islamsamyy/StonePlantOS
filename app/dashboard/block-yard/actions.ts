@@ -146,6 +146,7 @@ export async function updateRawBlockStatusAction(
     if (error) return { ok: false, message: error.message };
     revalidatePath("/dashboard/block-yard");
     revalidatePath("/dashboard/optimization");
+    revalidatePath("/dashboard/lean");
     return { ok: true, message: `Block status set to "${status}".` };
   } catch (err) {
     return {
@@ -236,6 +237,7 @@ export async function updateSlabBundleStatusAction(
 
     if (error) return { ok: false, message: error.message };
     revalidatePath("/dashboard/block-yard");
+    revalidatePath("/dashboard/lean");
     return { ok: true, message: `Bundle status set to "${status}".` };
   } catch (err) {
     return {

@@ -17,6 +17,7 @@ import { formatMoney } from "@/lib/platform-config";
 import type { MotorPeakStat } from "@/lib/advanced-kpis";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import WallboardClient, {
+  type WallboardAndonCall,
   type WallboardKpiTile,
   type WallboardSawCard,
 } from "./WallboardClient";
@@ -50,6 +51,7 @@ export default async function WallboardPage() {
     invRes,
     telemSumRes,
     alertFeed,
+    andonRes,
   ] = await Promise.all([
     supabase
       .from("operation_kpis")
@@ -75,7 +77,17 @@ export default async function WallboardPage() {
       .order("operation_id", { ascending: false })
       .limit(60),
     getSmartAlertFeed(supabase, locale),
+    supabase
+      .from("andon_calls")
+      .select("id, machine_code, operation_id, call_type, severity, status, notes, raised_by, created_at")
+      .in("status", ["open", "acknowledged"])
+      .order("created_at", { ascending: false })
+      .limit(10),
   ]);
+
+  const activeAndonCalls: WallboardAndonCall[] = andonRes.error
+    ? []
+    : (andonRes.data ?? []);
 
   const ops = (opsRes.data ?? []) as OperationKpiRow[];
   const gaps = (gapsRes.data ?? []) as DowntimeGapRow[];
@@ -261,6 +273,7 @@ export default async function WallboardPage() {
       tiles={tiles}
       saws={saws}
       alerts={alertFeed.alerts}
+      activeAndonCalls={activeAndonCalls}
       soonestServiceDays={predictive.soonestServiceDays}
       soonestMotor={predictive.soonestMotor}
       wireRunwayDays={forecasts.wireStock.daysUntilStockout}

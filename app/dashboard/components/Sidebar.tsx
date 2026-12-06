@@ -48,6 +48,7 @@ const NAV_SECTIONS: NavSection[] = [
         roles: ["admin", "supervisor", "accountant"],
       },
       { labelKey: "nav.item.reports", href: "/dashboard/reports", icon: "print" },
+      { labelKey: "nav.item.intelligence", href: "/dashboard/intelligence", icon: "insights" },
       { labelKey: "nav.item.kpiScorecard", href: "/dashboard/kpi-scorecard", icon: "analytics" },
       { labelKey: "nav.item.benchmarking", href: "/dashboard/benchmarking", icon: "leaderboard" },
       { labelKey: "nav.item.wallboard", href: "/dashboard/wallboard", icon: "tv" },

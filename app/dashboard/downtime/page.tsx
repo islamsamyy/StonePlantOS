@@ -23,6 +23,7 @@ import {
 } from "@/lib/filters";
 import { saveOperationStopReasonAction } from "../operations/actions";
 import DowntimeReasonForm from "./DowntimeReasonForm";
+import QuickStopClassifier from "./QuickStopClassifier";
 import { buildPareto } from "@/lib/analytics/pareto";
 import ParetoChartPanel from "../components/ParetoChartPanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
@@ -398,6 +399,9 @@ export default async function DowntimePage({
           },
         ]}
       />
+
+      {/* Lean 1-Tap Stop Classifier (Eliminate Unclassified Waste) */}
+      <QuickStopClassifier stops={allInOpStops} canEdit={canEdit} />
 
       {/* Section 1: In-Operation Stops Log */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">

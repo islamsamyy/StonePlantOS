@@ -1,12 +1,13 @@
-// WireCut OS Shop-Floor Service Worker (v2)
-// Caches same-origin static assets & visited pages for offline access.
-// Never intercepts cross-origin requests (Google Fonts, Supabase, etc.) so icons & fonts always load cleanly.
-const CACHE_VERSION = "v2";
+// WireCut OS Shop-Floor Service Worker (v3)
+// Caches same-origin static assets, self-hosted icon font & visited pages for offline access.
+// Never intercepts cross-origin requests (Google Fonts, Supabase, etc.).
+const CACHE_VERSION = "v3";
 const STATIC_CACHE = `wirecut-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `wirecut-pages-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
   "/offline",
+  "/fonts/material-symbols-outlined.woff2",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/apple-touch-icon.png",
@@ -68,6 +69,7 @@ self.addEventListener("fetch", (event) => {
   // Same-origin static assets: Cache-First with network backfill
   const isStaticAsset =
     url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/fonts/") ||
     url.pathname.startsWith("/icons/") ||
     url.pathname === "/maadi-logo.png";
 

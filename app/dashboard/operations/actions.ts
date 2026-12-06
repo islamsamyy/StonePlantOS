@@ -663,3 +663,125 @@ export async function deleteOperationStopAction(formData: FormData) {
   revalidatePath(`/dashboard/operations/${opId}`);
   revalidatePath("/dashboard/downtime");
 }
+
+
+export async function quickClassifyStopAction(input: {
+  operation_id: number;
+  stop_no: number;
+  stopped_at: string;
+  resumed_at: string;
+  duration_min: number;
+  feed_pos_mm: number | null;
+  source: "telemetry" | "manual";
+  category: string;
+  reason?: string;
+}): Promise<{ ok: boolean; message: string }> {
+  try {
+    const actor = await requireRole(["admin", "supervisor", "operator"]);
+    const parsed = saveStopReasonSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid stop classification.",
+      };
+    }
+
+    const adminDb = createServiceRoleClient();
+    const { error } = await adminDb.from("operation_stops").upsert(
+      {
+        operation_id: parsed.data.operation_id,
+        stop_no: parsed.data.stop_no,
+        stopped_at: parsed.data.stopped_at,
+        resumed_at: parsed.data.resumed_at,
+        duration_min: parsed.data.duration_min,
+        feed_pos_mm: parsed.data.feed_pos_mm ?? null,
+        source: parsed.data.source,
+        category: parsed.data.category,
+        reason: parsed.data.reason ?? null,
+        created_by: actor.id,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "operation_id,stop_no" }
+    );
+
+    if (error) {
+      return { ok: false, message: error.message };
+    }
+
+    revalidatePath("/dashboard", "layout");
+    revalidatePath(`/dashboard/operations/${parsed.data.operation_id}`);
+    revalidatePath("/dashboard/downtime");
+    revalidatePath("/dashboard/kpi-scorecard");
+
+    return {
+      ok: true,
+      message: `OP #${parsed.data.operation_id} Stop #${parsed.data.stop_no} → ${parsed.data.category}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to classify stop.",
+    };
+  }
+}
+
+export async function bulkClassifyStopsAction(input: {
+  stops: Array<{
+    operation_id: number;
+    stop_no: number;
+    stopped_at: string;
+    resumed_at: string;
+    duration_min: number;
+    feed_pos_mm: number | null;
+    source: "telemetry" | "manual";
+  }>;
+  category: string;
+  reason?: string;
+}): Promise<{ ok: boolean; message: string; count?: number }> {
+  try {
+    const actor = await requireRole(["admin", "supervisor", "operator"]);
+    const category = String(input.category ?? "").trim();
+    if (!category || input.stops.length === 0) {
+      return { ok: false, message: "Select at least one stop and a category." };
+    }
+
+    const nowIso = new Date().toISOString();
+    const rows = input.stops.slice(0, 100).map((s) => ({
+      operation_id: s.operation_id,
+      stop_no: s.stop_no,
+      stopped_at: s.stopped_at,
+      resumed_at: s.resumed_at,
+      duration_min: s.duration_min,
+      feed_pos_mm: s.feed_pos_mm ?? null,
+      source: s.source,
+      category,
+      reason: input.reason?.trim() || null,
+      created_by: actor.id,
+      updated_at: nowIso,
+    }));
+
+    const adminDb = createServiceRoleClient();
+    const { error } = await adminDb
+      .from("operation_stops")
+      .upsert(rows, { onConflict: "operation_id,stop_no" });
+
+    if (error) {
+      return { ok: false, message: error.message };
+    }
+
+    revalidatePath("/dashboard", "layout");
+    revalidatePath("/dashboard/downtime");
+    revalidatePath("/dashboard/kpi-scorecard");
+
+    return {
+      ok: true,
+      count: rows.length,
+      message: `Classified ${rows.length} stop(s) as "${category}".`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to bulk classify stops.",
+    };
+  }
+}

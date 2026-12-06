@@ -122,9 +122,30 @@ export default function PwaOfflineManager() {
 
   // Register Service Worker, listen to offline queue updates & install prompt
   useEffect(() => {
+    const hadController =
+      "serviceWorker" in navigator && Boolean(navigator.serviceWorker.controller);
+
+    const onControllerChange = () => {
+      if (!hadController) return;
+      try {
+        if (window.sessionStorage.getItem("wirecut:sw-reloaded-v3") === "1") {
+          return;
+        }
+        window.sessionStorage.setItem("wirecut:sw-reloaded-v3", "1");
+      } catch {
+        // Ignore storage errors
+      }
+      window.location.reload();
+    };
+
     if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener(
+        "controllerchange",
+        onControllerChange
+      );
       navigator.serviceWorker
-        .register("/sw.js", { scope: "/" })
+        .register("/sw.js", { scope: "/", updateViaCache: "none" })
+        .then((reg) => reg.update().catch(() => {}))
         .catch(() => {
           // Ignore registration failures on unsupported environments
         });
@@ -168,6 +189,12 @@ export default function PwaOfflineManager() {
     window.addEventListener("appinstalled", onAppInstalled);
 
     return () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener(
+          "controllerchange",
+          onControllerChange
+        );
+      }
       window.removeEventListener(OFFLINE_QUEUE_EVENT, onQueueChanged);
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);

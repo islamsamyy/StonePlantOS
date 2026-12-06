@@ -85,4 +85,6 @@ export const ROUTES_WITHOUT_GLOBAL_FILTERS = new Set([
   "/dashboard/import-history",
   "/dashboard/reports",
   "/dashboard/wallboard",
+  "/dashboard/lean",
+  "/dashboard/intelligence",
 ]);
