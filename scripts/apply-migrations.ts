@@ -78,6 +78,8 @@ async function main() {
     "020_groove_sheet_operator_log.sql",
     "021_roller_engineering_specs.sql",
     "022_offline_sync_idempotency.sql",
+    "023_lean_manufacturing_suite.sql",
+    "024_wire_break_guard.sql",
   ];
   const files = filterArg ? allFiles.filter((f) => f.includes(filterArg)) : allFiles;
 
