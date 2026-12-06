@@ -179,4 +179,75 @@ describe("Smart Alert Center aggregator", () => {
     expect(ord?.title).toContain("ORD-101");
     expect(ord?.title).toContain("طلب متأخر");
   });
+
+  it("surfaces live and CSV Near-Miss Wire Break Guard events in both EN and AR", () => {
+    const enRes = buildSmartAlerts({
+      dataChecks: [],
+      pmTasks: [],
+      machineUsageByCode: {},
+      wires: [],
+      inventoryItems: [],
+      openOrders: [],
+      wireGuardEvents: [
+        {
+          id: 501,
+          operation_id: 88,
+          machine_code: "MWS-01",
+          source: "live",
+          risk_score: 92,
+          risk_level: "critical",
+          depth_mm: 1240,
+          reasons_en: ["Dancer oscillation spike (4.10 vs limit 3.5)"],
+          reasons_ar: ["تذبذب عالي في ذراع الدانسر (4.10 مقابل الحد 3.5)"],
+          triggered_at: "2026-12-06T15:10:00",
+        },
+        {
+          id: 502,
+          operation_id: 87,
+          machine_code: "MWS-01",
+          source: "csv_ingest",
+          risk_score: 74,
+          risk_level: "warning",
+          depth_mm: 860,
+          reasons_en: ["High steady cutting torque 78.0% (limit 85%)"],
+          reasons_ar: ["ارتفاع عزم القطع الثابت إلى 78.0% (الحد 85%)"],
+          triggered_at: "2026-12-06T12:00:00",
+        },
+      ],
+      locale: "en",
+    });
+
+    expect(enRes.alerts).toHaveLength(2);
+    expect(enRes.alerts[0].severity).toBe("critical");
+    expect(enRes.alerts[0].href).toBe("/dashboard/wire-guard");
+    expect(enRes.alerts[0].detail).toContain("Dancer oscillation spike");
+    expect(enRes.alerts[1].severity).toBe("warning");
+    expect(enRes.alerts[1].href).toBe("/dashboard/operations/87");
+
+    const arRes = buildSmartAlerts({
+      dataChecks: [],
+      pmTasks: [],
+      machineUsageByCode: {},
+      wires: [],
+      inventoryItems: [],
+      openOrders: [],
+      wireGuardEvents: [
+        {
+          id: 501,
+          operation_id: 88,
+          machine_code: "MWS-01",
+          source: "live",
+          risk_score: 92,
+          risk_level: "critical",
+          depth_mm: 1240,
+          reasons_en: ["Dancer oscillation spike (4.10 vs limit 3.5)"],
+          reasons_ar: ["تذبذب عالي في ذراع الدانسر (4.10 مقابل الحد 3.5)"],
+          triggered_at: "2026-12-06T15:10:00",
+        },
+      ],
+      locale: "ar",
+    });
+    expect(arRes.alerts[0].title).toContain("إنذار انقطاع سلك");
+    expect(arRes.alerts[0].detail).toContain("تذبذب عالي في ذراع الدانسر");
+  });
 });

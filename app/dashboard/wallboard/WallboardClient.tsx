@@ -5,8 +5,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { RagStatus } from "@/lib/analytics/targets";
 import type { SmartAlert } from "@/lib/alert-center";
+import { getAndonPreset } from "@/lib/lean";
+import { createClient } from "@/lib/supabase/client";
 import { useLocale } from "@/app/components/LocaleProvider";
 import LanguageSwitcher from "@/app/components/LanguageSwitcher";
+
+export interface WallboardAndonCall {
+  id: number;
+  machine_code: string;
+  operation_id: number | null;
+  call_type: string;
+  severity: string;
+  status: string;
+  notes: string | null;
+  raised_by: string | null;
+  created_at: string;
+}
 
 export interface WallboardKpiTile {
   id: string;
@@ -39,6 +53,7 @@ export default function WallboardClient({
   tiles,
   saws,
   alerts,
+  activeAndonCalls = [],
   soonestServiceDays,
   soonestMotor,
   wireRunwayDays,
@@ -50,6 +65,7 @@ export default function WallboardClient({
   tiles: WallboardKpiTile[];
   saws: WallboardSawCard[];
   alerts: SmartAlert[];
+  activeAndonCalls?: WallboardAndonCall[];
   soonestServiceDays: number | null;
   soonestMotor: string | null;
   wireRunwayDays: number | null;
@@ -60,18 +76,20 @@ export default function WallboardClient({
   const [refreshSec, setRefreshSec] = useState<number>(60);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [clock, setClock] = useState<string>("");
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     const updateClock = () => {
+      const d = new Date();
+      setNowMs(d.getTime());
       setClock(
-        new Date().toLocaleTimeString([], {
+        d.toLocaleTimeString([], {
           hour: "2-digit",
           minute: "2-digit",
           second: "2-digit",
         })
       );
     };
-    updateClock();
     const t = setInterval(updateClock, 1000);
     return () => clearInterval(t);
   }, []);
@@ -83,6 +101,38 @@ export default function WallboardClient({
     }, refreshSec * 1000);
     return () => clearInterval(t);
   }, [refreshSec, router]);
+
+  // Sub-2-second Supabase Realtime push for shop-floor Andon & Wire Break Guard stop alerts
+  useEffect(() => {
+    let active = true;
+    let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null =
+      null;
+    try {
+      const supabase = createClient();
+      channel = supabase
+        .channel("wallboard-andon-realtime")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "andon_calls" },
+          () => {
+            if (active) router.refresh();
+          }
+        )
+        .subscribe();
+    } catch {
+      // Fallback to timer polling when offline
+    }
+    return () => {
+      active = false;
+      if (channel) {
+        try {
+          createClient().removeChannel(channel);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    };
+  }, [router]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -196,6 +246,92 @@ export default function WallboardClient({
           </Link>
         </div>
       </header>
+
+      {/* LIVE SHOP-FLOOR ANDON ALERT BANNER */}
+      {activeAndonCalls.length > 0 && (
+        <section
+          aria-live="assertive"
+          className="rounded-2xl border-2 border-rose-500 bg-rose-950/75 px-4 py-3.5 shadow-lg shadow-rose-950/60 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="w-3.5 h-3.5 rounded-full bg-rose-500 animate-ping" />
+              <span className="material-symbols-outlined text-rose-400 text-[22px]">
+                campaign
+              </span>
+              <span className="text-sm lg:text-base font-extrabold uppercase tracking-wider text-white">
+                {l(
+                  `LIVE ANDON ESCALATION — ${activeAndonCalls.length} ACTIVE CALL(S)`,
+                  `نداء أندون مباشر — ${activeAndonCalls.length} استدعاء نشط بصالة الإنتاج`
+                )}
+              </span>
+            </div>
+            <Link
+              href="/dashboard/lean?tab=andon"
+              className="px-3 py-1.5 rounded-lg bg-white text-rose-950 hover:bg-rose-100 text-xs font-extrabold inline-flex items-center gap-1"
+            >
+              <span className="material-symbols-outlined text-[15px]">open_in_new</span>
+              {l("Respond in Lean Hub", "الاستجابة في مركز Lean")}
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+            {activeAndonCalls.slice(0, 6).map((call) => {
+              const preset = getAndonPreset(call.call_type);
+              const normalizedTs = call.created_at.includes("T")
+                ? call.created_at
+                : call.created_at.replace(" ", "T");
+              const createdMs = Date.parse(
+                normalizedTs.endsWith("Z") ? normalizedTs : `${normalizedTs}Z`
+              );
+              const elapsedMin = Number.isFinite(createdMs)
+                ? Math.max(0, Math.round((nowMs - createdMs) / 60000))
+                : 0;
+              return (
+                <div
+                  key={call.id}
+                  className="rounded-xl bg-black/50 border border-rose-400/50 px-3 py-2 flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="material-symbols-outlined text-rose-400 text-[20px] shrink-0">
+                      {preset?.icon ?? "warning"}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-xs font-extrabold px-1.5 py-0.5 rounded bg-rose-500 text-white">
+                          {call.machine_code}
+                        </span>
+                        <span className="text-xs font-bold text-white truncate">
+                          {preset ? l(preset.labelEn, preset.labelAr) : call.call_type}
+                        </span>
+                      </div>
+                      {call.notes && (
+                        <p className="text-[11px] text-rose-100/80 truncate mt-0.5">
+                          {call.notes}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-end shrink-0 font-mono">
+                    <span
+                      className={`block text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                        call.status === "open"
+                          ? "bg-rose-500 text-white"
+                          : "bg-amber-400 text-black"
+                      }`}
+                    >
+                      {call.status === "open" ? l("OPEN", "مفتوح") : l("ACK", "مستلم")}
+                    </span>
+                    <span className="text-xs font-bold text-rose-200 tabular-nums" dir="ltr">
+                      {elapsedMin}m
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 6 Giant Executive RAG KPI Tiles */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 flex-1">

@@ -35,6 +35,7 @@ export async function getSmartAlertFeed(
     telemSumRes,
     planRes,
     config,
+    wireGuardRes,
   ] = await Promise.all([
       supabase
         .from("data_checks")
@@ -86,6 +87,14 @@ export async function getSmartAlertFeed(
         .order("operation_id", { ascending: false })
         .limit(30),
       getPlatformConfig(),
+      supabase
+        .from("wire_guard_events")
+        .select(
+          "id, operation_id, machine_code, source, risk_score, risk_level, depth_mm, reasons_en, reasons_ar, triggered_at"
+        )
+        .in("risk_level", ["warning", "critical"])
+        .order("triggered_at", { ascending: false })
+        .limit(15),
     ]);
 
   // Aggregate machine cumulative usage for PM engine
@@ -207,6 +216,20 @@ export async function getSmartAlertFeed(
   });
 
   const kpiCfg = config.kpi_config;
+  const wireGuardEvents = wireGuardRes.error
+    ? []
+    : (wireGuardRes.data ?? []).map((e) => ({
+        id: e.id,
+        operation_id: e.operation_id,
+        machine_code: e.machine_code,
+        source: e.source,
+        risk_score: Number(e.risk_score ?? 0),
+        risk_level: e.risk_level,
+        depth_mm: e.depth_mm,
+        reasons_en: e.reasons_en,
+        reasons_ar: e.reasons_ar,
+        triggered_at: e.triggered_at,
+      }));
 
   return buildSmartAlerts({
     dataChecks,
@@ -216,6 +239,7 @@ export async function getSmartAlertFeed(
     inventoryItems,
     openOrders,
     recentOperationAnomalies,
+    wireGuardEvents,
     anomalyThresholds: {
       minLineSpeedRatioPct: kpiCfg.min_line_speed_ratio_pct,
       wireOveruseWarnPct: kpiCfg.wire_overuse_warn_pct,

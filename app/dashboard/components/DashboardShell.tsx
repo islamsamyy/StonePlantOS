@@ -8,6 +8,7 @@ import Sidebar from "./Sidebar";
 import Header from "./Header";
 import CommandPalette from "./CommandPalette";
 import AlertCenterDrawer from "./AlertCenterDrawer";
+import WireBreakRealtimeBanner from "./WireBreakRealtimeBanner";
 import PwaOfflineManager from "@/app/components/PwaOfflineManager";
 import { useLocale } from "@/app/components/LocaleProvider";
 
@@ -115,9 +116,14 @@ export default function DashboardShell({
     }
   };
 
+  const isPrintRoute =
+    pathname.endsWith("/print") ||
+    (pathname.includes("/reports/") && pathname.includes("/print"));
+
   if (isChromelessMode) {
     return (
       <div className="min-h-screen bg-surface text-on-surface">
+        {!isPrintRoute && <WireBreakRealtimeBanner userRole={profile.role} />}
         <div id="main-content" tabIndex={-1} className="min-h-screen focus:outline-none">
           {children}
         </div>
@@ -177,6 +183,7 @@ export default function DashboardShell({
         }`}
       >
         <PwaOfflineManager />
+        <WireBreakRealtimeBanner userRole={profile.role} />
         {children}
       </div>
     </div>

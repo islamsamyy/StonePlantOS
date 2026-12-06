@@ -81,6 +81,18 @@ export interface SmartAlertInputs {
       maxTorquePct: number | null;
     }>;
   }>;
+  wireGuardEvents?: Array<{
+    id: number;
+    operation_id: number | null;
+    machine_code: string | null;
+    source: string;
+    risk_score: number;
+    risk_level: string;
+    depth_mm?: number | null;
+    reasons_en?: string[] | null;
+    reasons_ar?: string[] | null;
+    triggered_at?: string | null;
+  }>;
   anomalyThresholds?: {
     minLineSpeedRatioPct?: number;
     wireOveruseWarnPct?: number;
@@ -431,6 +443,47 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
         });
       }
     }
+  }
+
+  // 7. Wire Break Guard Live Alerts & CSV Near-Misses
+  for (const wge of inputs.wireGuardEvents ?? []) {
+    const isCrit = wge.risk_level === "critical";
+    const isWarn = wge.risk_level === "warning";
+    if (!isCrit && !isWarn) continue;
+    const isLive = wge.source === "live";
+    const machine = wge.machine_code || "MWS-01";
+    const depthTxt =
+      wge.depth_mm !== null && wge.depth_mm !== undefined
+        ? ` @ ${Math.round(wge.depth_mm)}mm`
+        : "";
+    const reason =
+      locale === "ar"
+        ? (wge.reasons_ar && wge.reasons_ar[0]) ||
+          (wge.reasons_en && wge.reasons_en[0]) ||
+          "تم رصد عدم استقرار في إشارات السلك"
+        : (wge.reasons_en && wge.reasons_en[0]) ||
+          "Wire stability anomaly detected";
+
+    alerts.push({
+      id: `wbg:${wge.id}`,
+      category: isCrit ? "anomaly" : "wire",
+      severity: isCrit ? "critical" : "warning",
+      title:
+        locale === "ar"
+          ? isLive
+            ? `إنذار انقطاع سلك مباشر (${machine} · خطورة ${Math.round(wge.risk_score)}%)`
+            : `إنذار قريب لانقطاع السلك — عملية #${wge.operation_id ?? "?"} (${Math.round(wge.risk_score)}%)`
+          : isLive
+            ? `Live Wire Break Risk (${machine} · Score ${Math.round(wge.risk_score)}%)`
+            : `Wire Break Near-Miss — OP #${wge.operation_id ?? "?"} (Score ${Math.round(wge.risk_score)}%)`,
+      detail: `${reason}${depthTxt}`,
+      href:
+        isLive || !wge.operation_id
+          ? "/dashboard/wire-guard"
+          : `/dashboard/operations/${wge.operation_id}`,
+      badge: wge.operation_id ? `${machine} · OP #${wge.operation_id}` : machine,
+      timestamp: wge.triggered_at ?? null,
+    });
   }
 
   alerts.sort((a, b) => {
