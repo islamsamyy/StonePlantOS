@@ -172,7 +172,7 @@ export default function DashboardShell({
       <div
         id="main-content"
         tabIndex={-1}
-        className={`pt-16 min-h-screen bg-surface focus:outline-none transition-[padding] duration-200 ease-out ${
+        className={`pt-[calc(3.5rem+env(safe-area-inset-top))] sm:pt-[calc(4rem+env(safe-area-inset-top))] min-h-screen bg-surface focus:outline-none transition-[padding] duration-200 ease-out overflow-x-clip ${
           desktopOpen ? "lg:ps-[252px]" : "lg:ps-0"
         }`}
       >

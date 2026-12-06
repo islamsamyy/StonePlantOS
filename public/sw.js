@@ -1,6 +1,7 @@
-// WireCut OS Shop-Floor Service Worker
-// Provides instant offline shell access for previously visited pages and static assets.
-const CACHE_VERSION = "v1";
+// WireCut OS Shop-Floor Service Worker (v2)
+// Caches same-origin static assets & visited pages for offline access.
+// Never intercepts cross-origin requests (Google Fonts, Supabase, etc.) so icons & fonts always load cleanly.
+const CACHE_VERSION = "v2";
 const STATIC_CACHE = `wirecut-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `wirecut-pages-${CACHE_VERSION}`;
 
@@ -51,22 +52,24 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // Never cache API responses or Supabase auth/REST calls
+  // Never intercept cross-origin requests (Google Fonts, Supabase API/WS, etc.)
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Never cache API responses or auth endpoints
   if (
     url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/auth/") ||
-    url.hostname.endsWith(".supabase.co")
+    url.pathname.startsWith("/auth/")
   ) {
     return;
   }
 
-  // Static Next.js assets, icons, images, fonts: Cache-First with network backfill
+  // Same-origin static assets: Cache-First with network backfill
   const isStaticAsset =
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
-    url.pathname === "/maadi-logo.png" ||
-    url.hostname === "fonts.googleapis.com" ||
-    url.hostname === "fonts.gstatic.com";
+    url.pathname === "/maadi-logo.png";
 
   if (isStaticAsset) {
     event.respondWith(
@@ -74,7 +77,7 @@ self.addEventListener("fetch", (event) => {
         if (cached) return cached;
         return fetch(request)
           .then((response) => {
-            if (response && (response.ok || response.type === "opaque")) {
+            if (response && response.ok) {
               const copy = response.clone();
               caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
             }
@@ -87,11 +90,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Page navigations: Network-First, fall back to cached page, then /offline
-  if (request.mode === "navigate" && url.origin === self.location.origin) {
+  if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          // Only cache authenticated OK HTML responses (not login redirects)
           if (
             response &&
             response.ok &&

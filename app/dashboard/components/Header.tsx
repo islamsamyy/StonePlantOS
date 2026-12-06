@@ -99,6 +99,7 @@ export default function Header({
   const [localRange, setLocalRange] = useState<string | null>(null);
   const [localMachine, setLocalMachine] = useState<string | null>(null);
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const currentRange = localRange ?? searchParams.get("range") ?? "all";
   const currentMachine = localMachine ?? searchParams.get("machine") ?? "all";
@@ -113,13 +114,19 @@ export default function Header({
     : t("nav.section.production");
   const opIdMatch = pathname.match(/^\/dashboard\/operations\/([^/]+)/);
   const wireSerialMatch = pathname.match(/^\/dashboard\/wires\/([^/]+)/);
+  const operatorMatch = pathname.match(/^\/dashboard\/operators\/([^/]+)/);
+  const stoneMatch = pathname.match(/^\/dashboard\/stones\/([^/]+)/);
   const currentTitle = metaEntry
     ? t(metaEntry.titleKey)
     : opIdMatch
       ? t("nav.operationHash", { id: decodeURIComponent(opIdMatch[1]) })
       : wireSerialMatch
         ? `${locale === "ar" ? "السلك" : "Wire"} ${decodeURIComponent(wireSerialMatch[1])}`
-        : t("nav.title.dashboard");
+        : operatorMatch
+          ? decodeURIComponent(operatorMatch[1])
+          : stoneMatch
+            ? `${locale === "ar" ? "الحجر" : "Stone"} #${decodeURIComponent(stoneMatch[1])}`
+            : t("nav.title.dashboard");
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -192,201 +199,326 @@ export default function Header({
 
   return (
     <header
-      className={`no-print print:hidden fixed top-0 inset-x-0 h-16 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 px-space-md lg:px-space-lg flex items-center justify-between gap-space-sm lg:gap-space-md transition-all duration-200 ease-out shadow-xs ${
+      className={`no-print print:hidden fixed top-0 inset-x-0 bg-surface-container-low/95 backdrop-blur-md border-b border-outline-variant z-40 transition-all duration-200 ease-out shadow-xs pt-[env(safe-area-inset-top)] ${
         desktopSidebarOpen ? "lg:start-[252px]" : "lg:start-0"
       }`}
     >
-      {/* Sidebar Toggle, Brand Mark (when collapsed/mobile), Breadcrumb & Global Search */}
-      <div className="flex items-center gap-space-sm lg:gap-space-md min-w-0">
-        <button
-          type="button"
-          aria-label={t("nav.header.toggleSidebar")}
-          aria-expanded={desktopSidebarOpen || mobileSidebarOpen}
-          title={t("nav.header.toggleSidebar")}
-          onClick={onToggleSidebar}
-          className="w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-secondary/60 hover:bg-surface-container-high flex items-center justify-center text-on-surface shrink-0 transition-colors cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-[20px] rtl:scale-x-[-1]" aria-hidden="true">
-            {desktopSidebarOpen ? "menu_open" : "menu"}
-          </span>
-        </button>
-
-        <Link
-          href="/dashboard"
-          className={`shrink-0 ${desktopSidebarOpen ? "lg:hidden" : "inline-flex"}`}
-          aria-label={t("nav.title.dashboard")}
-        >
-          <MaadiLogo size="xs" />
-        </Link>
-
-        <div className="flex items-center gap-2 shrink-0 min-w-0">
-          <span className="hidden sm:inline text-[11px] font-semibold uppercase tracking-wider text-outline">
-            {currentSection}
-          </span>
-          <span className="hidden sm:inline text-outline text-xs" aria-hidden="true">/</span>
-          <span className="font-headline-sm text-headline-sm font-semibold text-on-surface truncate">
-            {currentTitle}
-          </span>
-        </div>
-
-        <form onSubmit={handleSearchSubmit} role="search" className="hidden md:block relative w-52 xl:w-68">
-          <span className="material-symbols-outlined absolute start-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px]" aria-hidden="true">
-            search
-          </span>
-          <input
-            ref={searchInputRef}
-            type="text"
-            aria-label={t("nav.header.searchAria")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("nav.header.searchPlaceholder")}
-            className="w-full h-9 ps-8 pe-16 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:border-secondary transition-colors"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label={t("nav.header.clearSearch")}
-              className="absolute end-10 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface flex items-center justify-center"
-            >
-              <span className="material-symbols-outlined text-[14px]">close</span>
-            </button>
-          )}
-          <button
-            type="submit"
-            className="absolute end-2 top-1/2 -translate-y-1/2 font-data-metric text-[10px] text-outline bg-surface-container border border-outline-variant px-1.5 py-0.5 rounded hover:text-on-surface cursor-pointer"
-          >
-            {t("common.go")}
-          </button>
-        </form>
-      </div>
-
-      {/* Action Controls, Language Switcher, Theme Toggle & User Profile */}
-      <div className="flex items-center gap-space-sm shrink-0">
-        {hasActiveFilters && (
+      {/* Main Top Bar */}
+      <div className="h-14 sm:h-16 px-3 sm:px-space-md lg:px-space-lg flex items-center justify-between gap-2 sm:gap-3 min-w-0 overflow-hidden">
+        {/* Start: Sidebar Toggle, Brand Mark, Breadcrumb & Wide-Screen Search */}
+        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
           <button
             type="button"
-            onClick={handleResetFilters}
-            title={t("nav.header.resetFiltersTitle")}
-            className="hidden xl:inline-flex h-8 px-2.5 rounded-lg bg-secondary/10 border border-secondary/30 text-secondary text-[11px] font-medium items-center gap-1 hover:bg-secondary/20 transition-colors cursor-pointer"
+            aria-label={t("nav.header.toggleSidebar")}
+            aria-expanded={desktopSidebarOpen || mobileSidebarOpen}
+            title={t("nav.header.toggleSidebar")}
+            onClick={onToggleSidebar}
+            className="w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-secondary/60 hover:bg-surface-container-high flex items-center justify-center text-on-surface shrink-0 transition-colors cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[14px]">filter_alt_off</span>
-            <span>{t("common.reset")}</span>
+            <span className="material-symbols-outlined text-[20px] rtl:scale-x-[-1]" aria-hidden="true">
+              {desktopSidebarOpen ? "menu_open" : "menu"}
+            </span>
           </button>
-        )}
 
-        {showGlobalFilters && (
-          <>
-            <select
-              aria-label={t("nav.header.dateRangeAria")}
-              value={currentRange}
-              onChange={(e) => updateUrlParam("range", e.target.value)}
-              className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 h-9 text-on-surface text-xs focus:border-secondary cursor-pointer"
-            >
-              <option value="all">{t("common.allDates")}</option>
-              <option value="7d">{t("common.last7Days")}</option>
-              <option value="30d">{t("common.last30Days")}</option>
-              <option value="90d">{t("common.last90Days")}</option>
-              <option value="365d">{t("common.last12Months")}</option>
-            </select>
-
-            <select
-              aria-label={t("nav.header.machineFilterAria")}
-              value={currentMachine}
-              onChange={(e) => updateUrlParam("machine", e.target.value)}
-              className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 h-9 text-on-surface text-xs focus:border-secondary cursor-pointer"
-            >
-              <option value="all">{t("common.allSaws")}</option>
-              {machines.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-
-        {canUpload && (
           <Link
-            href="/dashboard/upload"
-            className="h-9 px-3 bg-secondary text-on-secondary rounded-lg text-xs flex items-center gap-1.5 hover:bg-secondary-fixed transition-colors font-semibold shadow-xs"
+            href="/dashboard"
+            className={`shrink-0 ${desktopSidebarOpen ? "lg:hidden" : "inline-flex"}`}
+            aria-label={t("nav.title.dashboard")}
           >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">cloud_upload</span>
-            <span className="hidden xl:inline">{t("nav.header.importLog")}</span>
+            <MaadiLogo size="xs" />
           </Link>
-        )}
 
-        {onOpenCommandPalette && (
-          <button
-            type="button"
-            onClick={onOpenCommandPalette}
-            title={t("nav.header.quickJumpTitle")}
-            aria-label={t("nav.header.quickJumpAria")}
-            className="hidden sm:inline-flex h-9 px-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-secondary/60 hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer shrink-0"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              bolt
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+            <span className="hidden xl:inline text-[11px] font-semibold uppercase tracking-wider text-outline shrink-0">
+              {currentSection}
             </span>
-            <kbd className="font-mono text-[10.5px] text-outline" dir="ltr">Ctrl+K</kbd>
-          </button>
-        )}
-
-        {/* Language Switcher (EN / عربي) */}
-        <LanguageSwitcher variant="header" />
-
-        {/* Text Size / Readability Scale */}
-        <ReadabilityToggle />
-
-        {/* Light / Dark Mode Toggle */}
-        <ThemeToggle />
-
-        {/* Smart Alert Center Drawer Trigger */}
-        <button
-          type="button"
-          onClick={onOpenAlerts}
-          title={alertsLabel}
-          aria-label={alertsLabel}
-          className="relative w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:border-secondary/60 transition-colors cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            {criticalAlerts > 0 ? "notifications_active" : "notifications"}
-          </span>
-          {openAlerts > 0 && (
-            <span
-              className={`absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full text-[9.5px] font-bold font-data-metric flex items-center justify-center ${
-                criticalAlerts > 0
-                  ? "bg-error text-on-error"
-                  : "bg-warning text-on-warning"
-              }`}
-            >
-              {openAlerts > 99 ? "99+" : openAlerts}
+            <span className="hidden xl:inline text-outline text-xs shrink-0" aria-hidden="true">/</span>
+            <span className="font-headline-sm text-sm sm:text-headline-sm font-semibold text-on-surface truncate block min-w-0">
+              {currentTitle}
             </span>
-          )}
-        </button>
-
-        <div className="h-6 w-px bg-outline-variant mx-space-xs" />
-
-        <div className="flex items-center gap-space-sm ps-space-xs">
-          <div className="text-end hidden 2xl:block">
-            <div className="font-headline-sm text-[12px] leading-tight text-on-surface">
-              {profile.full_name || profile.email}
-            </div>
-            <div className="font-label-sm text-[10px] uppercase text-secondary">
-              {translateRole(profile.role, locale)}
-            </div>
           </div>
-          <form action={signOutAction}>
+
+          <form
+            onSubmit={handleSearchSubmit}
+            role="search"
+            className="hidden 2xl:block relative w-56 shrink-0"
+          >
+            <span className="material-symbols-outlined absolute start-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px]" aria-hidden="true">
+              search
+            </span>
+            <input
+              ref={searchInputRef}
+              type="text"
+              aria-label={t("nav.header.searchAria")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("nav.header.searchPlaceholder")}
+              className="w-full h-9 ps-8 pe-14 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm placeholder:text-outline focus:border-secondary transition-colors"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label={t("nav.header.clearSearch")}
+                className="absolute end-9 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface flex items-center justify-center"
+              >
+                <span className="material-symbols-outlined text-[14px]">close</span>
+              </button>
+            )}
             <button
               type="submit"
-              title={t("common.signOut")}
-              className="h-9 px-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center gap-1 text-on-surface-variant hover:text-error hover:border-error transition-colors font-label-sm text-[10px] uppercase cursor-pointer"
+              className="absolute end-1.5 top-1/2 -translate-y-1/2 font-data-metric text-[10px] text-outline bg-surface-container border border-outline-variant px-1.5 py-0.5 rounded hover:text-on-surface cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[16px] rtl:rotate-180">logout</span>
-              <span className="hidden xl:inline">{t("common.signOut")}</span>
+              {t("common.go")}
             </button>
           </form>
         </div>
+
+        {/* End: Filters, Actions, Theme/Lang, Alerts & Sign Out */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Mobile / Tablet Filter & Search Drawer Toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            aria-label={locale === "ar" ? "البحث والفلاتر" : "Search & Filters"}
+            aria-expanded={mobileFiltersOpen}
+            className={`lg:hidden relative w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+              mobileFiltersOpen || hasActiveFilters
+                ? "bg-secondary/15 border-secondary text-secondary"
+                : "bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:text-on-surface"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              {mobileFiltersOpen ? "close" : "tune"}
+            </span>
+            {hasActiveFilters && !mobileFiltersOpen && (
+              <span className="absolute -top-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-secondary" />
+            )}
+          </button>
+
+          {/* Desktop Global Filters (lg+) */}
+          {showGlobalFilters && (
+            <div className="hidden lg:flex items-center gap-1.5 shrink-0">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  title={t("nav.header.resetFiltersTitle")}
+                  className="h-9 px-2 rounded-lg bg-secondary/10 border border-secondary/30 text-secondary text-[11px] font-medium inline-flex items-center gap-1 hover:bg-secondary/20 transition-colors cursor-pointer shrink-0"
+                >
+                  <span className="material-symbols-outlined text-[15px]">filter_alt_off</span>
+                  <span className="hidden 2xl:inline">{t("common.reset")}</span>
+                </button>
+              )}
+
+              <select
+                aria-label={t("nav.header.dateRangeAria")}
+                value={currentRange}
+                onChange={(e) => updateUrlParam("range", e.target.value)}
+                className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2 h-9 max-w-[120px] text-on-surface text-xs focus:border-secondary cursor-pointer"
+              >
+                <option value="all">{t("common.allDates")}</option>
+                <option value="7d">{t("common.last7Days")}</option>
+                <option value="30d">{t("common.last30Days")}</option>
+                <option value="90d">{t("common.last90Days")}</option>
+                <option value="365d">{t("common.last12Months")}</option>
+              </select>
+
+              <select
+                aria-label={t("nav.header.machineFilterAria")}
+                value={currentMachine}
+                onChange={(e) => updateUrlParam("machine", e.target.value)}
+                className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2 h-9 max-w-[120px] text-on-surface text-xs focus:border-secondary cursor-pointer"
+              >
+                <option value="all">{t("common.allSaws")}</option>
+                {machines.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {canUpload && (
+            <Link
+              href="/dashboard/upload"
+              title={t("nav.header.importLog")}
+              className="hidden sm:inline-flex h-9 px-2.5 2xl:px-3 bg-secondary text-on-secondary rounded-lg text-xs items-center gap-1.5 hover:bg-secondary-fixed transition-colors font-semibold shadow-xs shrink-0"
+            >
+              <span className="material-symbols-outlined text-[17px]" aria-hidden="true">cloud_upload</span>
+              <span className="hidden 2xl:inline">{t("nav.header.importLog")}</span>
+            </Link>
+          )}
+
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              title={t("nav.header.quickJumpTitle")}
+              aria-label={t("nav.header.quickJumpAria")}
+              className="hidden md:inline-flex h-9 px-2 rounded-lg bg-surface-container-lowest border border-outline-variant hover:border-secondary/60 hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface items-center gap-1 text-xs font-medium transition-colors cursor-pointer shrink-0"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                bolt
+              </span>
+              <kbd className="hidden xl:inline font-mono text-[10px] text-outline" dir="ltr">Ctrl+K</kbd>
+            </button>
+          )}
+
+          {/* Language Switcher (EN / عربي) */}
+          <LanguageSwitcher variant="header" />
+
+          {/* Text Size / Readability Scale (md+) */}
+          <div className="hidden md:inline-flex shrink-0">
+            <ReadabilityToggle />
+          </div>
+
+          {/* Light / Dark Mode Toggle */}
+          <ThemeToggle />
+
+          {/* Smart Alert Center Drawer Trigger */}
+          <button
+            type="button"
+            onClick={onOpenAlerts}
+            title={alertsLabel}
+            aria-label={alertsLabel}
+            className="relative w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:border-secondary/60 transition-colors cursor-pointer shrink-0"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              {criticalAlerts > 0 ? "notifications_active" : "notifications"}
+            </span>
+            {openAlerts > 0 && (
+              <span
+                className={`absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full text-[9.5px] font-bold font-data-metric flex items-center justify-center ${
+                  criticalAlerts > 0
+                    ? "bg-error text-on-error"
+                    : "bg-warning text-on-warning"
+                }`}
+              >
+                {openAlerts > 99 ? "99+" : openAlerts}
+              </span>
+            )}
+          </button>
+
+          <div className="hidden sm:block h-5 w-px bg-outline-variant mx-0.5 shrink-0" />
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="text-end hidden 2xl:block">
+              <div className="font-headline-sm text-[12px] leading-tight text-on-surface max-w-[140px] truncate">
+                {profile.full_name || profile.email}
+              </div>
+              <div className="font-label-sm text-[10px] uppercase text-secondary">
+                {translateRole(profile.role, locale)}
+              </div>
+            </div>
+            <form action={signOutAction}>
+              <button
+                type="submit"
+                title={t("common.signOut")}
+                aria-label={t("common.signOut")}
+                className="h-9 px-2 2xl:px-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant flex items-center gap-1 text-on-surface-variant hover:text-error hover:border-error transition-colors font-label-sm text-[10px] uppercase cursor-pointer shrink-0"
+              >
+                <span className="material-symbols-outlined text-[16px] rtl:rotate-180">logout</span>
+                <span className="hidden 2xl:inline">{t("common.signOut")}</span>
+              </button>
+            </form>
+          </div>
+        </div>
       </div>
+
+      {/* Collapsible Mobile / Tablet Filter & Search Bar (< lg) */}
+      {mobileFiltersOpen && (
+        <div className="lg:hidden border-t border-outline-variant/60 bg-surface-container px-3 py-2.5 space-y-2 shadow-md">
+          <form
+            onSubmit={(e) => {
+              handleSearchSubmit(e);
+              setMobileFiltersOpen(false);
+            }}
+            role="search"
+            className="relative"
+          >
+            <span className="material-symbols-outlined absolute start-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px]" aria-hidden="true">
+              search
+            </span>
+            <input
+              type="text"
+              aria-label={t("nav.header.searchAria")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("nav.header.searchPlaceholder")}
+              className="w-full h-9 ps-8 pe-14 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface text-xs placeholder:text-outline focus:border-secondary"
+            />
+            <button
+              type="submit"
+              className="absolute end-1.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold bg-secondary text-on-secondary px-2 py-0.5 rounded cursor-pointer"
+            >
+              {t("common.go")}
+            </button>
+          </form>
+
+          {showGlobalFilters && (
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                aria-label={t("nav.header.dateRangeAria")}
+                value={currentRange}
+                onChange={(e) => updateUrlParam("range", e.target.value)}
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 h-9 text-on-surface text-xs"
+              >
+                <option value="all">{t("common.allDates")}</option>
+                <option value="7d">{t("common.last7Days")}</option>
+                <option value="30d">{t("common.last30Days")}</option>
+                <option value="90d">{t("common.last90Days")}</option>
+                <option value="365d">{t("common.last12Months")}</option>
+              </select>
+
+              <select
+                aria-label={t("nav.header.machineFilterAria")}
+                value={currentMachine}
+                onChange={(e) => updateUrlParam("machine", e.target.value)}
+                className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 h-9 text-on-surface text-xs"
+              >
+                <option value="all">{t("common.allSaws")}</option>
+                {machines.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <div className="flex items-center gap-2">
+              {canUpload && (
+                <Link
+                  href="/dashboard/upload"
+                  onClick={() => setMobileFiltersOpen(false)}
+                  className="h-8 px-3 bg-secondary text-on-secondary rounded-lg text-xs inline-flex items-center gap-1.5 font-semibold"
+                >
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">cloud_upload</span>
+                  <span>{t("nav.header.importLog")}</span>
+                </Link>
+              )}
+              <ReadabilityToggle />
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleResetFilters();
+                  setMobileFiltersOpen(false);
+                }}
+                className="h-8 px-2.5 rounded-lg bg-secondary/10 border border-secondary/30 text-secondary text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[14px]">filter_alt_off</span>
+                <span>{t("common.reset")}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

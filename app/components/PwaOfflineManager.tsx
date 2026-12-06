@@ -226,7 +226,7 @@ export default function PwaOfflineManager() {
   }
 
   return (
-    <div className="px-space-lg pt-3 max-w-[1720px] mx-auto w-full space-y-2">
+    <div className="px-3 sm:px-space-lg pt-3 max-w-[1720px] mx-auto w-full space-y-2">
       {/* Offline / Pending Sync Status Bar */}
       {showStatusBanner && (
         <div

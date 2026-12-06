@@ -1,19 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
+import { createUserServerClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/database.types";
 import { saveOperatorShiftAction } from "@/app/dashboard/operator-log/actions";
 import { saveDowntimeReasonResultAction } from "@/app/dashboard/downtime/actions";
 import { quickAddCutRowAction } from "@/app/dashboard/groove-sheet/actions";
 
 const syncEnvelopeSchema = z.object({
-  clientId: z.string().min(1).max(120),
+  clientId: z.string().trim().min(1).max(120),
   type: z.enum(["operator_shift", "downtime_reason", "groove_cut_row"]),
   payload: z.record(z.string(), z.unknown()),
 });
 
 export async function POST(request: NextRequest) {
   try {
-    await requireRole(["admin", "supervisor", "operator"]);
+    const actor = await requireRole(["admin", "supervisor", "operator"]);
 
     const body = await request.json().catch(() => null);
     const parsed = syncEnvelopeSchema.safeParse(body);
@@ -28,7 +30,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { type, payload } = parsed.data;
+    const { clientId, type, payload } = parsed.data;
+    const supabase = await createUserServerClient();
+
+    // 1. Idempotency check: if this clientId was already processed, return cached receipt
+    const { data: existingReceipt, error: receiptLookupErr } = await supabase
+      .from("offline_sync_receipts")
+      .select("client_id, result_json")
+      .eq("client_id", clientId)
+      .maybeSingle();
+
+    if (!receiptLookupErr && existingReceipt) {
+      const cached =
+        existingReceipt.result_json &&
+        typeof existingReceipt.result_json === "object" &&
+        !Array.isArray(existingReceipt.result_json)
+          ? (existingReceipt.result_json as Record<string, unknown>)
+          : {};
+      return NextResponse.json({ ok: true, deduplicated: true, ...cached });
+    }
+
+    // 2. Execute the mutation
+    let resultData: Record<string, Json> = {};
 
     if (type === "operator_shift") {
       const res = await saveOperatorShiftAction(
@@ -40,10 +63,8 @@ export async function POST(request: NextRequest) {
           { status: 422 }
         );
       }
-      return NextResponse.json({ ok: true, id: res.id });
-    }
-
-    if (type === "downtime_reason") {
+      resultData = { id: res.id, operation_id: res.operation_id };
+    } else if (type === "downtime_reason") {
       const fd = new FormData();
       fd.set("operationId", String(payload.operationId ?? ""));
       fd.set("category", String(payload.category ?? ""));
@@ -57,10 +78,8 @@ export async function POST(request: NextRequest) {
           { status: 422 }
         );
       }
-      return NextResponse.json({ ok: true });
-    }
-
-    if (type === "groove_cut_row") {
+      resultData = { operationId: Number(payload.operationId ?? 0) };
+    } else if (type === "groove_cut_row") {
       const fd = new FormData();
       fd.set("operationId", String(payload.operationId ?? ""));
       fd.set("machineCode", String(payload.machineCode ?? ""));
@@ -79,13 +98,30 @@ export async function POST(request: NextRequest) {
           { status: 422 }
         );
       }
-      return NextResponse.json({ ok: true });
+      resultData = { operationId: Number(payload.operationId ?? 0) };
+    } else {
+      return NextResponse.json(
+        { ok: false, error: "Unsupported mutation type." },
+        { status: 400 }
+      );
     }
 
-    return NextResponse.json(
-      { ok: false, error: "Unsupported mutation type." },
-      { status: 400 }
-    );
+    // 3. Persist idempotency receipt (ignore if table not yet migrated)
+    if (!receiptLookupErr) {
+      await supabase
+        .from("offline_sync_receipts")
+        .upsert(
+          {
+            client_id: clientId,
+            mutation_type: type,
+            user_id: actor.id,
+            result_json: resultData,
+          },
+          { onConflict: "client_id", ignoreDuplicates: true }
+        );
+    }
+
+    return NextResponse.json({ ok: true, deduplicated: false, ...resultData });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Offline sync failed.";
     const status =

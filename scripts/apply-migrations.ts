@@ -77,6 +77,7 @@ async function main() {
     "019_ai_agent_memory.sql",
     "020_groove_sheet_operator_log.sql",
     "021_roller_engineering_specs.sql",
+    "022_offline_sync_idempotency.sql",
   ];
   const files = filterArg ? allFiles.filter((f) => f.includes(filterArg)) : allFiles;
 

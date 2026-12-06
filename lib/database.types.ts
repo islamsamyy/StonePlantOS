@@ -1096,6 +1096,38 @@ export type Database = {
           },
         ]
       }
+      offline_sync_receipts: {
+        Row: {
+          client_id: string
+          created_at: string
+          mutation_type: string
+          result_json: Json | null
+          user_id: string | null
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          mutation_type: string
+          result_json?: Json | null
+          user_id?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          mutation_type?: string
+          result_json?: Json | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offline_sync_receipts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       operation_operator_shifts: {
         Row: {
           created_at: string
