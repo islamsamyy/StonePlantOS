@@ -401,6 +401,7 @@ export async function updateModulesAndIntegrationsAction(
     const flagsParsed = featureFlagsSchema.safeParse({
       modules: {
         live_jobs: formData.get("mod_live_jobs") === "on",
+        wire_guard: formData.get("mod_wire_guard") === "on",
         wires: formData.get("mod_wires") === "on",
         grooves: formData.get("mod_grooves") === "on",
         stones: formData.get("mod_stones") === "on",

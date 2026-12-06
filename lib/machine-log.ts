@@ -488,19 +488,35 @@ export function aggregateMinuteBucketChannels(
     aggChannels["Tension Imbalance"] = r4(Math.max(...tensionImbs));
   }
 
-  // Reversal-filtered steady-state cutting torque & inter-motor spread
+  // Reversal-filtered steady-state cutting torque & inter-motor spread:
+  // Exclude both zero-crossing reversals AND immediate post-reversal acceleration surges
+  // (|lv(t) - lv(t-1)| > 1.5 m/s or sign flip vs previous sample).
   if (activeLineMags.length > 0) {
     const sortedLv = [...activeLineMags].sort((a, b) => a - b);
     const p90Lv = sortedLv[Math.floor((sortedLv.length - 1) * 0.9)];
-    const steadyLvFloor = p90Lv * 0.8;
+    const steadyLvFloor = p90Lv * 0.85;
     const steadyTorqueMeans: number[] = [];
     const steadyTorqueSpreads: number[] = [];
 
-    for (const s of pool) {
+    for (let i = 0; i < rawSamples.length; i++) {
+      const s = rawSamples[i];
       const fv = getChannelByPattern(s, /^feed (?:actual )?vel/i);
       const lv = getChannelByPattern(s, /^line (?:actual )?vel/i);
       if (fv.found && fv.value <= 0.005) continue;
       if (!lv.found || Math.abs(lv.value) < steadyLvFloor) continue;
+
+      const prevLv =
+        i > 0
+          ? getChannelByPattern(rawSamples[i - 1], /^line (?:actual )?vel/i)
+          : { found: false, value: 0 };
+
+      const prevIsTransition =
+        prevLv.found &&
+        (Math.abs(prevLv.value) <= 1.0 ||
+          Math.sign(prevLv.value) !== Math.sign(lv.value) ||
+          Math.abs(lv.value - prevLv.value) > 1.5);
+
+      if (prevIsTransition) continue;
 
       const mainMags: number[] = [];
       for (const [k, v] of Object.entries(s)) {

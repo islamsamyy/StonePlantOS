@@ -61,6 +61,9 @@ export interface LiveDebounceState {
   consecutive_multi_crit_windows: number;
   consecutive_extreme_windows: number;
   last_andon_at: string | null;
+  last_sample_ts?: string | null;
+  last_risk_level?: WireGuardRiskLevel | null;
+  last_event_at?: string | null;
 }
 
 export interface LiveDebounceResult {
@@ -197,7 +200,8 @@ function isDerivedBucketChannelSet(channels: Record<string, number>): boolean {
  */
 export function extractWindowStabilitySignals(
   samples: TelemetrySamplePoint[],
-  plannedTensionN?: number | null
+  plannedTensionN?: number | null,
+  options?: { evaluateLatestCount?: number }
 ): WindowStabilitySignals {
   const targetTension =
     typeof plannedTensionN === "number" && plannedTensionN > 20
@@ -222,7 +226,7 @@ export function extractWindowStabilitySignals(
   }
 
   const hasDerived = samples.some((s) => isDerivedBucketChannelSet(s.channels));
-  // Detect multi-sample raw 5s stream (sub-minute timestamps or >=2 samples within <= 90s)
+  // Detect multi-sample raw 5s stream (sub-minute timestamps or >=2 samples within <= 30s)
   let isRaw5s = false;
   if (!hasDerived && samples.length >= 2) {
     const t0 = parseIsoMs(samples[0].ts);
@@ -245,19 +249,23 @@ export function extractWindowStabilitySignals(
     return fv !== null && fv > 0.005 && lv !== null && Math.abs(lv) > 1.0;
   });
 
-  // Also ensure the most recent sample isn't stopped or retracting (for live gating)
+  // Immediately gate out stopped/retracting saws on the latest sample (never carry stale peaks after stop!)
   const latest = samples[samples.length - 1];
   const latestFv = getNum(latest.channels, /^feed (?:actual )?vel/i);
   const latestLv = getNum(latest.channels, /^line (?:actual )?vel/i);
   const latestIsRetractOrStop =
     (latestFv !== null && latestFv <= 0.005) ||
-    (latestLv !== null && Math.abs(latestLv) <= 0.05);
+    (latestLv !== null && Math.abs(latestLv) <= 0.05 && (latestFv === null || latestFv <= 0.005));
 
   const depthMm =
     getNum(latest.channels, /^feed cutting pos/i) ??
     getNum(latest.channels, /^feed abs pos/i);
 
-  if (activePoints.length === 0 || (samples.length === 1 && latestIsRetractOrStop) || (isRaw5s && latestFv !== null && latestFv < -0.005)) {
+  if (
+    activePoints.length === 0 ||
+    (samples.length === 1 && latestIsRetractOrStop) ||
+    (isRaw5s && latestFv !== null && latestFv <= 0.005)
+  ) {
     return {
       activeCutting: false,
       resolution,
@@ -274,19 +282,11 @@ export function extractWindowStabilitySignals(
     };
   }
 
-  // Feed & Line speeds on active points
-  const feedVels = activePoints
-    .map((p) => getNum(p.channels, /^feed (?:actual )?vel/i))
-    .filter((v): v is number => v !== null && v > 0.005);
+  // Feed & Line speeds on active points (use full context window for steady p90LineVel)
   const lineVels = activePoints
     .map((p) => getNum(p.channels, /^line (?:actual )?vel/i))
     .filter((v): v is number => v !== null)
     .map((v) => Math.abs(v));
-
-  const feedVelMmMin =
-    feedVels.length > 0
-      ? r2(feedVels.reduce((a, b) => a + b, 0) / feedVels.length)
-      : null;
 
   const sortedLv = [...lineVels].sort((a, b) => a - b);
   const p90LineVel =
@@ -294,6 +294,26 @@ export function extractWindowStabilitySignals(
       ? sortedLv[Math.floor((sortedLv.length - 1) * 0.9)]
       : null;
   const lineVelMS = p90LineVel !== null ? r2(p90LineVel) : null;
+
+  const evalCount =
+    options?.evaluateLatestCount && options.evaluateLatestCount > 0
+      ? Math.min(samples.length, options.evaluateLatestCount)
+      : samples.length;
+  const evalStartIdx = samples.length - evalCount;
+  const evalSlice = samples.slice(evalStartIdx);
+  const evalActivePoints = evalSlice.filter((s) => {
+    const fv = getNum(s.channels, /^feed (?:actual )?vel/i);
+    const lv = getNum(s.channels, /^line (?:actual )?vel/i);
+    return fv !== null && fv > 0.005 && lv !== null && Math.abs(lv) > 1.0;
+  });
+  const feedPool = evalActivePoints.length > 0 ? evalActivePoints : activePoints;
+  const feedVels = feedPool
+    .map((p) => getNum(p.channels, /^feed (?:actual )?vel/i))
+    .filter((v): v is number => v !== null && v > 0.005);
+  const feedVelMmMin =
+    feedVels.length > 0
+      ? r2(feedVels.reduce((a, b) => a + b, 0) / feedVels.length)
+      : null;
 
   if (hasDerived) {
     // Aggregate directly from high-res derived bucket keys
@@ -336,8 +356,8 @@ export function extractWindowStabilitySignals(
         ? r2(steadyTorques.reduce((a, b) => a + b, 0) / steadyTorques.length)
         : null;
     const torqueFeedRatio =
-      steadyTorqueAvgPct !== null && feedVelMmMin !== null
-        ? r2(steadyTorqueAvgPct / Math.max(0.3, feedVelMmMin))
+      steadyTorqueAvgPct !== null && feedVelMmMin !== null && feedVelMmMin >= 0.9
+        ? r2(steadyTorqueAvgPct / feedVelMmMin)
         : null;
 
     return {
@@ -357,22 +377,38 @@ export function extractWindowStabilitySignals(
   }
 
   if (isRaw5s) {
-    // Raw 5-second window: strip reversal transition samples (`|Line Vel| < 0.8 * p90`)
-    const dancerA1Vals: number[] = [];
-    const dancerA2Vals: number[] = [];
+    // Raw 5-second window:
+    //  - Score instantaneous peaks ONLY on evalSlice (latest batch) so a single 5s glitch never
+    //    lingers across subsequent healthy polls in the 90s context buffer.
+    //  - Strip BOTH direction reversals AND immediate post-reversal acceleration torque surges
+    //    (|lv(t) - lv(t-1)| > 1.5 m/s or sign flip or |lv(t)| < 0.85 * p90).
+    const dancerA1Context: number[] = [];
+    const dancerA2Context: number[] = [];
+    const dancerEvalAbs: number[] = [];
     const tensionDrifts: number[] = [];
     const tensionImbs: number[] = [];
     const steadyTorques: number[] = [];
     const torqueImbs: number[] = [];
 
-    const steadyThresholdLv = p90LineVel !== null ? p90LineVel * 0.8 : 1.0;
+    const steadyThresholdLv = p90LineVel !== null ? p90LineVel * 0.85 : 1.0;
 
-    for (const p of activePoints) {
+    for (let idx = 0; idx < samples.length; idx++) {
+      const p = samples[idx];
       const c = p.channels;
+      const fv = getNum(c, /^feed (?:actual )?vel/i);
+      const lv = getNum(c, /^line (?:actual )?vel/i);
+      const isActive = fv !== null && fv > 0.005 && lv !== null && Math.abs(lv) > 1.0;
+      if (!isActive) continue;
+
       const d1 = getNum(c, /^dancer a1$/i);
       const d2 = getNum(c, /^dancer a2$/i);
-      if (d1 !== null) dancerA1Vals.push(d1);
-      if (d2 !== null) dancerA2Vals.push(d2);
+      if (d1 !== null) dancerA1Context.push(d1);
+      if (d2 !== null) dancerA2Context.push(d2);
+
+      if (idx < evalStartIdx) continue;
+
+      if (d1 !== null) dancerEvalAbs.push(Math.abs(d1));
+      if (d2 !== null) dancerEvalAbs.push(Math.abs(d2));
 
       const t1 = getNum(c, /^tension a1$/i);
       const t2 = getNum(c, /^tension a2$/i);
@@ -382,8 +418,19 @@ export function extractWindowStabilitySignals(
         tensionImbs.push(Math.abs(t1 - t2));
       }
 
-      const lv = getNum(c, /^line (?:actual )?vel/i);
-      const isSteady = lv !== null && Math.abs(lv) >= steadyThresholdLv;
+      // Check steady velocity & no post-reversal acceleration surge against previous sample
+      const prevLv = idx > 0 ? getNum(samples[idx - 1].channels, /^line (?:actual )?vel/i) : null;
+      const sameSignPrev =
+        prevLv === null || Math.abs(prevLv) <= 1.0
+          ? prevLv === null
+          : Math.sign(lv) === Math.sign(prevLv);
+      const accelFromPrev = prevLv !== null ? Math.abs(lv - prevLv) : 0;
+
+      const isSteady =
+        Math.abs(lv) >= steadyThresholdLv &&
+        sameSignPrev &&
+        accelFromPrev <= 1.5;
+
       if (isSteady) {
         const torques = getMainTorques(c);
         if (torques.length > 0) {
@@ -395,11 +442,7 @@ export function extractWindowStabilitySignals(
       }
     }
 
-    const allDancerAbs = [
-      ...dancerA1Vals.map((v) => Math.abs(v)),
-      ...dancerA2Vals.map((v) => Math.abs(v)),
-    ];
-    const stds = [popStdDev(dancerA1Vals), popStdDev(dancerA2Vals)].filter(
+    const stds = [popStdDev(dancerA1Context), popStdDev(dancerA2Context)].filter(
       (v): v is number => v !== null
     );
 
@@ -408,8 +451,8 @@ export function extractWindowStabilitySignals(
         ? r2(steadyTorques.reduce((a, b) => a + b, 0) / steadyTorques.length)
         : null;
     const torqueFeedRatio =
-      steadyTorqueAvgPct !== null && feedVelMmMin !== null
-        ? r2(steadyTorqueAvgPct / Math.max(0.3, feedVelMmMin))
+      steadyTorqueAvgPct !== null && feedVelMmMin !== null && feedVelMmMin >= 0.9
+        ? r2(steadyTorqueAvgPct / feedVelMmMin)
         : null;
 
     return {
@@ -418,7 +461,7 @@ export function extractWindowStabilitySignals(
       depthMm,
       feedVelMmMin,
       lineVelMS,
-      dancerPeak: allDancerAbs.length > 0 ? r2(Math.max(...allDancerAbs)) : null,
+      dancerPeak: dancerEvalAbs.length > 0 ? r2(Math.max(...dancerEvalAbs)) : null,
       dancerStd: stds.length > 0 ? r2(Math.max(...stds)) : null,
       tensionDriftN: tensionDrifts.length > 0 ? r2(Math.max(...tensionDrifts)) : null,
       tensionImbalanceN: tensionImbs.length > 0 ? r2(Math.max(...tensionImbs)) : null,
@@ -684,24 +727,35 @@ export function evaluateWireBreakWindow(
   }
 
   // 5. Torque-to-Feed resistance ratio (0–10 pts)
-  const ratioSev = classifySignal(
-    signals.torqueFeedRatio,
+  // Gate to full-feed steady cutting (>= 0.9 mm/min) so startup ramp-up or protective slow-down
+  // never causes a false alarm, and require elevated Steady Torque before classifying as extreme.
+  const effectiveRatio =
+    signals.feedVelMmMin !== null && signals.feedVelMmMin >= 0.9
+      ? signals.torqueFeedRatio
+      : null;
+  const rawRatioSev = classifySignal(
+    effectiveRatio,
     thresholds.wbg_torque_feed_ratio_warn,
     thresholds.wbg_torque_feed_ratio_crit,
     Math.max(85, thresholds.wbg_torque_feed_ratio_crit * 1.3)
   );
+  const ratioSev: SignalSeverity =
+    rawRatioSev === "extreme" &&
+    (signals.steadyTorqueAvgPct ?? 0) < thresholds.wbg_steady_torque_warn_pct
+      ? "crit"
+      : rawRatioSev;
   const ratioPts = scoreSignal(
-    signals.torqueFeedRatio,
+    effectiveRatio,
     thresholds.wbg_torque_feed_ratio_warn,
     thresholds.wbg_torque_feed_ratio_crit,
     10
   );
-  if (ratioSev !== "normal" && signals.torqueFeedRatio !== null) {
+  if (ratioSev !== "normal" && effectiveRatio !== null) {
     reasonsEn.push(
-      `High cutting resistance Torque/Feed ratio ${signals.torqueFeedRatio.toFixed(1)} (limit ${thresholds.wbg_torque_feed_ratio_crit})`
+      `High cutting resistance Torque/Feed ratio ${effectiveRatio.toFixed(1)} (limit ${thresholds.wbg_torque_feed_ratio_crit})`
     );
     reasonsAr.push(
-      `مقاومة قطع مرتفعة (نسبة العزم إلى النزول ${signals.torqueFeedRatio.toFixed(1)} مقابل الحد ${thresholds.wbg_torque_feed_ratio_crit})`
+      `مقاومة قطع مرتفعة (نسبة العزم إلى النزول ${effectiveRatio.toFixed(1)} مقابل الحد ${thresholds.wbg_torque_feed_ratio_crit})`
     );
   }
 

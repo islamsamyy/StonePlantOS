@@ -146,11 +146,12 @@ export function extractPreBreakWindow(
   let stopMs = parseTsMs(stoppedAtIsoOrTime);
 
   // If stopped_at is HH:MM:SS only, resolve it against the operation's point timeline
+  // using circular time-of-day distance (handles midnight rollover when no post-midnight points exist)
+  // and preferring the latest occurrence on >24h cuts.
   if (stopMs === null) {
     const targetTod = parseTimeOfDaySec(stoppedAtIsoOrTime);
     if (targetTod === null) return [];
 
-    // Find the point whose time-of-day is closest to targetTod (prefer exact or stopped point)
     let bestMs: number | null = null;
     let bestDist = Infinity;
     for (const p of sorted) {
@@ -158,15 +159,18 @@ export function extractPreBreakWindow(
       if (pMs === null) continue;
       const tod = parseTimeOfDaySec(p.ts.slice(11, 19));
       if (tod === null) continue;
-      const dist = Math.abs(tod - targetTod);
-      if (dist < bestDist) {
-        bestDist = dist;
-        // Anchor exact targetTod on that point's UTC calendar day
-        const dayPrefix = p.ts.slice(0, 10);
-        const hh = String(Math.floor(targetTod / 3600)).padStart(2, "0");
-        const mm = String(Math.floor((targetTod % 3600) / 60)).padStart(2, "0");
-        const ss = String(targetTod % 60).padStart(2, "0");
-        bestMs = parseTsMs(`${dayPrefix}T${hh}:${mm}:${ss}`);
+      const rawDiff = Math.abs(tod - targetTod);
+      const circDist = Math.min(rawDiff, 86400 - rawDiff);
+      if (circDist <= bestDist) {
+        bestDist = circDist;
+        let dayMs = Date.parse(`${p.ts.slice(0, 10)}T00:00:00Z`);
+        // If stop is just after midnight (e.g., 00:02) while point is just before midnight (23:59), advance +1 day
+        if (targetTod < tod - 43200) {
+          dayMs += 86_400_000;
+        } else if (targetTod > tod + 43200) {
+          dayMs -= 86_400_000;
+        }
+        bestMs = dayMs + targetTod * 1000;
       }
     }
     stopMs = bestMs;

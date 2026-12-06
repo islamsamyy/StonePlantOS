@@ -33,6 +33,18 @@ describe("lib/analytics/wire-break-calibration", () => {
       "2026-12-05T23:58:00",
       "2026-12-06T00:03:00",
     ]);
+
+    // When stop occurs just after midnight (00:02:00) and last telemetry point was 23:59:00
+    const preMidnightOnly = [
+      { ts: "2026-12-05T23:40:00", channels: { "Feed Velocity": 1.6, "Line Velocity": 22 } },
+      { ts: "2026-12-05T23:52:00", channels: { "Feed Velocity": 1.6, "Line Velocity": 22 } },
+      { ts: "2026-12-05T23:59:00", channels: { "Feed Velocity": 1.6, "Line Velocity": 22 } },
+    ];
+    const crossMidnight = extractPreBreakWindow(preMidnightOnly, "00:02:00", 15);
+    expect(crossMidnight.map((p) => p.ts)).toEqual([
+      "2026-12-05T23:52:00",
+      "2026-12-05T23:59:00",
+    ]);
   });
 
   it("strictly excludes legacy_1m operations from Dancer & Steady Torque calibration while allowing Tension", () => {

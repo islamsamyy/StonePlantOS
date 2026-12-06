@@ -53,19 +53,27 @@ function addDaysYmd(ymd, deltaDays) {
   return new Date(baseMs + deltaDays * 86_400_000).toISOString().slice(0, 10);
 }
 
+function localYmd(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 /**
  * Parses a live HMI `.CSV` snapshot:
  *  - Extracts Block B planned recipe `steps[]`
  *  - Skips pre-allocated blank comma rows (`,,,,,`)
- *  - Handles duplicate `Main3 Motor Temp` header (first -> `Main2 Motor Temp`, second -> `Main3 Motor Temp`)
- *  - Tracks monotonic epoch timestamp cursor (including midnight rollover) so only newly filled rows are returned
+ *  - Handles duplicate `Main3 Motor Temp` header identically to `lib/machine-log.ts`
+ *    (1st -> `Main3 Motor Temp`, 2nd -> `Main2 Motor Temp` when no explicit `Main2 Motor Temp` exists)
+ *  - Tracks monotonic epoch timestamp cursor (including midnight rollover) pinned to `baseDateYmd`
  *
  * @param {string} csvText
  * @param {number | null} [lastSentEpochSec]
  * @param {string | null} [baseDateYmd]
  */
 export function parseLiveCsvSnapshot(csvText, lastSentEpochSec = null, baseDateYmd = null) {
-  const todayYmd = baseDateYmd || new Date().toISOString().slice(0, 10);
+  const todayYmd = baseDateYmd || localYmd();
   const lines = String(csvText ?? "").replace(/^\uFEFF/, "").split(/\r?\n/);
 
   const steps = [];
@@ -115,20 +123,19 @@ export function parseLiveCsvSnapshot(csvText, lastSentEpochSec = null, baseDateY
     }
 
     if (!telemHeaders && /^time$/i.test(c0) && /feed/i.test(cols[1] ?? "")) {
-      // Disambiguate known vendor typo where `Main3 Motor Temp` appears twice
+      // Disambiguate known vendor typo identically to lib/machine-log.ts:
+      // when `Main3 Motor Temp` appears twice and no explicit `Main2 Motor Temp` exists,
+      // keep 1st as `Main3 Motor Temp` and rename 2nd occurrence to `Main2 Motor Temp`.
+      const rawHeaders = cols.map((h) => h.trim());
+      const hasExplicitMain2 = rawHeaders.some((h) => /^main2\s+motor\s+temp$/i.test(h));
       const seen = new Map();
-      telemHeaders = cols.map((h) => h.trim());
-      const main3Indices = [];
-      telemHeaders.forEach((h, idx) => {
-        if (/^main3\s+motor\s+temp$/i.test(h)) main3Indices.push(idx);
-      });
-      if (main3Indices.length >= 2) {
-        telemHeaders[main3Indices[0]] = "Main2 Motor Temp";
-      }
-      telemHeaders = telemHeaders.map((h, idx) => {
+      telemHeaders = rawHeaders.map((h, idx) => {
         if (!h) return "";
         const count = (seen.get(h) ?? 0) + 1;
         seen.set(h, count);
+        if (/^main3\s+motor\s+temp$/i.test(h) && count === 2 && !hasExplicitMain2) {
+          return "Main2 Motor Temp";
+        }
         return count > 1 ? `${h} (${idx})` : h;
       });
       continue;
@@ -154,6 +161,7 @@ export function parseLiveCsvSnapshot(csvText, lastSentEpochSec = null, baseDateY
         continue;
       }
 
+      /** @type {Record<string, number>} */
       const channels = {};
       for (let i = 1; i < telemHeaders.length; i++) {
         const key = telemHeaders[i];
@@ -302,6 +310,7 @@ async function runCli() {
   );
 
   let activeFile = null;
+  let activeFileBaseDateYmd = null;
   let lastEpochSec = null;
   let stepsSentForFile = false;
   let pendingQueue = [];
@@ -312,14 +321,22 @@ async function runCli() {
       if (!newest) return;
 
       if (newest !== activeFile) {
-        console.log(`[WireCut Edge Agent] Switching to live log: ${path.basename(newest)}`);
+        const stat = fs.statSync(newest);
+        const birthtime =
+          stat.birthtimeMs && stat.birthtimeMs > 0
+            ? new Date(stat.birthtimeMs)
+            : new Date();
         activeFile = newest;
+        activeFileBaseDateYmd = localYmd(birthtime);
         lastEpochSec = null;
         stepsSentForFile = false;
+        console.log(
+          `[WireCut Edge Agent] Switching to live log: ${path.basename(newest)} (base date: ${activeFileBaseDateYmd})`
+        );
       }
 
       const csvText = readFileWithRetry(activeFile);
-      const snap = parseLiveCsvSnapshot(csvText, lastEpochSec);
+      const snap = parseLiveCsvSnapshot(csvText, lastEpochSec, activeFileBaseDateYmd);
 
       if (snap.samples.length > 0) {
         for (const s of snap.samples) {

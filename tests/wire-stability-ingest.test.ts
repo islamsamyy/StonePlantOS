@@ -118,7 +118,9 @@ describe("Telemetry stability preservation in machine-log & summary", () => {
     expect(summary.wire_stability?.resolution).toBe("high_res_5s");
     expect(summary.wire_stability?.max_dancer_peak).toBeGreaterThan(1.0);
     expect(summary.wire_stability?.steady_torque_avg_pct).toBeGreaterThan(45);
-    expect(summary.wire_stability?.steady_torque_avg_pct).toBeLessThan(75);
+    expect(summary.wire_stability?.steady_torque_avg_pct).toBeLessThan(70);
     expect(typeof summary.wire_stability?.peak_risk_score).toBe("number");
+    // Healthy samples/log.CSV must NOT generate false Near-Misses during normal startup/reversals
+    expect(summary.wire_stability?.near_miss_count).toBe(0);
   });
 });

@@ -23,6 +23,9 @@ function createInMemoryLiveStore(opts: {
     consecutive_multi_crit_windows: number;
     consecutive_extreme_windows: number;
     last_andon_at: string | null;
+    last_sample_ts?: string | null;
+    last_risk_level?: "safe" | "watch" | "warning" | "critical" | null;
+    last_event_at?: string | null;
   }>();
   const guardEvents: Array<Record<string, unknown>> = [];
   const andonCalls: Array<Record<string, unknown>> = [];
@@ -97,6 +100,9 @@ function createInMemoryLiveStore(opts: {
         consecutive_multi_crit_windows: state.consecutive_multi_crit_windows,
         consecutive_extreme_windows: state.consecutive_extreme_windows,
         last_andon_at: state.last_andon_at,
+        last_sample_ts: state.last_sample_ts,
+        last_risk_level: state.last_risk_level,
+        last_event_at: state.last_event_at ?? null,
       });
     },
     async hasOpenWireRiskAndon(opId) {
@@ -299,5 +305,102 @@ describe("Live Telemetry Ingestion API & Edge Agent", () => {
     const third = parseLiveCsvSnapshot(mutated, first.lastEpochSec, "2026-12-06");
     expect(third.samples.length).toBe(1);
     expect(third.samples[0].ts).toBe("2026-12-06T13:23:18");
+    // Aligns duplicate Main3 Motor Temp header with lib/machine-log.ts (1st=Main3, 2nd=Main2)
+    expect(third.samples[0].channels["Main3 Motor Temp"]).toBe(34);
+    expect(third.samples[0].channels["Main2 Motor Temp"]).toBe(34);
+  });
+
+  it("does NOT trigger Auto-Andon on a single isolated 5s glitch followed by healthy samples", async () => {
+    const { store, andonCalls } = createInMemoryLiveStore({
+      runningOp: { id: 88, machine_code: "MWS-01", status: "running" },
+    });
+
+    const healthy = {
+      "Feed Cutting Position": 1150,
+      "Feed Velocity": 1.6,
+      "Line Velocity": 22,
+      "Main1 Torque": 58,
+      "Main2 Torque": 59,
+      "Main3 Torque": 57,
+      "Main4 Torque": 58,
+      "Tension A1": 181,
+      "Tension A2": 181,
+      "Dancer A1": 0.6,
+    };
+    const glitch = {
+      ...healthy,
+      "Tension A1": 220, // single-sample 40N extreme spike
+      "Dancer A1": 4.5, // single-sample crit spike
+    };
+
+    // 1 isolated 5s glitch
+    await processLiveTelemetryBatch(
+      store,
+      liveTelemetryPayloadSchema.parse({
+        machine_code: "MWS-01",
+        samples: [{ ts: "2026-12-06T16:00:05", channels: glitch }],
+      })
+    );
+    // Next 4 polls are completely healthy — stale glitch in 90s buffer MUST NOT fire Auto-Andon!
+    for (let i = 2; i <= 5; i++) {
+      const r = await processLiveTelemetryBatch(
+        store,
+        liveTelemetryPayloadSchema.parse({
+          machine_code: "MWS-01",
+          samples: [{ ts: `2026-12-06T16:00:${String(i * 5).padStart(2, "0")}`, channels: healthy }],
+        })
+      );
+      expect(r.body.andon_triggered).toBe(false);
+      expect(r.body.risk_level).toBe("safe");
+    }
+    expect(andonCalls.length).toBe(0);
+  });
+
+  it("replays entire healthy samples/log.CSV live with ZERO false Auto-Andon triggers", async () => {
+    const { store, andonCalls } = createInMemoryLiveStore({
+      runningOp: { id: 91, machine_code: "MWS-01", status: "running" },
+    });
+    const csv = readFileSync(SAMPLE_LOG_PATH, "utf8");
+    const snap = parseLiveCsvSnapshot(csv, null, "2026-12-06");
+
+    let stepsSent = false;
+    for (const s of snap.samples) {
+      const res = await processLiveTelemetryBatch(
+        store,
+        liveTelemetryPayloadSchema.parse({
+          machine_code: "MWS-01",
+          ...(!stepsSent ? { steps: snap.steps } : {}),
+          samples: [{ ts: s.ts, channels: s.channels }],
+        })
+      );
+      stepsSent = true;
+      expect(res.body.andon_triggered).toBe(false);
+    }
+    expect(andonCalls.length).toBe(0);
+  });
+
+  it("ignores duplicate retried timestamp POSTs for debounce progression", async () => {
+    const { store, andonCalls } = createInMemoryLiveStore({
+      runningOp: { id: 92, machine_code: "MWS-01", status: "running" },
+    });
+    const crit = {
+      "Feed Cutting Position": 1150,
+      "Feed Velocity": 1.6,
+      "Line Velocity": 22,
+      "Main1 Torque": 88,
+      "Main2 Torque": 88,
+      "Tension A1": 210,
+      "Tension A2": 180,
+      "Dancer A1": 4.2,
+    };
+    const payload = liveTelemetryPayloadSchema.parse({
+      machine_code: "MWS-01",
+      samples: [{ ts: "2026-12-06T17:00:05", channels: crit }],
+    });
+    const r1 = await processLiveTelemetryBatch(store, payload);
+    const r2 = await processLiveTelemetryBatch(store, payload); // exact retry!
+    expect(r1.body.andon_triggered).toBe(false);
+    expect(r2.body.andon_triggered).toBe(false);
+    expect(andonCalls.length).toBe(0);
   });
 });

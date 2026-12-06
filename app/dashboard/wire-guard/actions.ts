@@ -68,15 +68,19 @@ export async function applyCalibratedThresholdsAction(input: {
         ...parsed.data,
       });
 
-      const { error } = await db
+      const { data: updatedMach, error } = await db
         .from("machines")
         .update({
           wire_guard_config: mergedOverride as unknown as Json,
           updated_at: new Date().toISOString().slice(0, 19).replace("T", " "),
         })
-        .eq("code", scope);
+        .eq("code", scope)
+        .select("code");
 
       if (error) return { ok: false, message: error.message };
+      if (!updatedMach || updatedMach.length === 0) {
+        return { ok: false, message: `Machine "${scope}" was not found.` };
+      }
     }
 
     revalidatePath("/dashboard/wire-guard");
@@ -135,6 +139,19 @@ export async function upgradeArchivedWireLogsAction(input?: {
       (settingsRow?.kpi_config ?? kpiConfigSchema.parse({})) as Partial<WireGuardThresholds>
     );
 
+    // Prioritize operations that have confirmed Wire Break stops so Calibration gets 5s data first
+    const { data: breakStops } = await db
+      .from("operation_stops")
+      .select("operation_id, category")
+      .limit(500);
+    const breakOpIdSet = new Set(
+      (breakStops ?? [])
+        .filter((s) =>
+          /wire\s*break|wire\s*snap|قطع\s*سلك|انقطاع\s*سلك/i.test(s.category ?? "")
+        )
+        .map((s) => s.operation_id)
+    );
+
     const batchIds = (batches ?? []).map((b) => b.id);
     const { data: linkedOps } =
       batchIds.length > 0
@@ -150,11 +167,16 @@ export async function upgradeArchivedWireLogsAction(input?: {
         .map((o) => [o.batch_id!, o])
     );
 
-    // Check which operations already have high_res_5s in operation_telemetry_summary
-    const { data: existingSums } = await db
-      .from("operation_telemetry_summary")
-      .select("operation_id, wire_stability")
-      .limit(500);
+    const candidateOpIds = Array.from(
+      new Set((linkedOps ?? []).map((o) => o.id))
+    );
+    const { data: existingSums } =
+      candidateOpIds.length > 0
+        ? await db
+            .from("operation_telemetry_summary")
+            .select("operation_id, wire_stability")
+            .in("operation_id", candidateOpIds)
+        : { data: [] };
 
     const alreadyHighRes = new Set<number>();
     for (const row of existingSums ?? []) {
@@ -164,11 +186,20 @@ export async function upgradeArchivedWireLogsAction(input?: {
       }
     }
 
+    // Sort batches so confirmed wire-break operations are upgraded first
+    const orderedBatches = [...(batches ?? [])].sort((a, b) => {
+      const opA = opByBatchId.get(a.id);
+      const opB = opByBatchId.get(b.id);
+      const aBreak = opA && breakOpIdSet.has(opA.id) ? 1 : 0;
+      const bBreak = opB && breakOpIdSet.has(opB.id) ? 1 : 0;
+      return bBreak - aBreak;
+    });
+
     let upgradedCount = 0;
     let skippedCount = 0;
     const seenOps = new Set<number>();
 
-    for (const batch of batches ?? []) {
+    for (const batch of orderedBatches) {
       if (upgradedCount >= limit) break;
       const opRow = opByBatchId.get(batch.id);
       if (!opRow || seenOps.has(opRow.id) || alreadyHighRes.has(opRow.id) || !batch.storage_path) {
@@ -205,7 +236,10 @@ export async function upgradeArchivedWireLogsAction(input?: {
           ts: t.ts,
           channels: t.channels as unknown as Json,
         }));
-        await db.from("telemetry").upsert(slice, { onConflict: "operation_id,ts" });
+        const { error: tErr } = await db
+          .from("telemetry")
+          .upsert(slice, { onConflict: "operation_id,ts" });
+        if (tErr) return { ok: false, message: `Telemetry upgrade failed on OP #${opId}: ${tErr.message}` };
       }
 
       const summary = buildOperationTelemetrySummary({
@@ -219,7 +253,7 @@ export async function upgradeArchivedWireLogsAction(input?: {
         wireGuardThresholds: plantThresholds,
       });
 
-      await db.from("operation_telemetry_summary").upsert(
+      const { error: sumErr } = await db.from("operation_telemetry_summary").upsert(
         {
           ...summary,
           motor_peaks: summary.motor_peaks as unknown as Json,
@@ -228,6 +262,33 @@ export async function upgradeArchivedWireLogsAction(input?: {
         },
         { onConflict: "operation_id" }
       );
+      if (sumErr) return { ok: false, message: `Summary upgrade failed on OP #${opId}: ${sumErr.message}` };
+
+      // Refresh csv_ingest Near-Miss wire_guard_events for upgraded operation
+      const nearMisses = summary.wire_stability?.near_miss_events ?? [];
+      await db
+        .from("wire_guard_events")
+        .delete()
+        .eq("operation_id", opId)
+        .eq("source", "csv_ingest");
+      if (nearMisses.length > 0) {
+        await db.from("wire_guard_events").insert(
+          nearMisses.map((ev) => ({
+            operation_id: opId,
+            machine_code: opRow.machine_code || "MWS-01",
+            source: "csv_ingest" as const,
+            risk_score: ev.risk_score,
+            risk_level: ev.risk_level,
+            depth_mm: ev.depth_mm,
+            signals_json: ev.signals as unknown as Json,
+            reasons_en: ev.reasons_en,
+            reasons_ar: ev.reasons_ar,
+            recommended_action_en: ev.recommended_action_en,
+            recommended_action_ar: ev.recommended_action_ar,
+            triggered_at: ev.ts.replace("T", " "),
+          }))
+        );
+      }
 
       upgradedCount++;
     }

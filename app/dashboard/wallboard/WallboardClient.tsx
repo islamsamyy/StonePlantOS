@@ -75,8 +75,49 @@ export default function WallboardClient({
   const { l } = useLocale();
   const [refreshSec, setRefreshSec] = useState<number>(60);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [alarmSoundArmed, setAlarmSoundArmed] = useState<boolean>(true);
   const [clock, setClock] = useState<string>("");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("wirecut:wbg-sound-armed-v1");
+      if (saved === "false") {
+        queueMicrotask(() => setAlarmSoundArmed(false));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const toggleWallboardSound = () => {
+    const next = !alarmSoundArmed;
+    setAlarmSoundArmed(next);
+    try {
+      window.localStorage.setItem("wirecut:wbg-sound-armed-v1", String(next));
+      if (next) {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.14);
+          setTimeout(() => ctx.close().catch(() => {}), 300);
+        }
+      }
+    } catch {
+      // Ignore
+    }
+  };
 
   useEffect(() => {
     const updateClock = () => {
@@ -223,6 +264,25 @@ export default function WallboardClient({
           </select>
 
           <LanguageSwitcher />
+
+          <button
+            type="button"
+            onClick={toggleWallboardSound}
+            className={`px-3 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+              alarmSoundArmed
+                ? "bg-emerald-950/60 border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/60"
+                : "bg-neutral-900 border-neutral-700 text-neutral-400 hover:bg-neutral-800"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {alarmSoundArmed ? "volume_up" : "volume_off"}
+            </span>
+            <span className="hidden sm:inline">
+              {alarmSoundArmed
+                ? l("Alarm Armed", "صوت الإنذار مفعّل")
+                : l("Alarm Muted", "الإنذار صامت")}
+            </span>
+          </button>
 
           <button
             type="button"

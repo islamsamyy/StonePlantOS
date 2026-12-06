@@ -349,4 +349,120 @@ describe("lib/wire-break-guard — physics engine", () => {
     expect(result.factorsEn.length).toBeGreaterThanOrEqual(3);
     expect(result.factorsAr.length).toBeGreaterThanOrEqual(3);
   });
+
+  it("excludes post-reversal acceleration surge (|ΔLineVel| > 1.5 m/s) and gates slow-feed Torque/Feed", () => {
+    const signals = extractWindowStabilitySignals(
+      [
+        {
+          ts: "2026-12-06T13:22:48",
+          channels: {
+            "Feed Velocity": 1.6,
+            "Line Velocity": 0.78,
+            "Main1 Torque": 97.6,
+            "Main2 Torque": 97.4,
+            "Main3 Torque": 97.6,
+            "Main4 Torque": 97.3,
+            "Tension A1": 180.6,
+            "Tension A2": 180.7,
+            "Dancer A1": 0.94,
+          },
+        },
+        {
+          ts: "2026-12-06T13:22:53",
+          channels: {
+            "Feed Velocity": 1.6,
+            "Line Velocity": 21.63, // immediate post-reversal accel spike!
+            "Main1 Torque": 106.3,
+            "Main2 Torque": 105.2,
+            "Main3 Torque": 106.4,
+            "Main4 Torque": 104.7,
+            "Tension A1": 180.0,
+            "Tension A2": 181.2,
+            "Dancer A1": 1.45,
+          },
+        },
+        {
+          ts: "2026-12-06T13:22:58",
+          channels: {
+            "Feed Velocity": 1.6,
+            "Line Velocity": 22.0,
+            "Main1 Torque": 55.2,
+            "Main2 Torque": 59.3,
+            "Main3 Torque": 61.0,
+            "Main4 Torque": 55.4,
+            "Tension A1": 181.1,
+            "Tension A2": 181.7,
+            "Dancer A1": -0.2,
+          },
+        },
+        {
+          ts: "2026-12-06T13:23:03",
+          channels: {
+            "Feed Velocity": 1.6,
+            "Line Velocity": 22.0,
+            "Main1 Torque": 57.5,
+            "Main2 Torque": 58.2,
+            "Main3 Torque": 61.1,
+            "Main4 Torque": 61.6,
+            "Tension A1": 181.3,
+            "Tension A2": 181.0,
+            "Dancer A1": -1.1,
+          },
+        },
+      ],
+      180
+    );
+
+    expect(signals.steadyTorqueAvgPct).toBeLessThan(65);
+
+    // Operator slowing down feed to 0.7 mm/min during startup ramp or protection must NOT trigger extreme
+    const slowFeedEval = evaluateWireBreakWindow(
+      {
+        activeCutting: true,
+        resolution: "high_res_5s",
+        depthMm: 500,
+        feedVelMmMin: 0.64,
+        lineVelMS: 22,
+        dancerPeak: 1.0,
+        dancerStd: 0.4,
+        tensionDriftN: 1.5,
+        tensionImbalanceN: 1.0,
+        steadyTorqueAvgPct: 62,
+        torqueImbalancePct: 3,
+        torqueFeedRatio: 62 / 0.64, // 96.8!
+      },
+      DEFAULT_THRESHOLDS
+    );
+    expect(slowFeedEval.hasExtremeSignal).toBe(false);
+    expect(slowFeedEval.riskLevel).toBe("safe");
+  });
+
+  it("gates out a stopped saw immediately in multi-sample live 5s windows (latestFv <= 0.005)", () => {
+    const signals = extractWindowStabilitySignals(
+      [
+        {
+          ts: "2026-12-06T10:00:00",
+          channels: {
+            "Feed Velocity": 1.6,
+            "Line Velocity": 22,
+            "Dancer A1": 4.2,
+            "Tension A1": 210,
+            "Tension A2": 180,
+          },
+        },
+        {
+          ts: "2026-12-06T10:00:05",
+          channels: {
+            "Feed Velocity": 0, // operator stopped the saw!
+            "Line Velocity": 0,
+            "Dancer A1": 0,
+            "Tension A1": 180,
+            "Tension A2": 180,
+          },
+        },
+      ],
+      180
+    );
+    expect(signals.activeCutting).toBe(false);
+  });
 });

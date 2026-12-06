@@ -25,14 +25,31 @@ interface LiveWireAndonCall {
 
 const SOUND_KEY = "wirecut:wbg-sound-armed-v1";
 
-function playIndustrialAlarmChime() {
+let sharedAudioCtx: AudioContext | null = null;
+
+function getOrCreateAudioContext(): AudioContext | null {
   try {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === "suspended") {
+      void sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function playIndustrialAlarmChime() {
+  try {
+    const ctx = getOrCreateAudioContext();
+    if (!ctx) return;
     const now = ctx.currentTime;
 
     // 3 repeating two-tone industrial alert pulses (880Hz -> 660Hz)
@@ -51,12 +68,8 @@ function playIndustrialAlarmChime() {
       osc.start(start);
       osc.stop(start + 0.4);
     }
-
-    setTimeout(() => {
-      ctx.close().catch(() => {});
-    }, 1800);
   } catch {
-    // Ignore browser autoplay restrictions until user clicks Arm Sound
+    // Ignore browser autoplay restrictions until user interacts
   }
 }
 
@@ -100,6 +113,37 @@ export default function WireBreakRealtimeBanner({
   const [notifPermission, setNotifPermission] = useState<string>("default");
   const [isPending, startTransition] = useTransition();
   const alertedIdsRef = useRef<Set<number>>(new Set());
+  const soundArmedRef = useRef<boolean>(soundArmed);
+  const localeRef = useRef<string>(locale);
+
+  useEffect(() => {
+    soundArmedRef.current = soundArmed;
+  }, [soundArmed]);
+
+  useEffect(() => {
+    localeRef.current = locale;
+  }, [locale]);
+
+  // Unlock Web Audio context on first user gesture anywhere in the app so unattended
+  // screens/Wallboards ring immediately when a Realtime STOP alert fires.
+  useEffect(() => {
+    const unlock = () => {
+      getOrCreateAudioContext();
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SOUND_KEY) {
+        setSoundArmed(e.newValue !== "false");
+      }
+    };
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
 
   const canAct =
     userRole === "admin" ||
@@ -149,11 +193,10 @@ export default function WireBreakRealtimeBanner({
     });
 
     let active = true;
-    let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null =
-      null;
+    const supabase = createClient();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
 
     try {
-      const supabase = createClient();
       channel = supabase
         .channel("wire-break-guard-global")
         .on(
@@ -178,10 +221,10 @@ export default function WireBreakRealtimeBanner({
               !alertedIdsRef.current.has(rec.id)
             ) {
               alertedIdsRef.current.add(rec.id);
-              if (soundArmed) {
+              if (soundArmedRef.current) {
                 playIndustrialAlarmChime();
               }
-              sendBrowserAlertNotification(rec, locale === "ar");
+              sendBrowserAlertNotification(rec, localeRef.current === "ar");
             }
             void fetchActiveCalls();
           }
@@ -195,13 +238,13 @@ export default function WireBreakRealtimeBanner({
       active = false;
       if (channel) {
         try {
-          createClient().removeChannel(channel);
+          supabase.removeChannel(channel);
         } catch {
           // Ignore cleanup errors
         }
       }
     };
-  }, [fetchActiveCalls, locale, soundArmed]);
+  }, [fetchActiveCalls]);
 
   const toggleSound = () => {
     const next = !soundArmed;

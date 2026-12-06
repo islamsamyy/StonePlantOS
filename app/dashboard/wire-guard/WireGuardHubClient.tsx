@@ -230,9 +230,33 @@ export default function WireGuardHubClient({
   const handleApplyCalibration = () => {
     setFeedback(null);
     startTransition(async () => {
+      // For machine-specific overrides, persist only actually calibrated channels so
+      // uncalibrated channels continue inheriting plant defaults cleanly.
+      const payloadThresholds: Record<string, number> =
+        calTargetScope === "plant"
+          ? { ...calibration.recommendedThresholds }
+          : {};
+      if (calTargetScope !== "plant") {
+        for (const ch of calibration.channels) {
+          if (ch.calibrated) {
+            payloadThresholds[ch.warnKey] = ch.recommendedWarn;
+            payloadThresholds[ch.critKey] = ch.recommendedCrit;
+          }
+        }
+        if (Object.keys(payloadThresholds).length === 0) {
+          setFeedback({
+            ok: false,
+            msg: l(
+              "No calibrated high-res channels available yet for a machine override. Upgrade archived logs first.",
+              "لا توجد قنوات معايرة عالية الدقة بعد لتخصيص ماكينة. قم بترقية اللوجات المؤرشفة أولاً."
+            ),
+          });
+          return;
+        }
+      }
       const res = await applyCalibratedThresholdsAction({
         scope: calTargetScope,
-        thresholds: calibration.recommendedThresholds,
+        thresholds: payloadThresholds,
       });
       setFeedback({ ok: res.ok, msg: res.message });
       if (res.ok) router.refresh();

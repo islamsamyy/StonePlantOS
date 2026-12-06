@@ -296,7 +296,9 @@ export async function processLiveTelemetryBatch(
     await store.upsertTelemetryBuckets(op.id, bucketsToUpsert);
   }
 
-  // 3. Evaluate Wire Break Guard on recent rolling 5s window (last 18 samples ≈ 90s)
+  // 3. Evaluate Wire Break Guard using 90s buffer for steady-speed & reversal context,
+  // while scoring instantaneous fault peaks STRICTLY on the newly arrived batch so a single
+  // 5s glitch never lingers across subsequent healthy polls.
   const recentWindow = await store.getRecentBufferSamples(op.id, 18);
   const evalWindow = recentWindow.length > 0 ? recentWindow : normalizedSamples;
   const latestSample = evalWindow[evalWindow.length - 1];
@@ -306,14 +308,34 @@ export async function processLiveTelemetryBatch(
     null;
   const plannedTension = resolvePlannedTension(latestDepth, opSteps);
 
-  const signals = extractWindowStabilitySignals(evalWindow, plannedTension);
+  const signals = extractWindowStabilitySignals(evalWindow, plannedTension, {
+    evaluateLatestCount: Math.max(1, normalizedSamples.length),
+  });
   const evaluation = evaluateWireBreakWindow(signals, thresholds);
-  const debounce = advanceLiveDebounceState(
-    prevState ?? createInitialDebounceState(),
-    evaluation,
-    thresholds,
-    latestTs
+
+  // Idempotency guard: if this POST is a duplicate/retry of an already-processed timestamp,
+  // do NOT re-increment debounce streaks or fire Auto-Andon again.
+  const isDuplicateRetry = Boolean(
+    prevState?.last_sample_ts && latestTs <= prevState.last_sample_ts
   );
+
+  const debounce = isDuplicateRetry
+    ? {
+        nextState: prevState ?? createInitialDebounceState(),
+        effectiveRiskScore: evaluation.riskScore,
+        effectiveRiskLevel:
+          evaluation.riskLevel === "critical" ? ("warning" as const) : evaluation.riskLevel,
+        shouldTriggerAndon: false,
+        suppressedByCooldown: false,
+        recommendedActionEn: evaluation.recommendedActionEn,
+        recommendedActionAr: evaluation.recommendedActionAr,
+      }
+    : advanceLiveDebounceState(
+        prevState ?? createInitialDebounceState(),
+        evaluation,
+        thresholds,
+        latestTs
+      );
 
   // 4. Fire isolated `wire_break_risk` Auto-Andon if sustained stop triggered & no open call exists
   let andonTriggered = false;
@@ -343,12 +365,31 @@ export async function processLiveTelemetryBatch(
     }
   }
 
-  // 5. Persist live state & warning/critical guard events
+  // 5. Persist live state & throttled warning/critical guard events
+  // Throttle event inserts to prevent 720 rows/hour flooding Alert Center:
+  // log on Auto-Andon trigger, risk level escalation, or >= 60s elapsed since prior event.
+  const prevLevel = prevState?.last_risk_level ?? "safe";
+  const latestMs = Date.parse(`${latestTs}Z`);
+  const prevEventMs = prevState?.last_event_at ? Date.parse(`${prevState.last_event_at}Z`) : null;
+  const shouldInsertEvent =
+    !isDuplicateRetry &&
+    (debounce.effectiveRiskLevel === "warning" ||
+      debounce.effectiveRiskLevel === "critical") &&
+    (andonTriggered ||
+      debounce.effectiveRiskLevel !== prevLevel ||
+      prevEventMs === null ||
+      (Number.isFinite(latestMs) && Number.isFinite(prevEventMs) && latestMs - prevEventMs >= 60_000));
+
+  const nextLastEventAt = shouldInsertEvent
+    ? latestTs
+    : (prevState?.last_event_at ?? null);
+
   await store.upsertLiveState(op.id, {
     ...debounce.nextState,
     last_andon_at: finalLastAndonAt,
+    last_event_at: nextLastEventAt,
     machine_code: op.machine_code,
-    last_sample_ts: latestTs,
+    last_sample_ts: isDuplicateRetry && prevState?.last_sample_ts ? prevState.last_sample_ts : latestTs,
     last_risk_score: debounce.effectiveRiskScore,
     last_risk_level: debounce.effectiveRiskLevel,
     last_signals_json: {
@@ -362,19 +403,17 @@ export async function processLiveTelemetryBatch(
       steadyTorqueAvgPct: signals.steadyTorqueAvgPct,
       torqueImbalancePct: signals.torqueImbalancePct,
       torqueFeedRatio: signals.torqueFeedRatio,
+      lastEventAt: nextLastEventAt,
     },
   });
 
-  if (
-    debounce.effectiveRiskLevel === "warning" ||
-    debounce.effectiveRiskLevel === "critical"
-  ) {
+  if (shouldInsertEvent) {
     await store.insertGuardEvent({
       operation_id: op.id,
       machine_code: op.machine_code,
       source: "live",
       risk_score: debounce.effectiveRiskScore,
-      risk_level: debounce.effectiveRiskLevel,
+      risk_level: debounce.effectiveRiskLevel as "warning" | "critical",
       depth_mm: signals.depthMm,
       signals_json: {
         dancerPeak: signals.dancerPeak,
@@ -426,16 +465,16 @@ export function createSupabaseLiveTelemetryStore(
       let query = adminDb
         .from("operations")
         .select("id, machine_code, status")
-        .eq("status", "running");
+        .eq("status", "running")
+        .eq("machine_code", machineCode);
       if (explicitOpId) {
         query = query.eq("id", explicitOpId);
-      } else {
-        query = query.eq("machine_code", machineCode);
       }
-      const { data } = await query
+      const { data, error } = await query
         .order("id", { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (error) throw new Error(`findRunningOperation failed: ${error.message}`);
       if (!data) return null;
       return {
         id: data.id,
@@ -451,7 +490,7 @@ export function createSupabaseLiveTelemetryStore(
       return count ?? 0;
     },
     async insertOperationSteps(operationId, steps) {
-      await adminDb.from("operation_steps").upsert(
+      const { error } = await adminDb.from("operation_steps").upsert(
         steps.map((s) => ({
           operation_id: operationId,
           step_no: s.step_no,
@@ -467,6 +506,7 @@ export function createSupabaseLiveTelemetryStore(
         })),
         { onConflict: "operation_id,step_no" }
       );
+      if (error) throw new Error(`insertOperationSteps failed: ${error.message}`);
     },
     async getOperationSteps(operationId) {
       const { data } = await adminDb
@@ -477,7 +517,7 @@ export function createSupabaseLiveTelemetryStore(
       return data ?? [];
     },
     async upsertBufferSamples(operationId, machineCode, samples) {
-      await adminDb.from("live_telemetry_buffer").upsert(
+      const { error } = await adminDb.from("live_telemetry_buffer").upsert(
         samples.map((s) => ({
           operation_id: operationId,
           machine_code: machineCode,
@@ -486,25 +526,28 @@ export function createSupabaseLiveTelemetryStore(
         })),
         { onConflict: "operation_id,ts" }
       );
+      if (error) throw new Error(`upsertBufferSamples failed: ${error.message}`);
     },
     async pruneBufferBefore(operationId, cutoffIso) {
-      await adminDb
+      const { error } = await adminDb
         .from("live_telemetry_buffer")
         .delete()
         .eq("operation_id", operationId)
         .lt("ts", cutoffIso.replace("T", " "));
+      if (error) console.warn("[telemetry/live] pruneBufferBefore warning:", error.message);
     },
     async getBufferSamplesForMinutes(operationId, minutePrefixes) {
       if (minutePrefixes.length === 0) return [];
       const minStart = `${minutePrefixes[0]}:00`.replace("T", " ");
       const maxEnd = `${minutePrefixes[minutePrefixes.length - 1]}:59`.replace("T", " ");
-      const { data } = await adminDb
+      const { data, error } = await adminDb
         .from("live_telemetry_buffer")
         .select("ts, channels")
         .eq("operation_id", operationId)
         .gte("ts", minStart)
         .lte("ts", maxEnd)
         .order("ts", { ascending: true });
+      if (error) throw new Error(`getBufferSamplesForMinutes failed: ${error.message}`);
       const prefixSet = new Set(minutePrefixes);
       return (data ?? [])
         .map((r) => ({
@@ -514,12 +557,13 @@ export function createSupabaseLiveTelemetryStore(
         .filter((r) => prefixSet.has(r.ts.slice(0, 16)));
     },
     async getRecentBufferSamples(operationId, limit) {
-      const { data } = await adminDb
+      const { data, error } = await adminDb
         .from("live_telemetry_buffer")
         .select("ts, channels")
         .eq("operation_id", operationId)
         .order("ts", { ascending: false })
         .limit(limit);
+      if (error) throw new Error(`getRecentBufferSamples failed: ${error.message}`);
       return (data ?? [])
         .map((r) => ({
           ts: String(r.ts).replace(" ", "T").slice(0, 19),
@@ -528,7 +572,7 @@ export function createSupabaseLiveTelemetryStore(
         .reverse();
     },
     async upsertTelemetryBuckets(operationId, buckets) {
-      await adminDb.from("telemetry").upsert(
+      const { error } = await adminDb.from("telemetry").upsert(
         buckets.map((b) => ({
           operation_id: operationId,
           ts: b.ts.replace("T", " "),
@@ -536,6 +580,7 @@ export function createSupabaseLiveTelemetryStore(
         })),
         { onConflict: "operation_id,ts" }
       );
+      if (error) throw new Error(`upsertTelemetryBuckets failed: ${error.message}`);
     },
     async getThresholdsForMachine(machineCode) {
       const [{ data: settingsRow }, { data: machRow }] = await Promise.all([
@@ -555,11 +600,13 @@ export function createSupabaseLiveTelemetryStore(
       const { data } = await adminDb
         .from("wire_guard_live_state")
         .select(
-          "consecutive_crit_windows, consecutive_multi_crit_windows, consecutive_extreme_windows, last_andon_at"
+          "consecutive_crit_windows, consecutive_multi_crit_windows, consecutive_extreme_windows, last_andon_at, last_sample_ts, last_risk_level, last_signals_json"
         )
         .eq("operation_id", operationId)
         .maybeSingle();
       if (!data) return null;
+      const sigJson = (data.last_signals_json ?? {}) as { lastEventAt?: string | null };
+      const lvl = data.last_risk_level;
       return {
         consecutive_crit_windows: data.consecutive_crit_windows,
         consecutive_multi_crit_windows: data.consecutive_multi_crit_windows,
@@ -567,10 +614,18 @@ export function createSupabaseLiveTelemetryStore(
         last_andon_at: data.last_andon_at
           ? String(data.last_andon_at).replace(" ", "T").slice(0, 19)
           : null,
+        last_sample_ts: data.last_sample_ts
+          ? String(data.last_sample_ts).replace(" ", "T").slice(0, 19)
+          : null,
+        last_risk_level:
+          lvl === "critical" || lvl === "warning" || lvl === "watch" || lvl === "safe"
+            ? lvl
+            : "safe",
+        last_event_at: typeof sigJson.lastEventAt === "string" ? sigJson.lastEventAt : null,
       };
     },
     async upsertLiveState(operationId, state) {
-      await adminDb.from("wire_guard_live_state").upsert(
+      const { error } = await adminDb.from("wire_guard_live_state").upsert(
         {
           operation_id: operationId,
           machine_code: state.machine_code,
@@ -588,6 +643,7 @@ export function createSupabaseLiveTelemetryStore(
         },
         { onConflict: "operation_id" }
       );
+      if (error) throw new Error(`upsertLiveState failed: ${error.message}`);
     },
     async hasOpenWireRiskAndon(operationId) {
       const { count } = await adminDb
@@ -613,13 +669,12 @@ export function createSupabaseLiveTelemetryStore(
         .select("id")
         .single();
       if (error) {
-        console.error("[telemetry/live] insertAutoAndon error:", error.message);
-        return null;
+        throw new Error(`insertAutoAndon failed: ${error.message}`);
       }
       return data?.id ?? null;
     },
     async insertGuardEvent(row) {
-      await adminDb.from("wire_guard_events").insert({
+      const { error } = await adminDb.from("wire_guard_events").insert({
         operation_id: row.operation_id,
         machine_code: row.machine_code,
         source: row.source,
@@ -634,6 +689,7 @@ export function createSupabaseLiveTelemetryStore(
         andon_call_id: row.andon_call_id,
         triggered_at: row.triggered_at.replace("T", " "),
       });
+      if (error) throw new Error(`insertGuardEvent failed: ${error.message}`);
     },
   };
 }

@@ -264,20 +264,66 @@ export default async function WireGuardPage() {
       };
     });
 
-  const stoneOptions: PreCutStoneOption[] = (stoneKpisRes.data ?? [])
-    .filter((s) => s.stone_name)
-    .map((s) => ({
-      name: s.stone_name!,
-      hardness: null,
-      benchmarkFeedMmMin: 1.65,
-      benchmarkTensionN: 180,
-    }));
+  const [stonesTableRes, healthyStepsRes] = await Promise.all([
+    supabase.from("stones").select("name, hardness").limit(150),
+    supabase
+      .from("operation_steps")
+      .select("operation_id, feed_vel_mm_min, a1_tension_n")
+      .gt("feed_vel_mm_min", 0)
+      .limit(1000),
+  ]);
 
-  // Load telemetry for up to 15 confirmed break ops + 10 recent healthy ops for Calibration
+  const hardnessByStone = new Map<string, number>();
+  for (const s of stonesTableRes.data ?? []) {
+    if (s.name && s.hardness !== null) {
+      hardnessByStone.set(s.name.toLowerCase(), Number(s.hardness));
+    }
+  }
+
+  // Load telemetry PER OPERATION (avoids multi-op 1000/8000-row truncation on long 20h cuts)
   const breakOpIds = Array.from(
     new Set(confirmedBreakStops.map((b) => b.operation_id))
-  ).slice(0, 15);
+  ).slice(0, 12);
   const breakOpSet = new Set(breakOpIds);
+
+  // Derive break-free stone feed & tension benchmarks from completed non-break operations
+  const feedSumByStone = new Map<string, { sum: number; count: number; tensionSum: number; tensionCount: number }>();
+  for (const st of healthyStepsRes.data ?? []) {
+    if (breakOpSet.has(st.operation_id)) continue;
+    const meta = opMetaById.get(st.operation_id);
+    const stoneKey = meta?.stone_names?.split(/[,/]/)[0]?.trim().toLowerCase();
+    if (!stoneKey) continue;
+    const cur = feedSumByStone.get(stoneKey) ?? { sum: 0, count: 0, tensionSum: 0, tensionCount: 0 };
+    if (st.feed_vel_mm_min && st.feed_vel_mm_min > 0.2) {
+      cur.sum += Number(st.feed_vel_mm_min);
+      cur.count += 1;
+    }
+    if (st.a1_tension_n && st.a1_tension_n > 20) {
+      cur.tensionSum += Number(st.a1_tension_n);
+      cur.tensionCount += 1;
+    }
+    feedSumByStone.set(stoneKey, cur);
+  }
+
+  const stoneOptions: PreCutStoneOption[] = (stoneKpisRes.data ?? [])
+    .filter((s) => s.stone_name)
+    .map((s) => {
+      const key = s.stone_name!.toLowerCase();
+      const bench = feedSumByStone.get(key);
+      return {
+        name: s.stone_name!,
+        hardness: hardnessByStone.get(key) ?? null,
+        benchmarkFeedMmMin:
+          bench && bench.count > 0
+            ? Math.round((bench.sum / bench.count) * 100) / 100
+            : 1.65,
+        benchmarkTensionN:
+          bench && bench.tensionCount > 0
+            ? Math.round(bench.tensionSum / bench.tensionCount)
+            : 180,
+      };
+    });
+
   const healthyOpIds = (opsMetaRes.data ?? [])
     .filter(
       (o) =>
@@ -286,51 +332,56 @@ export default async function WireGuardPage() {
         !breakOpSet.has(o.operation_id)
     )
     .map((o) => o.operation_id!)
-    .slice(0, 10);
+    .slice(0, 8);
 
   const calOpIds = [...breakOpIds, ...healthyOpIds];
   const telemetryByOp = new Map<number, CalibrationOperationTelemetry>();
 
   if (calOpIds.length > 0) {
-    const [{ data: calTelem }, { data: calSteps }] = await Promise.all([
-      supabase
-        .from("telemetry")
-        .select("operation_id, ts, channels")
-        .in("operation_id", calOpIds)
-        .order("ts", { ascending: true })
-        .limit(8000),
+    const [calStepsRes, ...perOpTelemResults] = await Promise.all([
       supabase
         .from("operation_steps")
         .select("operation_id, a1_tension_n, a2_tension_n")
         .in("operation_id", calOpIds)
         .limit(500),
+      ...calOpIds.map((opId) =>
+        supabase
+          .from("telemetry")
+          .select("operation_id, ts, channels")
+          .eq("operation_id", opId)
+          .order("ts", { ascending: false })
+          .limit(breakOpSet.has(opId) ? 600 : 120)
+      ),
     ]);
 
     const tensionByOp = new Map<number, number>();
-    for (const st of calSteps ?? []) {
+    for (const st of calStepsRes.data ?? []) {
       if (!tensionByOp.has(st.operation_id) && (st.a1_tension_n ?? 0) > 20) {
         tensionByOp.set(st.operation_id, Number(st.a1_tension_n));
       }
     }
 
-    for (const row of calTelem ?? []) {
-      let bucket = telemetryByOp.get(row.operation_id);
-      if (!bucket) {
-        const meta = opMetaById.get(row.operation_id);
-        bucket = {
-          operationId: row.operation_id,
-          machineCode: meta?.machine_code ?? "MWS-01",
-          wireSerial: meta?.wire_serial ?? null,
-          stoneName: meta?.stone_names ?? null,
-          plannedTensionN: tensionByOp.get(row.operation_id) ?? 180,
-          points: [],
-        };
-        telemetryByOp.set(row.operation_id, bucket);
+    for (const res of perOpTelemResults) {
+      const rows = [...(res.data ?? [])].reverse();
+      for (const row of rows) {
+        let bucket = telemetryByOp.get(row.operation_id);
+        if (!bucket) {
+          const meta = opMetaById.get(row.operation_id);
+          bucket = {
+            operationId: row.operation_id,
+            machineCode: meta?.machine_code ?? "MWS-01",
+            wireSerial: meta?.wire_serial ?? null,
+            stoneName: meta?.stone_names ?? null,
+            plannedTensionN: tensionByOp.get(row.operation_id) ?? 180,
+            points: [],
+          };
+          telemetryByOp.set(row.operation_id, bucket);
+        }
+        bucket.points.push({
+          ts: String(row.ts).replace(" ", "T").slice(0, 19),
+          channels: (row.channels ?? {}) as Record<string, number>,
+        });
       }
-      bucket.points.push({
-        ts: String(row.ts).replace(" ", "T").slice(0, 19),
-        channels: (row.channels ?? {}) as Record<string, number>,
-      });
     }
   }
 
