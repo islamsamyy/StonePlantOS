@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale } from "@/app/components/LocaleProvider";
@@ -23,6 +23,11 @@ import {
   seedDummyGrooveSheetAction,
   setOperationGrooveAction,
 } from "./actions";
+import {
+  enqueueOfflineMutation,
+  isBrowserOffline,
+  isLikelyNetworkError,
+} from "@/lib/offline-queue";
 
 export interface SheetMachineOption {
   code: string;
@@ -109,29 +114,83 @@ export default function GrooveSheetClient({
   const exceedsRollerCapacity =
     quickSlabsTotal > 0 && quickSlabsTotal > capacity.maxSlabs;
 
-  const [addState, addFormAction, isAdding] = useActionState<
-    ActionResult | null,
-    FormData
-  >(quickAddCutRowAction, null);
+  const [isAdding, startAddTransition] = useTransition();
+
+  function handleQuickAddSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    const opIdNum = Number(fd.get("operationId"));
+    const grooveRaw = fd.get("grooveSet");
+    const grooveNum =
+      grooveRaw !== null && String(grooveRaw).trim() !== ""
+        ? Number(grooveRaw)
+        : null;
+    const offlinePayload = {
+      operationId: opIdNum,
+      machineCode: String(fd.get("machineCode") ?? selectedMachineCode),
+      grooveSet: grooveNum !== null && Number.isFinite(grooveNum) ? grooveNum : null,
+      slabsInput: String(fd.get("slabsInput") ?? ""),
+      stonesInput: String(fd.get("stonesInput") ?? ""),
+      notes: String(fd.get("notes") ?? "") || undefined,
+    };
+
+    const queueCutOffline = async () => {
+      await enqueueOfflineMutation({
+        type: "groove_cut_row",
+        summary: `Groove Cut #${offlinePayload.operationId} · ${offlinePayload.machineCode}${offlinePayload.grooveSet ? ` G#${offlinePayload.grooveSet}` : ""}`,
+        payload: offlinePayload,
+      });
+      setQuickGroove(null);
+      setQuickSlabsText("");
+      form.reset();
+      setFeedback({
+        ok: true,
+        message: l(
+          `Cut #${offlinePayload.operationId} saved offline — will sync automatically when Wi-Fi returns.`,
+          `تم حفظ القطع #${offlinePayload.operationId} أوفلاين — سيتم الرفع تلقائياً فور عودة الواي فاي.`
+        ),
+      });
+    };
+
+    startAddTransition(async () => {
+      if (isBrowserOffline()) {
+        await queueCutOffline();
+        return;
+      }
+      try {
+        const res = await quickAddCutRowAction(null, fd);
+        setFeedback(res);
+        if (res.ok) {
+          setQuickGroove(null);
+          setQuickSlabsText("");
+          form.reset();
+          router.refresh();
+        }
+      } catch (err) {
+        if (isLikelyNetworkError(err)) {
+          await queueCutOffline();
+        } else {
+          setFeedback({
+            ok: false,
+            message:
+              err instanceof Error
+                ? err.message
+                : l("Failed to add cut row.", "فشل إضافة صف القطع."),
+          });
+        }
+      }
+    });
+  }
 
   // Sync props when server revalidates or machine/limit changes
   useEffect(() => {
-    setGrooveSets(initialGrooveSets);
+    queueMicrotask(() => setGrooveSets(initialGrooveSets));
   }, [initialGrooveSets]);
 
   useEffect(() => {
-    setOperations(initialOperations);
+    queueMicrotask(() => setOperations(initialOperations));
   }, [initialOperations]);
-
-  useEffect(() => {
-    if (addState) {
-      setFeedback(addState);
-      if (addState.ok) {
-        setQuickGroove(null);
-        setQuickSlabsText("");
-      }
-    }
-  }, [addState]);
 
   useEffect(() => {
     if (!feedback) return;
@@ -779,7 +838,7 @@ export default function GrooveSheetClient({
           {/* Bottom Quick-Add Cut Row (Operators / Supervisors / Admins) */}
           {canEdit && (
             <form
-              action={addFormAction}
+              onSubmit={handleQuickAddSubmit}
               className="border-t-2 border-outline-variant/80 bg-surface-container-low p-space-md space-y-3 print:hidden"
             >
               <input type="hidden" name="machineCode" value={selectedMachineCode} />

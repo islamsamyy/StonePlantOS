@@ -17,6 +17,11 @@ import {
 import { saveOperatorShiftAction } from "./actions";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { translateStatus } from "@/lib/i18n";
+import {
+  enqueueOfflineMutation,
+  isBrowserOffline,
+  isLikelyNetworkError,
+} from "@/lib/offline-queue";
 
 export interface OperationChoice {
   operation_id: number;
@@ -123,6 +128,7 @@ export default function OperatorShiftForm({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedOpId, setSavedOpId] = useState<number | null>(null);
+  const [queuedOfflineMsg, setQueuedOfflineMsg] = useState<string | null>(null);
 
   const selectedOp = useMemo(
     () => operations.find((o) => String(o.operation_id) === operationId) ?? null,
@@ -171,6 +177,7 @@ export default function OperatorShiftForm({
     e.preventDefault();
     setErrorMsg(null);
     setSavedOpId(null);
+    setQueuedOfflineMsg(null);
 
     const opIdNum = Number(operationId);
     if (!Number.isFinite(opIdNum) || opIdNum <= 0) {
@@ -186,31 +193,24 @@ export default function OperatorShiftForm({
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const res = await saveOperatorShiftAction({
-        id: editingShift?.id ?? null,
-        operation_id: opIdNum,
-        operator_name: operatorName.trim(),
-        shift_code: shiftCode,
-        started_at: startedAt,
-        ended_at: endedAt || null,
-        power_reading_start: powerStart.trim() === "" ? null : Number(powerStart),
-        power_reading_end: powerEnd.trim() === "" ? null : Number(powerEnd),
-        wire_a1_end_m: wireA1End.trim() === "" ? null : Number(wireA1End),
-        wire_a2_end_m: wireA2End.trim() === "" ? null : Number(wireA2End),
-        cut_depth_mm: cutDepthMm.trim() === "" ? null : Number(cutDepthMm),
-        machine_condition: machineCondition || null,
-        stone_condition: stoneCondition || null,
-        handover_notes: handoverNotes.trim() || null,
-      });
+    const payload = {
+      id: editingShift?.id ?? null,
+      operation_id: opIdNum,
+      operator_name: operatorName.trim(),
+      shift_code: shiftCode,
+      started_at: startedAt,
+      ended_at: endedAt || null,
+      power_reading_start: powerStart.trim() === "" ? null : Number(powerStart),
+      power_reading_end: powerEnd.trim() === "" ? null : Number(powerEnd),
+      wire_a1_end_m: wireA1End.trim() === "" ? null : Number(wireA1End),
+      wire_a2_end_m: wireA2End.trim() === "" ? null : Number(wireA2End),
+      cut_depth_mm: cutDepthMm.trim() === "" ? null : Number(cutDepthMm),
+      machine_condition: machineCondition || null,
+      stone_condition: stoneCondition || null,
+      handover_notes: handoverNotes.trim() || null,
+    };
 
-      if (!res.ok) {
-        setErrorMsg(res.error);
-        return;
-      }
-
-      setSavedOpId(res.operation_id);
+    const resetFields = () => {
       if (editingShift && onClearEdit) {
         onClearEdit();
       } else {
@@ -222,13 +222,50 @@ export default function OperatorShiftForm({
         setCutDepthMm("");
         setHandoverNotes("");
       }
+    };
+
+    const saveOffline = async () => {
+      await enqueueOfflineMutation({
+        type: "operator_shift",
+        summary: `Shift: ${payload.operator_name} · OP #${payload.operation_id}`,
+        payload,
+      });
+      resetFields();
+      setQueuedOfflineMsg(
+        l(
+          `Saved offline on this device for Operation #${payload.operation_id}. It will sync automatically when Wi-Fi returns.`,
+          `تم حفظ الوردية أوفلاين على هذا الجهاز للعملية #${payload.operation_id}. سيتم رفعها تلقائياً فور عودة الواي فاي.`
+        )
+      );
+    };
+
+    setSubmitting(true);
+    try {
+      if (isBrowserOffline()) {
+        await saveOffline();
+        return;
+      }
+
+      const res = await saveOperatorShiftAction(payload);
+
+      if (!res.ok) {
+        setErrorMsg(res.error);
+        return;
+      }
+
+      setSavedOpId(res.operation_id);
+      resetFields();
       router.refresh();
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : l("Failed to save shift.", "فشل حفظ الوردية.")
-      );
+      if (isLikelyNetworkError(err)) {
+        await saveOffline();
+      } else {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : l("Failed to save shift.", "فشل حفظ الوردية.")
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -601,6 +638,15 @@ export default function OperatorShiftForm({
       {errorMsg && (
         <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-mono text-xs">
           {errorMsg}
+        </div>
+      )}
+
+      {queuedOfflineMsg && (
+        <div className="p-3 rounded-lg bg-warning/15 border border-warning/40 text-warning font-mono text-xs flex items-center gap-2">
+          <span className="material-symbols-outlined text-[18px]">
+            cloud_off
+          </span>
+          <span>{queuedOfflineMsg}</span>
         </div>
       )}
 

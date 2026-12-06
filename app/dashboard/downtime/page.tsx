@@ -22,7 +22,7 @@ import {
   type GlobalFilterParams,
 } from "@/lib/filters";
 import { saveOperationStopReasonAction } from "../operations/actions";
-import { saveDowntimeReasonAction } from "./actions";
+import DowntimeReasonForm from "./DowntimeReasonForm";
 import { buildPareto } from "@/lib/analytics/pareto";
 import ParetoChartPanel from "../components/ParetoChartPanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
@@ -639,42 +639,12 @@ export default async function DowntimePage({
                       </td>
                       <td className="px-3 py-2">
                         {canEdit ? (
-                          <form
-                            action={saveDowntimeReasonAction}
-                            className="flex flex-wrap items-center gap-1.5"
-                          >
-                            <input
-                              type="hidden"
-                              name="operationId"
-                              value={opId}
-                            />
-                            <select
-                              name="category"
-                              defaultValue={
-                                ev.category ?? "Unclassified"
-                              }
-                              className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
-                            >
-                              {downtimeCategories.map((c) => (
-                                <option key={c} value={c}>
-                                  {translateDowntimeCategory(c, locale)}
-                                </option>
-                              ))}
-                            </select>
-                            <input
-                              type="text"
-                              name="reason"
-                              defaultValue={ev.reason ?? ""}
-                              placeholder={l("Add operator note...", "أضف ملاحظة المشغل...")}
-                              className="flex-1 min-w-[160px] bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface font-sans"
-                            />
-                            <button
-                              type="submit"
-                              className="px-2.5 py-1 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase hover:bg-secondary-fixed transition-colors"
-                            >
-                              {l("Save", "حفظ")}
-                            </button>
-                          </form>
+                          <DowntimeReasonForm
+                            operationId={opId}
+                            defaultCategory={ev.category ?? "Unclassified"}
+                            defaultReason={ev.reason ?? ""}
+                            categories={downtimeCategories}
+                          />
                         ) : (
                           <span className="font-sans text-xs text-on-surface">
                             {translateDowntimeCategory(ev.category ?? "", locale)}{" "}

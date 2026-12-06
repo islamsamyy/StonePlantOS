@@ -8,6 +8,7 @@ import Sidebar from "./Sidebar";
 import Header from "./Header";
 import CommandPalette from "./CommandPalette";
 import AlertCenterDrawer from "./AlertCenterDrawer";
+import PwaOfflineManager from "@/app/components/PwaOfflineManager";
 import { useLocale } from "@/app/components/LocaleProvider";
 
 const STORAGE_KEY = "wirecut:sidebar-open";
@@ -175,6 +176,7 @@ export default function DashboardShell({
           desktopOpen ? "lg:ps-[252px]" : "lg:ps-0"
         }`}
       >
+        <PwaOfflineManager />
         {children}
       </div>
     </div>
