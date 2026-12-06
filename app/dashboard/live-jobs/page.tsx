@@ -72,7 +72,7 @@ export default async function LiveJobsPage({
     .map((j) => j.operation_id)
     .filter((id): id is number => id !== null);
 
-  const [telemetryRes, stepsRes] =
+  const [telemetryRes, stepsRes, wireGuardRes] =
     runningIds.length > 0
       ? await Promise.all([
           supabase
@@ -86,8 +86,16 @@ export default async function LiveJobsPage({
             .select("*")
             .in("operation_id", runningIds)
             .order("step_no", { ascending: true }),
+          supabase
+            .from("wire_guard_live_state")
+            .select("operation_id, last_risk_score, last_risk_level, last_signals_json")
+            .in("operation_id", runningIds),
         ])
-      : [{ data: [] }, { data: [] }];
+      : [{ data: [] }, { data: [] }, { data: [] }];
+
+  const wireGuardByOp = new Map(
+    (wireGuardRes.data ?? []).map((w) => [w.operation_id, w])
+  );
 
   const latestTelemetryByOp = new Map<number, Record<string, number>>();
   for (const t of telemetryRes.data ?? []) {
@@ -190,6 +198,9 @@ export default async function LiveJobsPage({
               (s) => (s.feed_pos_mm ?? 0) > 0 || (s.feed_vel_mm_min ?? 0) > 0
             );
             const anomalyCount = openChecksByOp.get(opId) ?? 0;
+            const wgState = wireGuardByOp.get(opId);
+            const wgLevel = wgState?.last_risk_level ?? "safe";
+            const wgScore = Number(wgState?.last_risk_score ?? 0);
 
             const plannedMin = pva?.planned_minutes ?? null;
             const currentPosMm =
@@ -237,6 +248,26 @@ export default async function LiveJobsPage({
                             )}
                           </span>
                         )}
+                        <Link
+                          href="/dashboard/wire-guard"
+                          className={`px-2 py-0.5 rounded font-mono text-[10px] uppercase font-bold border inline-flex items-center gap-1 ${
+                            wgLevel === "critical"
+                              ? "text-error bg-error/15 border-error/45 animate-pulse"
+                              : wgLevel === "warning"
+                                ? "text-warning bg-warning/15 border-warning/40"
+                                : wgLevel === "watch"
+                                  ? "text-secondary bg-secondary/15 border-secondary/35"
+                                  : "text-tertiary bg-tertiary/10 border-tertiary/30"
+                          }`}
+                        >
+                          <span className="material-symbols-outlined text-[12px]">
+                            gpp_maybe
+                          </span>
+                          {l(
+                            `WIRE GUARD: ${wgLevel.toUpperCase()} (${Math.round(wgScore)})`,
+                            `حماية السلك: ${Math.round(wgScore)}%`
+                          )}
+                        </Link>
                       </div>
                       <div className="font-body-sm text-on-surface-variant mt-0.5 font-mono text-[12px]">
                         {l("Cut Start", "بدء النشر")} {pva?.cutting_start_time ?? "—"} • {l("Started", "البداية")}{" "}

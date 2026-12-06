@@ -15,6 +15,8 @@ import OperatorLogWorkspace, {
 import type { OperationChoice } from "./OperatorShiftForm";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL } from "@/lib/i18n";
+import { predictWireRemainingLife } from "@/lib/wire-life";
+import { isConfirmedWireBreakStop } from "@/lib/analytics/wire-break-calibration";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +76,54 @@ export default async function OperatorLogPage({
       .limit(150),
   ]);
 
+  const [wiresMetaRes, wireKpisRes, breakStopsRes] = await Promise.all([
+    supabase
+      .from("wires")
+      .select("serial, status, bead_diameter_initial_mm, bead_diameter_min_mm")
+      .limit(120),
+    supabase
+      .from("wire_kpis")
+      .select("wire_serial, estimated_bead_diameter_mm, total_area_m2")
+      .limit(120),
+    supabase
+      .from("operation_stops")
+      .select("operation_id, category")
+      .limit(500),
+  ]);
+
+  const wireLifeBySerial = new Map<string, number>();
+  const wireKpiBySerial = new Map(
+    (wireKpisRes.data ?? [])
+      .filter((w) => w.wire_serial)
+      .map((w) => [w.wire_serial!, w])
+  );
+  for (const w of wiresMetaRes.data ?? []) {
+    if (!w.serial) continue;
+    const kpi = wireKpiBySerial.get(w.serial);
+    const pred = predictWireRemainingLife({
+      initialBeadMm: w.bead_diameter_initial_mm,
+      minBeadMm: w.bead_diameter_min_mm,
+      currentBeadMm: kpi?.estimated_bead_diameter_mm ?? w.bead_diameter_initial_mm,
+      totalAreaM2: kpi?.total_area_m2 ?? 0,
+      dbStatus: w.status,
+    });
+    wireLifeBySerial.set(w.serial, pred.lifeRemainingPct);
+  }
+
+  const wireByOpId = new Map(
+    (opsRes.data ?? [])
+      .filter((o) => o.operation_id !== null && o.wire_serial)
+      .map((o) => [o.operation_id!, o.wire_serial!])
+  );
+  const breaksByWireSerial = new Map<string, number>();
+  for (const st of breakStopsRes.data ?? []) {
+    if (!isConfirmedWireBreakStop(st.category)) continue;
+    const serial = wireByOpId.get(st.operation_id);
+    if (serial) {
+      breaksByWireSerial.set(serial, (breaksByWireSerial.get(serial) ?? 0) + 1);
+    }
+  }
+
   const workShifts: WorkShiftConfig[] =
     shiftsRes.data && shiftsRes.data.length > 0
       ? shiftsRes.data
@@ -92,6 +142,8 @@ export default async function OperatorLogPage({
       stone_names: o.stone_names,
       block_nos: o.block_nos,
       wire_serial: o.wire_serial,
+      wire_life_pct: o.wire_serial ? (wireLifeBySerial.get(o.wire_serial) ?? null) : null,
+      wire_prior_breaks: o.wire_serial ? (breaksByWireSerial.get(o.wire_serial) ?? 0) : 0,
     }))
     .sort((a, b) => {
       if (a.status === "running" && b.status !== "running") return -1;

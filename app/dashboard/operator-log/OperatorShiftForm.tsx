@@ -22,6 +22,13 @@ import {
   isBrowserOffline,
   isLikelyNetworkError,
 } from "@/lib/offline-queue";
+import PreCutChecklist from "@/app/dashboard/components/PreCutChecklist";
+import { evaluatePreCutWireRisk } from "@/lib/wire-break-guard";
+import {
+  PRE_CUT_STANDARD_CHECKS,
+  appendStandardWorkTag,
+  formatStandardWorkTag,
+} from "@/lib/lean";
 
 export interface OperationChoice {
   operation_id: number;
@@ -32,6 +39,8 @@ export interface OperationChoice {
   stone_names: string | null;
   block_nos: string | null;
   wire_serial: string | null;
+  wire_life_pct?: number | null;
+  wire_prior_breaks?: number | null;
 }
 
 function toDatetimeLocal(iso: string | null | undefined): string {
@@ -129,6 +138,9 @@ export default function OperatorShiftForm({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedOpId, setSavedOpId] = useState<number | null>(null);
   const [queuedOfflineMsg, setQueuedOfflineMsg] = useState<string | null>(null);
+  const [checkedStandardIds, setCheckedStandardIds] = useState<string[]>([]);
+  const [checklistOverride, setChecklistOverride] = useState(false);
+  const [checklistOverrideNote, setChecklistOverrideNote] = useState("");
 
   const selectedOp = useMemo(
     () => operations.find((o) => String(o.operation_id) === operationId) ?? null,
@@ -193,6 +205,33 @@ export default function OperatorShiftForm({
       return;
     }
 
+    // Lean Poka-Yoke gate on new shift entries
+    let finalNotes = handoverNotes.trim() || null;
+    if (!editingShift) {
+      const criticalIds = PRE_CUT_STANDARD_CHECKS.filter((c) => c.critical).map(
+        (c) => c.id
+      );
+      const allCriticalChecked = criticalIds.every((id) =>
+        checkedStandardIds.includes(id)
+      );
+      if (!allCriticalChecked) {
+        if (!checklistOverride || !checklistOverrideNote.trim()) {
+          setErrorMsg(
+            l(
+              "Poka-Yoke: Complete all critical Pre-Cut Standard Work checks (or provide a supervisor override reason) before saving.",
+              "فحص الجودة الوقائي (Poka-Yoke): يرجى تأكيد جميع بنود قائمة الفحص القياسية الأساسية (أو كتابة سبب استثناء المشرف) قبل الحفظ."
+            )
+          );
+          return;
+        }
+      }
+      const swTag = formatStandardWorkTag(
+        checkedStandardIds,
+        checklistOverride ? checklistOverrideNote : undefined
+      );
+      finalNotes = appendStandardWorkTag(finalNotes, swTag);
+    }
+
     const payload = {
       id: editingShift?.id ?? null,
       operation_id: opIdNum,
@@ -207,7 +246,7 @@ export default function OperatorShiftForm({
       cut_depth_mm: cutDepthMm.trim() === "" ? null : Number(cutDepthMm),
       machine_condition: machineCondition || null,
       stone_condition: stoneCondition || null,
-      handover_notes: handoverNotes.trim() || null,
+      handover_notes: finalNotes,
     };
 
     const resetFields = () => {
@@ -221,6 +260,9 @@ export default function OperatorShiftForm({
         setWireA2End("");
         setCutDepthMm("");
         setHandoverNotes("");
+        setCheckedStandardIds([]);
+        setChecklistOverride(false);
+        setChecklistOverrideNote("");
       }
     };
 
@@ -634,6 +676,68 @@ export default function OperatorShiftForm({
           />
         </div>
       </div>
+
+      {!editingShift && (() => {
+        const selectedOp = operations.find(
+          (o) => String(o.operation_id) === operationId
+        );
+        const preCutRisk =
+          selectedOp && selectedOp.wire_serial
+            ? evaluatePreCutWireRisk({
+                wireLifeRemainingPct: selectedOp.wire_life_pct ?? null,
+                wirePriorBreaks: selectedOp.wire_prior_breaks ?? 0,
+                stoneName: selectedOp.stone_names,
+              })
+            : null;
+        return (
+          <div className="space-y-3">
+            {preCutRisk && (
+              <div
+                className={`rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                  preCutRisk.riskLevel === "critical"
+                    ? "bg-error/10 border-error/40 text-error"
+                    : preCutRisk.riskLevel === "warning"
+                      ? "bg-warning/10 border-warning/40 text-warning"
+                      : preCutRisk.riskLevel === "watch"
+                        ? "bg-secondary/10 border-secondary/35 text-secondary"
+                        : "bg-tertiary/10 border-tertiary/35 text-tertiary"
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="material-symbols-outlined text-[18px] shrink-0">
+                    gpp_maybe
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-bold">
+                      {l(
+                        `Pre-Cut Wire Break Risk: ${preCutRisk.riskScore}/100 (${preCutRisk.riskLevel.toUpperCase()})`,
+                        `خطورة انقطاع السلك قبل القصة: ${preCutRisk.riskScore}/100`
+                      )}
+                    </div>
+                    <div className="text-[11px] opacity-90">
+                      {locale === "ar" ? preCutRisk.advisoryAr : preCutRisk.advisoryEn}
+                    </div>
+                  </div>
+                </div>
+                <Link
+                  href="/dashboard/wire-guard?tab=precut"
+                  className="px-2.5 py-1 rounded-lg bg-surface-container-lowest/80 border border-current/30 text-[11px] font-bold hover:opacity-80 shrink-0"
+                >
+                  {l("Full Pre-Cut Check", "فحص كامل للوصفة")}
+                </Link>
+              </div>
+            )}
+            <PreCutChecklist
+              checkedIds={checkedStandardIds}
+              onChange={setCheckedStandardIds}
+              overrideActive={checklistOverride}
+              onToggleOverride={setChecklistOverride}
+              overrideNote={checklistOverrideNote}
+              onChangeOverrideNote={setChecklistOverrideNote}
+            />
+          </div>
+        );
+      })()}
 
       {errorMsg && (
         <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-mono text-xs">

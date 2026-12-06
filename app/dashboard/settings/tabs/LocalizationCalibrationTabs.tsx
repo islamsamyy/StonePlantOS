@@ -511,6 +511,90 @@ export function CalibrationTab({
             </div>
           </div>
         </div>
+
+        <div className="border-t border-outline-variant/40 pt-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="font-mono text-[11px] uppercase tracking-wider text-secondary font-bold">
+                {l(
+                  "Wire Break Guard Physics Thresholds (Plant Defaults)",
+                  "عتبات حماية انقطاع السلك الفيزيائية (إعدادات المصنع)"
+                )}
+              </h4>
+              <p className="text-[11px] text-outline mt-0.5">
+                {l(
+                  "Controls live 5s stop alerts, debounce persistence, and CSV Near-Miss detection. Per-machine overrides can also be calibrated automatically.",
+                  "تتحكم في إنذارات إيقاف الماكينة اللحظية وكشف الإنذارات القريبة. يمكن معايرة كل ماكينة تلقائياً من صفحة حماية السلك."
+                )}
+              </p>
+            </div>
+            <a
+              href="/dashboard/wire-guard?tab=calibration"
+              className="text-xs font-semibold text-secondary hover:underline"
+            >
+              {l("Open Calibration & Per-Machine Overrides →", "فتح المعايرة وتخصيص الماكينات ←")}
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className={LABEL_CLS}>{l("Dancer Peak Warn", "تحذير ذروة الدانسر")}</label>
+              <input type="number" step="0.1" name="wbg_dancer_warn" defaultValue={kpi.wbg_dancer_warn} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Dancer Peak Critical", "حرج ذروة الدانسر")}</label>
+              <input type="number" step="0.1" name="wbg_dancer_crit" defaultValue={kpi.wbg_dancer_crit} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Tension Drift Warn (N)", "تحذير انحراف الشد (N)")}</label>
+              <input type="number" step="1" name="wbg_tension_drift_warn_n" defaultValue={kpi.wbg_tension_drift_warn_n} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Tension Drift Crit (N)", "حرج انحراف الشد (N)")}</label>
+              <input type="number" step="1" name="wbg_tension_drift_crit_n" defaultValue={kpi.wbg_tension_drift_crit_n} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("A1/A2 Imbalance Warn (N)", "تحذير فرق الشد A1/A2 (N)")}</label>
+              <input type="number" step="1" name="wbg_tension_imbalance_warn_n" defaultValue={kpi.wbg_tension_imbalance_warn_n} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("A1/A2 Imbalance Crit (N)", "حرج فرق الشد A1/A2 (N)")}</label>
+              <input type="number" step="1" name="wbg_tension_imbalance_crit_n" defaultValue={kpi.wbg_tension_imbalance_crit_n} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Steady Torque Warn (%)", "تحذير العزم الثابت (%)")}</label>
+              <input type="number" step="1" name="wbg_steady_torque_warn_pct" defaultValue={kpi.wbg_steady_torque_warn_pct} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Steady Torque Crit (%)", "حرج العزم الثابت (%)")}</label>
+              <input type="number" step="1" name="wbg_steady_torque_crit_pct" defaultValue={kpi.wbg_steady_torque_crit_pct} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Motor Spread Warn (%)", "تحذير تفاوت المواتير (%)")}</label>
+              <input type="number" step="1" name="wbg_torque_imbalance_warn_pct" defaultValue={kpi.wbg_torque_imbalance_warn_pct} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Motor Spread Crit (%)", "حرج تفاوت المواتير (%)")}</label>
+              <input type="number" step="1" name="wbg_torque_imbalance_crit_pct" defaultValue={kpi.wbg_torque_imbalance_crit_pct} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Torque/Feed Ratio Warn", "تحذير العزم/النزول")}</label>
+              <input type="number" step="1" name="wbg_torque_feed_ratio_warn" defaultValue={kpi.wbg_torque_feed_ratio_warn} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Torque/Feed Ratio Crit", "حرج العزم/النزول")}</label>
+              <input type="number" step="1" name="wbg_torque_feed_ratio_crit" defaultValue={kpi.wbg_torque_feed_ratio_crit} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Sustain Windows (Debounce)", "عدد القراءات المتتالية للتأكيد")}</label>
+              <input type="number" step="1" min="1" max="20" name="wbg_sustain_windows" defaultValue={kpi.wbg_sustain_windows} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>{l("Auto-Andon Cooldown (min)", "فترة التهدئة بين الإنذارات (دقيقة)")}</label>
+              <input type="number" step="1" min="1" max="120" name="wbg_alert_cooldown_min" defaultValue={kpi.wbg_alert_cooldown_min} disabled={!canManage} className={`${INPUT_CLS} font-mono`} />
+            </div>
+          </div>
+        </div>
       </SettingsSectionCard>
     </form>
   );
