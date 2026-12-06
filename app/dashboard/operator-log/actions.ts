@@ -541,3 +541,86 @@ export async function updateWorkShiftAction(formData: FormData) {
   revalidatePath("/dashboard/operator-log");
   revalidatePath("/dashboard/operations");
 }
+
+
+export async function mergeOperatorsAction(
+  sourceId: number,
+  targetId: number
+): Promise<OperatorActionResult> {
+  try {
+    await requireRole(["admin", "supervisor"]);
+
+    if (
+      !Number.isFinite(sourceId) ||
+      !Number.isFinite(targetId) ||
+      sourceId <= 0 ||
+      targetId <= 0
+    ) {
+      return { ok: false, message: "Select both a duplicate and target operator." };
+    }
+    if (sourceId === targetId) {
+      return { ok: false, message: "Source and target operators must be different." };
+    }
+
+    const supabase = await createUserServerClient();
+    const { data: rows, error: fetchErr } = await supabase
+      .from("operators")
+      .select("id, name")
+      .in("id", [sourceId, targetId]);
+
+    if (fetchErr) return { ok: false, message: fetchErr.message };
+
+    const source = (rows ?? []).find((r) => r.id === sourceId);
+    const target = (rows ?? []).find((r) => r.id === targetId);
+    if (!source || !target) {
+      return { ok: false, message: "Source or target operator not found." };
+    }
+
+    const updates = await Promise.all([
+      supabase
+        .from("operation_operator_shifts")
+        .update({ operator_id: target.id, operator_name: target.name })
+        .eq("operator_id", source.id),
+      supabase
+        .from("operation_operator_shifts")
+        .update({ operator_id: target.id, operator_name: target.name })
+        .eq("operator_name", source.name),
+      supabase
+        .from("operation_details")
+        .update({ operator_start: target.name })
+        .eq("operator_start", source.name),
+      supabase
+        .from("operation_details")
+        .update({ operator_end: target.name })
+        .eq("operator_end", source.name),
+    ]);
+
+    const firstErr = updates.find((r) => r.error)?.error;
+    if (firstErr) return { ok: false, message: firstErr.message };
+
+    const { error: delErr } = await supabase
+      .from("operators")
+      .delete()
+      .eq("id", source.id);
+
+    if (delErr) return { ok: false, message: delErr.message };
+
+    revalidatePath("/dashboard/operators");
+    revalidatePath(`/dashboard/operators/${encodeURIComponent(source.name)}`);
+    revalidatePath(`/dashboard/operators/${encodeURIComponent(target.name)}`);
+    revalidatePath("/dashboard/operator-log");
+    revalidatePath("/dashboard/operations");
+    revalidatePath("/dashboard");
+
+    return {
+      ok: true,
+      message: `Merged "${source.name}" into "${target.name}". All operations & shifts reassigned.`,
+      operatorName: target.name,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to merge operators.",
+    };
+  }
+}

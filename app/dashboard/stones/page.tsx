@@ -5,7 +5,11 @@ import { fmt, fmtInt, type StoneKpiRow } from "@/lib/kpi";
 import { getPlatformConfig } from "@/lib/platform-config-server";
 import { buildStonePerformanceMatrix } from "@/lib/analytics/stone-matrix";
 import StoneMatrixPanel from "../components/StoneMatrixPanel";
-import { addStoneAliasAction, createStoneAction } from "./actions";
+import {
+  StoneManagementForms,
+  StoneRowActions,
+  type RawStoneRecord,
+} from "./StonesManagerPanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL } from "@/lib/i18n";
@@ -63,8 +67,24 @@ export default async function StonesPage() {
   ]);
 
   const stones = (stoneKpisRes.data ?? []) as StoneKpiRow[];
-  const rawStones = stonesTableRes.data ?? [];
+  const rawStones = (stonesTableRes.data ?? []) as RawStoneRecord[];
   const slabFactor = config.slab_factor ?? 52;
+
+  const kpiByStoneId = new Map<number, StoneKpiRow>();
+  for (const sk of stones) {
+    if (sk.stone_id !== null) kpiByStoneId.set(sk.stone_id, sk);
+  }
+
+  // Combine all registered stones with KPI rows so newly created (0-op) stones are visible & manageable
+  const combinedStones = rawStones
+    .map((rs) => {
+      const kpi = kpiByStoneId.get(rs.id);
+      return {
+        raw: rs,
+        kpi,
+      };
+    })
+    .sort((a, b) => (b.kpi?.total_area_m2 ?? -1) - (a.kpi?.total_area_m2 ?? -1));
 
   const qcThicknessByOp = new Map<number, number>();
   for (const q of qcRes.data ?? []) {
@@ -219,105 +239,8 @@ export default async function StonesPage() {
         loc={config.localization_config}
       />
 
-      {/* Stone Alias Manager (Supervisor / Admin) */}
-      {canManage && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-space-md">
-          <form
-            action={addStoneAliasAction}
-            className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                {l("Add Alias / Update Hardness for Existing Stone", "إضافة مسمى بديل / تحديث صلابة حجر قائم")}
-              </h2>
-              <span className="font-mono text-[10px] uppercase text-secondary bg-secondary/10 px-2 py-0.5 rounded">
-                {l("Alias Normalizer", "موحد المسميات")}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 font-mono text-xs">
-              <select
-                name="stoneId"
-                required
-                className="sm:col-span-2 bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
-              >
-                {rawStones.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} (H:{s.hardness ?? "—"})
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                name="alias"
-                required
-                placeholder={l("New spelling alias (e.g. volks)", "مسمى بديل جديد (مثل volks)")}
-                className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
-              />
-              <div className="flex gap-1.5">
-                <input
-                  type="number"
-                  name="hardness"
-                  min={1}
-                  max={10}
-                  placeholder="H (1-10)"
-                  className="w-20 bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
-                />
-                <button
-                  type="submit"
-                  className="flex-1 bg-secondary text-on-secondary rounded px-3 py-1.5 font-semibold uppercase hover:bg-secondary-fixed transition-colors cursor-pointer"
-                >
-                  {l("Save", "حفظ")}
-                </button>
-              </div>
-            </div>
-          </form>
-
-          <form
-            action={createStoneAction}
-            className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                {l("Register New Canonical Stone Variety", "تسجيل نوع حجر قياسي جديد")}
-              </h2>
-              <span className="font-mono text-[10px] uppercase text-tertiary bg-tertiary/10 px-2 py-0.5 rounded">
-                {l("Master Catalog", "الدليل الرئيسي")}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 font-mono text-xs">
-              <input
-                type="text"
-                name="name"
-                required
-                placeholder={l("Canonical Stone Name", "الاسم القياسي للحجر")}
-                className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
-              />
-              <input
-                type="text"
-                name="aliases"
-                placeholder={l("Comma-separated aliases", "مسميات بديلة مفصولة بفاصلة")}
-                className="sm:col-span-2 bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1.5 text-on-surface"
-              />
-              <div className="flex gap-1.5">
-                <input
-                  type="number"
-                  name="hardness"
-                  min={1}
-                  max={10}
-                  defaultValue={5}
-                  className="w-16 bg-surface-container-lowest border border-outline-variant rounded px-2 py-1.5 text-on-surface"
-                />
-                <button
-                  type="submit"
-                  className="flex-1 bg-primary text-on-primary rounded px-3 py-1.5 font-semibold uppercase hover:bg-primary-fixed transition-colors cursor-pointer"
-                >
-                  {l("Create", "إنشاء")}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
+      {/* Stone Alias, Create & Merge Manager (Supervisor / Admin) */}
+      {canManage && <StoneManagementForms stones={rawStones} />}
 
       {/* Stone Performance Table */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
@@ -327,8 +250,8 @@ export default async function StonesPage() {
           </h2>
           <span className="font-mono text-[11px] text-outline">
             {l(
-              "Hours & wire consumption allocated pro-rata by area share inside each multi-block operation",
-              "يتم توزيع الساعات واستهلاك السلك نسبياً حسب حصة المساحة داخل كل عملية متعددة الكتل"
+              "Click any stone variety to view all its cutting operations. Hours & wire allocated pro-rata by area share.",
+              "اضغط على أي نوع حجر لعرض جميع عمليات النشر الخاصة به. يتم توزيع الساعات واستهلاك السلك نسبياً حسب المساحة."
             )}
           </span>
         </div>
@@ -346,25 +269,27 @@ export default async function StonesPage() {
                 <th className="px-4 py-2 text-end">{l("Allocated Hours", "الساعات المخصصة")}</th>
                 <th className="px-4 py-2 text-end">{l("Avg Speed (m²/h)", "متوسط السرعة (m²/h)")}</th>
                 <th className="px-4 py-2 text-end">{l("Wire Wear (m/m²)", "استهلاك السلك (m/m²)")}</th>
+                {canManage && <th className="px-4 py-2 text-end">{l("Actions", "إجراءات")}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-              {stones.map((stone) => {
-                const meta = stoneMetaMap.get(stone.stone_id ?? 0);
+              {combinedStones.map(({ raw, kpi }) => {
+                const meta = stoneMetaMap.get(raw.id);
                 const h = meta?.hardness ?? 5;
                 return (
                   <tr
-                    key={stone.stone_id}
+                    key={raw.id}
                     className="hover:bg-surface-container-high/40 transition-colors"
                   >
                     <td className="px-4 py-2.5 text-on-surface font-sans font-semibold text-start">
                       <Link
-                        href={`/dashboard/operations?stone=${encodeURIComponent(
-                          stone.stone_name ?? ""
-                        )}`}
-                        className="text-secondary hover:underline"
+                        href={`/dashboard/stones/${raw.id}`}
+                        className="text-secondary hover:underline inline-flex items-center gap-1"
                       >
-                        {stone.stone_name}
+                        <span>{raw.name}</span>
+                        <span className="material-symbols-outlined text-[13px] opacity-60">
+                          open_in_new
+                        </span>
                       </Link>
                     </td>
                     <td className="px-4 py-2.5 text-outline font-sans text-[11px] max-w-xs truncate text-start">
@@ -384,23 +309,31 @@ export default async function StonesPage() {
                       </span>
                     </td>
                     <td className="px-4 py-2.5 text-center text-on-surface font-semibold">
-                      {fmtInt(stone.operations_count)}
+                      {fmtInt(kpi?.operations_count ?? 0)}
                     </td>
                     <td className="px-4 py-2.5 text-end text-on-surface">
-                      {fmtInt(stone.total_slabs)}
+                      {fmtInt(kpi?.total_slabs ?? 0)}
                     </td>
                     <td className="px-4 py-2.5 text-end text-secondary font-bold">
-                      {fmt(stone.total_area_m2, 2, "m²")}
+                      {fmt(kpi?.total_area_m2 ?? null, 2, "m²")}
                     </td>
                     <td className="px-4 py-2.5 text-end text-outline">
-                      {fmt(stone.allocated_hours, 2, "h")}
+                      {fmt(kpi?.allocated_hours ?? null, 2, "h")}
                     </td>
                     <td className="px-4 py-2.5 text-end text-on-surface font-semibold">
-                      {fmt(stone.speed_m2_h, 2)}
+                      {fmt(kpi?.speed_m2_h ?? null, 2)}
                     </td>
                     <td className="px-4 py-2.5 text-end text-tertiary font-semibold">
-                      {fmt(stone.line_per_m2, 2)}
+                      {fmt(kpi?.line_per_m2 ?? null, 2)}
                     </td>
+                    {canManage && (
+                      <td className="px-4 py-2.5 text-end">
+                        <StoneRowActions
+                          stone={raw}
+                          operationsCount={kpi?.operations_count ?? 0}
+                        />
+                      </td>
+                    )}
                   </tr>
                 );
               })}

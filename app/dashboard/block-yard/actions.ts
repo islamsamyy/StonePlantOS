@@ -244,3 +244,193 @@ export async function updateSlabBundleStatusAction(
     };
   }
 }
+
+const updateBlockSchema = createBlockSchema.extend({
+  id: z.coerce.number().int().positive(),
+  status: z.enum(["in_yard", "on_saw", "consumed", "sold"]),
+});
+
+export async function updateRawBlockAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    const parsed = updateBlockSchema.safeParse({
+      id: formData.get("id"),
+      blockCode: formData.get("blockCode"),
+      stoneId: formData.get("stoneId"),
+      stoneNameFallback: formData.get("stoneNameFallback") || undefined,
+      quarry: String(formData.get("quarry") ?? "").trim() || undefined,
+      supplier: String(formData.get("supplier") ?? "").trim() || undefined,
+      lengthMm: formData.get("lengthMm"),
+      widthMm: formData.get("widthMm"),
+      heightMm: formData.get("heightMm"),
+      weightTons: formData.get("weightTons"),
+      purchaseCost: formData.get("purchaseCost") || 0,
+      location: String(formData.get("location") ?? "").trim() || undefined,
+      notes: String(formData.get("notes") ?? "").trim() || undefined,
+      status: formData.get("status") || "in_yard",
+    });
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid raw block update.",
+      };
+    }
+
+    const d = parsed.data;
+    const supabase = await createUserServerClient();
+    let stoneName = d.stoneNameFallback || "Marble Block";
+    if (d.stoneId) {
+      const { data: st } = await supabase
+        .from("stones")
+        .select("name")
+        .eq("id", d.stoneId)
+        .maybeSingle();
+      if (st?.name) stoneName = st.name;
+    }
+
+    const { error } = await supabase
+      .from("raw_blocks")
+      .update({
+        block_code: d.blockCode,
+        stone_id: d.stoneId,
+        stone_name: stoneName,
+        quarry: d.quarry ?? null,
+        supplier: d.supplier ?? null,
+        length_mm: d.lengthMm,
+        width_mm: d.widthMm,
+        height_mm: d.heightMm,
+        weight_tons: d.weightTons,
+        purchase_cost: d.purchaseCost,
+        location: d.location ?? null,
+        notes: d.notes ?? null,
+        status: d.status,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", d.id);
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/block-yard");
+    revalidatePath("/dashboard/optimization");
+    return { ok: true, message: `Block ${d.blockCode} updated.` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to update block.",
+    };
+  }
+}
+
+export async function deleteRawBlockAction(id: number): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    if (!Number.isFinite(id) || id <= 0) {
+      return { ok: false, message: "Invalid block ID." };
+    }
+    const supabase = await createUserServerClient();
+    const { error } = await supabase.from("raw_blocks").delete().eq("id", id);
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/block-yard");
+    revalidatePath("/dashboard/optimization");
+    return { ok: true, message: "Raw block deleted from yard." };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to delete block.",
+    };
+  }
+}
+
+const updateBundleSchema = createBundleSchema.extend({
+  id: z.coerce.number().int().positive(),
+  status: z.enum(["in_stock", "reserved", "shipped"]),
+});
+
+export async function updateSlabBundleAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "operator", "accountant"]);
+    const parsed = updateBundleSchema.safeParse({
+      id: formData.get("id"),
+      bundleCode: formData.get("bundleCode"),
+      operationId: formData.get("operationId"),
+      rawBlockId: formData.get("rawBlockId"),
+      stoneId: formData.get("stoneId"),
+      stoneNameFallback: formData.get("stoneNameFallback") || undefined,
+      thicknessMm: formData.get("thicknessMm") || 20,
+      grade: formData.get("grade") || "A",
+      slabCount: formData.get("slabCount") || 0,
+      areaM2: formData.get("areaM2") || 0,
+      location: String(formData.get("location") ?? "").trim() || undefined,
+      status: formData.get("status") || "in_stock",
+    });
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid slab bundle update.",
+      };
+    }
+
+    const d = parsed.data;
+    const supabase = await createUserServerClient();
+    let stoneName = d.stoneNameFallback || "Marble Slabs";
+    if (d.stoneId) {
+      const { data: st } = await supabase
+        .from("stones")
+        .select("name")
+        .eq("id", d.stoneId)
+        .maybeSingle();
+      if (st?.name) stoneName = st.name;
+    }
+
+    const { error } = await supabase
+      .from("slab_bundles")
+      .update({
+        bundle_code: d.bundleCode,
+        operation_id: d.operationId,
+        raw_block_id: d.rawBlockId,
+        stone_id: d.stoneId,
+        stone_name: stoneName,
+        thickness_mm: d.thicknessMm,
+        grade: d.grade,
+        slab_count: d.slabCount,
+        area_m2: d.areaM2,
+        location: d.location ?? null,
+        status: d.status,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", d.id);
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/block-yard");
+    return { ok: true, message: `Slab bundle ${d.bundleCode} updated.` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to update bundle.",
+    };
+  }
+}
+
+export async function deleteSlabBundleAction(id: number): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    if (!Number.isFinite(id) || id <= 0) {
+      return { ok: false, message: "Invalid bundle ID." };
+    }
+    const supabase = await createUserServerClient();
+    const { error } = await supabase.from("slab_bundles").delete().eq("id", id);
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/block-yard");
+    return { ok: true, message: "Slab bundle deleted." };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to delete bundle.",
+    };
+  }
+}

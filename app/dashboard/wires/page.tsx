@@ -7,6 +7,7 @@ import { getPlatformConfig } from "@/lib/platform-config-server";
 import { predictWireRemainingLife } from "@/lib/wire-life";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import {
+  MergeWiresPanel,
   RegisterWireForm,
   WireInlineEditForm,
   type RawWireRecord,
@@ -391,12 +392,15 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
           </div>
         </div>
 
-        {/* REGISTER NEW WIRE SPOOL */}
+        {/* REGISTER NEW WIRE SPOOL & MERGE DUPLICATES */}
         {canManage && (
-          <RegisterWireForm
-            defaultBeadInitialMm={kpiCfg.default_bead_initial_mm}
-            defaultBeadMinMm={kpiCfg.default_bead_min_mm}
-          />
+          <>
+            <RegisterWireForm
+              defaultBeadInitialMm={kpiCfg.default_bead_initial_mm}
+              defaultBeadMinMm={kpiCfg.default_bead_min_mm}
+            />
+            <MergeWiresPanel wires={(rawWiresRes.data ?? []) as RawWireRecord[]} />
+          </>
         )}
 
         {/* MASTER REGISTRY: WIRE INVENTORY TABLE */}
@@ -455,7 +459,7 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                   <th className="px-4 py-2 text-end">{l("Est. Rem. Life", "العمر المتبقي")}</th>
                   <th className="px-4 py-2 text-start">{l("First → Last Use", "أول ← آخر استخدام")}</th>
                   <th className="px-4 py-2 text-end">{l("Status", "الحالة")}</th>
-                  {canManage && <th className="px-4 py-2 text-end">{l("Manage (Init/Min Ø · Status)", "إدارة (القطر · الحالة)")}</th>}
+                  {canManage && <th className="px-4 py-2 text-end">{l("Actions", "إجراءات")}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
@@ -545,7 +549,14 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
                         </td>
                         {canManage && (
                           <td className="px-4 py-2.5 text-end">
-                            {rawWire ? <WireInlineEditForm wire={rawWire} /> : "—"}
+                            {rawWire ? (
+                              <WireInlineEditForm
+                                wire={rawWire}
+                                operationsCount={w.operations_count ?? 0}
+                              />
+                            ) : (
+                              "—"
+                            )}
                           </td>
                         )}
                       </tr>

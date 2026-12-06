@@ -7,10 +7,10 @@ import { getPlatformConfig } from "@/lib/platform-config-server";
 import { calculateBlockYield } from "@/lib/or/yield";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import {
-  BlockStatusControl,
-  BundleStatusControl,
+  RawBlockRowActions,
   RegisterRawBlockForm,
   RegisterSlabBundleForm,
+  SlabBundleRowActions,
 } from "./BlockYardPanels";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL, translateStatus } from "@/lib/i18n";
@@ -253,7 +253,11 @@ export default async function BlockYardPage() {
                       </td>
                       <td className="px-3 py-2.5 text-end">
                         {canManageBlocks ? (
-                          <BlockStatusControl id={b.id} status={b.status} />
+                          <RawBlockRowActions
+                            block={b}
+                            stones={stones}
+                            currencySymbol={loc.currency_symbol}
+                          />
                         ) : (
                           <span className="uppercase">{translateStatus(b.status, locale)}</span>
                         )}
@@ -329,7 +333,12 @@ export default async function BlockYardPage() {
                     </td>
                     <td className="px-3 py-2.5 text-end">
                       {canManageBundles ? (
-                        <BundleStatusControl id={bn.id} status={bn.status} />
+                        <SlabBundleRowActions
+                          bundle={bn}
+                          stones={stones}
+                          recentOps={recentOps}
+                          canDelete={canManageBlocks}
+                        />
                       ) : (
                         <span className="uppercase">{translateStatus(bn.status, locale)}</span>
                       )}

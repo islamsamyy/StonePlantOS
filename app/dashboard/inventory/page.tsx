@@ -8,7 +8,9 @@ import {
   createInventoryItemAction,
   recordInventoryMovementAction,
 } from "./actions";
-import WarehouseLocationsPanel from "./WarehousePanels";
+import WarehouseLocationsPanel, {
+  InventoryItemRowActions,
+} from "./WarehousePanels";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL, translateInventoryCategory } from "@/lib/i18n";
@@ -391,12 +393,15 @@ export default async function InventoryPage() {
                 <th className="px-3 py-2 text-end">{l("Min Level", "الحد الأدنى")}</th>
                 <th className="px-3 py-2 text-end">{l("Unit Cost", "تكلفة الوحدة")}</th>
                 <th className="px-3 py-2 text-end">{l("Status", "الحالة")}</th>
+                {canCreate && (
+                  <th className="px-3 py-2 text-end">{l("Actions", "إجراءات")}</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-outline">
+                  <td colSpan={canCreate ? 10 : 9} className="px-4 py-8 text-center text-outline">
                     {l(
                       "No inventory items registered yet. Use the form above to add diamond wire reels, rollers, or consumables.",
                       "لا توجد أصناف مخزنية مسجلة بعد. استخدم النموذج أعلاه لإضافة بكرات السلك الماسي أو الرولر أو المستهلكات."
@@ -459,6 +464,18 @@ export default async function InventoryPage() {
                           {isLow ? l("REORDER ALERT", "تنبيه إعادة طلب") : l("IN STOCK", "متوفر")}
                         </span>
                       </td>
+                      {canCreate && (
+                        <td className="px-3 py-2.5 text-end">
+                          <InventoryItemRowActions
+                            item={item}
+                            locations={locations}
+                            wires={wires}
+                            categories={inventoryCategories}
+                            units={inventoryUnits}
+                            currencySymbol={loc.currency_symbol}
+                          />
+                        </td>
+                      )}
                     </tr>
                   );
                 })

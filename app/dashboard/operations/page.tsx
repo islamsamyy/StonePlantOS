@@ -80,7 +80,29 @@ export default async function OperationsPage({
     query = query.eq("wire_serial", params.wire);
   }
   if (params.operator && params.operator !== "all") {
-    query = query.ilike("operator_start", `%${params.operator}%`);
+    const cleanOp = params.operator.trim().replace(/[,()*%]/g, "");
+    if (cleanOp) {
+      const { data: shiftOps } = await supabase
+        .from("operation_operator_shifts")
+        .select("operation_id")
+        .ilike("operator_name", `%${cleanOp}%`);
+      const shiftOpIds = Array.from(
+        new Set(
+          (shiftOps ?? [])
+            .map((r) => r.operation_id)
+            .filter((id): id is number => Number.isFinite(id))
+        )
+      );
+      if (shiftOpIds.length > 0) {
+        query = query.or(
+          `operator_start.ilike.%${cleanOp}%,operator_end.ilike.%${cleanOp}%,operation_id.in.(${shiftOpIds.join(",")})`
+        );
+      } else {
+        query = query.or(
+          `operator_start.ilike.%${cleanOp}%,operator_end.ilike.%${cleanOp}%`
+        );
+      }
+    }
   }
   if (params.groove && params.groove !== "all") {
     const g = Number(params.groove);

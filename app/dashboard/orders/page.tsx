@@ -12,8 +12,11 @@ import {
 } from "./actions";
 import {
   AddOrderLinePanel,
+  CustomersDirectoryPanel,
   DeleteOrderLineButton,
+  OrderLineEditAndDeleteControls,
   OrderStatusControl,
+  QualityRecordRowActions,
 } from "./OrderWorkbenchPanels";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { getDashboardLocale } from "@/lib/i18n/server";
@@ -509,6 +512,16 @@ export default async function OrdersPage() {
                               PDF
                             </Link>
                           )}
+                          {canManageOrders && ord && (
+                            <OrderLineEditAndDeleteControls
+                              line={line}
+                              orderNumber={ord.order_number}
+                              dueDate={ord.due_date}
+                              stones={stones}
+                              currencySymbol={loc.currency_symbol}
+                              canDeleteOrder={allocM2 === 0}
+                            />
+                          )}
                           {canManageOrders && allocM2 === 0 && (
                             <DeleteOrderLineButton lineId={line.id} />
                           )}
@@ -522,6 +535,12 @@ export default async function OrdersPage() {
           </table>
         </div>
       </div>
+
+      {/* Customers Directory (Edit / Delete) */}
+      <CustomersDirectoryPanel
+        customers={customers}
+        canManage={canManageOrders}
+      />
 
       {/* Slab Quality Inspection Section (quality_records) */}
       <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
@@ -605,12 +624,15 @@ export default async function OrdersPage() {
                 <th className="px-3 py-1.5">{tr("Defect Notes", "ملاحظات العيوب")}</th>
                 <th className="px-3 py-1.5 text-center">{tr("Status", "الحالة")}</th>
                 <th className="px-3 py-1.5">{tr("Logged At", "وقت التسجيل")}</th>
+                {canLogQuality && (
+                  <th className="px-3 py-1.5 text-end">{tr("Actions", "إجراءات")}</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
               {qualityRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-outline">
+                  <td colSpan={canLogQuality ? 8 : 7} className="px-4 py-6 text-center text-outline">
                     {tr("No quality records logged yet.", "لم تُسجل فحوصات جودة بعد.")}
                   </td>
                 </tr>
@@ -643,6 +665,17 @@ export default async function OrdersPage() {
                     <td className="px-3 py-2 text-outline text-[11px]">
                       {fmtDate(q.created_at)}
                     </td>
+                    {canLogQuality && (
+                      <td className="px-3 py-2 text-end">
+                        <QualityRecordRowActions
+                          record={q}
+                          canDelete={
+                            profile?.role === "admin" ||
+                            profile?.role === "supervisor"
+                          }
+                        />
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

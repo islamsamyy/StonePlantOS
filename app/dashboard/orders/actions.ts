@@ -371,3 +371,264 @@ export async function createQualityRecordAction(formData: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/orders");
 }
+
+
+export async function updateCustomerAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    const id = Number(formData.get("id"));
+    if (!Number.isFinite(id) || id <= 0) {
+      return { ok: false, message: "Invalid customer ID." };
+    }
+    const parsed = createCustomerSchema.safeParse({
+      name: formData.get("name"),
+      contactName: formData.get("contactName") || undefined,
+      phone: formData.get("phone") || undefined,
+      email: formData.get("email") || undefined,
+    });
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid customer data.",
+      };
+    }
+
+    const supabase = await createUserServerClient();
+    const { error } = await supabase
+      .from("customers")
+      .update({
+        name: parsed.data.name,
+        contact_name: parsed.data.contactName ?? null,
+        phone: parsed.data.phone ?? null,
+        email: parsed.data.email ?? null,
+      })
+      .eq("id", id);
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/orders");
+    return { ok: true, message: `Customer "${parsed.data.name}" updated.` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to update customer.",
+    };
+  }
+}
+
+export async function deleteCustomerAction(id: number): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    if (!Number.isFinite(id) || id <= 0) {
+      return { ok: false, message: "Invalid customer ID." };
+    }
+    const supabase = await createUserServerClient();
+    const { count } = await supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("customer_id", id);
+
+    if ((count ?? 0) > 0) {
+      return {
+        ok: false,
+        message: `Cannot delete customer because ${count} sales order(s) are linked to them.`,
+      };
+    }
+
+    const { error } = await supabase.from("customers").delete().eq("id", id);
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/orders");
+    return { ok: true, message: "Customer deleted." };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to delete customer.",
+    };
+  }
+}
+
+export async function updateOrderLineAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    const lineId = Number(formData.get("lineId"));
+    const orderId = Number(formData.get("orderId"));
+    if (!Number.isFinite(lineId) || lineId <= 0) {
+      return { ok: false, message: "Invalid order line ID." };
+    }
+
+    const parsed = addOrderLineSchema.safeParse({
+      orderId: Number.isFinite(orderId) && orderId > 0 ? orderId : 1,
+      stoneId: formData.get("stoneId"),
+      stoneNameFallback: formData.get("stoneNameFallback") || undefined,
+      thicknessMm: formData.get("thicknessMm") || 20,
+      requiredAreaM2: formData.get("requiredAreaM2"),
+      requiredSlabs: formData.get("requiredSlabs"),
+      unitPricePerM2: formData.get("unitPricePerM2") || 0,
+    });
+
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid order line update.",
+      };
+    }
+
+    const supabase = await createUserServerClient();
+    let stoneName = parsed.data.stoneNameFallback || "Mixed / Any Stone";
+    if (parsed.data.stoneId) {
+      const { data: stoneRow } = await supabase
+        .from("stones")
+        .select("name")
+        .eq("id", parsed.data.stoneId)
+        .maybeSingle();
+      if (stoneRow?.name) stoneName = stoneRow.name;
+    }
+
+    const { error } = await supabase
+      .from("order_lines")
+      .update({
+        stone_id: parsed.data.stoneId,
+        stone_name: stoneName,
+        thickness_mm: parsed.data.thicknessMm,
+        required_area_m2: parsed.data.requiredAreaM2,
+        required_slabs: parsed.data.requiredSlabs,
+        unit_price_per_m2: parsed.data.unitPricePerM2,
+      })
+      .eq("id", lineId);
+
+    if (error) return { ok: false, message: error.message };
+
+    const rawDueDate = formData.get("dueDate");
+    if (Number.isFinite(orderId) && orderId > 0 && rawDueDate !== null) {
+      await supabase
+        .from("orders")
+        .update({ due_date: String(rawDueDate).trim() || null })
+        .eq("id", orderId);
+    }
+
+    revalidatePath("/dashboard/orders");
+    if (Number.isFinite(orderId) && orderId > 0) {
+      revalidatePath(`/dashboard/orders/${orderId}/print`);
+    }
+    return { ok: true, message: "Order line updated." };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to update order line.",
+    };
+  }
+}
+
+export async function deleteOrderAction(orderId: number): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "accountant"]);
+    if (!Number.isFinite(orderId) || orderId <= 0) {
+      return { ok: false, message: "Invalid order ID." };
+    }
+    const supabase = await createUserServerClient();
+    const { data: orderLines } = await supabase
+      .from("order_lines")
+      .select("id")
+      .eq("order_id", orderId);
+
+    const lineIds = (orderLines ?? []).map((l) => l.id);
+    if (lineIds.length > 0) {
+      const { count } = await supabase
+        .from("order_allocations")
+        .select("id", { count: "exact", head: true })
+        .in("order_line_id", lineIds);
+
+      if ((count ?? 0) > 0) {
+        return {
+          ok: false,
+          message: "Cannot delete order because slab allocations are linked to its lines.",
+        };
+      }
+    }
+
+    const { error } = await supabase.from("orders").delete().eq("id", orderId);
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/orders");
+    return { ok: true, message: "Sales order deleted." };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to delete order.",
+    };
+  }
+}
+
+export async function updateQualityRecordAction(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor", "operator"]);
+    const id = Number(formData.get("id"));
+    if (!Number.isFinite(id) || id <= 0) {
+      return { ok: false, message: "Invalid quality record ID." };
+    }
+
+    const parsed = logQualitySchema.safeParse({
+      operationId: formData.get("operationId"),
+      rejectedSlabs: formData.get("rejectedSlabs") || 0,
+      thicknessMinMm: formData.get("thicknessMinMm"),
+      thicknessMaxMm: formData.get("thicknessMaxMm"),
+      defectReason: formData.get("defectReason") || undefined,
+    });
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid quality record.",
+      };
+    }
+
+    const supabase = await createUserServerClient();
+    const { error } = await supabase
+      .from("quality_records")
+      .update({
+        rejected_slabs: parsed.data.rejectedSlabs,
+        measured_min_mm: parsed.data.thicknessMinMm,
+        measured_max_mm: parsed.data.thicknessMaxMm,
+        reject_cause: parsed.data.defectReason ?? null,
+        status: parsed.data.rejectedSlabs > 0 ? "rework" : "passed",
+      })
+      .eq("id", id);
+
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/orders");
+    return { ok: true, message: `Quality record QC-${id} updated.` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to update quality record.",
+    };
+  }
+}
+
+export async function deleteQualityRecordAction(id: number): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor"]);
+    if (!Number.isFinite(id) || id <= 0) {
+      return { ok: false, message: "Invalid quality record ID." };
+    }
+    const supabase = await createUserServerClient();
+    const { error } = await supabase
+      .from("quality_records")
+      .delete()
+      .eq("id", id);
+    if (error) return { ok: false, message: error.message };
+    revalidatePath("/dashboard/orders");
+    return { ok: true, message: `Quality record QC-${id} deleted.` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : "Failed to delete quality record.",
+    };
+  }
+}

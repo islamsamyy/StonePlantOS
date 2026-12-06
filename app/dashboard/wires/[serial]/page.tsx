@@ -473,7 +473,11 @@ export default async function WireDetailPage({ params }: WireDetailPageProps) {
                   "تعديل مواصفات وحالة السلك:"
                 )}
               </span>
-              <WireInlineEditForm wire={rawWire} />
+              <WireInlineEditForm
+                wire={rawWire}
+                operationsCount={ops.length}
+                redirectOnChange
+              />
             </div>
           )}
         </div>

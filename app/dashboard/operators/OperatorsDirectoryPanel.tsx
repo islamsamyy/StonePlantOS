@@ -11,6 +11,7 @@ import type {
 } from "@/lib/operator-shifts";
 import {
   deleteOperatorDirectoryAction,
+  mergeOperatorsAction,
   toggleOperatorActiveAction,
   upsertOperatorDirectoryAction,
   type OperatorActionResult,
@@ -70,6 +71,32 @@ export function OperatorsDirectoryPanel({
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [isDeleting, startDeleteTransition] = useTransition();
 
+  // Merge duplicate operators state
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeSourceId, setMergeSourceId] = useState("");
+  const [mergeTargetId, setMergeTargetId] = useState("");
+  const [confirmMerge, setConfirmMerge] = useState(false);
+  const [isMerging, startMergeTransition] = useTransition();
+
+  function handleConfirmMerge() {
+    startMergeTransition(async () => {
+      const res = await mergeOperatorsAction(
+        Number(mergeSourceId),
+        Number(mergeTargetId)
+      );
+      pushToast(res.message, res.ok ? "success" : "error");
+      if (res.ok) {
+        setMergeSourceId("");
+        setMergeTargetId("");
+        setConfirmMerge(false);
+        setMergeOpen(false);
+        router.refresh();
+      } else {
+        setConfirmMerge(false);
+      }
+    });
+  }
+
   function handleConfirmDelete(id: number) {
     startDeleteTransition(async () => {
       const res = await deleteOperatorDirectoryAction(id);
@@ -95,7 +122,120 @@ export function OperatorsDirectoryPanel({
             )}
           </p>
         </div>
+        {canManage && directory.filter((d) => d.id !== undefined).length >= 2 && (
+          <button
+            type="button"
+            onClick={() => {
+              setMergeOpen((v) => !v);
+              setConfirmMerge(false);
+            }}
+            className="px-3 py-1 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs font-semibold hover:bg-warning/20 cursor-pointer inline-flex items-center gap-1"
+          >
+            <span className="material-symbols-outlined text-[15px]">
+              merge_type
+            </span>
+            {mergeOpen
+              ? l("Close Merge Tool", "إغلاق الدمج")
+              : l("Merge Duplicates", "دمج المكرر")}
+          </button>
+        )}
       </div>
+
+      {canManage && mergeOpen && (
+        <div className="bg-warning/5 rounded-lg p-3 border border-warning/30 space-y-2.5 text-xs">
+          <div className="font-sans text-outline text-[11px]">
+            {l(
+              "Combine duplicate or misspelled operator names (e.g. Wand 2nd → Wang 2nd). All operations and shift logs move to the target operator.",
+              "دمج أسماء المشغلين المكررة أو ذات الأخطاء الإملائية (مثال: Wand 2nd ← Wang 2nd). سيتم نقل جميع العمليات والورديات للمشغل الرئيسي."
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+            <div>
+              <label className="block text-[10px] uppercase text-outline mb-1">
+                {l("Duplicate Operator (will be deleted)", "المشغل المكرر (سيُحذف)")}
+              </label>
+              <select
+                value={mergeSourceId}
+                onChange={(e) => {
+                  setMergeSourceId(e.target.value);
+                  setConfirmMerge(false);
+                }}
+                className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+              >
+                <option value="">{l("Select duplicate...", "اختر المكرر...")}</option>
+                {directory
+                  .filter((d) => d.id !== undefined)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] uppercase text-outline mb-1">
+                {l("Target Operator (kept)", "المشغل الرئيسي (سيبقى)")}
+              </label>
+              <select
+                value={mergeTargetId}
+                onChange={(e) => {
+                  setMergeTargetId(e.target.value);
+                  setConfirmMerge(false);
+                }}
+                className="w-full h-9 px-2.5 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+              >
+                <option value="">{l("Select target...", "اختر الرئيسي...")}</option>
+                {directory
+                  .filter(
+                    (d) =>
+                      d.id !== undefined && String(d.id) !== mergeSourceId
+                  )
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              {confirmMerge ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isMerging}
+                    onClick={handleConfirmMerge}
+                    className="flex-1 h-9 px-3 rounded bg-warning text-black font-bold text-[11px] hover:opacity-90 cursor-pointer disabled:opacity-50"
+                  >
+                    {isMerging
+                      ? l("Merging...", "جارٍ الدمج...")
+                      : l("Confirm Merge", "تأكيد الدمج")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmMerge(false)}
+                    className="h-9 px-2.5 rounded bg-surface-container-high border border-outline-variant text-outline cursor-pointer"
+                  >
+                    {l("Cancel", "إلغاء")}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={
+                    !mergeSourceId ||
+                    !mergeTargetId ||
+                    mergeSourceId === mergeTargetId
+                  }
+                  onClick={() => setConfirmMerge(true)}
+                  className="w-full h-9 px-4 rounded bg-warning/15 border border-warning/40 text-warning font-bold uppercase text-[11px] hover:bg-warning/25 cursor-pointer disabled:opacity-40"
+                >
+                  {l("Merge Operator", "دمج المشغل")}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {canManage && (
         <form
