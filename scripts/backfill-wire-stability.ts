@@ -8,7 +8,27 @@
  *
  * Usage: npx tsx scripts/backfill-wire-stability.ts [--limit 50]
  */
-import "dotenv/config";
+import fs from "node:fs";
+import path from "node:path";
+
+function loadEnvLocal() {
+  const envPath = path.join(process.cwd(), ".env.local");
+  if (!fs.existsSync(envPath)) return;
+  const content = fs.readFileSync(envPath, "utf8");
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    const k = trimmed.slice(0, eq).trim();
+    const v = trimmed.slice(eq + 1).trim();
+    if (!process.env[k]) {
+      process.env[k] = v;
+    }
+  }
+}
+
+loadEnvLocal();
 import { createServiceRoleClient } from "../lib/db";
 import { parseMachineLogCsv } from "../lib/machine-log";
 import { buildOperationTelemetrySummary } from "../lib/telemetry-summary";
