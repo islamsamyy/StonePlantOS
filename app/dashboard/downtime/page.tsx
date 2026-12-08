@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import {
@@ -21,14 +20,17 @@ import {
   parseGlobalFilters,
   type GlobalFilterParams,
 } from "@/lib/filters";
-import { saveOperationStopReasonAction } from "../operations/actions";
-import DowntimeReasonForm from "./DowntimeReasonForm";
 import QuickStopClassifier from "./QuickStopClassifier";
+import { DowntimeExplorer } from "./components/DowntimeExplorer";
+import {
+  isCategoryUnclassified,
+  type DowntimeExplorerItem,
+} from "@/lib/downtime-explorer";
 import { buildPareto } from "@/lib/analytics/pareto";
 import ParetoChartPanel from "../components/ParetoChartPanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { getDashboardLocale } from "@/lib/i18n/server";
-import { createL, translateDowntimeCategory } from "@/lib/i18n";
+import { createL } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +59,7 @@ export default async function DowntimePage({
     profile?.role === "supervisor" ||
     profile?.role === "operator";
 
-  const [gapsRes, platformConfig, summaryRes, dbStopsRes] = await Promise.all([
+  const [gapsRes, platformConfig, summaryRes, dbStopsRes, opsMetaRes] = await Promise.all([
     supabase
       .from("downtime_gaps")
       .select("*")
@@ -76,7 +78,26 @@ export default async function DowntimePage({
       .order("operation_id", { ascending: false })
       .order("stop_no", { ascending: true })
       .limit(1000),
+    supabase
+      .from("operation_kpis")
+      .select("operation_id, machine_code, wire_serial, started_at")
+      .order("operation_id", { ascending: false })
+      .limit(2000),
   ]);
+
+  const opMetaMap = new Map<
+    number,
+    { machine_code: string | null; wire_serial: string | null; started_at: string | null }
+  >();
+  for (const row of opsMetaRes.data ?? []) {
+    if (typeof row.operation_id === "number") {
+      opMetaMap.set(row.operation_id, {
+        machine_code: row.machine_code ?? null,
+        wire_serial: row.wire_serial ?? null,
+        started_at: row.started_at ?? null,
+      });
+    }
+  }
 
   const { filtered: allGaps } = filterRowsByGlobalParams(
     (gapsRes.data ?? []) as DowntimeGapRow[],
@@ -273,6 +294,72 @@ export default async function DowntimePage({
   const interOpDowntimePareto = buildPareto(interOpEvents);
   const inOpDowntimePareto = buildPareto(inOpEventsH);
 
+  // Build unified DowntimeExplorer items (both in-op stops & inter-op gaps)
+  const explorerItems: DowntimeExplorerItem[] = [
+    ...allInOpStops.map((st): DowntimeExplorerItem => {
+      const meta = opMetaMap.get(st.operation_id);
+      const cat = st.category || "Unclassified";
+      return {
+        key: `in_op-${st.operation_id}-${st.stop_no}`,
+        kind: "in_op",
+        operationId: st.operation_id,
+        prevOperationId: null,
+        stopNo: st.stop_no,
+        durationMin: st.duration_min,
+        durationH: st.duration_min / 60,
+        category: cat,
+        reason: st.reason ?? null,
+        isUnclassified: isCategoryUnclassified(cat),
+        timestampIso: meta?.started_at ?? null,
+        stoppedAt: st.stopped_at,
+        resumedAt: st.resumed_at,
+        feedPosMm: st.feed_pos_mm,
+        source: st.source,
+        machineCode: meta?.machine_code ?? null,
+        wireSerial: meta?.wire_serial ?? null,
+        isOverlap: false,
+        gapClass: null,
+        rawGapH: null,
+        weekendExcludedH: 0,
+      };
+    }),
+    ...resolvedGaps
+      .filter((g) => g.row.prev_operation_id !== null)
+      .map(({ row: ev, metrics }): DowntimeExplorerItem => {
+        const opId = ev.operation_id ?? 0;
+        const meta = opMetaMap.get(opId);
+        const isOverlap = ev.is_overlap === true || metrics.isOverlap;
+        const gapClass = isOverlap
+          ? "overlap"
+          : classifyInterOpGap(metrics.netDowntimeH, ev.category, metrics.weekendExcludedH);
+        const cat = ev.category || "Unclassified";
+        const netH = metrics.netDowntimeH ?? 0;
+        return {
+          key: `inter_op-${opId}`,
+          kind: "inter_op",
+          operationId: opId,
+          prevOperationId: ev.prev_operation_id,
+          stopNo: null,
+          durationMin: netH * 60,
+          durationH: netH,
+          category: cat,
+          reason: ev.reason ?? null,
+          isUnclassified: isCategoryUnclassified(cat) && !isOverlap && gapClass !== "holiday",
+          timestampIso: ev.gap_end ?? ev.gap_start ?? meta?.started_at ?? null,
+          stoppedAt: fmtDate(ev.gap_start),
+          resumedAt: fmtDate(ev.gap_end),
+          feedPosMm: null,
+          source: null,
+          machineCode: meta?.machine_code ?? null,
+          wireSerial: ev.wire_serial ?? meta?.wire_serial ?? null,
+          isOverlap,
+          gapClass,
+          rawGapH: metrics.rawGapH,
+          weekendExcludedH: metrics.weekendExcludedH,
+        };
+      }),
+  ];
+
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
       {/* Header Banner */}
@@ -403,266 +490,13 @@ export default async function DowntimePage({
       {/* Lean 1-Tap Stop Classifier (Eliminate Unclassified Waste) */}
       <QuickStopClassifier stops={allInOpStops} canEdit={canEdit} />
 
-      {/* Section 1: In-Operation Stops Log */}
-      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
-        <div className="flex items-center justify-between pb-1 flex-wrap gap-2">
-          <div>
-            <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-              {l(
-                "In-Operation Stops Schedule — Zero Velocity in Machine Log",
-                "جدول التوقفات أثناء العملية — توقف السرعة في سجل الماكينة"
-              )}
-            </h2>
-            <span className="font-mono text-[11px] text-outline block">
-              {l(
-                "Exact stop and resume timestamps inside active cuts when sheet velocity is 0 (1-minute resolution)",
-                "أوقات التوقف والاستئناف الدقيقة داخل عمليات القص عندما تكون السرعة صفراً (دقة دقيقة واحدة)"
-              )}
-            </span>
-          </div>
-          <span className="px-2.5 py-1 rounded bg-warning-container text-warning font-mono text-xs font-bold">
-            {allInOpStops.length} {l("IN-OPERATION STOPS", "توقف أثناء التشغيل")} • {fmt(totalInOpStopMin, 1, "min")}
-          </span>
-        </div>
-
-        {allInOpStops.length === 0 ? (
-          <div className="py-6 text-center text-outline font-mono text-xs bg-surface-container-lowest rounded-lg">
-            {l(
-              "No in-operation zero-velocity stops (≥ 1 min) detected in uploaded telemetry logs yet.",
-              "لم تُرصد توقفات سرعة صفرية (≥ دقيقة) في سجلات القياس المرفوعة بعد."
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-            <table className="w-full text-start border-collapse text-body-sm">
-              <thead>
-                <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                  <th className="px-3 py-2">{l("Operation", "العملية")}</th>
-                  <th className="px-3 py-2">{l("Stop #", "توقف #")}</th>
-                  <th className="px-3 py-2">{l("Stopped At", "وقت التوقف")}</th>
-                  <th className="px-3 py-2">{l("Resumed At", "وقت الاستئناف")}</th>
-                  <th className="px-3 py-2 text-end">{l("Stop Duration", "مدة التوقف")}</th>
-                  <th className="px-3 py-2 text-end">{l("Cut Depth", "عمق القص")}</th>
-                  <th className="px-3 py-2">{l("Category & Reason", "الفئة وسبب التوقف")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-                {allInOpStops.map((st) => (
-                  <tr
-                    key={`${st.operation_id}-${st.stop_no}`}
-                    className="hover:bg-surface-container-high/40 transition-colors"
-                  >
-                    <td className="px-3 py-2 font-bold text-secondary">
-                      <Link
-                        href={`/dashboard/operations/${st.operation_id}`}
-                        className="hover:underline"
-                      >
-                        {l(`OP #${st.operation_id}`, `عملية #${st.operation_id}`)}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2 text-on-surface">
-                      {l(`Stop #${st.stop_no}`, `توقف #${st.stop_no}`)}
-                      <span className="block text-[9px] text-outline uppercase">
-                        {st.source === "telemetry" ? l("telemetry", "قياسات") : l("manual", "يدوي")}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-warning font-semibold">
-                      {st.stopped_at}
-                    </td>
-                    <td className="px-3 py-2 text-tertiary font-semibold">
-                      {st.resumed_at}
-                    </td>
-                    <td className="px-3 py-2 text-end font-bold text-on-surface">
-                      {fmt(st.duration_min, 1, "min")}
-                    </td>
-                    <td className="px-3 py-2 text-end text-outline">
-                      {st.feed_pos_mm !== null
-                        ? `${fmt(st.feed_pos_mm, 1)} mm`
-                        : "—"}
-                    </td>
-                    <td className="px-3 py-2">
-                      {canEdit ? (
-                        <form
-                          action={saveOperationStopReasonAction}
-                          className="flex flex-wrap items-center gap-1.5"
-                        >
-                          <input type="hidden" name="operation_id" value={st.operation_id} />
-                          <input type="hidden" name="stop_no" value={st.stop_no} />
-                          <input type="hidden" name="stopped_at" value={st.stopped_at} />
-                          <input type="hidden" name="resumed_at" value={st.resumed_at} />
-                          <input type="hidden" name="duration_min" value={st.duration_min} />
-                          <input
-                            type="hidden"
-                            name="feed_pos_mm"
-                            value={st.feed_pos_mm ?? ""}
-                          />
-                          <input type="hidden" name="source" value={st.source} />
-                          <select
-                            name="category"
-                            defaultValue={st.category || "Unclassified"}
-                            className="bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface"
-                          >
-                            {inOpStopCategories.map((c) => (
-                              <option key={c} value={c}>
-                                {translateDowntimeCategory(c, locale)}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="text"
-                            name="reason"
-                            defaultValue={st.reason ?? ""}
-                            placeholder={l("Stop reason...", "سبب التوقف...")}
-                            className="flex-1 min-w-[130px] bg-surface-container border border-outline-variant rounded px-2 py-1 text-[11px] text-on-surface font-sans"
-                          />
-                          <button
-                            type="submit"
-                            className="px-2.5 py-1 rounded bg-secondary text-on-secondary text-[10px] font-bold uppercase hover:opacity-90"
-                          >
-                            {l("Save", "حفظ")}
-                          </button>
-                        </form>
-                      ) : (
-                        <span className="font-sans text-xs text-on-surface">
-                          {translateDowntimeCategory(st.category, locale)}
-                          {st.reason ? ` — ${st.reason}` : ""}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Downtime Events Ledger */}
-      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
-        <div className="flex items-center justify-between pb-1 flex-wrap gap-2">
-          <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            {l("Downtime & Changeover Event Log", "سجل أحداث التوقف وتبديل البلوكات")} (downtime_gaps)
-          </h2>
-          <span className="font-mono text-[11px] text-outline">
-            {l(
-              "Assign changeover category & notes directly per operation gap",
-              "حدّد فئة التبديل والملاحظات مباشرة لكل فاصل بين عمليتين"
-            )}
-          </span>
-        </div>
-
-        <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-start border-collapse text-body-sm">
-            <thead>
-              <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">{l("Gap Transition", "الانتقال بين العمليتين")}</th>
-                <th className="px-3 py-2">{l("Prev End → Next Start", "نهاية السابقة ← بدء التالية")}</th>
-                <th className="px-3 py-2 text-end">{l("Gap Duration", "مدة الفاصل")}</th>
-                <th className="px-3 py-2">{l("Gap Classification", "تصنيف الفاصل")}</th>
-                <th className="px-3 py-2">{l("Wire Serial", "رقم السلك")}</th>
-                <th className="px-3 py-2">{l("Downtime Category & Reason", "فئة وسبب التوقف")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-              {resolvedGaps
-                .filter((g) => g.row.prev_operation_id !== null)
-                .map(({ row: ev, metrics }) => {
-                  const opId = ev.operation_id ?? 0;
-                  const isOverlap = ev.is_overlap === true || metrics.isOverlap;
-                  const gapClass = classifyInterOpGap(
-                    metrics.netDowntimeH,
-                    ev.category,
-                    metrics.weekendExcludedH
-                  );
-                  const hasFridayExclusion = metrics.weekendExcludedH > 0;
-                  return (
-                    <tr
-                      key={opId}
-                      className="hover:bg-surface-container-high/40 transition-colors"
-                    >
-                      <td className="px-3 py-2.5 text-secondary font-bold">
-                        <Link
-                          href={`/dashboard/operations/${ev.prev_operation_id}`}
-                          className="hover:underline"
-                        >
-                          {l(`OP #${ev.prev_operation_id}`, `عملية #${ev.prev_operation_id}`)}
-                        </Link>{" "}
-                        →{" "}
-                        <Link
-                          href={`/dashboard/operations/${opId}`}
-                          className="hover:underline"
-                        >
-                          {l(`OP #${opId}`, `عملية #${opId}`)}
-                        </Link>
-                      </td>
-                      <td className="px-3 py-2.5 text-outline text-[11px]">
-                        {fmtDate(ev.gap_start)} → {fmtDate(ev.gap_end)}
-                      </td>
-                      <td className="px-3 py-2.5 text-end font-bold">
-                        {isOverlap ? (
-                          <span className="text-error">
-                            {fmt(metrics.netDowntimeH, 2, "h")} ({l("OVERLAP", "تداخل")})
-                          </span>
-                        ) : (
-                          <div>
-                            <span className="text-primary">
-                              {fmt(metrics.netDowntimeH, 2, "h")}
-                            </span>
-                            {hasFridayExclusion && (
-                              <span className="block text-[10px] font-normal text-outline">
-                                {l("Raw", "إجمالي")} {fmt(metrics.rawGapH, 1, "h")} −{" "}
-                                {fmt(metrics.weekendExcludedH, 1, "h")} {l("Fri off", "جمعة")}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        {isOverlap ? (
-                          <span className="px-2 py-0.5 rounded bg-error/15 text-error text-[10px] font-bold uppercase">
-                            {l("Overlap Check", "فحص تداخل")}
-                          </span>
-                        ) : gapClass === "holiday" ? (
-                          <span className="px-2 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold uppercase">
-                            {hasFridayExclusion && (metrics.netDowntimeH ?? 0) === 0
-                              ? l("Friday Off-Shift", "إجازة الجمعة")
-                              : l("Holiday / Off-Shift", "إجازة / خارج الوردية")}
-                          </span>
-                        ) : hasFridayExclusion ? (
-                          <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary text-[10px] font-bold uppercase">
-                            {l("Post-Sat 08:00 Downtime", "توقف بعد 8 ص السبت")}
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded bg-secondary/15 text-secondary text-[10px] font-bold uppercase">
-                            {l("Machine Rest / Setup", "راحة الماكينة / تجهيز")}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 text-on-surface-variant text-[11px]">
-                        {ev.wire_serial ?? "—"}
-                      </td>
-                      <td className="px-3 py-2">
-                        {canEdit ? (
-                          <DowntimeReasonForm
-                            operationId={opId}
-                            defaultCategory={ev.category ?? "Unclassified"}
-                            defaultReason={ev.reason ?? ""}
-                            categories={downtimeCategories}
-                          />
-                        ) : (
-                          <span className="font-sans text-xs text-on-surface">
-                            {translateDowntimeCategory(ev.category ?? "", locale)}{" "}
-                            {ev.reason ? `— ${ev.reason}` : ""}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Interactive Downtime & Stop Log Explorer (Replaces both legacy tables) */}
+      <DowntimeExplorer
+        initialItems={explorerItems}
+        downtimeCategories={downtimeCategories}
+        inOpStopCategories={inOpStopCategories}
+        canEdit={canEdit}
+      />
     </div>
   );
 }
