@@ -9,11 +9,12 @@ import { PageHeroBanner } from "../components/PageHeroBanner";
 import {
   MergeWiresPanel,
   RegisterWireForm,
-  WireInlineEditForm,
   type RawWireRecord,
 } from "./WireManagerPanel";
+import { WiresExplorer } from "./components/WiresExplorer";
+import type { WireExplorerItem } from "@/lib/wires-explorer";
 import { getDashboardLocale } from "@/lib/i18n/server";
-import { createL, translateStatus } from "@/lib/i18n";
+import { createL } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -41,46 +42,146 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
   const canManage =
     profile?.role === "admin" || profile?.role === "supervisor";
 
-  const [wiresRes, rawWiresRes, costInputsRes, platformConfig] = await Promise.all([
-    supabase
-      .from("wire_kpis")
-      .select("*")
-      .order("total_area_m2", { ascending: false }),
-    supabase
-      .from("wires")
-      .select("id, serial, bead_diameter_initial_mm, bead_diameter_min_mm, initial_length_m, status")
-      .order("serial", { ascending: true }),
-    supabase
-      .from("cost_inputs")
-      .select("wire_price_per_m")
-      .is("stone_id", null)
-      .maybeSingle(),
-    getPlatformConfig(),
-  ]);
+  const [wiresRes, rawWiresRes, costInputsRes, platformConfig, opsRes, breakStopsRes] =
+    await Promise.all([
+      supabase
+        .from("wire_kpis")
+        .select("*")
+        .order("total_area_m2", { ascending: false }),
+      supabase
+        .from("wires")
+        .select("id, serial, bead_diameter_initial_mm, bead_diameter_min_mm, initial_length_m, status")
+        .order("serial", { ascending: true }),
+      supabase
+        .from("cost_inputs")
+        .select("wire_price_per_m")
+        .is("stone_id", null)
+        .maybeSingle(),
+      getPlatformConfig(),
+      supabase
+        .from("operation_kpis")
+        .select("operation_id, wire_serial, stone_names, area_m2, rate_m2_h, line_per_m2, started_at, status")
+        .order("operation_id", { ascending: false })
+        .limit(2000),
+      supabase
+        .from("operation_stops")
+        .select("operation_id, category")
+        .ilike("category", "%wire%break%")
+        .limit(2000),
+    ]);
 
   const allWires = (wiresRes.data ?? []) as WireKpiRow[];
-  const rawWireBySerial = new Map<string, RawWireRecord>();
-  for (const rw of (rawWiresRes.data ?? []) as RawWireRecord[]) {
-    rawWireBySerial.set(rw.serial, rw);
-  }
   const loc = platformConfig.localization_config;
   const kpiCfg = platformConfig.kpi_config;
   const wirePricePerM =
     costInputsRes.data?.wire_price_per_m ??
     platformConfig.erp_config.default_wire_price_per_m;
 
-  const filteredWires = allWires.filter((w) => {
-    if (
-      search &&
-      !(w.wire_serial ?? "").toLowerCase().includes(search.toLowerCase())
-    ) {
-      return false;
+  const rawWireMap: Record<string, RawWireRecord> = {};
+  for (const rw of (rawWiresRes.data ?? []) as RawWireRecord[]) {
+    rawWireMap[rw.serial] = rw;
+  }
+
+  // Map wire breaks and recent ops / wear curve per wire_serial
+  const breaksByOpId = new Map<number, number>();
+  for (const st of breakStopsRes.data ?? []) {
+    if (typeof st.operation_id === "number") {
+      breaksByOpId.set(st.operation_id, (breaksByOpId.get(st.operation_id) ?? 0) + 1);
     }
-    if (statusFilter && statusFilter !== "ALL" && w.wire_status !== statusFilter) {
-      return false;
+  }
+
+  const opsByWire = new Map<
+    string,
+    Array<{
+      operationId: number;
+      stoneNames: string | null;
+      areaM2: number | null;
+      rateM2H: number | null;
+      linePerM2: number | null;
+      startedAt: string | null;
+      status: string | null;
+    }>
+  >();
+  const breaksByWire = new Map<string, number>();
+
+  for (const op of opsRes.data ?? []) {
+    const serial = op.wire_serial?.trim();
+    if (!serial || typeof op.operation_id !== "number") continue;
+    const list = opsByWire.get(serial) ?? [];
+    list.push({
+      operationId: op.operation_id,
+      stoneNames: op.stone_names ?? null,
+      areaM2: op.area_m2 ?? null,
+      rateM2H: op.rate_m2_h ?? null,
+      linePerM2: op.line_per_m2 ?? null,
+      startedAt: op.started_at ?? null,
+      status: op.status ?? null,
+    });
+    opsByWire.set(serial, list);
+    const bCount = breaksByOpId.get(op.operation_id) ?? 0;
+    if (bCount > 0) {
+      breaksByWire.set(serial, (breaksByWire.get(serial) ?? 0) + bCount);
     }
-    return true;
-  });
+  }
+
+  const explorerItems: WireExplorerItem[] = allWires
+    .filter((w): w is WireKpiRow & { wire_serial: string } => Boolean(w.wire_serial))
+    .map((w) => {
+      const rawWire = rawWireMap[w.wire_serial];
+      const prediction = predictWireRemainingLife(
+        {
+          initialBeadMm: rawWire?.bead_diameter_initial_mm,
+          minBeadMm: rawWire?.bead_diameter_min_mm,
+          currentBeadMm: w.estimated_bead_diameter_mm,
+          totalAreaM2: w.total_area_m2,
+          dbStatus: rawWire?.status ?? w.wire_status,
+        },
+        {
+          initialBeadMm: kpiCfg.default_bead_initial_mm,
+          minBeadMm: kpiCfg.default_bead_min_mm,
+        }
+      );
+      const avgRateM2H =
+        w.total_area_m2 && w.total_hours && w.total_hours > 0
+          ? w.total_area_m2 / w.total_hours
+          : null;
+      const costPerM2 =
+        w.line_per_m2 && w.line_per_m2 > 0 && wirePricePerM > 0
+          ? w.line_per_m2 * wirePricePerM
+          : null;
+
+      const initDiam = rawWire?.bead_diameter_initial_mm ?? w.bead_diameter_initial_mm;
+      const initLen = rawWire?.initial_length_m ?? w.initial_length_m;
+      const specParts: string[] = [];
+      if (initDiam) specParts.push(`Ø ${initDiam.toFixed(1)}mm`);
+      if (initLen) specParts.push(`${Math.round(initLen)}m`);
+      const specLabel = specParts.length > 0 ? specParts.join(" · ") : "Standard Spec";
+
+      const wireOps = opsByWire.get(w.wire_serial) ?? [];
+      const recentOps = wireOps.slice(0, 6);
+      const wearCurve = [...wireOps]
+        .reverse()
+        .filter((o): o is typeof o & { linePerM2: number } => typeof o.linePerM2 === "number" && Number.isFinite(o.linePerM2) && o.linePerM2 > 0)
+        .slice(-16)
+        .map((o) => ({
+          operationId: o.operationId,
+          linePerM2: o.linePerM2,
+          areaM2: o.areaM2,
+        }));
+
+      return {
+        kpi: w,
+        serial: w.wire_serial,
+        status: rawWire?.status ?? w.wire_status ?? "ACTIVE",
+        specLabel,
+        breakCount: breaksByWire.get(w.wire_serial) ?? 0,
+        recentOps,
+        wearCurve,
+        prediction,
+        avgRateM2H,
+        costPerM2,
+      };
+    });
 
   const activeWires = allWires.filter((w) => w.wire_status === "ACTIVE");
   const inspectionWires = allWires.filter((w) => w.wire_status === "INSPECTION");
@@ -403,170 +504,17 @@ export default async function WireManagementPage({ searchParams }: WiresPageProp
           </>
         )}
 
-        {/* MASTER REGISTRY: WIRE INVENTORY TABLE */}
-        <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-                {l("Master Diamond Wire Ledger", "السجل الرئيسي للأسلاك الماسية")}
-              </h2>
-              <span className="font-mono text-[11px] text-outline">
-                {l(
-                  `Showing ${filteredWires.length} of ${allWires.length} registered wires`,
-                  `عرض ${filteredWires.length} من أصل ${allWires.length} سلك مسجل`
-                )}
-              </span>
-            </div>
-
-            <form method="GET" className="flex items-center gap-2 font-mono text-xs">
-              <input
-                type="text"
-                name="q"
-                defaultValue={search}
-                placeholder={l("Filter wire serial...", "بحث برقم السلك...")}
-                className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1 text-on-surface focus:border-secondary focus:outline-none"
-              />
-              <select
-                name="status"
-                defaultValue={statusFilter || "ALL"}
-                className="bg-surface-container-lowest border border-outline-variant rounded px-2.5 py-1 text-on-surface focus:border-secondary focus:outline-none"
-              >
-                <option value="ALL">{l("All Statuses", "جميع الحالات")}</option>
-                <option value="ACTIVE">{l("ACTIVE", "نشط")}</option>
-                <option value="INSPECTION">{l("INSPECTION", "فحص")}</option>
-                <option value="RETIRED">{l("RETIRED", "متقاعد")}</option>
-              </select>
-              <button
-                type="submit"
-                className="px-3 py-1 rounded bg-secondary text-on-secondary font-semibold uppercase cursor-pointer"
-              >
-                {l("Apply", "تطبيق")}
-              </button>
-            </form>
-          </div>
-
-          <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-            <table className="w-full text-start border-collapse text-body-sm">
-              <thead>
-                <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                  <th className="px-4 py-2 text-start">{l("Wire Serial", "رقم السلك")}</th>
-                  <th className="px-4 py-2 text-center">{l("Ops Count", "العمليات")}</th>
-                  <th className="px-4 py-2 text-end">{l("Total Area (m²)", "المساحة (m²)")}</th>
-                  <th className="px-4 py-2 text-end">{l("Cutting Hours", "ساعات النشر")}</th>
-                  <th className="px-4 py-2 text-end">{l("Line Used (m)", "السلك المستخدم (m)")}</th>
-                  <th className="px-4 py-2 text-end">{l("Wear (m/m²)", "التآكل (m/m²)")}</th>
-                  <th className="px-4 py-2 text-end">{l("Est. Bead Ø", "قطر الخرز Ø")}</th>
-                  <th className="px-4 py-2 text-end">{l("Est. Rem. Life", "العمر المتبقي")}</th>
-                  <th className="px-4 py-2 text-start">{l("First → Last Use", "أول ← آخر استخدام")}</th>
-                  <th className="px-4 py-2 text-end">{l("Status", "الحالة")}</th>
-                  {canManage && <th className="px-4 py-2 text-end">{l("Actions", "إجراءات")}</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-                {filteredWires.length === 0 ? (
-                  <tr>
-                    <td colSpan={canManage ? 11 : 10} className="px-4 py-8 text-center text-outline font-sans">
-                      {l("No diamond wires match your filter criteria.", "لا توجد أسلاك ماسية مطابقة لمعايير البحث.")}
-                    </td>
-                  </tr>
-                ) : (
-                  filteredWires.map((w) => {
-                    const rawWire = w.wire_serial ? rawWireBySerial.get(w.wire_serial) : undefined;
-                    const pred = predictWireRemainingLife(
-                      {
-                        initialBeadMm: rawWire?.bead_diameter_initial_mm,
-                        minBeadMm: rawWire?.bead_diameter_min_mm,
-                        currentBeadMm: w.estimated_bead_diameter_mm,
-                        totalAreaM2: w.total_area_m2,
-                        dbStatus: rawWire?.status ?? w.wire_status,
-                      },
-                      {
-                        initialBeadMm: kpiCfg.default_bead_initial_mm,
-                        minBeadMm: kpiCfg.default_bead_min_mm,
-                      }
-                    );
-                    const statusBadge =
-                      w.wire_status === "RETIRED" || pred.urgency === "retire"
-                        ? "text-error bg-error/10 border-error/30"
-                        : w.wire_status === "INSPECTION" || pred.urgency === "inspect"
-                          ? "text-warning bg-warning/10 border-warning/30"
-                          : "text-tertiary bg-tertiary/10 border-tertiary/30";
-
-                    return (
-                      <tr
-                        key={w.wire_serial}
-                        className="hover:bg-surface-container-high/40 transition-colors"
-                      >
-                        <td className="px-4 py-2.5 text-secondary font-bold text-start">
-                          <Link
-                            href={`/dashboard/wires/${encodeURIComponent(
-                              w.wire_serial ?? ""
-                            )}`}
-                            className="hover:underline"
-                          >
-                            <span dir="ltr">{w.wire_serial}</span>
-                          </Link>
-                        </td>
-                        <td className="px-4 py-2.5 text-center text-on-surface font-semibold">
-                          {fmtInt(w.operations_count)}
-                        </td>
-                        <td className="px-4 py-2.5 text-end text-secondary font-bold">
-                          {fmt(w.total_area_m2, 2)}
-                        </td>
-                        <td className="px-4 py-2.5 text-end text-on-surface">
-                          {fmt(w.total_hours, 2, "h")}
-                        </td>
-                        <td className="px-4 py-2.5 text-end text-outline">
-                          {fmt(w.total_line_used_m, 1)}
-                        </td>
-                        <td className="px-4 py-2.5 text-end text-tertiary font-semibold">
-                          {fmt(w.line_per_m2, 2)}
-                        </td>
-                        <td className="px-4 py-2.5 text-end text-on-surface font-bold">
-                          <span dir="ltr">{fmt(w.estimated_bead_diameter_mm, 2, "mm")}</span>
-                        </td>
-                        <td className="px-4 py-2.5 text-end">
-                          <div className="font-bold text-on-surface">
-                            {fmt(pred.lifeRemainingPct, 0)}%
-                          </div>
-                          <div className="text-[10px] text-outline font-sans">
-                            {pred.estimatedRemainingM2 !== null
-                              ? l(`~${fmt(pred.estimatedRemainingM2, 0)} m² left`, `~${fmt(pred.estimatedRemainingM2, 0)} m² متبقي`)
-                              : l("Insufficient wear", "بيانات تآكل غير كافية")}
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5 text-outline text-[11px] text-start">
-                          <span dir="ltr">
-                            {fmtDate(w.first_use_at)} → {fmtDate(w.last_use_at)}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2.5 text-end font-sans">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold border ${statusBadge}`}
-                          >
-                            {translateStatus(w.wire_status ?? "ACTIVE", locale)}
-                          </span>
-                        </td>
-                        {canManage && (
-                          <td className="px-4 py-2.5 text-end">
-                            {rawWire ? (
-                              <WireInlineEditForm
-                                wire={rawWire}
-                                operationsCount={w.operations_count ?? 0}
-                              />
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        {/* MASTER REGISTRY: INTERACTIVE WIRE EXPLORER */}
+        <WiresExplorer
+          items={explorerItems}
+          rawWireMap={rawWireMap}
+          canManage={canManage}
+          fleetAvgLinePerM2={fleetAvgLinePerM2}
+          avgAreaPerWire={avgAreaPerWire}
+          loc={loc}
+          initialQuery={search}
+          initialStatus={statusFilter || "ALL"}
+        />
       </div>
     </main>
   );

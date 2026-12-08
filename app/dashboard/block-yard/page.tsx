@@ -1,19 +1,24 @@
 import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
-import { fmt, fmtDate, fmtInt } from "@/lib/kpi";
+import { fmt, fmtInt } from "@/lib/kpi";
 import { formatMoney } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
 import { calculateBlockYield } from "@/lib/or/yield";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import {
-  RawBlockRowActions,
   RegisterRawBlockForm,
   RegisterSlabBundleForm,
-  SlabBundleRowActions,
+  type RawBlockRecord,
+  type SlabBundleRecord,
 } from "./BlockYardPanels";
+import { BlockYardExplorer } from "./components/BlockYardExplorer";
+import type {
+  RawBlockExplorerItem,
+  SlabBundleExplorerItem,
+} from "@/lib/block-yard-explorer";
 import { getDashboardLocale } from "@/lib/i18n/server";
-import { createL, translateStatus } from "@/lib/i18n";
+import { createL } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +90,60 @@ export default async function BlockYardPage() {
     (a, b) => a + Number(b.slab_count ?? 0),
     0
   );
+
+  const rawBlockMap: Record<number, RawBlockRecord> = {};
+  const blockExplorerItems: RawBlockExplorerItem[] = blocks.map((b) => {
+    rawBlockMap[b.id] = b as RawBlockRecord;
+    const y = calculateBlockYield({
+      lengthMm: Number(b.length_mm),
+      widthMm: Number(b.width_mm),
+      heightMm: Number(b.height_mm),
+      thicknessMm: defaultThick,
+      kerfMm: defaultKerf,
+    });
+    const vol = Number(b.volume_m3 ?? 0);
+    const cost =
+      b.purchase_cost !== null && b.purchase_cost !== undefined
+        ? Number(b.purchase_cost)
+        : null;
+    return {
+      id: b.id,
+      blockCode: b.block_code,
+      stoneName: b.stone_name,
+      quarry: b.quarry ?? null,
+      supplier: b.supplier ?? null,
+      lengthMm: Number(b.length_mm),
+      widthMm: Number(b.width_mm),
+      heightMm: Number(b.height_mm),
+      volumeM3: vol,
+      estYieldAreaM2: y.totalAreaM2,
+      estYieldSlabs: y.slabCount,
+      purchaseCost: cost,
+      costPerM3: cost !== null && vol > 0 ? cost / vol : null,
+      costPerYieldM2:
+        cost !== null && y.totalAreaM2 > 0 ? cost / y.totalAreaM2 : null,
+      location: b.location ?? null,
+      status: b.status,
+      createdAt: b.created_at ?? null,
+    };
+  });
+
+  const rawBundleMap: Record<number, SlabBundleRecord> = {};
+  const bundleExplorerItems: SlabBundleExplorerItem[] = bundles.map((bn) => {
+    rawBundleMap[bn.id] = bn as SlabBundleRecord;
+    return {
+      id: bn.id,
+      bundleCode: bn.bundle_code,
+      stoneName: bn.stone_name,
+      operationId: bn.operation_id ?? null,
+      thicknessMm: Number(bn.thickness_mm),
+      grade: bn.grade,
+      slabCount: Number(bn.slab_count),
+      areaM2: Number(bn.area_m2),
+      producedAt: bn.produced_at ?? null,
+      status: bn.status,
+    };
+  });
 
   return (
     <div className="p-space-lg space-y-space-lg max-w-[1720px] mx-auto w-full">
@@ -185,171 +244,19 @@ export default async function BlockYardPage() {
         />
       )}
 
-      {/* Raw Blocks Table */}
-      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
-        <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-          {l("Raw Block Yard Ledger", "دفتر ساحة البلوكات الخام")} (raw_blocks)
-        </h2>
-        <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-start border-collapse text-xs font-mono">
-            <thead>
-              <tr className="bg-surface-container-low text-outline text-[10px] uppercase h-9">
-                <th className="px-3 py-2">{l("Block Code", "كود البلوك")}</th>
-                <th className="px-3 py-2">{l("Stone / Quarry", "الحجر / المحجر")}</th>
-                <th className="px-3 py-2 text-end">{l("L × W × H (mm)", "الأبعاد (mm)")}</th>
-                <th className="px-3 py-2 text-end">{l("Vol (m³)", "الحجم (m³)")}</th>
-                <th className="px-3 py-2 text-end">{l(`Est. Yield (${defaultThick}mm)`, `العائد (${defaultThick}mm)`)}</th>
-                <th className="px-3 py-2 text-end">{l("Purchase Cost", "تكلفة الشراء")}</th>
-                <th className="px-3 py-2">{l("Location", "الموقع")}</th>
-                <th className="px-3 py-2 text-end">{l("Status", "الحالة")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-container-high/40">
-              {blocks.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-outline">
-                    {l(
-                      "No raw blocks registered yet. Use the form above to receive quarry blocks into the yard.",
-                      "لا توجد بلوكات خام مسجلة بعد. استخدم النموذج أعلاه لاستلام بلوكات المحاجر."
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                blocks.map((b) => {
-                  const y = calculateBlockYield({
-                    lengthMm: Number(b.length_mm),
-                    widthMm: Number(b.width_mm),
-                    heightMm: Number(b.height_mm),
-                    thicknessMm: defaultThick,
-                    kerfMm: defaultKerf,
-                  });
-                  return (
-                    <tr key={b.id} className="hover:bg-surface-container-high/30">
-                      <td className="px-3 py-2.5 text-secondary font-bold">
-                        {b.block_code}
-                      </td>
-                      <td className="px-3 py-2.5 font-sans">
-                        <div className="font-semibold text-on-surface">
-                          {b.stone_name}
-                        </div>
-                        <div className="text-[10px] text-outline">
-                          {[b.quarry, b.supplier].filter(Boolean).join(" · ") || "—"}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5 text-end">
-                        {fmtInt(b.length_mm)}×{fmtInt(b.width_mm)}×{fmtInt(b.height_mm)}
-                      </td>
-                      <td className="px-3 py-2.5 text-end">
-                        {fmt(b.volume_m3, 2)}
-                      </td>
-                      <td className="px-3 py-2.5 text-end text-tertiary font-semibold">
-                        {fmt(y.totalAreaM2, 1, "m²")} ({y.slabCount} {l("sl", "لوح")})
-                      </td>
-                      <td className="px-3 py-2.5 text-end font-bold">
-                        {formatMoney(b.purchase_cost, loc, { decimals: 0 })}
-                      </td>
-                      <td className="px-3 py-2.5 font-sans text-outline">
-                        {b.location ?? "—"}
-                      </td>
-                      <td className="px-3 py-2.5 text-end">
-                        {canManageBlocks ? (
-                          <RawBlockRowActions
-                            block={b}
-                            stones={stones}
-                            currencySymbol={loc.currency_symbol}
-                          />
-                        ) : (
-                          <span className="uppercase">{translateStatus(b.status, locale)}</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Slab Bundles Table */}
-      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-3">
-        <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-          {l("Finished Slab Bundles Stock", "مخزون حزم الألواح النهائية")} (slab_bundles)
-        </h2>
-        <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-start border-collapse text-xs font-mono">
-            <thead>
-              <tr className="bg-surface-container-low text-outline text-[10px] uppercase h-9">
-                <th className="px-3 py-2">{l("Bundle #", "رقم الحزمة")}</th>
-                <th className="px-3 py-2">{l("Stone", "الحجر")}</th>
-                <th className="px-3 py-2">{l("Source OP", "العملية المصدر")}</th>
-                <th className="px-3 py-2 text-center">{l("Thick / Grade", "السماكة / الدرجة")}</th>
-                <th className="px-3 py-2 text-end">{l("Slabs", "الألواح")}</th>
-                <th className="px-3 py-2 text-end">{l("Area (m²)", "المساحة (m²)")}</th>
-                <th className="px-3 py-2">{l("Produced", "تاريخ الإنتاج")}</th>
-                <th className="px-3 py-2 text-end">{l("Status", "الحالة")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-container-high/40">
-              {bundles.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-outline">
-                    {l("No finished slab bundles logged yet.", "لم تُسجل حزم ألواح جاهزة بعد.")}
-                  </td>
-                </tr>
-              ) : (
-                bundles.map((bn) => (
-                  <tr key={bn.id} className="hover:bg-surface-container-high/30">
-                    <td className="px-3 py-2.5 text-tertiary font-bold">
-                      {bn.bundle_code}
-                    </td>
-                    <td className="px-3 py-2.5 font-sans font-semibold text-on-surface">
-                      {bn.stone_name}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      {bn.operation_id ? (
-                        <Link
-                          href={`/dashboard/operations/${bn.operation_id}`}
-                          className="text-secondary hover:underline"
-                        >
-                          {l(`OP #${bn.operation_id}`, `عملية #${bn.operation_id}`)}
-                        </Link>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5 text-center">
-                      {bn.thickness_mm}mm ·{" "}
-                      <span className="font-bold text-secondary">
-                        {l(`Grade ${bn.grade}`, `درجة ${bn.grade}`)}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-end">{fmtInt(bn.slab_count)}</td>
-                    <td className="px-3 py-2.5 text-end font-bold">
-                      {fmt(bn.area_m2, 1)}
-                    </td>
-                    <td className="px-3 py-2.5 text-outline text-[11px]">
-                      {fmtDate(bn.produced_at)}
-                    </td>
-                    <td className="px-3 py-2.5 text-end">
-                      {canManageBundles ? (
-                        <SlabBundleRowActions
-                          bundle={bn}
-                          stones={stones}
-                          recentOps={recentOps}
-                          canDelete={canManageBlocks}
-                        />
-                      ) : (
-                        <span className="uppercase">{translateStatus(bn.status, locale)}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Interactive Raw Block Yard & Finished Slab Stock Explorer */}
+      <BlockYardExplorer
+        blocks={blockExplorerItems}
+        rawBlockMap={rawBlockMap}
+        bundles={bundleExplorerItems}
+        rawBundleMap={rawBundleMap}
+        stones={stones}
+        recentOps={recentOps}
+        canManageBlocks={canManageBlocks}
+        canManageBundles={canManageBundles}
+        defaultThicknessMm={defaultThick}
+        loc={loc}
+      />
     </div>
   );
 }

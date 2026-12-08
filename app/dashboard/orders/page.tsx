@@ -2,7 +2,6 @@ import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, fmtDate } from "@/lib/kpi";
-import { formatMoney } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
 import {
   createCustomerAction,
@@ -13,11 +12,14 @@ import {
 import {
   AddOrderLinePanel,
   CustomersDirectoryPanel,
-  DeleteOrderLineButton,
-  OrderLineEditAndDeleteControls,
-  OrderStatusControl,
   QualityRecordRowActions,
+  type OrderLineRecord,
 } from "./OrderWorkbenchPanels";
+import { OrdersExplorer } from "./components/OrdersExplorer";
+import type {
+  OrderAllocationSummary,
+  OrderLineExplorerItem,
+} from "@/lib/orders-explorer";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL, translateStatus } from "@/lib/i18n";
@@ -103,12 +105,57 @@ export default async function OrdersPage() {
   for (const o of orders) orderMap.set(o.id, o);
 
   const allocatedByLine = new Map<number, number>();
+  const allocationsByLine = new Map<number, OrderAllocationSummary[]>();
   for (const al of allocations) {
     allocatedByLine.set(
       al.order_line_id,
       (allocatedByLine.get(al.order_line_id) ?? 0) + (al.allocated_area_m2 ?? 0)
     );
+    const list = allocationsByLine.get(al.order_line_id) ?? [];
+    list.push({
+      id: al.id,
+      operationId: al.operation_id,
+      allocatedAreaM2: al.allocated_area_m2 ?? 0,
+      allocatedSlabs: al.allocated_slabs ?? null,
+      allocatedAt: al.allocated_at ?? null,
+    });
+    allocationsByLine.set(al.order_line_id, list);
   }
+
+  const rawLineMap: Record<number, OrderLineRecord> = {};
+  const explorerItems: OrderLineExplorerItem[] = lines.map((line) => {
+    rawLineMap[line.id] = line;
+    const ord = orderMap.get(line.order_id);
+    const allocM2 = allocatedByLine.get(line.id) ?? 0;
+    const reqM2 = line.required_area_m2 ?? 0;
+    const unitPrice = line.unit_price_per_m2 ?? 0;
+    const pct = reqM2 > 0 ? Math.min(100, (allocM2 / reqM2) * 100) : 0;
+    const stoneName = line.stone_id
+      ? stoneMap.get(line.stone_id) ?? line.stone_name
+      : line.stone_name;
+    return {
+      lineId: line.id,
+      orderId: line.order_id,
+      orderNumber: ord?.order_number ?? `#${line.order_id}`,
+      orderStatus: ord?.status ?? "confirmed",
+      customerId: ord?.customer_id ?? 0,
+      customerName: ord ? customerMap.get(ord.customer_id) ?? "—" : "—",
+      stoneId: line.stone_id,
+      stoneName,
+      thicknessMm: line.thickness_mm,
+      requiredAreaM2: reqM2,
+      unitPricePerM2: unitPrice,
+      allocatedAreaM2: allocM2,
+      remainingAreaM2: Math.max(0, reqM2 - allocM2),
+      fulfillmentPct: pct,
+      lineValue: reqM2 * unitPrice,
+      dueDate: ord?.due_date ?? null,
+      createdAt: ord?.created_at ?? null,
+      allocations: allocationsByLine.get(line.id) ?? [],
+    };
+  });
+
+  const referenceDateIso = new Date().toISOString().slice(0, 10);
 
   const totalRequestedArea = lines.reduce(
     (acc, l) => acc + (l.required_area_m2 ?? 0),
@@ -408,133 +455,15 @@ export default async function OrdersPage() {
         />
       )}
 
-      {/* Orders & Lines Table */}
-      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
-        <div className="flex items-center justify-between pb-1">
-          <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            {tr("Sales Order Lines & Material Allocation Ledger", "دفتر بنود طلبات المبيعات وتخصيص الخامات")}
-          </h2>
-          <span className="font-mono text-[11px] text-outline">
-            {tr(`Showing ${lines.length} order line(s)`, `عرض ${lines.length} بند طلب`)}
-          </span>
-        </div>
-
-        <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-start border-collapse text-body-sm">
-            <thead>
-              <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-3 py-2">{tr("Order #", "طلب #")}</th>
-                <th className="px-3 py-2">{tr("Customer", "العميل")}</th>
-                <th className="px-3 py-2">{tr("Stone Specification", "مواصفات الحجر")}</th>
-                <th className="px-3 py-2 text-end">{tr("Target m²", "المستهدف m²")}</th>
-                <th className="px-3 py-2 text-end">{tr("Allocated m²", "المخصص m²")}</th>
-                <th className="px-3 py-2 text-end">{tr("Line Value", "قيمة البند")}</th>
-                <th className="px-3 py-2 text-center">{tr("Fulfillment", "الإنجاز")}</th>
-                <th className="px-3 py-2 text-center">{tr("Due Date", "موعد التسليم")}</th>
-                <th className="px-3 py-2 text-end">{tr("Status & Print", "الحالة والطباعة")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-              {lines.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-outline">
-                    {tr(
-                      "No customer orders created yet. Add a customer and sales order above.",
-                      "لم تُنشأ طلبات عملاء بعد. أضف عميلاً وطلب مبيعات أعلاه."
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                lines.map((line) => {
-                  const ord = orderMap.get(line.order_id);
-                  const allocM2 = allocatedByLine.get(line.id) ?? 0;
-                  const lineVal =
-                    (line.required_area_m2 ?? 0) * (line.unit_price_per_m2 ?? 0);
-                  const pct =
-                    line.required_area_m2 > 0
-                      ? Math.min(100, (allocM2 / line.required_area_m2) * 100)
-                      : 0;
-                  return (
-                    <tr
-                      key={line.id}
-                      className="hover:bg-surface-container-high/40 transition-colors"
-                    >
-                      <td className="px-3 py-2.5 text-secondary font-bold">
-                        {ord?.order_number ?? `#${line.order_id}`}
-                      </td>
-                      <td className="px-3 py-2.5 text-on-surface font-sans font-semibold">
-                        {ord
-                          ? customerMap.get(ord.customer_id) ?? "—"
-                          : "—"}
-                      </td>
-                      <td className="px-3 py-2.5 text-on-surface-variant font-sans text-[11px]">
-                        {line.stone_id
-                          ? stoneMap.get(line.stone_id) ?? line.stone_name
-                          : line.stone_name}{" "}
-                        ({line.thickness_mm} mm)
-                      </td>
-                      <td className="px-3 py-2.5 text-end text-on-surface font-bold">
-                        {fmt(line.required_area_m2, 1)}
-                      </td>
-                      <td className="px-3 py-2.5 text-end text-secondary font-bold">
-                        {fmt(allocM2, 1)}
-                      </td>
-                      <td className="px-3 py-2.5 text-end text-on-surface">
-                        {formatMoney(lineVal, loc, { decimals: 0 })}
-                      </td>
-                      <td className="px-3 py-2.5 text-center text-tertiary font-bold">
-                        {fmt(pct, 1)}%
-                      </td>
-                      <td className="px-3 py-2.5 text-center text-outline">
-                        {ord?.due_date ?? "—"}
-                      </td>
-                      <td className="px-3 py-2.5 text-end">
-                        <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                          {canManageOrders && ord ? (
-                            <OrderStatusControl
-                              orderId={ord.id}
-                              currentStatus={ord.status}
-                            />
-                          ) : (
-                            <span className="uppercase font-bold text-secondary">
-                              {translateStatus(ord?.status ?? "confirmed", locale)}
-                            </span>
-                          )}
-                          {ord && (
-                            <Link
-                              href={`/dashboard/orders/${ord.id}/print`}
-                              title={tr("Print Proforma & Packing List", "طباعة الفاتورة المبدئية وقائمة التعبئة")}
-                              className="px-2 py-0.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-[10px] font-bold uppercase text-on-surface inline-flex items-center gap-1"
-                            >
-                              <span className="material-symbols-outlined text-[13px]">
-                                print
-                              </span>
-                              PDF
-                            </Link>
-                          )}
-                          {canManageOrders && ord && (
-                            <OrderLineEditAndDeleteControls
-                              line={line}
-                              orderNumber={ord.order_number}
-                              dueDate={ord.due_date}
-                              stones={stones}
-                              currencySymbol={loc.currency_symbol}
-                              canDeleteOrder={allocM2 === 0}
-                            />
-                          )}
-                          {canManageOrders && allocM2 === 0 && (
-                            <DeleteOrderLineButton lineId={line.id} />
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Interactive Orders & Lines Explorer */}
+      <OrdersExplorer
+        items={explorerItems}
+        rawLineMap={rawLineMap}
+        stones={stones}
+        canManageOrders={canManageOrders}
+        loc={loc}
+        referenceDateIso={referenceDateIso}
+      />
 
       {/* Customers Directory (Edit / Delete) */}
       <CustomersDirectoryPanel

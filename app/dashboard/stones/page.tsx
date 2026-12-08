@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { fmt, fmtInt, type StoneKpiRow } from "@/lib/kpi";
@@ -7,9 +6,10 @@ import { buildStonePerformanceMatrix } from "@/lib/analytics/stone-matrix";
 import StoneMatrixPanel from "../components/StoneMatrixPanel";
 import {
   StoneManagementForms,
-  StoneRowActions,
   type RawStoneRecord,
 } from "./StonesManagerPanel";
+import { StonesExplorer } from "./components/StonesExplorer";
+import type { StoneExplorerItem, StoneExtremeOp } from "@/lib/stones-explorer";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL } from "@/lib/i18n";
@@ -54,7 +54,7 @@ export default async function StonesPage() {
       .limit(4000),
     supabase
       .from("operation_kpis")
-      .select("operation_id, status, hours, area_m2, line_m, power_used_kwh")
+      .select("operation_id, status, hours, area_m2, line_m, power_used_kwh, rate_m2_h, wire_serial, started_at")
       .limit(2000),
     supabase
       .from("operation_cost_kpis")
@@ -110,16 +110,61 @@ export default async function StonesPage() {
     defaultThicknessMm: config.erp_config.default_slab_thickness_mm,
   });
 
-  const stoneMetaMap = new Map<
+  // Compute best & worst cutting operation (by rate_m2_h) per stone_id
+  const opById = new Map<
     number,
-    { aliases: string[]; hardness: number | null }
+    { rate_m2_h: number | null; area_m2: number | null; wire_serial: string | null; started_at: string | null }
   >();
-  for (const rs of rawStones) {
-    stoneMetaMap.set(rs.id, {
-      aliases: rs.aliases ?? [],
-      hardness: rs.hardness,
-    });
+  for (const op of opsRes.data ?? []) {
+    if (typeof op.operation_id === "number") {
+      opById.set(op.operation_id, {
+        rate_m2_h: op.rate_m2_h,
+        area_m2: op.area_m2,
+        wire_serial: op.wire_serial,
+        started_at: op.started_at,
+      });
+    }
   }
+
+  const bestOpByStoneId = new Map<number, StoneExtremeOp>();
+  const worstOpByStoneId = new Map<number, StoneExtremeOp>();
+  for (const blk of blocksRes.data ?? []) {
+    if (typeof blk.stone_id !== "number" || typeof blk.operation_id !== "number") continue;
+    const op = opById.get(blk.operation_id);
+    if (!op || typeof op.rate_m2_h !== "number" || !Number.isFinite(op.rate_m2_h) || op.rate_m2_h <= 0) {
+      continue;
+    }
+    const candidate: StoneExtremeOp = {
+      operationId: blk.operation_id,
+      rateM2H: op.rate_m2_h,
+      areaM2: op.area_m2,
+      wireSerial: op.wire_serial,
+      startedAt: op.started_at,
+    };
+    const prevBest = bestOpByStoneId.get(blk.stone_id);
+    if (!prevBest || candidate.rateM2H > prevBest.rateM2H) {
+      bestOpByStoneId.set(blk.stone_id, candidate);
+    }
+    const prevWorst = worstOpByStoneId.get(blk.stone_id);
+    if (!prevWorst || candidate.rateM2H < prevWorst.rateM2H) {
+      worstOpByStoneId.set(blk.stone_id, candidate);
+    }
+  }
+
+  const rawStoneMap: Record<number, RawStoneRecord> = {};
+  for (const rs of rawStones) {
+    rawStoneMap[rs.id] = rs;
+  }
+
+  const explorerItems: StoneExplorerItem[] = combinedStones.map(({ raw, kpi }) => ({
+    id: raw.id,
+    name: raw.name,
+    hardness: raw.hardness ?? null,
+    aliases: raw.aliases ?? [],
+    kpi: kpi ?? null,
+    bestOp: bestOpByStoneId.get(raw.id) ?? null,
+    worstOp: worstOpByStoneId.get(raw.id) ?? null,
+  }));
 
   const totalArea = stones.reduce((acc, s) => acc + (s.total_area_m2 ?? 0), 0);
   const totalSlabs = stones.reduce((acc, s) => acc + (s.total_slabs ?? 0), 0);
@@ -242,105 +287,14 @@ export default async function StonesPage() {
       {/* Stone Alias, Create & Merge Manager (Supervisor / Admin) */}
       {canManage && <StoneManagementForms stones={rawStones} />}
 
-      {/* Stone Performance Table */}
-      <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-space-md">
-        <div className="flex items-center justify-between pb-1 flex-wrap gap-2">
-          <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">
-            {l("Stone Performance Metrics", "مؤشرات أداء أنواع الأحجار")}
-          </h2>
-          <span className="font-mono text-[11px] text-outline">
-            {l(
-              "Click any stone variety to view all its cutting operations. Hours & wire allocated pro-rata by area share.",
-              "اضغط على أي نوع حجر لعرض جميع عمليات النشر الخاصة به. يتم توزيع الساعات واستهلاك السلك نسبياً حسب المساحة."
-            )}
-          </span>
-        </div>
-
-        <div className="overflow-x-auto rounded-lg bg-surface-container-lowest">
-          <table className="w-full text-start border-collapse text-body-sm">
-            <thead>
-              <tr className="bg-surface-container-low text-outline font-label-sm text-[11px] uppercase tracking-wider h-9">
-                <th className="px-4 py-2 text-start">{l("Stone Variety", "نوع الحجر")}</th>
-                <th className="px-4 py-2 text-start">{l("Recognized Aliases", "المسميات البديلة")}</th>
-                <th className="px-4 py-2 text-center">{l("Hardness", "الصلابة")}</th>
-                <th className="px-4 py-2 text-center">{l("Ops Count", "العمليات")}</th>
-                <th className="px-4 py-2 text-end">{l("Slabs Cut", "الألواح")}</th>
-                <th className="px-4 py-2 text-end">{l("Total Area (m²)", "إجمالي المساحة (m²)")}</th>
-                <th className="px-4 py-2 text-end">{l("Allocated Hours", "الساعات المخصصة")}</th>
-                <th className="px-4 py-2 text-end">{l("Avg Speed (m²/h)", "متوسط السرعة (m²/h)")}</th>
-                <th className="px-4 py-2 text-end">{l("Wire Wear (m/m²)", "استهلاك السلك (m/m²)")}</th>
-                {canManage && <th className="px-4 py-2 text-end">{l("Actions", "إجراءات")}</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-container-high/40 font-mono text-[12px]">
-              {combinedStones.map(({ raw, kpi }) => {
-                const meta = stoneMetaMap.get(raw.id);
-                const h = meta?.hardness ?? 5;
-                return (
-                  <tr
-                    key={raw.id}
-                    className="hover:bg-surface-container-high/40 transition-colors"
-                  >
-                    <td className="px-4 py-2.5 text-on-surface font-sans font-semibold text-start">
-                      <Link
-                        href={`/dashboard/stones/${raw.id}`}
-                        className="text-secondary hover:underline inline-flex items-center gap-1"
-                      >
-                        <span>{raw.name}</span>
-                        <span className="material-symbols-outlined text-[13px] opacity-60">
-                          open_in_new
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="px-4 py-2.5 text-outline font-sans text-[11px] max-w-xs truncate text-start">
-                      {(meta?.aliases ?? []).join(", ") || "—"}
-                    </td>
-                    <td className="px-4 py-2.5 text-center font-bold">
-                      <span
-                        className={`px-2 py-0.5 rounded ${
-                          h >= 8
-                            ? "text-error bg-error/10"
-                            : h >= 6
-                              ? "text-warning bg-warning/10"
-                              : "text-tertiary bg-tertiary/10"
-                        }`}
-                      >
-                        H:{meta?.hardness ?? "—"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 text-center text-on-surface font-semibold">
-                      {fmtInt(kpi?.operations_count ?? 0)}
-                    </td>
-                    <td className="px-4 py-2.5 text-end text-on-surface">
-                      {fmtInt(kpi?.total_slabs ?? 0)}
-                    </td>
-                    <td className="px-4 py-2.5 text-end text-secondary font-bold">
-                      {fmt(kpi?.total_area_m2 ?? null, 2, "m²")}
-                    </td>
-                    <td className="px-4 py-2.5 text-end text-outline">
-                      {fmt(kpi?.allocated_hours ?? null, 2, "h")}
-                    </td>
-                    <td className="px-4 py-2.5 text-end text-on-surface font-semibold">
-                      {fmt(kpi?.speed_m2_h ?? null, 2)}
-                    </td>
-                    <td className="px-4 py-2.5 text-end text-tertiary font-semibold">
-                      {fmt(kpi?.line_per_m2 ?? null, 2)}
-                    </td>
-                    {canManage && (
-                      <td className="px-4 py-2.5 text-end">
-                        <StoneRowActions
-                          stone={raw}
-                          operationsCount={kpi?.operations_count ?? 0}
-                        />
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Interactive Stone Explorer */}
+      <StonesExplorer
+        items={explorerItems}
+        rawStoneMap={rawStoneMap}
+        canManage={canManage}
+        fleetMeanRate={fleetMeanRate}
+        fleetMeanWirePerM2={fleetMeanWirePerM2}
+      />
     </div>
   );
 }
