@@ -1872,6 +1872,56 @@ export type Database = {
           },
         ]
       }
+      roller_drum_units: {
+        Row: {
+          assembly_drum_id: number
+          created_at: string
+          current_diameter_mm: number | null
+          id: number
+          label: string
+          notes: string | null
+          position: string
+          set1_start_groove: number
+          status: string
+          unit_serial: string | null
+          updated_at: string
+        }
+        Insert: {
+          assembly_drum_id: number
+          created_at?: string
+          current_diameter_mm?: number | null
+          id?: number
+          label: string
+          notes?: string | null
+          position: string
+          set1_start_groove: number
+          status?: string
+          unit_serial?: string | null
+          updated_at?: string
+        }
+        Update: {
+          assembly_drum_id?: number
+          created_at?: string
+          current_diameter_mm?: number | null
+          id?: number
+          label?: string
+          notes?: string | null
+          position?: string
+          set1_start_groove?: number
+          status?: string
+          unit_serial?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roller_drum_units_assembly_drum_id_fkey"
+            columns: ["assembly_drum_id"]
+            isOneToOne: false
+            referencedRelation: "roller_drums"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       roller_drums: {
         Row: {
           coating_material: string
@@ -1967,6 +2017,57 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "machines"
             referencedColumns: ["code"]
+          },
+        ]
+      }
+      roller_groove_states: {
+        Row: {
+          drum_unit_id: number
+          groove_no: number
+          id: number
+          last_operation_id: number | null
+          measured_depth_mm: number | null
+          notes: string | null
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          drum_unit_id: number
+          groove_no: number
+          id?: number
+          last_operation_id?: number | null
+          measured_depth_mm?: number | null
+          notes?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          drum_unit_id?: number
+          groove_no?: number
+          id?: number
+          last_operation_id?: number | null
+          measured_depth_mm?: number | null
+          notes?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roller_groove_states_drum_unit_id_fkey"
+            columns: ["drum_unit_id"]
+            isOneToOne: false
+            referencedRelation: "roller_drum_units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roller_groove_states_last_operation_id_fkey"
+            columns: ["last_operation_id"]
+            isOneToOne: false
+            referencedRelation: "operations"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -3472,6 +3573,24 @@ export type Database = {
       }
       get_my_role: { Args: never; Returns: string }
       import_log_payload: { Args: { p_payload: Json }; Returns: Json }
+      update_roller_drum_units_diameters: {
+        Args: {
+          p_assembly_drum_id: number
+          p_units: Json
+        }
+        Returns: Json
+      }
+      upsert_roller_groove_states: {
+        Args: {
+          p_drum_unit_id: number
+          p_groove_nos: number[]
+          p_measured_depth_mm?: number | null
+          p_notes?: string | null
+          p_performed_by?: string | null
+          p_status: string
+        }
+        Returns: Json
+      }
       log_roller_groove_event: {
         Args: {
           p_condition?: string | null

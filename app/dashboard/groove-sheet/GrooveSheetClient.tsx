@@ -97,7 +97,7 @@ export default function GrooveSheetClient({
   } | null>(null);
   const [quickGroove, setQuickGroove] = useState<number | null>(null);
   const [quickSlabsText, setQuickSlabsText] = useState("");
-  const [targetThicknessMm, setTargetThicknessMm] = useState<20 | 30>(20);
+  const [targetThicknessMm, setTargetThicknessMm] = useState<18 | 20 | 30>(18);
   const [feedback, setFeedback] = useState<ActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -379,11 +379,13 @@ export default function GrooveSheetClient({
                 <button
                   type="button"
                   onClick={() =>
-                    setTargetThicknessMm((prev) => (prev === 20 ? 30 : 20))
+                    setTargetThicknessMm((prev) =>
+                      prev === 18 ? 20 : prev === 20 ? 30 : 18
+                    )
                   }
                   title={l(
-                    "Click to switch between 20 mm and 30 mm slab capacity",
-                    "اضغط للتبديل بين سعة طاولات 20 مم و 30 مم"
+                    "Click to cycle 18mm (6 sets) / 20mm (7 sets) / 30mm (10 sets)",
+                    "اضغط للتبديل بين سعة طاولات 18 مم (6 جروف) و 20 مم (7 جروف) و 30 مم (10 جروف)"
                   )}
                   className="px-2.5 py-1 rounded-lg bg-secondary/15 text-secondary border border-secondary/30 font-semibold cursor-pointer print:hidden"
                   dir="ltr"
@@ -391,6 +393,12 @@ export default function GrooveSheetClient({
                   {targetThicknessMm}mm → {capacity.grooveStep} {l("Sets", "جروف")} ·{" "}
                   {l("Max", "حد")} {capacity.maxSlabs}
                 </button>
+                <Link
+                  href={`/dashboard/grooves/${encodeURIComponent(drum.serial)}#groove-map`}
+                  className="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 font-semibold hover:bg-indigo-500/25 transition print:hidden"
+                >
+                  {l("4-Drum Map (736G)", "خريطة الـ 4 بكرات (736)")}
+                </Link>
                 <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">
                   {l(
                     `${activeGroovesCount} / ${grooveSets.length} Active`,

@@ -28,16 +28,19 @@ export const DEMO_GROOVE_SHEET_TAG = "[DEMO_GROOVE_SHEET]";
 export const DEMO_DRUM_SERIAL = "DRUM-DEMO-TEST";
 
 /**
- * Factory blueprint defaults from Changsha Beto drawing `DX3623J.50.5-22` (Maadi Marble).
+ * Factory blueprint defaults from Changsha Beto drawing `DX3623J.80.5-22` (Maadi Marble).
  */
 export const BETO_DX3623J_SPECS = {
-  drawingNo: "DX3623J.50.5-22",
+  drawingNo: "DX3623J.80.5-22",
   manufacturer: "Changsha Beto New Material Technology Co., Ltd",
   initialDiameterMm: 330,
-  coreDiameterMm: 272,
+  coreDiameterMm: 273,
   minDiameterMm: 290,
   coatingLengthMm: 2300,
   totalLengthMm: 2410,
+  endFaceMarginMm: 55,
+  firstGrooveOffsetMm: 10,
+  groovedSpanMm: 2278.5,
   slotPitchMm: 3.1,
   slotPitchTolMm: 0.02,
   totalGrooves: 736,
@@ -52,8 +55,9 @@ export const BETO_DX3623J_SPECS = {
   minTaperContactPct: 80,
   defaultWireDiameterMm: 0.6,
   defaultRegrooveLossMm: 2.8,
-  defaultGrooveSetsCount: 7,
-  defaultWireSpacingMm: 21.7,
+  defaultGrooveSetsCount: 6,
+  defaultWireSpacingMm: 18.6,
+  defaultSlabThicknessMm: 18,
 } as const;
 
 export interface GrooveCapacityResult {

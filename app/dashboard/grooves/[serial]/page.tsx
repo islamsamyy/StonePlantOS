@@ -26,6 +26,16 @@ import {
   MountSwapDrumForm,
 } from "../GrooveForms";
 import { GrooveQualityPanel } from "../GrooveQualityPanel";
+import { RollerGrooveMapPanel } from "../RollerGrooveMapPanel";
+import {
+  buildDefaultDrumUnits,
+  DX3623J_80_SPEC,
+  type DrumUnitPosition,
+  type DrumUnitSpec,
+  type GrooveConditionStatus,
+  type GrooveStateRecord,
+  type SetWearMeta,
+} from "@/lib/roller-groove-map";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +76,7 @@ export default async function DrumDetailPage({
   const drum = drumData as RollerDrumKpiRow;
   const drumId = drum.drum_id!;
 
-  const [setsRes, eventsRes, costEventsRes, opsRes, opDiamRes, machinesRes] = await Promise.all([
+  const [setsRes, eventsRes, costEventsRes, opsRes, opDiamRes, machinesRes, unitsRes] = await Promise.all([
     supabase
       .from("roller_groove_set_kpis")
       .select("*")
@@ -101,7 +111,51 @@ export default async function DrumDetailPage({
       .select("code, name")
       .neq("status", "retired")
       .order("code", { ascending: true }),
+    supabase
+      .from("roller_drum_units")
+      .select("id, assembly_drum_id, position, label, unit_serial, set1_start_groove, current_diameter_mm, status, notes")
+      .eq("assembly_drum_id", drumId),
   ]);
+
+  const rawUnits = !unitsRes.error && (unitsRes.data?.length ?? 0) > 0 ? unitsRes.data! : [];
+  const unitsPersisted = rawUnits.length > 0;
+  const drumUnits: DrumUnitSpec[] = unitsPersisted
+    ? rawUnits.map((u) => ({
+        id: u.id,
+        assembly_drum_id: u.assembly_drum_id,
+        position: u.position as DrumUnitPosition,
+        label: u.label,
+        unit_serial: u.unit_serial,
+        set1_start_groove: u.set1_start_groove,
+        current_diameter_mm: u.current_diameter_mm,
+        status: u.status,
+        notes: u.notes,
+      }))
+    : buildDefaultDrumUnits(drumId, drum.serial ?? serial, drum.current_diameter_mm ?? DX3623J_80_SPEC.initialDiameterMm);
+
+  const unitIds = unitsPersisted ? drumUnits.map((u) => u.id) : [];
+  const grooveStatesRes =
+    unitIds.length > 0
+      ? await supabase
+          .from("roller_groove_states")
+          .select("id, drum_unit_id, groove_no, status, measured_depth_mm, last_operation_id, notes, updated_by, updated_at")
+          .in("drum_unit_id", unitIds)
+      : { data: [], error: null };
+
+  const initialGrooveStates: GrooveStateRecord[] =
+    !grooveStatesRes.error && grooveStatesRes.data
+      ? grooveStatesRes.data.map((s) => ({
+          id: s.id,
+          drum_unit_id: s.drum_unit_id,
+          groove_no: s.groove_no,
+          status: s.status as GrooveConditionStatus,
+          measured_depth_mm: s.measured_depth_mm,
+          last_operation_id: s.last_operation_id,
+          notes: s.notes,
+          updated_by: s.updated_by,
+          updated_at: s.updated_at,
+        }))
+      : [];
 
   const grooveSets = (setsRes.data ?? []) as RollerGrooveSetKpiRow[];
   const events = eventsRes.data ?? [];
@@ -288,6 +342,43 @@ export default async function DrumDetailPage({
             </>
           )}
         </div>
+      </div>
+
+      {/* 4-Drum × 736-Groove Interactive Map & Centered-Block Control */}
+      <div id="groove-map">
+        <RollerGrooveMapPanel
+          assemblyDrumId={drumId}
+          assemblySerial={drum.serial ?? serial}
+          totalGrooves={drum.total_grooves ?? DX3623J_80_SPEC.totalGrooves}
+          setsCount={drum.groove_sets_count ?? DX3623J_80_SPEC.defaultGrooveSetsCount}
+          slotPitchMm={drum.slot_pitch_mm ?? DX3623J_80_SPEC.slotPitchMm}
+          drawingNo={drum.drawing_no ?? DX3623J_80_SPEC.drawingNo}
+          coreDiameterMm={drum.core_diameter_mm ?? DX3623J_80_SPEC.coreDiameterMm}
+          initialUnits={drumUnits}
+          unitsPersisted={unitsPersisted}
+          initialGrooveStates={initialGrooveStates}
+          operations={operations
+            .filter((o): o is typeof o & { operation_id: number } => o.operation_id !== null)
+            .map((o) => ({
+              operation_id: o.operation_id,
+              groove_set: o.groove_set ?? null,
+              slabs: o.slabs ?? null,
+              status: o.status ?? null,
+              started_at: o.started_at ?? null,
+            }))}
+          setMetaByNumber={grooveSets.reduce<Record<number, SetWearMeta>>((acc, s) => {
+            if (s.groove_set !== null) {
+              acc[s.groove_set] = {
+                maxUses: s.max_uses ?? 30,
+                lastRegroovedAt: s.last_regrooved_at ?? null,
+                status: s.status ?? "active",
+              };
+            }
+            return acc;
+          }, {})}
+          canInspect={canInspect}
+          canManage={canManage}
+        />
       </div>
 
       {/* Log Event Form Pre-selected to This Drum */}

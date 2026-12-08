@@ -52,7 +52,7 @@ const registerDrumSchema = z
     slotPitchMm: z.coerce.number().positive().max(50).default(BETO_DX3623J_SPECS.slotPitchMm),
     totalGrooves: z.coerce.number().int().positive().max(5000).default(BETO_DX3623J_SPECS.totalGrooves),
     defaultPitchMm: z.coerce.number().positive().max(200).default(BETO_DX3623J_SPECS.defaultWireSpacingMm),
-    defaultSlabThicknessMm: z.coerce.number().positive().max(200).default(20),
+    defaultSlabThicknessMm: z.coerce.number().positive().max(200).default(BETO_DX3623J_SPECS.defaultSlabThicknessMm),
     defaultWireDiameterMm: z.coerce.number().positive().max(20).default(BETO_DX3623J_SPECS.defaultWireDiameterMm),
     defaultMaxUses: z.coerce.number().int().min(1).max(500).default(30),
     purchaseCost: z.coerce.number().min(0).max(10_000_000).default(0),
@@ -109,6 +109,7 @@ const logGrooveEventSchema = z.object({
 
 function revalidateGroovePaths(serial?: string | null) {
   revalidatePath("/dashboard/grooves");
+  revalidatePath("/dashboard/groove-sheet");
   if (serial) {
     revalidatePath(`/dashboard/grooves/${encodeURIComponent(serial)}`);
   }
@@ -534,6 +535,169 @@ export async function logGrooveEventAction(
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to log groove service event.",
+    };
+  }
+}
+
+const upsertGrooveStatesSchema = z.object({
+  drumUnitId: z.coerce.number().int().positive(),
+  assemblySerial: z.string().trim().max(64).optional().or(z.literal("")),
+  grooveNos: z.array(z.coerce.number().int().min(1).max(2000)).min(1).max(736),
+  status: z.enum(["healthy", "worn", "chipped", "blocked", "repaired"]),
+  measuredDepthMm: nullablePositiveNumber,
+  notes: z.string().trim().max(400).optional().or(z.literal("")),
+});
+
+export async function upsertGrooveStatesAction(input: {
+  drumUnitId: number;
+  assemblySerial?: string;
+  grooveNos: number[];
+  status: "healthy" | "worn" | "chipped" | "blocked" | "repaired";
+  measuredDepthMm?: number | null;
+  notes?: string;
+}): Promise<ActionResult> {
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile || !["admin", "supervisor", "operator"].includes(profile.role)) {
+      return {
+        ok: false,
+        message: "Only operators, supervisors, and admins can update individual groove states.",
+      };
+    }
+
+    const parsed = upsertGrooveStatesSchema.safeParse({
+      drumUnitId: input.drumUnitId,
+      assemblySerial: input.assemblySerial ?? "",
+      grooveNos: input.grooveNos,
+      status: input.status,
+      measuredDepthMm: input.measuredDepthMm ?? null,
+      notes: input.notes ?? "",
+    });
+
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid groove state input.",
+      };
+    }
+
+    const d = parsed.data;
+    const supabase = await createUserServerClient();
+    const actor = profile.full_name || profile.email || "Operator";
+
+    const { error } = await supabase.rpc("upsert_roller_groove_states", {
+      p_drum_unit_id: d.drumUnitId,
+      p_groove_nos: d.grooveNos,
+      p_status: d.status,
+      p_measured_depth_mm: d.measuredDepthMm,
+      p_notes: d.notes || null,
+      p_performed_by: actor,
+    });
+
+    if (error) {
+      return { ok: false, message: error.message };
+    }
+
+    revalidateGroovePaths(d.assemblySerial || null);
+    return {
+      ok: true,
+      message: `Updated ${d.grooveNos.length} groove(s) to "${d.status}".`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message:
+        err instanceof Error ? err.message : "Failed to update groove states.",
+    };
+  }
+}
+
+const updateDrumUnitsSchema = z.object({
+  assemblyDrumId: z.coerce.number().int().positive(),
+  assemblySerial: z.string().trim().max(64).optional().or(z.literal("")),
+  units: z
+    .array(
+      z.object({
+        position: z.enum(["right_upper", "left_upper", "left_lower", "right_lower"]),
+        current_diameter_mm: nullablePositiveNumber,
+        set1_start_groove: z.coerce.number().int().min(1).max(24),
+        unit_serial: z.string().trim().max(64).optional().or(z.literal("")),
+        notes: z.string().trim().max(300).optional().or(z.literal("")),
+      })
+    )
+    .min(1)
+    .max(4),
+});
+
+export async function updateDrumUnitsAction(input: {
+  assemblyDrumId: number;
+  assemblySerial?: string;
+  units: Array<{
+    position: "right_upper" | "left_upper" | "left_lower" | "right_lower";
+    current_diameter_mm: number | null;
+    set1_start_groove: number;
+    unit_serial?: string | null;
+    notes?: string | null;
+  }>;
+}): Promise<ActionResult> {
+  try {
+    await requireRole(["admin", "supervisor"]);
+
+    const parsed = updateDrumUnitsSchema.safeParse({
+      assemblyDrumId: input.assemblyDrumId,
+      assemblySerial: input.assemblySerial ?? "",
+      units: input.units.map((u) => ({
+        position: u.position,
+        current_diameter_mm: u.current_diameter_mm,
+        set1_start_groove: u.set1_start_groove,
+        unit_serial: u.unit_serial ?? "",
+        notes: u.notes ?? "",
+      })),
+    });
+
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "Invalid 4-drum unit input.",
+      };
+    }
+
+    const d = parsed.data;
+    const supabase = await createUserServerClient();
+
+    const { error } = await supabase.rpc("update_roller_drum_units_diameters", {
+      p_assembly_drum_id: d.assemblyDrumId,
+      p_units: d.units as unknown as Json,
+    });
+
+    if (error) {
+      return { ok: false, message: error.message };
+    }
+
+    const match = evaluateFourRollerMatch(
+      d.units.map((u) => u.current_diameter_mm)
+    );
+    revalidateGroovePaths(d.assemblySerial || null);
+
+    if (!match.withinSpec && match.spreadMm !== null) {
+      return {
+        ok: true,
+        message: `Saved 4-drum units. Warning: OD spread ${match.spreadMm.toFixed(3)} mm exceeds ±0.02 mm spec.`,
+      };
+    }
+
+    return {
+      ok: true,
+      message:
+        match.spreadMm !== null
+          ? `Saved 4-drum units (OD spread ${match.spreadMm.toFixed(3)} mm — within ±0.02 mm spec).`
+          : "Saved 4-drum unit specs.",
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message:
+        err instanceof Error ? err.message : "Failed to update 4-drum units.",
     };
   }
 }
