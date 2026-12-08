@@ -27,6 +27,7 @@ import {
 import type { Json } from "@/lib/database.types";
 
 const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB per file
+const MAX_DECOMPRESSED_BYTES = 100 * 1024 * 1024; // 100 MB gunzip cap
 const MAX_ROW_COUNT = 200_000;
 const TELEMETRY_BATCH_SIZE = 500;
 
@@ -663,7 +664,9 @@ export async function POST(request: NextRequest) {
         let rawBuf: Buffer;
         if (fileName.toLowerCase().endsWith(".gz")) {
           fileName = fileName.slice(0, -3);
-          rawBuf = gunzipSync(Buffer.from(await file.arrayBuffer()));
+          rawBuf = gunzipSync(Buffer.from(await file.arrayBuffer()), {
+            maxOutputLength: MAX_DECOMPRESSED_BYTES,
+          });
         } else {
           rawBuf = Buffer.from(await file.arrayBuffer());
         }

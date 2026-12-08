@@ -1,10 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { gunzipSync } from "node:zlib";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
 import { isMachineLog, parseMachineLogCsv } from "@/lib/machine-log";
 import { isXlsxBuffer, xlsxBufferToCsv } from "@/lib/xlsx-reader";
+
+const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+const MAX_DECOMPRESSED_BYTES = 100 * 1024 * 1024;
+const VALID_STORAGE_PATH_RE = /^\d{4}-\d{2}-\d{2}\/[^/\\]+$/;
 
 const previewOptionsSchema = z.object({
   cuttingDate: z
@@ -40,6 +44,15 @@ export async function POST(request: NextRequest) {
       rawOpId = body?.operationId || undefined;
 
       if (storagePath) {
+        if (
+          storagePath.includes("..") ||
+          !VALID_STORAGE_PATH_RE.test(storagePath)
+        ) {
+          return NextResponse.json(
+            { error: "Invalid storagePath format." },
+            { status: 400 }
+          );
+        }
         const { data: blob, error: dlErr } = await adminDb.storage
           .from("raw-logs")
           .download(storagePath);
@@ -65,10 +78,18 @@ export async function POST(request: NextRequest) {
       const targetFile = file ?? files[0] ?? null;
 
       if (targetFile) {
+        if (targetFile.size > MAX_FILE_SIZE_BYTES) {
+          return NextResponse.json(
+            { error: "File exceeds max allowed size of 25 MB." },
+            { status: 400 }
+          );
+        }
         let rawBuf: Buffer;
         if (targetFile.name.toLowerCase().endsWith(".gz")) {
           filename = targetFile.name.slice(0, -3);
-          rawBuf = gunzipSync(Buffer.from(await targetFile.arrayBuffer()));
+          rawBuf = gunzipSync(Buffer.from(await targetFile.arrayBuffer()), {
+            maxOutputLength: MAX_DECOMPRESSED_BYTES,
+          });
         } else {
           filename = targetFile.name;
           rawBuf = Buffer.from(await targetFile.arrayBuffer());
@@ -157,6 +178,12 @@ export async function POST(request: NextRequest) {
       preview: parsed,
     });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: 401 });
+    }
+    if (err instanceof ForbiddenError) {
+      return NextResponse.json({ error: err.message }, { status: 403 });
+    }
     const message =
       err instanceof Error ? err.message : "Strict machine log preview failed.";
     return NextResponse.json({ error: message }, { status: 400 });

@@ -8,7 +8,7 @@ import {
   verifyLiveIngestBearer,
   type LiveTelemetryStore,
 } from "../lib/live-telemetry-ingest";
-import { parseLiveCsvSnapshot } from "../scripts/live-telemetry-agent.mjs";
+import { parseLiveCsvSnapshot } from "../lib/live-csv-snapshot.mjs";
 
 const SAMPLE_LOG_PATH = path.resolve(__dirname, "../samples/log.CSV");
 

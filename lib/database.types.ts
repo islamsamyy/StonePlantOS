@@ -3518,6 +3518,10 @@ export type Database = {
         Returns: Json
       }
       next_operation_id: { Args: never; Returns: number }
+      rename_operation_id: {
+        Args: { p_new_id: number; p_old_id: number }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

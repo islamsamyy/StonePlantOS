@@ -1,7 +1,30 @@
 import { NextResponse, type NextRequest } from "next/server";
 import Papa from "papaparse";
-import { requireRole } from "@/lib/auth";
+import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
+
+const EXPORT_MAX_ROWS = 5000;
+
+function sanitizeCsvCell(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  // Neutralize spreadsheet formula prefixes while keeping pure negative numbers intact
+  if (/^[=+\-@\t\r]/.test(value) && !/^-\d+(\.\d+)?$/.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
+function sanitizeCsvRows(
+  rows: Record<string, unknown>[]
+): Record<string, unknown>[] {
+  return rows.map((row) => {
+    const safe: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(row)) {
+      safe[k] = sanitizeCsvCell(v);
+    }
+    return safe;
+  });
+}
 
 const ALLOWED_DATASETS = new Set([
   "operations",
@@ -96,7 +119,7 @@ export async function GET(request: NextRequest) {
           }
         }
 
-        const { data } = await qOps;
+        const { data } = await qOps.limit(EXPORT_MAX_ROWS);
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }
@@ -104,7 +127,8 @@ export async function GET(request: NextRequest) {
         const { data } = await supabase
           .from("wire_kpis")
           .select("*")
-          .order("total_area_m2", { ascending: false });
+          .order("total_area_m2", { ascending: false })
+          .limit(EXPORT_MAX_ROWS);
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }
@@ -112,7 +136,8 @@ export async function GET(request: NextRequest) {
         const { data } = await supabase
           .from("stone_kpis")
           .select("*")
-          .order("total_area_m2", { ascending: false });
+          .order("total_area_m2", { ascending: false })
+          .limit(EXPORT_MAX_ROWS);
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }
@@ -120,7 +145,8 @@ export async function GET(request: NextRequest) {
         const { data } = await supabase
           .from("operator_kpis")
           .select("*")
-          .order("total_area_m2", { ascending: false });
+          .order("total_area_m2", { ascending: false })
+          .limit(EXPORT_MAX_ROWS);
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }
@@ -128,7 +154,8 @@ export async function GET(request: NextRequest) {
         const { data } = await supabase
           .from("downtime_gaps")
           .select("*")
-          .order("operation_id", { ascending: false });
+          .order("operation_id", { ascending: false })
+          .limit(EXPORT_MAX_ROWS);
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }
@@ -136,7 +163,8 @@ export async function GET(request: NextRequest) {
         const { data } = await supabase
           .from("data_checks")
           .select("*")
-          .order("id", { ascending: false });
+          .order("id", { ascending: false })
+          .limit(EXPORT_MAX_ROWS);
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }
@@ -144,7 +172,8 @@ export async function GET(request: NextRequest) {
         const { data } = await supabase
           .from("inventory_items")
           .select("*")
-          .order("sku", { ascending: true });
+          .order("sku", { ascending: true })
+          .limit(EXPORT_MAX_ROWS);
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }
@@ -152,7 +181,8 @@ export async function GET(request: NextRequest) {
         const { data } = await supabase
           .from("work_orders")
           .select("*")
-          .order("created_at", { ascending: false });
+          .order("created_at", { ascending: false })
+          .limit(EXPORT_MAX_ROWS);
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }
@@ -160,7 +190,8 @@ export async function GET(request: NextRequest) {
         const { data } = await supabase
           .from("operation_cost_kpis")
           .select("*")
-          .order("operation_id", { ascending: false });
+          .order("operation_id", { ascending: false })
+          .limit(EXPORT_MAX_ROWS);
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }
@@ -168,7 +199,8 @@ export async function GET(request: NextRequest) {
         const { data } = await supabase
           .from("orders")
           .select("*")
-          .order("created_at", { ascending: false });
+          .order("created_at", { ascending: false })
+          .limit(EXPORT_MAX_ROWS);
         rows = (data ?? []) as Record<string, unknown>[];
         break;
       }
@@ -183,7 +215,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const csv = Papa.unparse(rows);
+    const csv = Papa.unparse(sanitizeCsvRows(rows));
     const filename = `wirecut_${dataset}_${new Date().toISOString().slice(0, 10)}.csv`;
 
     return new NextResponse(csv, {
@@ -194,6 +226,12 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: 401 });
+    }
+    if (err instanceof ForbiddenError) {
+      return NextResponse.json({ error: err.message }, { status: 403 });
+    }
     const message = err instanceof Error ? err.message : "CSV export failed";
     return NextResponse.json({ error: message }, { status: 400 });
   }

@@ -6,7 +6,10 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const res = await saveOperationDataAction(body);
     if (!res.ok) {
-      return NextResponse.json({ ok: false, error: res.error }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: res.error },
+        { status: "status" in res && typeof res.status === "number" ? res.status : 400 }
+      );
     }
     return NextResponse.json(res);
   } catch (err) {

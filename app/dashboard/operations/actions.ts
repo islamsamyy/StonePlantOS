@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
 import {
   analyzeTelemetryStops,
@@ -143,88 +143,14 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
 
   const originalOpId = data.original_operation_id ?? null;
   if (originalOpId && originalOpId !== targetOpId) {
-    const { data: conflictRow } = await adminDb
-      .from("operations")
-      .select("id")
-      .eq("id", targetOpId)
-      .maybeSingle();
-    if (conflictRow) {
-      return {
-        ok: false as const,
-        error: `Operation #${targetOpId} already exists. Please choose an unused Operation ID.`,
-      };
-    }
-
-    const { data: oldOpRow, error: oldOpErr } = await adminDb
-      .from("operations")
-      .select("*")
-      .eq("id", originalOpId)
-      .maybeSingle();
-    if (oldOpErr || !oldOpRow) {
-      return {
-        ok: false as const,
-        error: `Original Operation #${originalOpId} could not be found.`,
-      };
-    }
-
-    const { error: insertNewErr } = await adminDb.from("operations").insert({
-      ...oldOpRow,
-      id: targetOpId,
+    const { error: renameErr } = await adminDb.rpc("rename_operation_id", {
+      p_old_id: originalOpId,
+      p_new_id: targetOpId,
     });
-    if (insertNewErr) {
+    if (renameErr) {
       return {
         ok: false as const,
-        error: `Failed to create Operation #${targetOpId}: ${insertNewErr.message}`,
-      };
-    }
-
-    const childTablesByOpId = [
-      "operation_details",
-      "operation_wire",
-      "operation_stones",
-      "operation_steps",
-      "data_checks",
-      "machine_jobs",
-      "telemetry",
-      "downtime_reasons",
-      "work_orders",
-      "order_allocations",
-      "quality_records",
-      "operation_stops",
-    ] as const;
-
-    for (const table of childTablesByOpId) {
-      const { error: moveErr } = await adminDb
-        .from(table)
-        .update({ operation_id: targetOpId })
-        .eq("operation_id", originalOpId);
-      if (moveErr) {
-        return {
-          ok: false as const,
-          error: `Failed to move ${table} from Operation #${originalOpId} to #${targetOpId}: ${moveErr.message}`,
-        };
-      }
-    }
-
-    const { error: moveInvErr } = await adminDb
-      .from("inventory_movements")
-      .update({ reference_op_id: targetOpId })
-      .eq("reference_op_id", originalOpId);
-    if (moveInvErr) {
-      return {
-        ok: false as const,
-        error: `Failed to move inventory_movements from Operation #${originalOpId} to #${targetOpId}: ${moveInvErr.message}`,
-      };
-    }
-
-    const { error: deleteOldErr } = await adminDb
-      .from("operations")
-      .delete()
-      .eq("id", originalOpId);
-    if (deleteOldErr) {
-      return {
-        ok: false as const,
-        error: `Failed to remove old Operation #${originalOpId}: ${deleteOldErr.message}`,
+        error: renameErr.message,
       };
     }
   }
@@ -455,6 +381,13 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
     steps_upserted: stepsPayload.length,
   };
   } catch (err) {
+    if (err instanceof AuthError || err instanceof ForbiddenError) {
+      return {
+        ok: false as const,
+        status: err.status,
+        error: err.message,
+      };
+    }
     return {
       ok: false as const,
       error: err instanceof Error ? err.message : "Failed to save operation.",

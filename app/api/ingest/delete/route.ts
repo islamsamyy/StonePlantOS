@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
 
 export async function DELETE(request: NextRequest) {
@@ -42,6 +42,12 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ error: err.message }, { status: 401 });
+    }
+    if (err instanceof ForbiddenError) {
+      return NextResponse.json({ error: err.message }, { status: 403 });
+    }
     const message = err instanceof Error ? err.message : "Delete failed";
     return NextResponse.json({ error: message }, { status: 400 });
   }

@@ -7,7 +7,6 @@ const ALLOWED_MIME = new Set([
   "image/png",
   "image/jpeg",
   "image/webp",
-  "image/svg+xml",
 ]);
 
 const MAX_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -29,7 +28,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
-          message: "Unsupported file type. Use PNG, JPEG, WebP, or SVG.",
+          message: "Unsupported file type. Use PNG, JPEG, or WebP.",
         },
         { status: 400 }
       );
@@ -43,9 +42,7 @@ export async function POST(request: Request) {
     }
 
     const ext =
-      file.type === "image/svg+xml"
-        ? "svg"
-        : file.type === "image/webp"
+      file.type === "image/webp"
         ? "webp"
         : file.type === "image/jpeg"
         ? "jpg"

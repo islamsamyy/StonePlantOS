@@ -69,11 +69,12 @@ export default async function DashboardPage({
     orderAllocsRes,
     platformConfig,
   ] = await Promise.all([
-    opsQuery,
+    opsQuery.limit(2000),
     supabase
       .from("wire_kpis")
       .select("*")
-      .order("total_area_m2", { ascending: false }),
+      .order("total_area_m2", { ascending: false })
+      .limit(500),
     supabase
       .from("daily_kpis")
       .select("*")
@@ -92,20 +93,23 @@ export default async function DashboardPage({
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
-    supabase.from("stones").select("name").order("name", { ascending: true }),
+    supabase.from("stones").select("name").order("name", { ascending: true }).limit(500),
     supabase
       .from("stone_kpis")
       .select("*")
-      .order("total_area_m2", { ascending: false }),
+      .order("total_area_m2", { ascending: false })
+      .limit(500),
     supabase
       .from("operator_kpis")
       .select("*")
-      .order("total_area_m2", { ascending: false }),
-    supabase.from("operation_cost_kpis").select("*"),
+      .order("total_area_m2", { ascending: false })
+      .limit(500),
+    supabase.from("operation_cost_kpis").select("*").limit(2000),
     supabase
       .from("roller_groove_kpis")
       .select("*")
-      .order("groove_set", { ascending: true }),
+      .order("groove_set", { ascending: true })
+      .limit(200),
     supabase
       .from("operation_telemetry_summary")
       .select("*")
@@ -118,13 +122,16 @@ export default async function DashboardPage({
     supabase
       .from("orders")
       .select("id, status, due_date")
-      .in("status", ["confirmed", "in_production"]),
+      .in("status", ["confirmed", "in_production"])
+      .limit(500),
     supabase
       .from("order_lines")
-      .select("id, order_id, required_area_m2"),
+      .select("id, order_id, required_area_m2")
+      .limit(2000),
     supabase
       .from("order_allocations")
-      .select("order_line_id, allocated_area_m2"),
+      .select("order_line_id, allocated_area_m2")
+      .limit(2000),
     getPlatformConfig(),
   ]);
 

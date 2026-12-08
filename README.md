@@ -72,6 +72,16 @@ Multi-wire diamond saws cut raw marble blocks where small differences in wire we
 | ![Data Quality](docs/screenshots/system/18-data-quality.png) | ![Audit Log](docs/screenshots/system/19-audit-log.png) |
 | **Users & RBAC** | **Factory Settings & Login** |
 | ![Users](docs/screenshots/system/20-users.png) | ![Settings](docs/screenshots/system/21-settings.png) |
+| **AI Data Agent & Supabase Memory** | **Roller Drums & Groove Management** |
+| ![AI Data Agent](docs/screenshots/system/24-ai-agent.png) | ![Roller Grooves](docs/screenshots/system/22-grooves.png) |
+| **KPI Scorecard & SPC** | **Benchmarking & Forecasts** |
+| ![KPI Scorecard](docs/screenshots/system/26-kpi-scorecard.png) | ![Benchmarking](docs/screenshots/system/27-benchmarking.png) |
+| **Operations Research (OR) Suite** | **Executive Wallboard (TV)** |
+| ![OR Optimization](docs/screenshots/system/29-optimization.png) | ![Executive Wallboard](docs/screenshots/system/28-wallboard.png) |
+| **Block Yard & Slab Stock** | **Operator Shift Log** |
+| ![Block Yard](docs/screenshots/system/30-block-yard.png) | ![Operator Shift Log](docs/screenshots/system/23-operator-log.png) |
+| **Reports Center** | **Login & First-Admin Setup** |
+| ![Reports Center](docs/screenshots/system/25-reports.png) | ![Login](docs/screenshots/system/01-login.png) |
 
 ---
 

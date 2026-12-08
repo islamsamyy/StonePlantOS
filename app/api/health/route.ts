@@ -16,11 +16,12 @@ export async function GET() {
     const latencyMs = Date.now() - started;
 
     if (error) {
+      console.error("[/api/health] Database probe failed:", error.message);
       return NextResponse.json(
         {
           ok: false,
           status: "degraded",
-          error: error.message,
+          error: "Database unavailable",
           db_latency_ms: latencyMs,
           timestamp: new Date().toISOString(),
         },
@@ -35,11 +36,15 @@ export async function GET() {
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
+    console.error(
+      "[/api/health] Health check exception:",
+      err instanceof Error ? err.message : err
+    );
     return NextResponse.json(
       {
         ok: false,
         status: "unhealthy",
-        error: err instanceof Error ? err.message : "Health check failed",
+        error: "Health check failed",
         db_latency_ms: Date.now() - started,
         timestamp: new Date().toISOString(),
       },
