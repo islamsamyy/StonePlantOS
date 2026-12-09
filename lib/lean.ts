@@ -15,6 +15,13 @@ export const QUICK_STOP_PRESETS: QuickStopPreset[] = [
     toneClass: "bg-error/10 border-error/35 text-error hover:bg-error/20",
   },
   {
+    category: "Spool Change",
+    labelEn: "Spool Change",
+    labelAr: "تغيير بكر",
+    icon: "sync",
+    toneClass: "bg-indigo-500/10 border-indigo-500/35 text-indigo-400 hover:bg-indigo-500/20",
+  },
+  {
     category: "Wire Tension / Slip",
     labelEn: "Wire Tension",
     labelAr: "شد / انزلاق سلك",

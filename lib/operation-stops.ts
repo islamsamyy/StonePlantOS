@@ -3,6 +3,7 @@ import type { InOperationStopEvent } from "./machine-log";
 
 export const IN_OP_STOP_CATEGORIES = [
   "Wire Break / Splice",
+  "Spool Change",
   "Tension / Sensor Check",
   "Coolant / Water",
   "Coolant Inserts",
