@@ -350,7 +350,12 @@ export default async function DrumDetailPage({
           assemblyDrumId={drumId}
           assemblySerial={drum.serial ?? serial}
           totalGrooves={drum.total_grooves ?? DX3623J_80_SPEC.totalGrooves}
-          setsCount={drum.groove_sets_count ?? DX3623J_80_SPEC.defaultGrooveSetsCount}
+          setsCount={
+            (drum.total_grooves ?? DX3623J_80_SPEC.totalGrooves) === 736 &&
+            drum.groove_sets_count === 7
+              ? DX3623J_80_SPEC.defaultGrooveSetsCount
+              : (drum.groove_sets_count ?? DX3623J_80_SPEC.defaultGrooveSetsCount)
+          }
           slotPitchMm={drum.slot_pitch_mm ?? DX3623J_80_SPEC.slotPitchMm}
           drawingNo={drum.drawing_no ?? DX3623J_80_SPEC.drawingNo}
           coreDiameterMm={drum.core_diameter_mm ?? DX3623J_80_SPEC.coreDiameterMm}

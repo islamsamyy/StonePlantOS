@@ -379,10 +379,10 @@ export async function seedDummyGrooveSheetAction(
           initial_diameter_mm: 330,
           current_diameter_mm: 320,
           min_diameter_mm: 290,
-          core_diameter_mm: 272,
+          core_diameter_mm: 273,
           regroove_depth_loss_mm: 2.8,
-          groove_sets_count: 7,
-          drawing_no: "DX3623J.50.5-22",
+          groove_sets_count: 6,
+          drawing_no: "DX3623J.80.5-22",
           slot_pitch_mm: 3.1,
           total_grooves: 736,
           status: "mounted",
@@ -401,11 +401,11 @@ export async function seedDummyGrooveSheetAction(
         };
       }
 
-      const setsPayload = Array.from({ length: 7 }, (_, i) => ({
+      const setsPayload = Array.from({ length: 6 }, (_, i) => ({
         drum_id: createdDrum.id,
         groove_set: i + 1,
-        pitch_mm: 21.7,
-        target_slab_thickness_mm: 20,
+        pitch_mm: 18.6,
+        target_slab_thickness_mm: 18,
         wire_diameter_mm: 0.6,
         max_uses: 30,
         manual_offset_uses: 0,

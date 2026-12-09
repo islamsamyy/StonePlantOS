@@ -47,7 +47,6 @@ const SET_COLORS: Record<number, string> = {
   4: "#8b5cf6", // violet
   5: "#ec4899", // pink
   6: "#06b6d4", // cyan
-  7: "#64748b", // slate
 };
 
 const STATUS_BADGE: Record<
