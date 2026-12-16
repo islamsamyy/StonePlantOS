@@ -31,14 +31,33 @@ export function normalizeScannedQrCode(raw: string): string {
   return raw.replace(/[\r\n\t]+/g, "").trim().toUpperCase();
 }
 
-function isPermissionDeniedError(err: unknown): boolean {
-  if (!err || typeof err !== "object") return false;
-  const name = "name" in err ? String((err as { name?: unknown }).name) : "";
+function matchesPermissionDeniedText(text: string): boolean {
+  const lower = text.toLowerCase();
   return (
+    lower.includes("notallowederror") ||
+    lower.includes("permissiondeniederror") ||
+    lower.includes("securityerror") ||
+    lower.includes("permission denied")
+  );
+}
+
+export function isPermissionDeniedError(err: unknown): boolean {
+  if (!err) return false;
+  if (typeof err === "string") {
+    return matchesPermissionDeniedText(err);
+  }
+  if (typeof err !== "object") return false;
+  const name = "name" in err ? String((err as { name?: unknown }).name) : "";
+  if (
     name === "NotAllowedError" ||
     name === "PermissionDeniedError" ||
     name === "SecurityError"
-  );
+  ) {
+    return true;
+  }
+  const message =
+    "message" in err ? String((err as { message?: unknown }).message) : "";
+  return matchesPermissionDeniedText(message);
 }
 
 export function QrScannerModal({
@@ -58,12 +77,24 @@ export function QrScannerModal({
   const html5RegionId = `qr-reader-${regionRawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const nativeStreamRef = useRef<MediaStream | null>(null);
   const onScanRef = useRef(onScan);
   const handledScanRef = useRef(false);
 
   useEffect(() => {
     onScanRef.current = onScan;
   }, [onScan]);
+
+  useEffect(() => {
+    if (!open || !usingNativeDetector) return;
+    const video = videoRef.current;
+    const stream = nativeStreamRef.current;
+    if (!video || !stream) return;
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+    void video.play().catch(() => undefined);
+  }, [open, usingNativeDetector, cameraStatus]);
 
   const emitScan = useCallback((rawValue: string) => {
     if (handledScanRef.current) return;
@@ -95,6 +126,7 @@ export function QrScannerModal({
     let rafId: number | null = null;
     let mediaStream: MediaStream | null = null;
     let html5Scanner: {
+      isScanning: boolean;
       stop: () => Promise<void>;
       clear: () => void;
     } | null = null;
@@ -110,22 +142,27 @@ export function QrScannerModal({
         }
         mediaStream = null;
       }
+      nativeStreamRef.current = null;
       if (videoRef.current) {
         videoRef.current.srcObject = null;
       }
       if (html5Scanner) {
         const instance = html5Scanner;
         html5Scanner = null;
-        void instance
-          .stop()
-          .catch(() => undefined)
-          .finally(() => {
-            try {
-              instance.clear();
-            } catch {
-              // Ignore cleanup errors when scanner was not started
+        void (async () => {
+          try {
+            if (instance.isScanning) {
+              await instance.stop();
             }
-          });
+          } catch {
+            // Ignore errors if scanner is not in SCANNING/PAUSED state
+          }
+          try {
+            instance.clear();
+          } catch {
+            // Ignore cleanup errors when scanner was not started
+          }
+        })();
       }
     };
 
@@ -176,6 +213,7 @@ export function QrScannerModal({
             return;
           }
           mediaStream = stream;
+          nativeStreamRef.current = stream;
           setUsingNativeDetector(true);
           setCameraStatus("scanning");
 
@@ -237,7 +275,6 @@ export function QrScannerModal({
         if (cancelled) return;
 
         const scanner = new Html5Qrcode(html5RegionId, { verbose: false });
-        html5Scanner = scanner;
 
         await scanner.start(
           { facingMode: "environment" },
@@ -252,6 +289,8 @@ export function QrScannerModal({
             // Per-frame decode miss is expected while scanning
           }
         );
+
+        html5Scanner = scanner;
 
         if (!cancelled) {
           setCameraStatus("scanning");
@@ -354,16 +393,22 @@ export function QrScannerModal({
               </div>
             ) : (
               <div className="relative min-h-[220px] w-full bg-black">
-                {usingNativeDetector ? (
-                  <video
-                    ref={videoRef}
-                    playsInline
-                    muted
-                    className="h-[220px] w-full object-cover"
-                  />
-                ) : (
-                  <div id={html5RegionId} className="min-h-[220px] w-full" />
-                )}
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  className={
+                    usingNativeDetector
+                      ? "h-[220px] w-full object-cover"
+                      : "hidden"
+                  }
+                />
+                <div
+                  id={html5RegionId}
+                  className={
+                    usingNativeDetector ? "hidden" : "min-h-[220px] w-full"
+                  }
+                />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-black/65 px-3 py-1.5 text-[11px] text-white">
                   <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{statusMessage}</span>

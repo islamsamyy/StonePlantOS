@@ -19,6 +19,7 @@ vi.mock("../app/components/LocaleProvider", () => ({
 }));
 
 import QrScannerModal, {
+  isPermissionDeniedError,
   normalizeScannedQrCode,
 } from "../app/components/QrScannerModal";
 import QrLabelSheet from "../app/components/QrLabelSheet";
@@ -28,6 +29,32 @@ describe("normalizeScannedQrCode", () => {
     expect(normalizeScannedQrCode("  bnd-01-l01 \n")).toBe("BND-01-L01");
     expect(normalizeScannedQrCode("\tslb-2026-004\r\n")).toBe("SLB-2026-004");
     expect(normalizeScannedQrCode("   ")).toBe("");
+  });
+});
+
+describe("isPermissionDeniedError", () => {
+  it("detects DOMException / Error permission denials", () => {
+    expect(isPermissionDeniedError({ name: "NotAllowedError" })).toBe(true);
+    expect(isPermissionDeniedError({ name: "PermissionDeniedError" })).toBe(true);
+    expect(isPermissionDeniedError({ name: "SecurityError" })).toBe(true);
+    expect(isPermissionDeniedError(new Error("NotAllowedError: denied"))).toBe(true);
+  });
+
+  it("detects html5-qrcode string permission denial messages", () => {
+    expect(
+      isPermissionDeniedError(
+        "Error getting userMedia, error = NotAllowedError: Permission denied"
+      )
+    ).toBe(true);
+    expect(isPermissionDeniedError("PermissionDeniedError")).toBe(true);
+    expect(isPermissionDeniedError("Camera permission denied by user")).toBe(true);
+  });
+
+  it("returns false for non-permission errors", () => {
+    expect(isPermissionDeniedError({ name: "NotFoundError" })).toBe(false);
+    expect(isPermissionDeniedError("Requested device not found")).toBe(false);
+    expect(isPermissionDeniedError(null)).toBe(false);
+    expect(isPermissionDeniedError(undefined)).toBe(false);
   });
 });
 
