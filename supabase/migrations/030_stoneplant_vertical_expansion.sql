@@ -95,11 +95,15 @@ BEGIN
     WHERE nsp.nspname = 'public'
       AND rel.relname = 'slab_bundles'
       AND c.contype = 'c'
-      AND pg_get_constraintdef(c.oid) ~* '\bstatus\b'
+      AND pg_get_constraintdef(c.oid) ~* '\ystatus\y'
+      AND pg_get_constraintdef(c.oid) !~* '\ycurrent_stage\y'
   LOOP
     EXECUTE format('ALTER TABLE public.slab_bundles DROP CONSTRAINT IF EXISTS %I;', v_con.conname);
   END LOOP;
 END $$;
+
+ALTER TABLE public.slab_bundles
+  DROP CONSTRAINT IF EXISTS slab_bundles_status_check;
 
 ALTER TABLE public.slab_bundles
   ADD CONSTRAINT slab_bundles_status_check

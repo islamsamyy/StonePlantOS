@@ -73,6 +73,12 @@ describe("StonePlant OS migration 030_stoneplant_vertical_expansion.sql", () => 
     ]) {
       expect(sql).toContain(status);
     }
+    expect(sql).not.toMatch(/~[*]?\s*'[^']*\\b[^']*'/);
+    expect(sql).toContain("'\\ystatus\\y'");
+    expect(sql).toContain("'\\ycurrent_stage\\y'");
+    expect(sql).toMatch(
+      /ALTER TABLE\s+public\.slab_bundles\s+DROP CONSTRAINT IF EXISTS\s+slab_bundles_status_check/i
+    );
   });
 
   it("creates public.slabs with generated net_area_m2 and composite UNIQUE(tenant_id, slab_code)", () => {
