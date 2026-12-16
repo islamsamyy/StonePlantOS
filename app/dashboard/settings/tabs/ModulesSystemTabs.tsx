@@ -71,6 +71,10 @@ const MODULE_LABELS: Record<
   costing: { labelEn: "Costing & Margins", labelAr: "التكاليف والهوامش", groupEn: "ERP", groupAr: "نظام ERP" },
   orders: { labelEn: "Orders & Customers", labelAr: "الطلبات والعملاء", groupEn: "ERP", groupAr: "نظام ERP" },
   audit_log: { labelEn: "Audit Log", labelAr: "سجل التدقيق", groupEn: "ADMIN", groupAr: "الإدارة" },
+  stage_resin: { labelEn: "Resin & Epoxy Line", labelAr: "خط المعالجة والريزن", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
+  stage_polishing: { labelEn: "Polishing & Surface Finish", labelAr: "الجلي وتشطيب السطح", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
+  stage_cut_to_size: { labelEn: "Cut-to-Size & Bridge Saw", labelAr: "التفصيل والفريزة", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
+  slab_qr_registry: { labelEn: "Individual Slab QR Registry", labelAr: "سجل الألواح الفردي (QR)", groupEn: "PRODUCTION", groupAr: "الإنتاج" },
 };
 
 function AlertRuleRowForm({
@@ -209,6 +213,7 @@ export function ModulesAlertsTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {MODULE_KEYS.map((key) => {
               const meta = MODULE_LABELS[key];
+              if (!meta) return null;
               return (
                 <label
                   key={key}

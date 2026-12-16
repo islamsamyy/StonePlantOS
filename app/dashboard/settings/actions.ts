@@ -7,6 +7,7 @@ import { createUserServerClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/lib/database.types";
 import {
   DEFAULT_PLATFORM_CONFIG,
+  MODULE_KEYS,
   appearanceConfigSchema,
   companyMetaSchema,
   erpConfigSchema,
@@ -17,6 +18,7 @@ import {
   lookupsConfigSchema,
   scheduleConfigSchema,
   type ActionResult,
+  type ModuleKey,
 } from "@/lib/platform-config";
 
 function revalidateAllDashboard() {
@@ -385,29 +387,15 @@ export async function updateModulesAndIntegrationsAction(
   formData: FormData
 ): Promise<ActionResult> {
   return safeAction(["admin"], async (userId) => {
+    const modules = Object.fromEntries(
+      MODULE_KEYS.map((key) => {
+        const raw = formData.get(`mod_${key}`);
+        return [key, raw === "on" || raw === "true"];
+      })
+    ) as Record<ModuleKey, boolean>;
+
     const flagsParsed = featureFlagsSchema.safeParse({
-      modules: {
-        live_jobs: formData.get("mod_live_jobs") === "on",
-        wire_guard: formData.get("mod_wire_guard") === "on",
-        wires: formData.get("mod_wires") === "on",
-        grooves: formData.get("mod_grooves") === "on",
-        stones: formData.get("mod_stones") === "on",
-        operators: formData.get("mod_operators") === "on",
-        machine_health: formData.get("mod_machine_health") === "on",
-        energy: formData.get("mod_energy") === "on",
-        downtime: formData.get("mod_downtime") === "on",
-        benchmarking: formData.get("mod_benchmarking") === "on",
-        reports: formData.get("mod_reports") === "on",
-        wallboard: formData.get("mod_wallboard") === "on",
-        upload: formData.get("mod_upload") === "on",
-        import_history: formData.get("mod_import_history") === "on",
-        data_quality: formData.get("mod_data_quality") === "on",
-        inventory: formData.get("mod_inventory") === "on",
-        maintenance: formData.get("mod_maintenance") === "on",
-        costing: formData.get("mod_costing") === "on",
-        orders: formData.get("mod_orders") === "on",
-        audit_log: formData.get("mod_audit_log") === "on",
-      },
+      modules,
       allow_csv_paste: formData.get("allow_csv_paste") === "on",
       allow_manual_op_id_edit: formData.get("allow_manual_op_id_edit") === "on",
       show_advanced_kpis: formData.get("show_advanced_kpis") === "on",
