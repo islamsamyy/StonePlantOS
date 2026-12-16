@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IN_OP_STOP_CATEGORIES } from "./operation-stops";
+import type { InputMode, MachineType, StageType } from "./stoneplant";
 
 // =============================================================================
 // Platform Settings Schemas & Types (Client + Server Shared, Zero Server Imports)
@@ -211,6 +212,10 @@ export const MODULE_KEYS = [
   "orders",
   "audit_log",
   "wire_guard",
+  "stage_resin",
+  "stage_polishing",
+  "stage_cut_to_size",
+  "slab_qr_registry",
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -239,6 +244,10 @@ export const featureFlagsSchema = z.object({
       costing: z.boolean().default(true),
       orders: z.boolean().default(true),
       audit_log: z.boolean().default(true),
+      stage_resin: z.boolean().default(true),
+      stage_polishing: z.boolean().default(true),
+      stage_cut_to_size: z.boolean().default(true),
+      slab_qr_registry: z.boolean().default(true),
     })
     .default({
       live_jobs: true,
@@ -262,6 +271,10 @@ export const featureFlagsSchema = z.object({
       costing: true,
       orders: true,
       audit_log: true,
+      stage_resin: true,
+      stage_polishing: true,
+      stage_cut_to_size: true,
+      slab_qr_registry: true,
     }),
   allow_csv_paste: z.boolean().default(true),
   allow_manual_op_id_edit: z.boolean().default(true),
@@ -326,6 +339,11 @@ export interface MachineRecord {
   is_default: boolean;
   notes: string | null;
   wire_guard_config?: WireGuardConfigOverride | null;
+  machine_type?: MachineType;
+  stage_type?: StageType;
+  input_mode?: InputMode;
+  depreciation_per_h?: number | null;
+  labour_rate_per_h?: number | null;
 }
 
 export interface WorkShiftRecord {
