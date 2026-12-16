@@ -6,10 +6,16 @@ import type { Json } from "@/lib/database.types";
 import { saveOperatorShiftAction } from "@/app/dashboard/operator-log/actions";
 import { saveDowntimeReasonResultAction } from "@/app/dashboard/downtime/actions";
 import { quickAddCutRowAction } from "@/app/dashboard/groove-sheet/actions";
+import { completeStageRunAction } from "../../dashboard/floor-terminal/actions";
 
 const syncEnvelopeSchema = z.object({
   clientId: z.string().trim().min(1).max(120),
-  type: z.enum(["operator_shift", "downtime_reason", "groove_cut_row"]),
+  type: z.enum([
+    "operator_shift",
+    "downtime_reason",
+    "groove_cut_row",
+    "stage_run_complete",
+  ]),
   payload: z.record(z.string(), z.unknown()),
 });
 
@@ -99,6 +105,17 @@ export async function POST(request: NextRequest) {
         );
       }
       resultData = { operationId: Number(payload.operationId ?? 0) };
+    } else if (type === "stage_run_complete") {
+      const res = await completeStageRunAction(
+        payload as unknown as Parameters<typeof completeStageRunAction>[0]
+      );
+      if (!res.ok) {
+        return NextResponse.json(
+          { ok: false, error: res.error },
+          { status: 422 }
+        );
+      }
+      resultData = { runId: res.runId, runCode: res.runCode };
     } else {
       return NextResponse.json(
         { ok: false, error: "Unsupported mutation type." },

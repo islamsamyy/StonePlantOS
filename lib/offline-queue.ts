@@ -1,9 +1,11 @@
 import type { OperatorShiftInput } from "@/app/dashboard/operator-log/actions";
+import type { StageRunCompleteInput } from "@/lib/stoneplant";
 
 export type OfflineMutationType =
   | "operator_shift"
   | "downtime_reason"
-  | "groove_cut_row";
+  | "groove_cut_row"
+  | "stage_run_complete";
 
 export interface DowntimeReasonOfflinePayload {
   operationId: number;
@@ -23,7 +25,8 @@ export interface GrooveCutRowOfflinePayload {
 export type OfflineMutationPayload =
   | { type: "operator_shift"; payload: OperatorShiftInput }
   | { type: "downtime_reason"; payload: DowntimeReasonOfflinePayload }
-  | { type: "groove_cut_row"; payload: GrooveCutRowOfflinePayload };
+  | { type: "groove_cut_row"; payload: GrooveCutRowOfflinePayload }
+  | { type: "stage_run_complete"; payload: StageRunCompleteInput };
 
 export interface QueuedOfflineMutation {
   clientId: string;
@@ -32,7 +35,8 @@ export interface QueuedOfflineMutation {
   payload:
     | OperatorShiftInput
     | DowntimeReasonOfflinePayload
-    | GrooveCutRowOfflinePayload;
+    | GrooveCutRowOfflinePayload
+    | StageRunCompleteInput;
   createdAt: string;
   attempts: number;
   lastError: string | null;
