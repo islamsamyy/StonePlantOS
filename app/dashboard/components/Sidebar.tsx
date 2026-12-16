@@ -36,6 +36,12 @@ const NAV_SECTIONS: NavSection[] = [
       { labelKey: "nav.item.operators", href: "/dashboard/operators", icon: "badge" },
       { labelKey: "nav.item.operatorLog", href: "/dashboard/operator-log", icon: "assignment_ind" },
       { labelKey: "nav.item.grooveSheet", href: "/dashboard/groove-sheet", icon: "grid_on" },
+      {
+        labelKey: "nav.item.floorTerminal",
+        href: "/dashboard/floor-terminal",
+        icon: "tablet_mac",
+        roles: ["admin", "supervisor", "operator"],
+      },
     ],
   },
   {
@@ -81,6 +87,7 @@ const NAV_SECTIONS: NavSection[] = [
     sectionKey: "nav.section.erp",
     items: [
       { labelKey: "nav.item.blockYard", href: "/dashboard/block-yard", icon: "warehouse" },
+      { labelKey: "nav.item.slabs", href: "/dashboard/slabs", icon: "qr_code_2" },
       { labelKey: "nav.item.inventory", href: "/dashboard/inventory", icon: "inventory_2" },
       { labelKey: "nav.item.maintenance", href: "/dashboard/maintenance", icon: "build" },
       {
@@ -232,7 +239,13 @@ export default function Sidebar({
               (!item.roles || item.roles.includes(userRole)) &&
               isModuleEnabled(item.href, config.feature_flags) &&
               (item.href !== "/dashboard/operator-log" ||
-                config.feature_flags.enable_operator_shift_logs)
+                config.feature_flags.enable_operator_shift_logs) &&
+              (item.href !== "/dashboard/floor-terminal" ||
+                config.feature_flags.modules.stage_resin ||
+                config.feature_flags.modules.stage_polishing ||
+                config.feature_flags.modules.stage_cut_to_size) &&
+              (item.href !== "/dashboard/slabs" ||
+                config.feature_flags.modules.slab_qr_registry)
           );
           if (visibleItems.length === 0) return null;
 

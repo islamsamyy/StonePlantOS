@@ -4,7 +4,19 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { useRouter } from "next/navigation";
 import { useToast } from "@/app/components/ToastProvider";
 import { useLocale } from "@/app/components/LocaleProvider";
-import type { ActionResult } from "@/lib/platform-config";
+import { fmt, fmtInt } from "@/lib/kpi";
+import { formatMoney, type ActionResult, type LocalizationConfig } from "@/lib/platform-config";
+import {
+  BUNDLE_STAGES,
+  SLAB_GRADES,
+  calculateLandedCost,
+  type BundleStage,
+  type SlabGrade,
+} from "@/lib/stoneplant";
+import {
+  serializeBundleAction,
+  splitBundleAction,
+} from "@/app/dashboard/floor-terminal/actions";
 import {
   createRawBlockAction,
   createSlabBundleAction,
@@ -26,6 +38,11 @@ export interface RawBlockRecord {
   length_mm: number;
   width_mm: number;
   height_mm: number;
+  gross_length_mm?: number | null;
+  gross_width_mm?: number | null;
+  gross_height_mm?: number | null;
+  transport_cost?: number | null;
+  squaring_cost?: number | null;
   weight_tons: number | null;
   purchase_cost: number;
   location: string | null;
@@ -44,8 +61,29 @@ export interface SlabBundleRecord {
   grade: string;
   slab_count: number;
   area_m2: number;
+  current_stage?: string;
+  is_serialized?: boolean;
   location: string | null;
   status: string;
+}
+
+export interface BundleCostKpiRow {
+  bundle_id: number;
+  bundle_code: string;
+  stone_name: string;
+  thickness_mm: number | null;
+  grade: string;
+  current_stage: string;
+  status: string;
+  is_serialized: boolean;
+  good_slab_count: number | null;
+  broken_slab_count: number | null;
+  good_area_m2: number | null;
+  block_landed_cost: number | null;
+  sawing_cost: number | null;
+  downstream_cost: number | null;
+  total_accumulated_cost: number | null;
+  effective_cost_per_m2: number | null;
 }
 
 function useYardToast(
@@ -667,8 +705,19 @@ export function SlabBundleRowActions({
   const { pushToast } = useToast();
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [serializeOpen, setSerializeOpen] = useState(false);
+  const [splitCount, setSplitCount] = useState("1");
+  const [splitGrade, setSplitGrade] = useState<SlabGrade>("B");
+  const [splitStage, setSplitStage] = useState<BundleStage>(
+    (bundle.current_stage as BundleStage) || "raw_sawn"
+  );
+  const [slabLengthMm, setSlabLengthMm] = useState("2800");
+  const [slabWidthMm, setSlabWidthMm] = useState("1600");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isSaving, startSaveTransition] = useTransition();
+  const [isSplitting, startSplitTransition] = useTransition();
+  const [isSerializing, startSerializeTransition] = useTransition();
   const [isDeleting, startDeleteTransition] = useTransition();
 
   function handleSave(formData: FormData) {
@@ -679,6 +728,55 @@ export function SlabBundleRowActions({
         setEditOpen(false);
         router.refresh();
       }
+    });
+  }
+
+  function handleSplit(e: React.FormEvent) {
+    e.preventDefault();
+    startSplitTransition(async () => {
+      const res = await splitBundleAction({
+        bundle_id: bundle.id,
+        slabs_to_split: Math.trunc(Number(splitCount)),
+        new_grade: splitGrade,
+        new_stage: splitStage,
+      });
+      if (!res.ok) {
+        pushToast(res.error, "error");
+        return;
+      }
+      pushToast(
+        l(
+          `Split into child bundle #${res.childBundleId}`,
+          `تم التقسيم إلى حزمة فرعية #${res.childBundleId}`
+        ),
+        "success"
+      );
+      setSplitOpen(false);
+      router.refresh();
+    });
+  }
+
+  function handleSerialize(e: React.FormEvent) {
+    e.preventDefault();
+    startSerializeTransition(async () => {
+      const res = await serializeBundleAction({
+        bundle_id: bundle.id,
+        default_length_mm: Number(slabLengthMm),
+        default_width_mm: Number(slabWidthMm),
+      });
+      if (!res.ok) {
+        pushToast(res.error, "error");
+        return;
+      }
+      pushToast(
+        l(
+          `Generated ${res.slabCount} QR slabs`,
+          `تم توليد ${res.slabCount} لوح QR`
+        ),
+        "success"
+      );
+      setSerializeOpen(false);
+      router.refresh();
     });
   }
 
@@ -708,6 +806,26 @@ export function SlabBundleRowActions({
           <span className="material-symbols-outlined text-[12px]">edit</span>
           {l("Edit", "تعديل")}
         </button>
+        {!bundle.is_serialized && bundle.slab_count > 1 && (
+          <button
+            type="button"
+            onClick={() => setSplitOpen(true)}
+            className="px-1.5 py-0.5 rounded bg-surface-container-high border border-outline-variant text-[10px] text-secondary hover:border-secondary cursor-pointer inline-flex items-center gap-0.5"
+          >
+            <span className="material-symbols-outlined text-[12px]">call_split</span>
+            {l("Split Bundle", "تقسيم الحزمة")}
+          </button>
+        )}
+        {!bundle.is_serialized && bundle.slab_count > 0 && (
+          <button
+            type="button"
+            onClick={() => setSerializeOpen(true)}
+            className="px-1.5 py-0.5 rounded bg-tertiary/15 border border-tertiary/40 text-[10px] text-tertiary hover:bg-tertiary/25 cursor-pointer inline-flex items-center gap-0.5"
+          >
+            <span className="material-symbols-outlined text-[12px]">qr_code_2</span>
+            {l("Generate QR Slabs", "توليد ألواح QR")}
+          </button>
+        )}
         {canDelete && (
           confirmDelete ? (
             <>
@@ -908,6 +1026,326 @@ export function SlabBundleRowActions({
           </div>
         </div>
       )}
+
+      {splitOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 text-start"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSplitOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-xl bg-surface-container border border-outline-variant shadow-2xl p-5 space-y-4">
+            <h3 className="font-headline-sm text-body-lg font-semibold text-on-surface font-sans">
+              {l("Split Bundle", "تقسيم الحزمة")} — {bundle.bundle_code}
+            </h3>
+            <form onSubmit={handleSplit} className="space-y-3 font-mono text-xs">
+              <div>
+                <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                  {l("Slabs to Split", "عدد الألواح للتقسيم")}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={Math.max(1, bundle.slab_count - 1)}
+                  required
+                  value={splitCount}
+                  onChange={(e) => setSplitCount(e.target.value)}
+                  className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                  {l("New Grade", "الدرجة الجديدة")}
+                </label>
+                <select
+                  value={splitGrade}
+                  onChange={(e) => setSplitGrade(e.target.value as SlabGrade)}
+                  className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-sans"
+                >
+                  {SLAB_GRADES.map((g) => (
+                    <option key={g} value={g}>
+                      {l(`Grade ${g}`, `درجة ${g}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                  {l("New Stage", "المرحلة الجديدة")}
+                </label>
+                <select
+                  value={splitStage}
+                  onChange={(e) => setSplitStage(e.target.value as BundleStage)}
+                  className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-sans"
+                >
+                  {BUNDLE_STAGES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-outline-variant/40 font-sans">
+                <button
+                  type="button"
+                  onClick={() => setSplitOpen(false)}
+                  className="px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-xs text-on-surface cursor-pointer"
+                >
+                  {l("Cancel", "إلغاء")}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSplitting}
+                  className="px-4 py-1.5 rounded bg-secondary text-on-secondary text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {isSplitting ? l("Splitting...", "جارٍ التقسيم...") : l("Split Bundle", "تقسيم الحزمة")}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {serializeOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 text-start"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSerializeOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-xl bg-surface-container border border-outline-variant shadow-2xl p-5 space-y-4">
+            <h3 className="font-headline-sm text-body-lg font-semibold text-on-surface font-sans">
+              {l("Generate QR Slabs", "توليد ألواح QR")} — {bundle.bundle_code}
+            </h3>
+            <form onSubmit={handleSerialize} className="space-y-3 font-mono text-xs">
+              <div>
+                <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                  {l("Default Length (mm)", "الطول الافتراضي (mm)")}
+                </label>
+                <input
+                  type="number"
+                  min={100}
+                  required
+                  value={slabLengthMm}
+                  onChange={(e) => setSlabLengthMm(e.target.value)}
+                  className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                  {l("Default Width (mm)", "العرض الافتراضي (mm)")}
+                </label>
+                <input
+                  type="number"
+                  min={100}
+                  required
+                  value={slabWidthMm}
+                  onChange={(e) => setSlabWidthMm(e.target.value)}
+                  className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-outline-variant/40 font-sans">
+                <button
+                  type="button"
+                  onClick={() => setSerializeOpen(false)}
+                  className="px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-xs text-on-surface cursor-pointer"
+                >
+                  {l("Cancel", "إلغاء")}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSerializing}
+                  className="px-4 py-1.5 rounded bg-tertiary text-on-tertiary text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {isSerializing ? l("Generating...", "جارٍ التوليد...") : l("Generate QR Slabs", "توليد ألواح QR")}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
+  );
+}
+
+export function BundleCostAndActionsPanel({
+  blocks,
+  bundleCosts,
+  rawBundleMap,
+  stones,
+  recentOps,
+  canManageBundles,
+  loc,
+}: {
+  blocks: RawBlockRecord[];
+  bundleCosts: BundleCostKpiRow[];
+  rawBundleMap: Record<number, SlabBundleRecord>;
+  stones: Array<{ id: number; name: string }>;
+  recentOps: Array<{ operation_id: number | null; stone_names: string | null }>;
+  canManageBundles: boolean;
+  loc: LocalizationConfig;
+}) {
+  const { l } = useLocale();
+
+  return (
+    <div className="space-y-space-md">
+      {/* Cumulative Bundle Costing & Actions */}
+      <section className="rounded-xl border border-outline-variant/60 bg-surface-container p-space-md space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface">
+              {l("Cumulative Bundle Costing & QR Serialization", "التكلفة التراكمية للحزم وتوليد ألواح QR")}
+            </h2>
+            <p className="text-xs text-outline">
+              {l(
+                "Tracks landed block cost, sawing, and downstream stage costs per m² with bundle split and QR slab generation.",
+                "يتتبع تكلفة البلوك الواصلة والنشر والمراحل اللاحقة لكل متر مربع مع تقسيم الحزم وتوليد ألواح QR."
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-start">
+            <thead className="border-b border-outline-variant text-[10px] uppercase text-outline">
+              <tr>
+                <th className="py-2 px-2 text-start">{l("Bundle", "الحزمة")}</th>
+                <th className="py-2 px-2 text-start">{l("Stone / Stage", "الحجر / المرحلة")}</th>
+                <th className="py-2 px-2 text-end">{l("Good / Broken", "السليم / المكسور")}</th>
+                <th className="py-2 px-2 text-end">{l("Good Area", "المساحة الصافية")}</th>
+                <th className="py-2 px-2 text-end">{l("Block Cost", "تكلفة البلوك")}</th>
+                <th className="py-2 px-2 text-end">{l("Sawing + Stage", "النشر + المراحل")}</th>
+                <th className="py-2 px-2 text-end">{l("Total Cost", "إجمالي التكلفة")}</th>
+                <th className="py-2 px-2 text-end">{l("Cost / m²", "التكلفة / m²")}</th>
+                {canManageBundles && (
+                  <th className="py-2 px-2 text-end">{l("Actions", "الإجراءات")}</th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-outline-variant/40">
+              {bundleCosts.length === 0 ? (
+                <tr>
+                  <td colSpan={canManageBundles ? 9 : 8} className="py-6 text-center text-outline">
+                    {l("No bundle costing records yet.", "لا توجد سجلات تكلفة للحزم بعد.")}
+                  </td>
+                </tr>
+              ) : (
+                bundleCosts.map((bc) => {
+                  const rawBundle = rawBundleMap[bc.bundle_id];
+                  const stagePlusSawing =
+                    bc.sawing_cost != null || bc.downstream_cost != null
+                      ? (bc.sawing_cost ?? 0) + (bc.downstream_cost ?? 0)
+                      : null;
+                  return (
+                    <tr key={bc.bundle_id} className="hover:bg-surface-container-lowest/60">
+                      <td className="py-2 px-2 font-mono font-bold text-secondary" dir="ltr">
+                        {bc.bundle_code}
+                      </td>
+                      <td className="py-2 px-2">
+                        <div className="font-medium text-on-surface">{bc.stone_name}</div>
+                        <div className="font-mono text-[10px] text-outline">
+                          {bc.current_stage} · {l(`Grade ${bc.grade}`, `درجة ${bc.grade}`)}
+                        </div>
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono" dir="ltr">
+                        {fmtInt(bc.good_slab_count)} / {fmtInt(bc.broken_slab_count)}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono" dir="ltr">
+                        {fmt(bc.good_area_m2, 2, "m²")}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono" dir="ltr">
+                        {formatMoney(bc.block_landed_cost, loc)}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono" dir="ltr">
+                        {formatMoney(stagePlusSawing, loc)}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono font-semibold text-on-surface" dir="ltr">
+                        {formatMoney(bc.total_accumulated_cost, loc)}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono font-bold text-tertiary" dir="ltr">
+                        {bc.effective_cost_per_m2 != null
+                          ? formatMoney(bc.effective_cost_per_m2, loc, { suffix: "/m²" })
+                          : "—"}
+                      </td>
+                      {canManageBundles && (
+                        <td className="py-2 px-2 text-end">
+                          {rawBundle ? (
+                            <SlabBundleRowActions
+                              bundle={rawBundle}
+                              stones={stones}
+                              recentOps={recentOps}
+                            />
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Raw Block Gross vs Net & Pre-Sawing Landed Costs */}
+      {blocks.length > 0 && (
+        <section className="rounded-xl border border-outline-variant/60 bg-surface-container p-space-md space-y-3">
+          <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface">
+            {l("Raw Block Gross vs. Net & Landed Cost", "أبعاد البلوك الإجمالية مقابل الصافية والتكلفة الواصلة")}
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-start">
+              <thead className="border-b border-outline-variant text-[10px] uppercase text-outline">
+                <tr>
+                  <th className="py-2 px-2 text-start">{l("Block", "البلوك")}</th>
+                  <th className="py-2 px-2 text-end">{l("Gross (mm)", "الإجمالي (mm)")}</th>
+                  <th className="py-2 px-2 text-end">{l("Net (mm)", "الصافي (mm)")}</th>
+                  <th className="py-2 px-2 text-end">{l("Purchase", "الشراء")}</th>
+                  <th className="py-2 px-2 text-end">{l("Transport", "النقل")}</th>
+                  <th className="py-2 px-2 text-end">{l("Squaring", "التربيع")}</th>
+                  <th className="py-2 px-2 text-end">{l("Landed Total", "التكلفة الواصلة")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant/40">
+                {blocks.slice(0, 20).map((b) => {
+                  const landed = calculateLandedCost(
+                    b.purchase_cost,
+                    b.transport_cost ?? 0,
+                    b.squaring_cost ?? 0
+                  );
+                  return (
+                    <tr key={b.id} className="hover:bg-surface-container-lowest/60">
+                      <td className="py-2 px-2 font-mono font-bold text-secondary" dir="ltr">
+                        {b.block_code}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono text-outline" dir="ltr">
+                        {fmtInt(b.gross_length_mm)} × {fmtInt(b.gross_width_mm)} × {fmtInt(b.gross_height_mm)}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono text-on-surface" dir="ltr">
+                        {fmtInt(b.length_mm)} × {fmtInt(b.width_mm)} × {fmtInt(b.height_mm)}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono" dir="ltr">
+                        {formatMoney(b.purchase_cost, loc)}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono" dir="ltr">
+                        {formatMoney(b.transport_cost ?? 0, loc)}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono" dir="ltr">
+                        {formatMoney(b.squaring_cost ?? 0, loc)}
+                      </td>
+                      <td className="py-2 px-2 text-end font-mono font-bold text-tertiary" dir="ltr">
+                        {formatMoney(landed, loc)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
   );
 }

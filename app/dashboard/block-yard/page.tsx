@@ -7,8 +7,10 @@ import { getPlatformConfig } from "@/lib/platform-config-server";
 import { calculateBlockYield } from "@/lib/or/yield";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import {
+  BundleCostAndActionsPanel,
   RegisterRawBlockForm,
   RegisterSlabBundleForm,
+  type BundleCostKpiRow,
   type RawBlockRecord,
   type SlabBundleRecord,
 } from "./BlockYardPanels";
@@ -43,7 +45,7 @@ export default async function BlockYardPage() {
     profile?.role === "accountant";
   const canManageBundles = canManageBlocks || profile?.role === "operator";
 
-  const [blocksRes, bundlesRes, stonesRes, opsRes] = await Promise.all([
+  const [blocksRes, bundlesRes, bundleCostsRes, stonesRes, opsRes] = await Promise.all([
     supabase
       .from("raw_blocks")
       .select("*")
@@ -53,6 +55,19 @@ export default async function BlockYardPage() {
       .from("slab_bundles")
       .select("*")
       .order("produced_at", { ascending: false })
+      .limit(200),
+    (supabase as unknown as {
+      from: (table: string) => {
+        select: (cols: string) => {
+          order: (col: string, opts?: { ascending?: boolean }) => {
+            limit: (n: number) => Promise<{ data: unknown[] | null }>;
+          };
+        };
+      };
+    })
+      .from("bundle_cost_kpis")
+      .select("*")
+      .order("bundle_id", { ascending: false })
       .limit(200),
     supabase.from("stones").select("id, name").order("name", { ascending: true }),
     supabase
@@ -64,6 +79,28 @@ export default async function BlockYardPage() {
 
   const blocks = blocksRes.data ?? [];
   const bundles = bundlesRes.data ?? [];
+  const bundleCosts: BundleCostKpiRow[] = (
+    (bundleCostsRes.data ?? []) as Array<Record<string, unknown>>
+  ).map((r) => ({
+    bundle_id: Number(r.bundle_id),
+    bundle_code: String(r.bundle_code ?? ""),
+    stone_name: String(r.stone_name ?? ""),
+    thickness_mm: r.thickness_mm != null ? Number(r.thickness_mm) : null,
+    grade: String(r.grade ?? "A"),
+    current_stage: String(r.current_stage ?? "raw_sawn"),
+    status: String(r.status ?? "in_stock"),
+    is_serialized: Boolean(r.is_serialized),
+    good_slab_count: r.good_slab_count != null ? Number(r.good_slab_count) : null,
+    broken_slab_count: r.broken_slab_count != null ? Number(r.broken_slab_count) : null,
+    good_area_m2: r.good_area_m2 != null ? Number(r.good_area_m2) : null,
+    block_landed_cost: r.block_landed_cost != null ? Number(r.block_landed_cost) : null,
+    sawing_cost: r.sawing_cost != null ? Number(r.sawing_cost) : null,
+    downstream_cost: r.downstream_cost != null ? Number(r.downstream_cost) : null,
+    total_accumulated_cost:
+      r.total_accumulated_cost != null ? Number(r.total_accumulated_cost) : null,
+    effective_cost_per_m2:
+      r.effective_cost_per_m2 != null ? Number(r.effective_cost_per_m2) : null,
+  }));
   const stones = stonesRes.data ?? [];
   const recentOps = opsRes.data ?? [];
 
@@ -255,6 +292,16 @@ export default async function BlockYardPage() {
         canManageBlocks={canManageBlocks}
         canManageBundles={canManageBundles}
         defaultThicknessMm={defaultThick}
+        loc={loc}
+      />
+
+      <BundleCostAndActionsPanel
+        blocks={blocks as RawBlockRecord[]}
+        bundleCosts={bundleCosts}
+        rawBundleMap={rawBundleMap}
+        stones={stones}
+        recentOps={recentOps}
+        canManageBundles={canManageBundles}
         loc={loc}
       />
     </div>
