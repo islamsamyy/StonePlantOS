@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import type { UserProfile } from "@/lib/auth";
 import type { SmartAlert } from "@/lib/alert-center";
+import { readLocalStorage, writeLocalStorage } from "@/lib/storage";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import CommandPalette from "./CommandPalette";
@@ -47,14 +48,10 @@ export default function DashboardShell({
   const [alertsOpen, setAlertsOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === "false") {
-        // Defer state sync after mount to avoid hydration mismatch
-        queueMicrotask(() => setDesktopOpen(false));
-      }
-    } catch {
-      // Ignore storage errors
+    const saved = readLocalStorage(STORAGE_KEY);
+    if (saved === "false") {
+      // Defer state sync after mount to avoid hydration mismatch
+      queueMicrotask(() => setDesktopOpen(false));
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -68,11 +65,7 @@ export default function DashboardShell({
         } else {
           setDesktopOpen((prev) => {
             const next = !prev;
-            try {
-              window.localStorage.setItem(STORAGE_KEY, String(next));
-            } catch {
-              // Ignore
-            }
+            writeLocalStorage(STORAGE_KEY, String(next));
             return next;
           });
         }
@@ -94,11 +87,7 @@ export default function DashboardShell({
     }
     setDesktopOpen((prev) => {
       const next = !prev;
-      try {
-        window.localStorage.setItem(STORAGE_KEY, String(next));
-      } catch {
-        // Ignore
-      }
+      writeLocalStorage(STORAGE_KEY, String(next));
       return next;
     });
   };
@@ -109,11 +98,7 @@ export default function DashboardShell({
       return;
     }
     setDesktopOpen(false);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, "false");
-    } catch {
-      // Ignore
-    }
+    writeLocalStorage(STORAGE_KEY, "false");
   };
 
   const isPrintRoute =

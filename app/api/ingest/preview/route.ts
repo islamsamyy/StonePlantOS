@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { gunzipSync } from "node:zlib";
 import { z } from "zod";
-import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
+import { handleApiError } from "@/lib/api-error";
 import { createServiceRoleClient } from "@/lib/db";
 import { isMachineLog, parseMachineLogCsv } from "@/lib/machine-log";
 import { isXlsxBuffer, xlsxBufferToCsv } from "@/lib/xlsx-reader";
@@ -178,14 +179,6 @@ export async function POST(request: NextRequest) {
       preview: parsed,
     });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    const message =
-      err instanceof Error ? err.message : "Strict machine log preview failed.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return handleApiError(err, "Strict machine log preview failed.");
   }
 }

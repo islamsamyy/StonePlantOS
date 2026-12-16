@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
+import { handleApiError } from "@/lib/api-error";
 import { createServiceRoleClient } from "@/lib/db";
 import { normalizeCleanedCsvFilename } from "@/lib/machine-log";
 
@@ -42,15 +43,6 @@ export async function POST(request: NextRequest) {
       token: data.token,
     });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to create upload URL." },
-      { status: 400 }
-    );
+    return handleApiError(err, "Failed to create upload URL.");
   }
 }

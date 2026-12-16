@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
@@ -135,8 +136,9 @@ export async function addOrderLineAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
     const config = await getPlatformConfig();
 
     const parsed = addOrderLineSchema.safeParse({
@@ -179,23 +181,21 @@ export async function addOrderLineAction(
 
     if (error) return { ok: false, message: error.message };
 
-    revalidatePath("/dashboard/orders");
-    revalidatePath(`/dashboard/orders/${parsed.data.orderId}/print`);
-    return { ok: true, message: `Added "${stoneName}" line to order.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to add order line.",
-    };
-  }
+      revalidatePath("/dashboard/orders");
+      revalidatePath(`/dashboard/orders/${parsed.data.orderId}/print`);
+      return { ok: true, message: `Added "${stoneName}" line to order.` };
+    },
+    "Failed to add order line."
+  );
 }
 
 export async function deleteOrderLineAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
     const lineId = Number(formData.get("lineId"));
     if (!Number.isFinite(lineId) || lineId <= 0) {
       return { ok: false, message: "Invalid line ID." };
@@ -217,22 +217,20 @@ export async function deleteOrderLineAction(
     const { error } = await supabase.from("order_lines").delete().eq("id", lineId);
     if (error) return { ok: false, message: error.message };
 
-    revalidatePath("/dashboard/orders");
-    return { ok: true, message: "Order line removed." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to remove line.",
-    };
-  }
+      revalidatePath("/dashboard/orders");
+      return { ok: true, message: "Order line removed." };
+    },
+    "Failed to remove line."
+  );
 }
 
 export async function updateOrderStatusAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
 
     const parsed = updateOrderStatusSchema.safeParse({
       orderId: formData.get("orderId"),
@@ -299,18 +297,15 @@ export async function updateOrderStatusAction(
 
     if (error) return { ok: false, message: error.message };
 
-    revalidatePath("/dashboard/orders");
-    revalidatePath(`/dashboard/orders/${parsed.data.orderId}/print`);
-    return {
-      ok: true,
-      message: `Order status updated to "${parsed.data.status}".`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update order status.",
-    };
-  }
+      revalidatePath("/dashboard/orders");
+      revalidatePath(`/dashboard/orders/${parsed.data.orderId}/print`);
+      return {
+        ok: true,
+        message: `Order status updated to "${parsed.data.status}".`,
+      };
+    },
+    "Failed to update order status."
+  );
 }
 
 export async function allocateOperationToOrderLineAction(formData: FormData) {
@@ -377,8 +372,9 @@ export async function updateCustomerAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
     const id = Number(formData.get("id"));
     if (!Number.isFinite(id) || id <= 0) {
       return { ok: false, message: "Invalid customer ID." };
@@ -407,20 +403,18 @@ export async function updateCustomerAction(
       })
       .eq("id", id);
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/orders");
-    return { ok: true, message: `Customer "${parsed.data.name}" updated.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update customer.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/orders");
+      return { ok: true, message: `Customer "${parsed.data.name}" updated.` };
+    },
+    "Failed to update customer."
+  );
 }
 
 export async function deleteCustomerAction(id: number): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
     if (!Number.isFinite(id) || id <= 0) {
       return { ok: false, message: "Invalid customer ID." };
     }
@@ -438,23 +432,21 @@ export async function deleteCustomerAction(id: number): Promise<ActionResult> {
     }
 
     const { error } = await supabase.from("customers").delete().eq("id", id);
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/orders");
-    return { ok: true, message: "Customer deleted." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete customer.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/orders");
+      return { ok: true, message: "Customer deleted." };
+    },
+    "Failed to delete customer."
+  );
 }
 
 export async function updateOrderLineAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
     const lineId = Number(formData.get("lineId"));
     const orderId = Number(formData.get("orderId"));
     if (!Number.isFinite(lineId) || lineId <= 0) {
@@ -511,22 +503,20 @@ export async function updateOrderLineAction(
         .eq("id", orderId);
     }
 
-    revalidatePath("/dashboard/orders");
-    if (Number.isFinite(orderId) && orderId > 0) {
-      revalidatePath(`/dashboard/orders/${orderId}/print`);
-    }
-    return { ok: true, message: "Order line updated." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update order line.",
-    };
-  }
+      revalidatePath("/dashboard/orders");
+      if (Number.isFinite(orderId) && orderId > 0) {
+        revalidatePath(`/dashboard/orders/${orderId}/print`);
+      }
+      return { ok: true, message: "Order line updated." };
+    },
+    "Failed to update order line."
+  );
 }
 
 export async function deleteOrderAction(orderId: number): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
     if (!Number.isFinite(orderId) || orderId <= 0) {
       return { ok: false, message: "Invalid order ID." };
     }
@@ -552,23 +542,21 @@ export async function deleteOrderAction(orderId: number): Promise<ActionResult> 
     }
 
     const { error } = await supabase.from("orders").delete().eq("id", orderId);
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/orders");
-    return { ok: true, message: "Sales order deleted." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete order.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/orders");
+      return { ok: true, message: "Sales order deleted." };
+    },
+    "Failed to delete order."
+  );
 }
 
 export async function updateQualityRecordAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async () => {
     const id = Number(formData.get("id"));
     if (!Number.isFinite(id) || id <= 0) {
       return { ok: false, message: "Invalid quality record ID." };
@@ -600,35 +588,30 @@ export async function updateQualityRecordAction(
       })
       .eq("id", id);
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/orders");
-    return { ok: true, message: `Quality record QC-${id} updated.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update quality record.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/orders");
+      return { ok: true, message: `Quality record QC-${id} updated.` };
+    },
+    "Failed to update quality record."
+  );
 }
 
 export async function deleteQualityRecordAction(id: number): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
-    if (!Number.isFinite(id) || id <= 0) {
-      return { ok: false, message: "Invalid quality record ID." };
-    }
-    const supabase = await createUserServerClient();
-    const { error } = await supabase
-      .from("quality_records")
-      .delete()
-      .eq("id", id);
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/orders");
-    return { ok: true, message: `Quality record QC-${id} deleted.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete quality record.",
-    };
-  }
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
+      if (!Number.isFinite(id) || id <= 0) {
+        return { ok: false, message: "Invalid quality record ID." };
+      }
+      const supabase = await createUserServerClient();
+      const { error } = await supabase
+        .from("quality_records")
+        .delete()
+        .eq("id", id);
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/orders");
+      return { ok: true, message: `Quality record QC-${id} deleted.` };
+    },
+    "Failed to delete quality record."
+  );
 }

@@ -23,28 +23,35 @@ async function createDefaultAccounts() {
   loadEnvLocal();
   const supabase = createServiceRoleClient();
 
+  const defaultPassword = process.env.SEED_DEFAULT_PASSWORD;
+  if (!defaultPassword) {
+    throw new Error(
+      "Missing SEED_DEFAULT_PASSWORD (or role-specific SEED_*_PASSWORD) in environment/.env.local"
+    );
+  }
+
   const accounts = [
     {
       email: "admin@marbelila.com",
-      password: "Admin@2026!",
+      password: process.env.SEED_ADMIN_PASSWORD ?? defaultPassword,
       fullName: "Plant Administrator",
       role: "admin",
     },
     {
       email: "supervisor@marbelila.com",
-      password: "Supervisor@2026!",
+      password: process.env.SEED_SUPERVISOR_PASSWORD ?? defaultPassword,
       fullName: "Shift Supervisor",
       role: "supervisor",
     },
     {
       email: "operator@marbelila.com",
-      password: "Operator@2026!",
+      password: process.env.SEED_OPERATOR_PASSWORD ?? defaultPassword,
       fullName: "Saw Operator",
       role: "operator",
     },
     {
       email: "accountant@marbelila.com",
-      password: "Accountant@2026!",
+      password: process.env.SEED_ACCOUNTANT_PASSWORD ?? defaultPassword,
       fullName: "Cost Accountant",
       role: "accountant",
     },

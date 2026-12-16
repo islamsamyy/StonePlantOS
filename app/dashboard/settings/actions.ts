@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole, type UserRole } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/lib/database.types";
 import {
@@ -47,19 +47,6 @@ function formatZodError(err: z.ZodError): ActionResult {
     message: err.issues[0]?.message ?? "Please check the highlighted fields.",
     fieldErrors,
   };
-}
-
-async function safeAction(
-  roles: UserRole[],
-  fn: (userId: string) => Promise<ActionResult>
-): Promise<ActionResult> {
-  try {
-    const profile = await requireRole(roles);
-    return await fn(profile.id);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Operation failed.";
-    return { ok: false, message: msg };
-  }
 }
 
 // -----------------------------------------------------------------------------

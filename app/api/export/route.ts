@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import Papa from "papaparse";
-import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
+import { handleApiError } from "@/lib/api-error";
 import { createUserServerClient } from "@/lib/supabase/server";
 
 const EXPORT_MAX_ROWS = 5000;
@@ -226,14 +227,7 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    const message = err instanceof Error ? err.message : "CSV export failed";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return handleApiError(err, "CSV export failed");
   }
 }
 

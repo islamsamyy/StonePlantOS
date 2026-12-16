@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { useToast } from "@/app/components/ToastProvider";
+import { readLocalStorage, writeLocalStorage } from "@/lib/storage";
 import {
   OFFLINE_QUEUE_EVENT,
   listOfflineMutations,
@@ -154,14 +155,10 @@ export default function PwaOfflineManager() {
     // Load initial queue & install banner preference asynchronously
     Promise.resolve().then(() => {
       refreshQueue();
-      try {
-        const dismissed = window.localStorage.getItem(INSTALL_DISMISS_KEY) === "1";
-        setDismissedInstall(dismissed);
-        if (!dismissed && detectIosNonStandalone()) {
-          setShowIosChip(true);
-        }
-      } catch {
-        // Ignore storage errors
+      const dismissed = readLocalStorage(INSTALL_DISMISS_KEY) === "1";
+      setDismissedInstall(dismissed);
+      if (!dismissed && detectIosNonStandalone()) {
+        setShowIosChip(true);
       }
     });
 
@@ -232,11 +229,7 @@ export default function PwaOfflineManager() {
     setDismissedInstall(true);
     setShowIosChip(false);
     setDeferredPrompt(null);
-    try {
-      window.localStorage.setItem(INSTALL_DISMISS_KEY, "1");
-    } catch {
-      // Ignore
-    }
+    writeLocalStorage(INSTALL_DISMISS_KEY, "1");
   }
 
   async function handleRemovePending(clientId: string) {

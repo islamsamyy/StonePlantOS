@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/platform-config";
 
@@ -63,8 +63,9 @@ export async function createRawBlockAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
     const parsed = createBlockSchema.safeParse({
       blockCode: formData.get("blockCode"),
       stoneId: formData.get("stoneId"),
@@ -113,24 +114,22 @@ export async function createRawBlockAction(
       status: "in_yard",
     });
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/block-yard");
-    revalidatePath("/dashboard/optimization");
-    return { ok: true, message: `Block ${parsed.data.blockCode} registered in yard.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to register block.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/block-yard");
+      revalidatePath("/dashboard/optimization");
+      return { ok: true, message: `Block ${parsed.data.blockCode} registered in yard.` };
+    },
+    "Failed to register block."
+  );
 }
 
 export async function updateRawBlockStatusAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
     const id = Number(formData.get("id"));
     const status = String(formData.get("status") ?? "");
     if (!Number.isFinite(id) || !["in_yard", "on_saw", "consumed", "sold"].includes(status)) {
@@ -143,25 +142,23 @@ export async function updateRawBlockStatusAction(
       .update({ status, updated_at: new Date().toISOString() })
       .eq("id", id);
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/block-yard");
-    revalidatePath("/dashboard/optimization");
-    revalidatePath("/dashboard/lean");
-    return { ok: true, message: `Block status set to "${status}".` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update block.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/block-yard");
+      revalidatePath("/dashboard/optimization");
+      revalidatePath("/dashboard/lean");
+      return { ok: true, message: `Block status set to "${status}".` };
+    },
+    "Failed to update block."
+  );
 }
 
 export async function createSlabBundleAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "operator", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "operator", "accountant"],
+    async () => {
     const parsed = createBundleSchema.safeParse({
       bundleCode: formData.get("bundleCode"),
       operationId: formData.get("operationId"),
@@ -206,23 +203,21 @@ export async function createSlabBundleAction(
       status: "in_stock",
     });
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/block-yard");
-    return { ok: true, message: `Slab bundle ${parsed.data.bundleCode} added to stock.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to register bundle.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/block-yard");
+      return { ok: true, message: `Slab bundle ${parsed.data.bundleCode} added to stock.` };
+    },
+    "Failed to register bundle."
+  );
 }
 
 export async function updateSlabBundleStatusAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "operator", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "operator", "accountant"],
+    async () => {
     const id = Number(formData.get("id"));
     const status = String(formData.get("status") ?? "");
     if (!Number.isFinite(id) || !["in_stock", "reserved", "shipped"].includes(status)) {
@@ -235,16 +230,13 @@ export async function updateSlabBundleStatusAction(
       .update({ status, updated_at: new Date().toISOString() })
       .eq("id", id);
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/block-yard");
-    revalidatePath("/dashboard/lean");
-    return { ok: true, message: `Bundle status set to "${status}".` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update bundle.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/block-yard");
+      revalidatePath("/dashboard/lean");
+      return { ok: true, message: `Bundle status set to "${status}".` };
+    },
+    "Failed to update bundle."
+  );
 }
 
 const updateBlockSchema = createBlockSchema.extend({
@@ -256,8 +248,9 @@ export async function updateRawBlockAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
     const parsed = updateBlockSchema.safeParse({
       id: formData.get("id"),
       blockCode: formData.get("blockCode"),
@@ -313,36 +306,31 @@ export async function updateRawBlockAction(
       })
       .eq("id", d.id);
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/block-yard");
-    revalidatePath("/dashboard/optimization");
-    return { ok: true, message: `Block ${d.blockCode} updated.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update block.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/block-yard");
+      revalidatePath("/dashboard/optimization");
+      return { ok: true, message: `Block ${d.blockCode} updated.` };
+    },
+    "Failed to update block."
+  );
 }
 
 export async function deleteRawBlockAction(id: number): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
-    if (!Number.isFinite(id) || id <= 0) {
-      return { ok: false, message: "Invalid block ID." };
-    }
-    const supabase = await createUserServerClient();
-    const { error } = await supabase.from("raw_blocks").delete().eq("id", id);
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/block-yard");
-    revalidatePath("/dashboard/optimization");
-    return { ok: true, message: "Raw block deleted from yard." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete block.",
-    };
-  }
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
+      if (!Number.isFinite(id) || id <= 0) {
+        return { ok: false, message: "Invalid block ID." };
+      }
+      const supabase = await createUserServerClient();
+      const { error } = await supabase.from("raw_blocks").delete().eq("id", id);
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/block-yard");
+      revalidatePath("/dashboard/optimization");
+      return { ok: true, message: "Raw block deleted from yard." };
+    },
+    "Failed to delete block."
+  );
 }
 
 const updateBundleSchema = createBundleSchema.extend({
@@ -354,8 +342,9 @@ export async function updateSlabBundleAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "operator", "accountant"]);
+  return safeAction(
+    ["admin", "supervisor", "operator", "accountant"],
+    async () => {
     const parsed = updateBundleSchema.safeParse({
       id: formData.get("id"),
       bundleCode: formData.get("bundleCode"),
@@ -407,32 +396,27 @@ export async function updateSlabBundleAction(
       })
       .eq("id", d.id);
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/block-yard");
-    return { ok: true, message: `Slab bundle ${d.bundleCode} updated.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update bundle.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/block-yard");
+      return { ok: true, message: `Slab bundle ${d.bundleCode} updated.` };
+    },
+    "Failed to update bundle."
+  );
 }
 
 export async function deleteSlabBundleAction(id: number): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "accountant"]);
-    if (!Number.isFinite(id) || id <= 0) {
-      return { ok: false, message: "Invalid bundle ID." };
-    }
-    const supabase = await createUserServerClient();
-    const { error } = await supabase.from("slab_bundles").delete().eq("id", id);
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/block-yard");
-    return { ok: true, message: "Slab bundle deleted." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete bundle.",
-    };
-  }
+  return safeAction(
+    ["admin", "supervisor", "accountant"],
+    async () => {
+      if (!Number.isFinite(id) || id <= 0) {
+        return { ok: false, message: "Invalid bundle ID." };
+      }
+      const supabase = await createUserServerClient();
+      const { error } = await supabase.from("slab_bundles").delete().eq("id", id);
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/block-yard");
+      return { ok: true, message: "Slab bundle deleted." };
+    },
+    "Failed to delete bundle."
+  );
 }

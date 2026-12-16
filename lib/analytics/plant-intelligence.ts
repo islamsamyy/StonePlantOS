@@ -785,7 +785,7 @@ export interface GrooveQualityBand {
   status: "healthy" | "watch" | "regroove";
 }
 
-export function computeGrooveQualityCorrelation(
+export function computePlantGrooveQualityBands(
   qcRows: Array<{
     operation_id: number;
     measured_min_mm: number;

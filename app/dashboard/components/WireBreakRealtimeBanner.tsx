@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useLocale } from "@/app/components/LocaleProvider";
 import type { UserRole } from "@/lib/auth";
+import { readLocalStorage, writeLocalStorage } from "@/lib/storage";
 import {
   acknowledgeAndonCallAction,
   resolveAndonCallAction,
@@ -151,16 +152,12 @@ export default function WireBreakRealtimeBanner({
     userRole === "operator";
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(SOUND_KEY);
-      if (saved === "false") {
-        queueMicrotask(() => setSoundArmed(false));
-      }
-      if ("Notification" in window) {
-        queueMicrotask(() => setNotifPermission(Notification.permission));
-      }
-    } catch {
-      // Ignore storage errors
+    const saved = readLocalStorage(SOUND_KEY);
+    if (saved === "false") {
+      queueMicrotask(() => setSoundArmed(false));
+    }
+    if (typeof window !== "undefined" && "Notification" in window) {
+      queueMicrotask(() => setNotifPermission(Notification.permission));
     }
   }, []);
 
@@ -249,11 +246,7 @@ export default function WireBreakRealtimeBanner({
   const toggleSound = () => {
     const next = !soundArmed;
     setSoundArmed(next);
-    try {
-      window.localStorage.setItem(SOUND_KEY, String(next));
-    } catch {
-      // Ignore
-    }
+    writeLocalStorage(SOUND_KEY, String(next));
     if (next) {
       playIndustrialAlarmChime();
     }

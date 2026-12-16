@@ -8,6 +8,7 @@ import type { SmartAlert } from "@/lib/alert-center";
 import { getAndonPreset } from "@/lib/lean";
 import { createClient } from "@/lib/supabase/client";
 import { useLocale } from "@/app/components/LocaleProvider";
+import { readLocalStorage, writeLocalStorage } from "@/lib/storage";
 import LanguageSwitcher from "@/app/components/LanguageSwitcher";
 
 export interface WallboardAndonCall {
@@ -80,21 +81,17 @@ export default function WallboardClient({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("wirecut:wbg-sound-armed-v1");
-      if (saved === "false") {
-        queueMicrotask(() => setAlarmSoundArmed(false));
-      }
-    } catch {
-      // Ignore storage errors
+    const saved = readLocalStorage("wirecut:wbg-sound-armed-v1");
+    if (saved === "false") {
+      queueMicrotask(() => setAlarmSoundArmed(false));
     }
   }, []);
 
   const toggleWallboardSound = () => {
     const next = !alarmSoundArmed;
     setAlarmSoundArmed(next);
+    writeLocalStorage("wirecut:wbg-sound-armed-v1", String(next));
     try {
-      window.localStorage.setItem("wirecut:wbg-sound-armed-v1", String(next));
       if (next) {
         const AudioCtx =
           window.AudioContext ||

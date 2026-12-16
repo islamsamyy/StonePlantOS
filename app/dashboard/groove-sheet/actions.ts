@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createServiceRoleClient } from "@/lib/db";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/platform-config";
@@ -89,8 +89,9 @@ export async function setOperationGrooveAction(input: {
   machineCode: string;
   grooveSet: number | null;
 }): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async () => {
     const parsed = setGrooveSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -123,20 +124,17 @@ export async function setOperationGrooveAction(input: {
       return { ok: false, message: error.message };
     }
 
-    revalidateSheetPaths(operationId);
-    return {
-      ok: true,
-      message:
-        grooveSet !== null
-          ? `Cut #${operationId} → Groove #${grooveSet} saved.`
-          : `Cut #${operationId} groove cleared.`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to save groove selection.",
-    };
-  }
+      revalidateSheetPaths(operationId);
+      return {
+        ok: true,
+        message:
+          grooveSet !== null
+            ? `Cut #${operationId} → Groove #${grooveSet} saved.`
+            : `Cut #${operationId} groove cleared.`,
+      };
+    },
+    "Failed to save groove selection."
+  );
 }
 
 export async function markGrooveWornAction(input: {
@@ -144,8 +142,9 @@ export async function markGrooveWornAction(input: {
   operationId?: number | null;
   notes?: string;
 }): Promise<ActionResult> {
-  try {
-    const profile = await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async (_userId, profile) => {
     const parsed = markWornSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -167,27 +166,25 @@ export async function markGrooveWornAction(input: {
       return { ok: false, message: error.message };
     }
 
-    revalidateSheetPaths(parsed.data.operationId ?? null);
-    return {
-      ok: true,
-      message: parsed.data.operationId
-        ? `Groove marked worn from Cut #${parsed.data.operationId}.`
-        : "Groove marked worn.",
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to mark groove worn.",
-    };
-  }
+      revalidateSheetPaths(parsed.data.operationId ?? null);
+      return {
+        ok: true,
+        message: parsed.data.operationId
+          ? `Groove marked worn from Cut #${parsed.data.operationId}.`
+          : "Groove marked worn.",
+      };
+    },
+    "Failed to mark groove worn."
+  );
 }
 
 export async function reopenGrooveAction(input: {
   grooveSetId: number;
   notes?: string;
 }): Promise<ActionResult> {
-  try {
-    const profile = await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async (_userId, profile) => {
     const parsed = reopenGrooveSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -208,22 +205,20 @@ export async function reopenGrooveAction(input: {
       return { ok: false, message: error.message };
     }
 
-    revalidateSheetPaths();
-    return { ok: true, message: "Groove reopened and set back to active." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to reopen groove.",
-    };
-  }
+      revalidateSheetPaths();
+      return { ok: true, message: "Groove reopened and set back to active." };
+    },
+    "Failed to reopen groove."
+  );
 }
 
 export async function quickAddCutRowAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    const profile = await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async (_userId, profile) => {
     const parsed = quickAddCutSchema.safeParse({
       operationId: formData.get("operationId"),
       machineCode: formData.get("machineCode"),
@@ -320,24 +315,22 @@ export async function quickAddCutRowAction(
       }
     }
 
-    revalidateSheetPaths(d.operationId);
-    return {
-      ok: true,
-      message: `Cut #${d.operationId} added to sheet.`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to add cut row.",
-    };
-  }
+      revalidateSheetPaths(d.operationId);
+      return {
+        ok: true,
+        message: `Cut #${d.operationId} added to sheet.`,
+      };
+    },
+    "Failed to add cut row."
+  );
 }
 
 export async function seedDummyGrooveSheetAction(
   machineCode: string
 ): Promise<ActionResult> {
-  try {
-    const profile = await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async (_userId, profile) => {
     const supabase = createServiceRoleClient();
     const actor = profile.full_name || profile.email || "Demo Seeder";
 
@@ -529,22 +522,20 @@ export async function seedDummyGrooveSheetAction(
       });
     }
 
-    revalidateSheetPaths();
-    return {
-      ok: true,
-      message: `Loaded ${demoRows.length} demo cuts (#${startOpId}–#${startOpId + demoRows.length - 1}) onto ${machineCode}.`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to load demo data.",
-    };
-  }
+      revalidateSheetPaths();
+      return {
+        ok: true,
+        message: `Loaded ${demoRows.length} demo cuts (#${startOpId}–#${startOpId + demoRows.length - 1}) onto ${machineCode}.`,
+      };
+    },
+    "Failed to load demo data."
+  );
 }
 
 export async function deleteDummyGrooveSheetAction(): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async () => {
     const supabase = createServiceRoleClient();
     const nowIso = formatCairoTimestamp();
 
@@ -583,18 +574,15 @@ export async function deleteDummyGrooveSheetAction(): Promise<ActionResult> {
       .delete()
       .eq("serial", DEMO_DRUM_SERIAL);
 
-    revalidateSheetPaths();
-    return {
-      ok: true,
-      message:
-        demoOpIds.length > 0
-          ? `Deleted ${demoOpIds.length} demo cuts and restored affected grooves.`
-          : "Demo test data cleaned up.",
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete demo data.",
-    };
-  }
+      revalidateSheetPaths();
+      return {
+        ok: true,
+        message:
+          demoOpIds.length > 0
+            ? `Deleted ${demoOpIds.length} demo cuts and restored affected grooves.`
+            : "Demo test data cleaned up.",
+      };
+    },
+    "Failed to delete demo data."
+  );
 }

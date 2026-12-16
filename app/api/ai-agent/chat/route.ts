@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AuthError, ForbiddenError, requireRole } from "../../../../lib/auth";
+import { requireRole } from "../../../../lib/auth";
+import { handleApiError } from "../../../../lib/api-error";
 import { createUserServerClient } from "../../../../lib/supabase/server";
 import { getPlatformConfig } from "../../../../lib/platform-config-server";
 import {
@@ -213,13 +214,6 @@ export async function POST(req: NextRequest) {
       persistenceAvailable,
     });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    const msg = err instanceof Error ? err.message : "Unexpected AI Agent error";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleApiError(err, "Unexpected AI Agent error");
   }
 }

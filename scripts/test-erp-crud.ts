@@ -31,10 +31,18 @@ async function testAllErpCrudAndKpis() {
     { auth: { persistSession: false } }
   );
 
+  const adminPassword =
+    process.env.SEED_ADMIN_PASSWORD ?? process.env.SEED_DEFAULT_PASSWORD;
+  if (!adminPassword) {
+    throw new Error(
+      "Missing SEED_ADMIN_PASSWORD or SEED_DEFAULT_PASSWORD in environment/.env.local"
+    );
+  }
+
   const { data: authData, error: authErr } =
     await supabase.auth.signInWithPassword({
       email: "admin@marbelila.com",
-      password: "password123",
+      password: adminPassword,
     });
   if (authErr || !authData.user) {
     throw new Error(`Admin sign-in failed: ${authErr?.message}`);

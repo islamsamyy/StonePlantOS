@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
+import { handleApiError } from "@/lib/api-error";
 import { createServiceRoleClient } from "@/lib/db";
 import {
   createSupabaseLiveTelemetryStore,
@@ -52,16 +53,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result.body, { status: result.httpStatus });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
     console.error("[api/telemetry/live] Error:", err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Internal server error" },
-      { status: 500 }
-    );
+    return handleApiError(err, "Internal server error");
   }
 }

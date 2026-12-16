@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeEnergyIntelligence,
-  computeGrooveQualityCorrelation,
+  computePlantGrooveQualityBands,
   computeLiveCutAndRisk,
   computeNormalizedOperators,
   computeQuarryAndCopq,
@@ -146,7 +146,7 @@ describe("Plant Intelligence & Economics Engine", () => {
     expect(opsNorm[0].operator).toBe("Ali");
     expect(opsNorm[0].speedIndexPct).toBeGreaterThan(100);
 
-    const gq = computeGrooveQualityCorrelation(
+    const gq = computePlantGrooveQualityBands(
       [
         { operation_id: 1, measured_min_mm: 19.6, measured_max_mm: 20.4, bow_deflection_mm: 0.4, rejected_slabs: 0 },
         { operation_id: 2, measured_min_mm: 18.8, measured_max_mm: 21.1, bow_deflection_mm: 1.9, rejected_slabs: 4 },

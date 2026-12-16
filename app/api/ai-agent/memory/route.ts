@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AuthError, ForbiddenError, requireRole } from "../../../../lib/auth";
+import { requireRole } from "../../../../lib/auth";
+import { handleApiError } from "../../../../lib/api-error";
 import { createUserServerClient } from "../../../../lib/supabase/server";
 import {
   createMemoryNoteSchema,
@@ -32,14 +33,7 @@ export async function GET() {
       persistenceAvailable: true,
     });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    const msg = err instanceof Error ? err.message : "Failed to load memory notes";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleApiError(err, "Failed to load memory notes");
   }
 }
 
@@ -93,13 +87,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ note: data }, { status: 201 });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    const msg = err instanceof Error ? err.message : "Failed to create memory note";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleApiError(err, "Failed to create memory note");
   }
 }

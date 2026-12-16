@@ -46,24 +46,18 @@ type TabId =
   | "modules"
   | "system";
 
-const TABS: Array<{
-  id: TabId;
-  label: string;
-  shortDesc: string;
-  icon: string;
-  adminOnly?: boolean;
-}> = [
-  { id: "company", label: "Company & Identity", shortDesc: "Brand, logo, legal info", icon: "apartment", adminOnly: true },
-  { id: "appearance", label: "Branding & Theme", shortDesc: "Colors, density, mode", icon: "palette", adminOnly: true },
-  { id: "localization", label: "Currency & Locale", shortDesc: "EGP/USD, timezone, RTL", icon: "language", adminOnly: true },
-  { id: "machines", label: "Machines & Grooves", shortDesc: "Saw fleet & sets 1–6", icon: "precision_manufacturing" },
-  { id: "shifts", label: "Shifts & Holidays", shortDesc: "Work shifts & weekend", icon: "schedule" },
-  { id: "calibration", label: "KPI Calibration", shortDesc: "Slab factor & SLA targets", icon: "calculate" },
-  { id: "erp", label: "Costing & ERP Rules", shortDesc: "Rates, stone prices, rules", icon: "request_quote" },
-  { id: "lookups", label: "Dropdowns & Lists", shortDesc: "Categories & units", icon: "list_alt" },
-  { id: "modules", label: "Modules & Alerts", shortDesc: "Flags, rules, webhooks", icon: "apps", adminOnly: true },
-  { id: "system", label: "System & Backup", shortDesc: "JSON export/import, audit", icon: "cloud_sync", adminOnly: true },
-];
+const TAB_IDS: ReadonlySet<string> = new Set<TabId>([
+  "company",
+  "appearance",
+  "localization",
+  "machines",
+  "shifts",
+  "calibration",
+  "erp",
+  "lookups",
+  "modules",
+  "system",
+]);
 
 export default function SettingsWorkbench({
   userRole,
@@ -118,9 +112,8 @@ export default function SettingsWorkbench({
   const canManageCosting =
     userRole === "admin" || userRole === "supervisor" || userRole === "accountant";
 
-  const validTabIds = new Set<string>(TABS.map((t) => t.id));
   const paramTab = searchParams.get("tab") ?? initialTab ?? "company";
-  const resolvedInitial: TabId = validTabIds.has(paramTab)
+  const resolvedInitial: TabId = TAB_IDS.has(paramTab)
     ? (paramTab as TabId)
     : "company";
 

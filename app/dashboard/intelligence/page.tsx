@@ -3,7 +3,7 @@ import { getMachinesRegistry, getPlatformConfig } from "@/lib/platform-config-se
 import type { MotorPeakStat } from "@/lib/advanced-kpis";
 import {
   computeEnergyIntelligence,
-  computeGrooveQualityCorrelation,
+  computePlantGrooveQualityBands,
   computeLiveCutAndRisk,
   computeNormalizedOperators,
   computeQuarryAndCopq,
@@ -236,7 +236,7 @@ export default async function IntelligencePage() {
       opGrooveUseMap.set(o.operation_id, o.groove_use_no);
     }
   }
-  const grooveQuality = computeGrooveQualityCorrelation(qcRows, opGrooveUseMap);
+  const grooveQuality = computePlantGrooveQualityBands(qcRows, opGrooveUseMap);
 
   // Live Cut ETA & Wire-Break Risk
   const telemMap = new Map<

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/db";
 import type { ActionResult } from "@/lib/platform-config";
@@ -66,8 +66,9 @@ export async function createAndonCallAction(input: {
   severity?: "info" | "warning" | "critical";
   notes?: string;
 }): Promise<ActionResult> {
-  try {
-    const actor = await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async (_userId, actor) => {
     const preset = ANDON_PRESETS.find((p) => p.type === input.callType);
     const parsed = createAndonSchema.safeParse({
       machineCode: input.machineCode || "MWS-01",
@@ -95,23 +96,21 @@ export async function createAndonCallAction(input: {
       created_by: actor.id,
     });
 
-    if (error) return { ok: false, message: friendlyLeanError(error) };
-    revalidateLeanPaths();
-    return {
-      ok: true,
-      message: `Andon raised on ${parsed.data.machineCode} (${preset?.labelEn ?? parsed.data.callType}).`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to raise Andon call.",
-    };
-  }
+      if (error) return { ok: false, message: friendlyLeanError(error) };
+      revalidateLeanPaths();
+      return {
+        ok: true,
+        message: `Andon raised on ${parsed.data.machineCode} (${preset?.labelEn ?? parsed.data.callType}).`,
+      };
+    },
+    "Failed to raise Andon call."
+  );
 }
 
 export async function acknowledgeAndonCallAction(id: number): Promise<ActionResult> {
-  try {
-    const actor = await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async (_userId, actor) => {
     const supabase = await createUserServerClient();
     const { data: row, error: fetchErr } = await supabase
       .from("andon_calls")
@@ -138,23 +137,21 @@ export async function acknowledgeAndonCallAction(id: number): Promise<ActionResu
       })
       .eq("id", id);
 
-    if (error) return { ok: false, message: friendlyLeanError(error) };
-    revalidateLeanPaths();
-    return { ok: true, message: `Andon #${id} acknowledged.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to acknowledge Andon.",
-    };
-  }
+      if (error) return { ok: false, message: friendlyLeanError(error) };
+      revalidateLeanPaths();
+      return { ok: true, message: `Andon #${id} acknowledged.` };
+    },
+    "Failed to acknowledge Andon."
+  );
 }
 
 export async function resolveAndonCallAction(
   id: number,
   resolutionNote?: string
 ): Promise<ActionResult> {
-  try {
-    const actor = await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async (_userId, actor) => {
     const supabase = await createUserServerClient();
     const { data: row, error: fetchErr } = await supabase
       .from("andon_calls")
@@ -217,35 +214,30 @@ export async function resolveAndonCallAction(
       });
     }
 
-    revalidateLeanPaths();
-    return {
-      ok: true,
-      message: shouldLogStop && row.operation_id
-        ? `Andon #${id} resolved (${resolutionMin} min) & logged to OP #${row.operation_id} stops.`
-        : `Andon #${id} resolved (${resolutionMin} min).`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to resolve Andon.",
-    };
-  }
+      revalidateLeanPaths();
+      return {
+        ok: true,
+        message: shouldLogStop && row.operation_id
+          ? `Andon #${id} resolved (${resolutionMin} min) & logged to OP #${row.operation_id} stops.`
+          : `Andon #${id} resolved (${resolutionMin} min).`,
+      };
+    },
+    "Failed to resolve Andon."
+  );
 }
 
 export async function deleteAndonCallAction(id: number): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
-    const supabase = await createUserServerClient();
-    const { error } = await supabase.from("andon_calls").delete().eq("id", id);
-    if (error) return { ok: false, message: friendlyLeanError(error) };
-    revalidateLeanPaths();
-    return { ok: true, message: `Andon #${id} deleted.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete Andon.",
-    };
-  }
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
+      const supabase = await createUserServerClient();
+      const { error } = await supabase.from("andon_calls").delete().eq("id", id);
+      if (error) return { ok: false, message: friendlyLeanError(error) };
+      revalidateLeanPaths();
+      return { ok: true, message: `Andon #${id} deleted.` };
+    },
+    "Failed to delete Andon."
+  );
 }
 
 // =============================================================================
@@ -267,8 +259,9 @@ export async function saveSmedChangeoverAction(input: {
   }>;
   notes?: string;
 }): Promise<ActionResult> {
-  try {
-    const actor = await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async (_userId, actor) => {
     if (input.internalMin < 0 || input.externalMin < 0) {
       return { ok: false, message: "Durations cannot be negative." };
     }
@@ -283,37 +276,32 @@ export async function saveSmedChangeoverAction(input: {
       notes: input.notes?.trim() || null,
       created_by: actor.id,
     });
-    if (error) return { ok: false, message: friendlyLeanError(error) };
-    revalidateLeanPaths();
-    return {
-      ok: true,
-      message: `SMED changeover logged (Internal: ${input.internalMin.toFixed(1)}m · External: ${input.externalMin.toFixed(1)}m).`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to save SMED log.",
-    };
-  }
+      if (error) return { ok: false, message: friendlyLeanError(error) };
+      revalidateLeanPaths();
+      return {
+        ok: true,
+        message: `SMED changeover logged (Internal: ${input.internalMin.toFixed(1)}m · External: ${input.externalMin.toFixed(1)}m).`,
+      };
+    },
+    "Failed to save SMED log."
+  );
 }
 
 export async function deleteSmedChangeoverAction(id: number): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
-    const supabase = await createUserServerClient();
-    const { error } = await supabase
-      .from("smed_changeovers")
-      .delete()
-      .eq("id", id);
-    if (error) return { ok: false, message: friendlyLeanError(error) };
-    revalidateLeanPaths();
-    return { ok: true, message: "SMED changeover deleted." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete SMED log.",
-    };
-  }
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
+      const supabase = await createUserServerClient();
+      const { error } = await supabase
+        .from("smed_changeovers")
+        .delete()
+        .eq("id", id);
+      if (error) return { ok: false, message: friendlyLeanError(error) };
+      revalidateLeanPaths();
+      return { ok: true, message: "SMED changeover deleted." };
+    },
+    "Failed to delete SMED log."
+  );
 }
 
 // =============================================================================
@@ -356,8 +344,9 @@ export async function createKaizenAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    const actor = await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async (_userId, actor) => {
     const parsed = kaizenSchema.safeParse({
       title: formData.get("title"),
       category: formData.get("category") || "downtime",
@@ -403,15 +392,12 @@ export async function createKaizenAction(
       created_by: actor.id,
     });
 
-    if (error) return { ok: false, message: friendlyLeanError(error) };
-    revalidateLeanPaths();
-    return { ok: true, message: `Kaizen "${d.title}" created.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to create Kaizen.",
-    };
-  }
+      if (error) return { ok: false, message: friendlyLeanError(error) };
+      revalidateLeanPaths();
+      return { ok: true, message: `Kaizen "${d.title}" created.` };
+    },
+    "Failed to create Kaizen."
+  );
 }
 
 export async function updateKaizenStatusAction(
@@ -419,46 +405,42 @@ export async function updateKaizenStatusAction(
   status: "plan" | "do" | "check" | "act" | "closed",
   afterKpi?: string
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor", "operator"]);
-    const supabase = await createUserServerClient();
-    const patch: { status: string; updated_at: string; after_kpi?: string | null } = {
-      status,
-      updated_at: new Date().toISOString(),
-    };
-    if (afterKpi !== undefined) {
-      patch.after_kpi = afterKpi.trim() || null;
-    }
-    const { error } = await supabase
-      .from("kaizen_actions")
-      .update(patch)
-      .eq("id", id);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async () => {
+      const supabase = await createUserServerClient();
+      const patch: { status: string; updated_at: string; after_kpi?: string | null } = {
+        status,
+        updated_at: new Date().toISOString(),
+      };
+      if (afterKpi !== undefined) {
+        patch.after_kpi = afterKpi.trim() || null;
+      }
+      const { error } = await supabase
+        .from("kaizen_actions")
+        .update(patch)
+        .eq("id", id);
 
-    if (error) return { ok: false, message: friendlyLeanError(error) };
-    revalidateLeanPaths();
-    return { ok: true, message: `Kaizen #${id} moved to "${status.toUpperCase()}".` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update Kaizen.",
-    };
-  }
+      if (error) return { ok: false, message: friendlyLeanError(error) };
+      revalidateLeanPaths();
+      return { ok: true, message: `Kaizen #${id} moved to "${status.toUpperCase()}".` };
+    },
+    "Failed to update Kaizen."
+  );
 }
 
 export async function deleteKaizenAction(id: number): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
-    const supabase = await createUserServerClient();
-    const { error } = await supabase.from("kaizen_actions").delete().eq("id", id);
-    if (error) return { ok: false, message: friendlyLeanError(error) };
-    revalidateLeanPaths();
-    return { ok: true, message: `Kaizen #${id} deleted.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete Kaizen.",
-    };
-  }
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
+      const supabase = await createUserServerClient();
+      const { error } = await supabase.from("kaizen_actions").delete().eq("id", id);
+      if (error) return { ok: false, message: friendlyLeanError(error) };
+      revalidateLeanPaths();
+      return { ok: true, message: `Kaizen #${id} deleted.` };
+    },
+    "Failed to delete Kaizen."
+  );
 }
 
 // =============================================================================
@@ -479,8 +461,9 @@ export async function createFiveSAuditAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    const actor = await requireRole(["admin", "supervisor", "operator"]);
+  return safeAction(
+    ["admin", "supervisor", "operator"],
+    async (_userId, actor) => {
     const parsed = fiveSSchema.safeParse({
       zone: formData.get("zone"),
       sortScore: formData.get("sortScore"),
@@ -520,30 +503,25 @@ export async function createFiveSAuditAction(
       d.shineScore +
       d.standardizeScore +
       d.sustainScore;
-    return {
-      ok: true,
-      message: `5S Audit recorded for ${d.zone} (${total}/25).`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to save 5S audit.",
-    };
-  }
+      return {
+        ok: true,
+        message: `5S Audit recorded for ${d.zone} (${total}/25).`,
+      };
+    },
+    "Failed to save 5S audit."
+  );
 }
 
 export async function deleteFiveSAuditAction(id: number): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
-    const supabase = await createUserServerClient();
-    const { error } = await supabase.from("five_s_audits").delete().eq("id", id);
-    if (error) return { ok: false, message: friendlyLeanError(error) };
-    revalidateLeanPaths();
-    return { ok: true, message: "5S audit deleted." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete 5S audit.",
-    };
-  }
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
+      const supabase = await createUserServerClient();
+      const { error } = await supabase.from("five_s_audits").delete().eq("id", id);
+      if (error) return { ok: false, message: friendlyLeanError(error) };
+      revalidateLeanPaths();
+      return { ok: true, message: "5S audit deleted." };
+    },
+    "Failed to delete 5S audit."
+  );
 }

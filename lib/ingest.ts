@@ -1,5 +1,5 @@
 import Papa from "papaparse";
-import { isMachineLog } from "./machine-log";
+import { isMachineLog } from "./machine-log/shared";
 import {
   cleanDate,
   cleanTime,

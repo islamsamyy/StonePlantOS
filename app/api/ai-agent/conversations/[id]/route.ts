@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AuthError, ForbiddenError, requireRole } from "../../../../../lib/auth";
+import { requireRole } from "../../../../../lib/auth";
+import { handleApiError } from "../../../../../lib/api-error";
 import { createUserServerClient } from "../../../../../lib/supabase/server";
 import { MANAGER_AI_ROLES } from "../../../../../lib/ai-agent/types";
 import { isMissingRelationError } from "../../../../../lib/ai-agent/tools";
@@ -41,14 +42,7 @@ export async function GET(
       messages: msgsRes.data ?? [],
     });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    const msg = err instanceof Error ? err.message : "Failed to load conversation";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleApiError(err, "Failed to load conversation");
   }
 }
 
@@ -86,13 +80,6 @@ export async function DELETE(
 
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    const msg = err instanceof Error ? err.message : "Failed to delete conversation";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleApiError(err, "Failed to delete conversation");
   }
 }

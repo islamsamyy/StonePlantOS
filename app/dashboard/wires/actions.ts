@@ -2,12 +2,24 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/platform-config";
 
 export interface WireActionResult extends ActionResult {
   serial?: string;
+}
+
+function revalidateWirePaths(...serials: Array<string | undefined>) {
+  revalidatePath("/dashboard/wires");
+  for (const serial of serials) {
+    if (serial) {
+      revalidatePath(`/dashboard/wires/${encodeURIComponent(serial)}`);
+    }
+  }
+  revalidatePath("/dashboard/inventory");
+  revalidatePath("/dashboard/operations");
+  revalidatePath("/dashboard");
 }
 
 const createWireSchema = z
@@ -58,65 +70,60 @@ export async function createWireAction(
   _prev: WireActionResult | null,
   formData: FormData
 ): Promise<WireActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction<unknown, WireActionResult>(
+    ["admin", "supervisor"],
+    async () => {
+      const parsed = createWireSchema.safeParse({
+        serial: formData.get("serial"),
+        initialLengthM: formData.get("initialLengthM"),
+        beadInitialMm: formData.get("beadInitialMm") || 7.3,
+        beadMinMm: formData.get("beadMinMm") || 6.1,
+        status: formData.get("status") || "active",
+      });
 
-    const parsed = createWireSchema.safeParse({
-      serial: formData.get("serial"),
-      initialLengthM: formData.get("initialLengthM"),
-      beadInitialMm: formData.get("beadInitialMm") || 7.3,
-      beadMinMm: formData.get("beadMinMm") || 6.1,
-      status: formData.get("status") || "active",
-    });
+      if (!parsed.success) {
+        return {
+          ok: false,
+          message: parsed.error.issues[0]?.message ?? "Invalid wire parameters.",
+        };
+      }
 
-    if (!parsed.success) {
+      const supabase = await createUserServerClient();
+      const { error } = await supabase.from("wires").insert({
+        serial: parsed.data.serial,
+        initial_length_m: parsed.data.initialLengthM,
+        bead_diameter_initial_mm: parsed.data.beadInitialMm,
+        bead_diameter_min_mm: parsed.data.beadMinMm,
+        status: parsed.data.status,
+      });
+
+      if (error) {
+        return {
+          ok: false,
+          message: error.message.includes("duplicate")
+            ? `Wire serial "${parsed.data.serial}" already exists.`
+            : error.message,
+        };
+      }
+
+      revalidateWirePaths(parsed.data.serial);
       return {
-        ok: false,
-        message: parsed.error.issues[0]?.message ?? "Invalid wire parameters.",
+        ok: true,
+        message: `Diamond wire "${parsed.data.serial}" registered.`,
+        serial: parsed.data.serial,
       };
-    }
-
-    const supabase = await createUserServerClient();
-    const { error } = await supabase.from("wires").insert({
-      serial: parsed.data.serial,
-      initial_length_m: parsed.data.initialLengthM,
-      bead_diameter_initial_mm: parsed.data.beadInitialMm,
-      bead_diameter_min_mm: parsed.data.beadMinMm,
-      status: parsed.data.status,
-    });
-
-    if (error) {
-      return {
-        ok: false,
-        message: error.message.includes("duplicate")
-          ? `Wire serial "${parsed.data.serial}" already exists.`
-          : error.message,
-      };
-    }
-
-    revalidatePath("/dashboard/wires");
-    revalidatePath(`/dashboard/wires/${encodeURIComponent(parsed.data.serial)}`);
-    revalidatePath("/dashboard/inventory");
-    revalidatePath("/dashboard/operations");
-    return {
-      ok: true,
-      message: `Diamond wire "${parsed.data.serial}" registered.`,
-      serial: parsed.data.serial,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to register wire.",
-    };
-  }
+    },
+    "Failed to register wire."
+  );
 }
 
 export async function updateWireAction(
   _prev: WireActionResult | null,
   formData: FormData
 ): Promise<WireActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction<unknown, WireActionResult>(
+    ["admin", "supervisor"],
+    async () => {
 
     const rawSerial = formData.get("serial");
     const parsed = updateWireSchema.safeParse({
@@ -225,31 +232,22 @@ export async function updateWireAction(
         .in("id", linkedInventoryIds);
     }
 
-    revalidatePath("/dashboard/wires");
-    revalidatePath(`/dashboard/wires/${encodeURIComponent(existing.serial)}`);
-    if (isRename) {
-      revalidatePath(`/dashboard/wires/${encodeURIComponent(nextSerial)}`);
-    }
-    revalidatePath("/dashboard/inventory");
-    revalidatePath("/dashboard/operations");
-    revalidatePath("/dashboard");
+      revalidateWirePaths(existing.serial, isRename ? nextSerial : undefined);
 
-    return {
-      ok: true,
-      message: `Wire "${nextSerial}" updated.`,
-      serial: nextSerial,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update wire.",
-    };
-  }
+      return {
+        ok: true,
+        message: `Wire "${nextSerial}" updated.`,
+        serial: nextSerial,
+      };
+    },
+    "Failed to update wire."
+  );
 }
 
 export async function deleteWireAction(id: number): Promise<WireActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction<unknown, WireActionResult>(
+    ["admin", "supervisor"],
+    async () => {
 
     if (!Number.isFinite(id) || id <= 0) {
       return { ok: false, message: "Invalid wire ID." };
@@ -288,32 +286,25 @@ export async function deleteWireAction(id: number): Promise<WireActionResult> {
       return { ok: false, message: error.message };
     }
 
-    revalidatePath("/dashboard/wires");
-    revalidatePath(`/dashboard/wires/${encodeURIComponent(existing.serial)}`);
-    revalidatePath("/dashboard/inventory");
-    revalidatePath("/dashboard/operations");
-    revalidatePath("/dashboard");
+      revalidateWirePaths(existing.serial);
 
-    return {
-      ok: true,
-      message: `Wire "${existing.serial}" deleted.`,
-      serial: existing.serial,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete wire.",
-    };
-  }
+      return {
+        ok: true,
+        message: `Wire "${existing.serial}" deleted.`,
+        serial: existing.serial,
+      };
+    },
+    "Failed to delete wire."
+  );
 }
-
 
 export async function mergeWiresAction(
   sourceId: number,
   targetId: number
 ): Promise<WireActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction<unknown, WireActionResult>(
+    ["admin", "supervisor"],
+    async () => {
 
     if (
       !Number.isFinite(sourceId) ||
@@ -362,22 +353,14 @@ export async function mergeWiresAction(
 
     if (delErr) return { ok: false, message: delErr.message };
 
-    revalidatePath("/dashboard/wires");
-    revalidatePath(`/dashboard/wires/${encodeURIComponent(source.serial)}`);
-    revalidatePath(`/dashboard/wires/${encodeURIComponent(target.serial)}`);
-    revalidatePath("/dashboard/inventory");
-    revalidatePath("/dashboard/operations");
-    revalidatePath("/dashboard");
+      revalidateWirePaths(source.serial, target.serial);
 
-    return {
-      ok: true,
-      message: `Merged wire "${source.serial}" into "${target.serial}". All operations reassigned.`,
-      serial: target.serial,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to merge wires.",
-    };
-  }
+      return {
+        ok: true,
+        message: `Merged wire "${source.serial}" into "${target.serial}". All operations reassigned.`,
+        serial: target.serial,
+      };
+    },
+    "Failed to merge wires."
+  );
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/platform-config";
 
@@ -110,8 +111,9 @@ export async function updateInventoryItemAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
     const rawSku = formData.get("sku");
     const rawName = formData.get("name");
     const rawCategory = formData.get("category");
@@ -158,49 +160,45 @@ export async function updateInventoryItemAction(
       .update(patch)
       .eq("id", d.id);
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/inventory");
-    return { ok: true, message: "Inventory item updated." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update SKU.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/inventory");
+      return { ok: true, message: "Inventory item updated." };
+    },
+    "Failed to update SKU."
+  );
 }
 
 export async function deleteInventoryItemAction(
   id: number
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
-    if (!Number.isFinite(id) || id <= 0) {
-      return { ok: false, message: "Invalid inventory item ID." };
-    }
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
+      if (!Number.isFinite(id) || id <= 0) {
+        return { ok: false, message: "Invalid inventory item ID." };
+      }
 
-    const supabase = await createUserServerClient();
-    const { error } = await supabase
-      .from("inventory_items")
-      .delete()
-      .eq("id", id);
+      const supabase = await createUserServerClient();
+      const { error } = await supabase
+        .from("inventory_items")
+        .delete()
+        .eq("id", id);
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/inventory");
-    return { ok: true, message: "Inventory item deleted." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete item.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/inventory");
+      return { ok: true, message: "Inventory item deleted." };
+    },
+    "Failed to delete item."
+  );
 }
 
 export async function updateWarehouseLocationAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
     const id = Number(formData.get("id"));
     if (!Number.isFinite(id) || id <= 0) {
       return { ok: false, message: "Invalid location ID." };
@@ -227,23 +225,21 @@ export async function updateWarehouseLocationAction(
       })
       .eq("id", id);
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/inventory");
-    return { ok: true, message: `Warehouse "${parsed.data.name}" updated.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update location.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/inventory");
+      return { ok: true, message: `Warehouse "${parsed.data.name}" updated.` };
+    },
+    "Failed to update location."
+  );
 }
 
 export async function createWarehouseLocationAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
     const parsed = createLocationSchema.safeParse({
       code: formData.get("code"),
       name: formData.get("name"),
@@ -263,23 +259,21 @@ export async function createWarehouseLocationAction(
       zone_type: parsed.data.zoneType,
     });
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/inventory");
-    return { ok: true, message: `Warehouse "${parsed.data.name}" added.` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to add location.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/inventory");
+      return { ok: true, message: `Warehouse "${parsed.data.name}" added.` };
+    },
+    "Failed to add location."
+  );
 }
 
 export async function deleteWarehouseLocationAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
     const id = Number(formData.get("id"));
     if (!Number.isFinite(id) || id <= 0) {
       return { ok: false, message: "Invalid location ID." };
@@ -291,15 +285,12 @@ export async function deleteWarehouseLocationAction(
       .delete()
       .eq("id", id);
 
-    if (error) return { ok: false, message: error.message };
-    revalidatePath("/dashboard/inventory");
-    return { ok: true, message: "Warehouse location removed." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to remove location.",
-    };
-  }
+      if (error) return { ok: false, message: error.message };
+      revalidatePath("/dashboard/inventory");
+      return { ok: true, message: "Warehouse location removed." };
+    },
+    "Failed to remove location."
+  );
 }
 
 export async function recordInventoryMovementAction(formData: FormData) {

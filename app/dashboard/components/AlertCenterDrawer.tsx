@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { AlertCategory, SmartAlert } from "@/lib/alert-center";
 import { useLocale } from "@/app/components/LocaleProvider";
 import type { TranslationKey } from "@/lib/i18n";
+import { readLocalStorage, writeLocalStorage } from "@/lib/storage";
 
 const SNOOZE_KEY = "wirecut:snoozed-alerts-v1";
 const SNOOZE_TTL_MS = 12 * 3600 * 1000;
@@ -24,10 +25,9 @@ const CATEGORY_META: Record<
 };
 
 function readSnoozedMap(): SnoozeMap {
-  if (typeof window === "undefined") return {};
+  const raw = readLocalStorage(SNOOZE_KEY);
+  if (!raw) return {};
   try {
-    const raw = window.localStorage.getItem(SNOOZE_KEY);
-    if (!raw) return {};
     const parsed = JSON.parse(raw) as SnoozeMap;
     const now = Date.now();
     const cleaned: SnoozeMap = {};
@@ -43,11 +43,7 @@ function readSnoozedMap(): SnoozeMap {
 }
 
 function writeSnoozedMap(map: SnoozeMap) {
-  try {
-    window.localStorage.setItem(SNOOZE_KEY, JSON.stringify(map));
-  } catch {
-    // Ignore storage quota errors
-  }
+  writeLocalStorage(SNOOZE_KEY, JSON.stringify(map));
 }
 
 function snoozeAlertInMap(current: SnoozeMap, id: string): SnoozeMap {

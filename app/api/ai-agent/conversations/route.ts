@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { AuthError, ForbiddenError, requireRole } from "../../../../lib/auth";
+import { requireRole } from "../../../../lib/auth";
+import { handleApiError } from "../../../../lib/api-error";
 import { createUserServerClient } from "../../../../lib/supabase/server";
 import { MANAGER_AI_ROLES } from "../../../../lib/ai-agent/types";
 import { isMissingRelationError } from "../../../../lib/ai-agent/tools";
@@ -30,13 +31,6 @@ export async function GET() {
       persistenceAvailable: true,
     });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    const msg = err instanceof Error ? err.message : "Failed to load conversations";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleApiError(err, "Failed to load conversations");
   }
 }

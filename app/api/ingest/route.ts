@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { gunzipSync } from "node:zlib";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { AuthError, ForbiddenError, requireRole } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
+import { handleApiError } from "@/lib/api-error";
 import { createServiceRoleClient } from "@/lib/db";
 import {
   detectCsvKind,
@@ -719,16 +720,10 @@ export async function POST(request: NextRequest) {
       reports,
     });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
     const message =
       err instanceof Error ? err.message : "Unexpected ingestion error";
     console.error("[/api/ingest] Ingestion failure:", { message });
-    return NextResponse.json({ error: message }, { status: 400 });
+    return handleApiError(err, "Unexpected ingestion error");
   }
 }
 

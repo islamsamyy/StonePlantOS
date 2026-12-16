@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/platform-config";
 
@@ -64,17 +64,13 @@ function revalidateStonePaths(stoneId?: number) {
   revalidatePath("/dashboard");
 }
 
-export async function addStoneAliasAction(formData: FormData) {
-  const res = await addStoneAliasResultAction(null, formData);
-  if (!res.ok) throw new Error(res.message);
-}
-
 export async function addStoneAliasResultAction(
   _prev: StoneActionResult | null,
   formData: FormData
 ): Promise<StoneActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction<unknown, StoneActionResult>(
+    ["admin", "supervisor"],
+    async () => {
 
     const parsed = addAliasSchema.safeParse({
       stoneId: formData.get("stoneId"),
@@ -120,31 +116,24 @@ export async function addStoneAliasResultAction(
       return { ok: false, message: updateError.message };
     }
 
-    revalidateStonePaths(parsed.data.stoneId);
-    return {
-      ok: true,
-      message: `Added alias "${parsed.data.alias}" to ${existing.name}.`,
-      stoneId: parsed.data.stoneId,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update stone alias.",
-    };
-  }
-}
-
-export async function createStoneAction(formData: FormData) {
-  const res = await createStoneResultAction(null, formData);
-  if (!res.ok) throw new Error(res.message);
+      revalidateStonePaths(parsed.data.stoneId);
+      return {
+        ok: true,
+        message: `Added alias "${parsed.data.alias}" to ${existing.name}.`,
+        stoneId: parsed.data.stoneId,
+      };
+    },
+    "Failed to update stone alias."
+  );
 }
 
 export async function createStoneResultAction(
   _prev: StoneActionResult | null,
   formData: FormData
 ): Promise<StoneActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction<unknown, StoneActionResult>(
+    ["admin", "supervisor"],
+    async () => {
 
     const parsed = createStoneSchema.safeParse({
       name: formData.get("name"),
@@ -180,26 +169,24 @@ export async function createStoneResultAction(
       };
     }
 
-    revalidateStonePaths(inserted?.id);
-    return {
-      ok: true,
-      message: `Stone "${parsed.data.name}" registered.`,
-      stoneId: inserted?.id,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to create stone.",
-    };
-  }
+      revalidateStonePaths(inserted?.id);
+      return {
+        ok: true,
+        message: `Stone "${parsed.data.name}" registered.`,
+        stoneId: inserted?.id,
+      };
+    },
+    "Failed to create stone."
+  );
 }
 
 export async function updateStoneAction(
   _prev: StoneActionResult | null,
   formData: FormData
 ): Promise<StoneActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction<unknown, StoneActionResult>(
+    ["admin", "supervisor"],
+    async () => {
 
     const parsed = updateStoneSchema.safeParse({
       id: formData.get("id"),
@@ -281,23 +268,21 @@ export async function updateStoneAction(
       ]);
     }
 
-    revalidateStonePaths(d.id);
-    return {
-      ok: true,
-      message: `Stone "${d.name}" updated.`,
-      stoneId: d.id,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update stone.",
-    };
-  }
+      revalidateStonePaths(d.id);
+      return {
+        ok: true,
+        message: `Stone "${d.name}" updated.`,
+        stoneId: d.id,
+      };
+    },
+    "Failed to update stone."
+  );
 }
 
 export async function deleteStoneAction(id: number): Promise<StoneActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction<unknown, StoneActionResult>(
+    ["admin", "supervisor"],
+    async () => {
 
     if (!Number.isFinite(id) || id <= 0) {
       return { ok: false, message: "Invalid stone ID." };
@@ -339,26 +324,24 @@ export async function deleteStoneAction(id: number): Promise<StoneActionResult> 
       return { ok: false, message: error.message };
     }
 
-    revalidateStonePaths(id);
-    return {
-      ok: true,
-      message: `Stone "${existing.name}" deleted.`,
-      stoneId: id,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete stone.",
-    };
-  }
+      revalidateStonePaths(id);
+      return {
+        ok: true,
+        message: `Stone "${existing.name}" deleted.`,
+        stoneId: id,
+      };
+    },
+    "Failed to delete stone."
+  );
 }
 
 export async function mergeStonesAction(
   sourceId: number,
   targetId: number
 ): Promise<StoneActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction<unknown, StoneActionResult>(
+    ["admin", "supervisor"],
+    async () => {
 
     if (!Number.isFinite(sourceId) || !Number.isFinite(targetId) || sourceId <= 0 || targetId <= 0) {
       return { ok: false, message: "Select both a source and target stone." };
@@ -433,17 +416,14 @@ export async function mergeStonesAction(
       return { ok: false, message: delErr.message };
     }
 
-    revalidateStonePaths(source.id);
-    revalidateStonePaths(target.id);
-    return {
-      ok: true,
-      message: `Merged "${source.name}" into "${target.name}" and preserved aliases.`,
-      stoneId: target.id,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to merge stones.",
-    };
-  }
+      revalidateStonePaths(source.id);
+      revalidateStonePaths(target.id);
+      return {
+        ok: true,
+        message: `Merged "${source.name}" into "${target.name}" and preserved aliases.`,
+        stoneId: target.id,
+      };
+    },
+    "Failed to merge stones."
+  );
 }

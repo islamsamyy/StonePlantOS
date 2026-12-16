@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createServiceRoleClient } from "@/lib/db";
 import {
   kpiConfigSchema,
@@ -22,9 +22,10 @@ export async function applyCalibratedThresholdsAction(input: {
   scope: "plant" | string;
   thresholds: Partial<WireGuardThresholds>;
 }): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
-    const parsed = wireGuardConfigOverrideSchema.safeParse(input.thresholds);
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
+      const parsed = wireGuardConfigOverrideSchema.safeParse(input.thresholds);
     if (!parsed.success) {
       return {
         ok: false,
@@ -87,19 +88,16 @@ export async function applyCalibratedThresholdsAction(input: {
     revalidatePath("/dashboard/settings");
     revalidatePath("/dashboard/live-jobs");
 
-    return {
-      ok: true,
-      message:
-        scope === "plant"
-          ? "Calibrated Wire Break Guard thresholds applied to Plant Defaults."
-          : `Calibrated Wire Break Guard thresholds applied to machine ${scope}.`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to apply thresholds.",
-    };
-  }
+      return {
+        ok: true,
+        message:
+          scope === "plant"
+            ? "Calibrated Wire Break Guard thresholds applied to Plant Defaults."
+            : `Calibrated Wire Break Guard thresholds applied to machine ${scope}.`,
+      };
+    },
+    "Failed to apply thresholds."
+  );
 }
 
 /**
@@ -111,9 +109,10 @@ export async function applyCalibratedThresholdsAction(input: {
 export async function upgradeArchivedWireLogsAction(input?: {
   limit?: number;
 }): Promise<ActionResult<{ upgradedCount: number; skippedCount: number }>> {
-  try {
-    await requireRole(["admin", "supervisor"]);
-    const limit = Math.min(15, Math.max(1, Number(input?.limit ?? 10)));
+  return safeAction<{ upgradedCount: number; skippedCount: number }>(
+    ["admin", "supervisor"],
+    async () => {
+      const limit = Math.min(15, Math.max(1, Number(input?.limit ?? 10)));
     const db = createServiceRoleClient();
 
     const [{ data: settingsRow }, { data: batches, error: batchErr }] =
@@ -296,18 +295,15 @@ export async function upgradeArchivedWireLogsAction(input?: {
     revalidatePath("/dashboard/wire-guard");
     revalidatePath("/dashboard/operations");
 
-    return {
-      ok: true,
-      message:
-        upgradedCount > 0
-          ? `Upgraded ${upgradedCount} archived operation(s) to high-resolution 5s wire stability telemetry.`
-          : "All archived machine logs are already upgraded to high-resolution stability metrics.",
-      data: { upgradedCount, skippedCount },
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to upgrade archived logs.",
-    };
-  }
+      return {
+        ok: true,
+        message:
+          upgradedCount > 0
+            ? `Upgraded ${upgradedCount} archived operation(s) to high-resolution 5s wire stability telemetry.`
+            : "All archived machine logs are already upgraded to high-resolution stability metrics.",
+        data: { upgradedCount, skippedCount },
+      };
+    },
+    "Failed to upgrade archived logs."
+  );
 }

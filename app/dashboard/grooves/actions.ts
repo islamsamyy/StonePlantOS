@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getCurrentProfile, requireRole } from "@/lib/auth";
+import { getCurrentProfile } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
@@ -123,8 +124,9 @@ export async function registerRollerDrumAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    const profile = await requireRole(["admin", "supervisor"]);
+  return safeAction(
+    ["admin", "supervisor"],
+    async (_userId, profile) => {
     const parsed = registerDrumSchema.safeParse({
       serial: formData.get("serial"),
       name: formData.get("name"),
@@ -240,25 +242,23 @@ export async function registerRollerDrumAction(
       }
     }
 
-    revalidateGroovePaths(inserted.serial);
-    return {
-      ok: true,
-      message: `Registered drum ${inserted.serial} with ${d.grooveSetsCount} groove sets.`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to register roller drum.",
-    };
-  }
+      revalidateGroovePaths(inserted.serial);
+      return {
+        ok: true,
+        message: `Registered drum ${inserted.serial} with ${d.grooveSetsCount} groove sets.`,
+      };
+    },
+    "Failed to register roller drum."
+  );
 }
 
 export async function mountRollerDrumAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    const profile = await requireRole(["admin", "supervisor"]);
+  return safeAction(
+    ["admin", "supervisor"],
+    async (_userId, profile) => {
     const parsed = mountDrumSchema.safeParse({
       drumId: formData.get("drumId"),
       targetMachineCode: formData.get("targetMachineCode") || "",
@@ -295,26 +295,24 @@ export async function mountRollerDrumAction(
     if (res.action === "noop") {
       return { ok: true, message: `No change needed for ${res.serial ?? "drum"}.` };
     }
-    return {
-      ok: true,
-      message: targetMachine
-        ? `Drum ${res.serial ?? ""} mounted on ${targetMachine}.`
-        : `Drum ${res.serial ?? ""} unmounted to spare stock.`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to mount/unmount drum.",
-    };
-  }
+      return {
+        ok: true,
+        message: targetMachine
+          ? `Drum ${res.serial ?? ""} mounted on ${targetMachine}.`
+          : `Drum ${res.serial ?? ""} unmounted to spare stock.`,
+      };
+    },
+    "Failed to mount/unmount drum."
+  );
 }
 
 export async function updateGrooveSetAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
     const hasWireDiameter = formData.has("wireDiameterMm");
     const hasNotes = formData.has("notes");
 
@@ -359,14 +357,11 @@ export async function updateGrooveSetAction(
 
     if (error) return { ok: false, message: error.message };
 
-    revalidateGroovePaths(d.drumSerial || null);
-    return { ok: true, message: "Groove set configuration updated." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to update groove set.",
-    };
-  }
+      revalidateGroovePaths(d.drumSerial || null);
+      return { ok: true, message: "Groove set configuration updated." };
+    },
+    "Failed to update groove set."
+  );
 }
 
 export async function logGrooveEventAction(
@@ -640,8 +635,9 @@ export async function updateDrumUnitsAction(input: {
     notes?: string | null;
   }>;
 }): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
 
     const parsed = updateDrumUnitsSchema.safeParse({
       assemblyDrumId: input.assemblyDrumId,
@@ -686,18 +682,14 @@ export async function updateDrumUnitsAction(input: {
       };
     }
 
-    return {
-      ok: true,
-      message:
-        match.spreadMm !== null
-          ? `Saved 4-drum units (OD spread ${match.spreadMm.toFixed(3)} mm — within ±0.02 mm spec).`
-          : "Saved 4-drum unit specs.",
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message:
-        err instanceof Error ? err.message : "Failed to update 4-drum units.",
-    };
-  }
+      return {
+        ok: true,
+        message:
+          match.spreadMm !== null
+            ? `Saved 4-drum units (OD spread ${match.spreadMm.toFixed(3)} mm — within ±0.02 mm spec).`
+            : "Saved 4-drum unit specs.",
+      };
+    },
+    "Failed to update 4-drum units."
+  );
 }

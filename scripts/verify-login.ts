@@ -24,28 +24,33 @@ async function verifyAndSetSimplePasswords() {
   loadEnvLocal();
   const adminClient = createServiceRoleClient();
 
+  const defaultPassword = process.env.SEED_DEFAULT_PASSWORD;
+  if (!defaultPassword) {
+    throw new Error("Missing SEED_DEFAULT_PASSWORD in environment/.env.local");
+  }
+
   const accounts = [
     {
       email: "admin@marbelila.com",
-      password: "password123",
+      password: process.env.SEED_ADMIN_PASSWORD ?? defaultPassword,
       fullName: "Plant Administrator",
       role: "admin",
     },
     {
       email: "supervisor@marbelila.com",
-      password: "password123",
+      password: process.env.SEED_SUPERVISOR_PASSWORD ?? defaultPassword,
       fullName: "Shift Supervisor",
       role: "supervisor",
     },
     {
       email: "operator@marbelila.com",
-      password: "password123",
+      password: process.env.SEED_OPERATOR_PASSWORD ?? defaultPassword,
       fullName: "Saw Operator",
       role: "operator",
     },
     {
       email: "accountant@marbelila.com",
-      password: "password123",
+      password: process.env.SEED_ACCOUNTANT_PASSWORD ?? defaultPassword,
       fullName: "Cost Accountant",
       role: "accountant",
     },
@@ -88,7 +93,7 @@ async function verifyAndSetSimplePasswords() {
     if (error || !data.session) {
       throw new Error(`Sign-in verification failed for ${acc.email}: ${error?.message}`);
     }
-    console.log(`✅ Verified signInWithPassword for ${acc.email} (password: ${acc.password})`);
+    console.log(`✅ Verified signInWithPassword for ${acc.email}`);
   }
 }
 

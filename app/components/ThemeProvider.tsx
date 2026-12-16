@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { readLocalStorage, writeLocalStorage } from "@/lib/storage";
 
 export type ThemeMode = "dark" | "light";
 
@@ -37,40 +38,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>("dark");
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      const initial: ThemeMode =
-        saved === "light" || saved === "dark"
-          ? saved
-          : window.matchMedia?.("(prefers-color-scheme: light)").matches
+    const saved = readLocalStorage(STORAGE_KEY);
+    const initial: ThemeMode =
+      saved === "light" || saved === "dark"
+        ? saved
+        : typeof window !== "undefined" &&
+            window.matchMedia?.("(prefers-color-scheme: light)").matches
           ? "light"
           : "dark";
-      applyThemeToDocument(initial);
-      queueMicrotask(() => setThemeState(initial));
-    } catch {
-      applyThemeToDocument("dark");
-    }
+    applyThemeToDocument(initial);
+    queueMicrotask(() => setThemeState(initial));
   }, []);
 
   const setTheme = useCallback((next: ThemeMode) => {
     setThemeState(next);
     applyThemeToDocument(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Ignore storage errors
-    }
+    writeLocalStorage(STORAGE_KEY, next);
   }, []);
 
   const toggleTheme = useCallback(() => {
     setThemeState((prev) => {
       const next: ThemeMode = prev === "dark" ? "light" : "dark";
       applyThemeToDocument(next);
-      try {
-        window.localStorage.setItem(STORAGE_KEY, next);
-      } catch {
-        // Ignore storage errors
-      }
+      writeLocalStorage(STORAGE_KEY, next);
       return next;
     });
   }, []);

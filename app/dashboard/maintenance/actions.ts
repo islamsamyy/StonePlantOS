@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+import { safeAction } from "@/lib/safe-action";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
@@ -98,84 +99,80 @@ export async function dispatchWorkOrderFromPmAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    const actor = await requireRole(["admin", "supervisor"]);
-    const taskId = Number(formData.get("taskId"));
-    if (!Number.isFinite(taskId) || taskId <= 0) {
-      return { ok: false, message: "Invalid PM task ID." };
-    }
+  return safeAction(
+    ["admin", "supervisor"],
+    async (userId) => {
+      const taskId = Number(formData.get("taskId"));
+      if (!Number.isFinite(taskId) || taskId <= 0) {
+        return { ok: false, message: "Invalid PM task ID." };
+      }
 
-    const [supabase, config] = await Promise.all([
-      createUserServerClient(),
-      getPlatformConfig(),
-    ]);
+      const [supabase, config] = await Promise.all([
+        createUserServerClient(),
+        getPlatformConfig(),
+      ]);
 
-    const { data: task, error: taskErr } = await supabase
-      .from("maintenance_tasks")
-      .select("*")
-      .eq("id", taskId)
-      .maybeSingle();
+      const { data: task, error: taskErr } = await supabase
+        .from("maintenance_tasks")
+        .select("*")
+        .eq("id", taskId)
+        .maybeSingle();
 
-    if (taskErr || !task) {
-      return { ok: false, message: "PM schedule not found." };
-    }
+      if (taskErr || !task) {
+        return { ok: false, message: "PM schedule not found." };
+      }
 
-    const prefix = config.erp_config.work_order_prefix || "WO-";
-    const woNumber = `${prefix}${Date.now().toString().slice(-6)}`;
+      const prefix = config.erp_config.work_order_prefix || "WO-";
+      const woNumber = `${prefix}${Date.now().toString().slice(-6)}`;
 
-    const { error: woErr } = await supabase.from("work_orders").insert({
-      wo_number: woNumber,
-      machine_code: task.machine_code,
-      task_id: task.id,
-      title: `[PM ${task.code}] ${task.title}`,
-      description: `Preventive maintenance triggered (${task.trigger_type} every ${task.interval_value}).`,
-      priority: "high",
-      status: "open",
-      created_by: actor.id,
-    });
+      const { error: woErr } = await supabase.from("work_orders").insert({
+        wo_number: woNumber,
+        machine_code: task.machine_code,
+        task_id: task.id,
+        title: `[PM ${task.code}] ${task.title}`,
+        description: `Preventive maintenance triggered (${task.trigger_type} every ${task.interval_value}).`,
+        priority: "high",
+        status: "open",
+        created_by: userId,
+      });
 
-    if (woErr) return { ok: false, message: woErr.message };
+      if (woErr) return { ok: false, message: woErr.message };
 
-    revalidatePath("/dashboard/maintenance");
-    return {
-      ok: true,
-      message: `Dispatched ${woNumber} from PM schedule ${task.code}.`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to dispatch work order.",
-    };
-  }
+      revalidatePath("/dashboard/maintenance");
+      return {
+        ok: true,
+        message: `Dispatched ${woNumber} from PM schedule ${task.code}.`,
+      };
+    },
+    "Failed to dispatch work order."
+  );
 }
 
 export async function deleteMaintenanceTaskAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  try {
-    await requireRole(["admin", "supervisor"]);
-    const taskId = Number(formData.get("taskId"));
-    if (!Number.isFinite(taskId) || taskId <= 0) {
-      return { ok: false, message: "Invalid PM task ID." };
-    }
+  return safeAction(
+    ["admin", "supervisor"],
+    async () => {
+      const taskId = Number(formData.get("taskId"));
+      if (!Number.isFinite(taskId) || taskId <= 0) {
+        return { ok: false, message: "Invalid PM task ID." };
+      }
 
-    const supabase = await createUserServerClient();
-    const { error } = await supabase
-      .from("maintenance_tasks")
-      .delete()
-      .eq("id", taskId);
+      const supabase = await createUserServerClient();
+      const { error } = await supabase
+        .from("maintenance_tasks")
+        .delete()
+        .eq("id", taskId);
 
-    if (error) return { ok: false, message: error.message };
+      if (error) return { ok: false, message: error.message };
 
-    revalidatePath("/dashboard/maintenance");
-    return { ok: true, message: "PM schedule deleted." };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : "Failed to delete schedule.",
-    };
-  }
+      revalidatePath("/dashboard/maintenance");
+      return { ok: true, message: "PM schedule deleted." };
+    },
+    "Failed to delete schedule."
+  );
 }
 
 export async function updateWorkOrderStatusAction(formData: FormData) {

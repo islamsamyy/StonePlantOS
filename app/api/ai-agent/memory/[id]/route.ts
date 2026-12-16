@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AuthError, ForbiddenError, requireRole } from "../../../../../lib/auth";
+import { requireRole } from "../../../../../lib/auth";
+import { handleApiError } from "../../../../../lib/api-error";
 import { createUserServerClient } from "../../../../../lib/supabase/server";
 import {
   MANAGER_AI_ROLES,
@@ -64,14 +65,7 @@ export async function PATCH(
 
     return NextResponse.json({ note: data });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    const msg = err instanceof Error ? err.message : "Failed to update memory note";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleApiError(err, "Failed to update memory note");
   }
 }
 
@@ -113,13 +107,6 @@ export async function DELETE(
 
     return NextResponse.json({ deleted: true });
   } catch (err) {
-    if (err instanceof AuthError) {
-      return NextResponse.json({ error: err.message }, { status: 401 });
-    }
-    if (err instanceof ForbiddenError) {
-      return NextResponse.json({ error: err.message }, { status: 403 });
-    }
-    const msg = err instanceof Error ? err.message : "Failed to delete memory note";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return handleApiError(err, "Failed to delete memory note");
   }
 }
