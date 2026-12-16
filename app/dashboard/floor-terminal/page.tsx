@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { AuthError, requireRole } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL } from "@/lib/i18n";
@@ -24,17 +26,38 @@ export const metadata = {
 interface UntypedSelectQuery {
   select: (cols: string) => {
     order: (col: string, opts?: { ascending?: boolean }) => {
-      limit: (n: number) => Promise<{ data: unknown[] | null }>;
+      limit: (n: number) => Promise<{
+        data: unknown[] | null;
+        error: { message: string } | null;
+      }>;
     };
   };
 }
 
 export default async function FloorTerminalPage() {
+  try {
+    await requireRole(["admin", "supervisor", "operator"]);
+  } catch (err) {
+    if (err instanceof AuthError) {
+      redirect("/login");
+    }
+    redirect("/dashboard");
+  }
+
   const [supabase, config, locale] = await Promise.all([
     createUserServerClient(),
     getPlatformConfig(),
     getDashboardLocale(),
   ]);
+
+  const hasAnyDownstreamStage =
+    config.feature_flags.modules.stage_resin ||
+    config.feature_flags.modules.stage_polishing ||
+    config.feature_flags.modules.stage_cut_to_size;
+  if (!hasAnyDownstreamStage) {
+    redirect("/dashboard");
+  }
+
   const l = createL(locale);
 
   const db = supabase as unknown as {
@@ -58,7 +81,7 @@ export default async function FloorTerminalPage() {
       db
         .from("slabs")
         .select(
-          "id, slab_code, bundle_id, stone_name, net_area_m2, grade, current_stage, status"
+          "id, slab_code, bundle_id, net_area_m2, grade, current_stage, status, slab_bundles(stone_name)"
         )
         .order("created_at", { ascending: false })
         .limit(200),
@@ -69,10 +92,26 @@ export default async function FloorTerminalPage() {
         .limit(100),
       db
         .from("inventory_items")
-        .select("id, item_code, name, category, unit, unit_cost, stock_qty")
+        .select("id, sku, name, category, unit, unit_cost, qty_on_hand")
         .order("name", { ascending: true })
         .limit(200),
     ]);
+
+  if (machinesRes.error) {
+    console.error("[floor-terminal] machines query failed:", machinesRes.error.message);
+  }
+  if (bundlesRes.error) {
+    console.error("[floor-terminal] slab_bundles query failed:", bundlesRes.error.message);
+  }
+  if (slabsRes.error) {
+    console.error("[floor-terminal] slabs query failed:", slabsRes.error.message);
+  }
+  if (blocksRes.error) {
+    console.error("[floor-terminal] raw_blocks query failed:", blocksRes.error.message);
+  }
+  if (inventoryRes.error) {
+    console.error("[floor-terminal] inventory_items query failed:", inventoryRes.error.message);
+  }
 
   const machines = ((machinesRes.data ?? []) as Array<Record<string, unknown>>).map(
     (m): FloorMachineOption => ({
@@ -97,16 +136,24 @@ export default async function FloorTerminalPage() {
   );
 
   const slabs = ((slabsRes.data ?? []) as Array<Record<string, unknown>>).map(
-    (s): FloorSlabOption => ({
-      id: Number(s.id),
-      slab_code: String(s.slab_code ?? ""),
-      bundle_id: Number(s.bundle_id ?? 0),
-      stone_name: String(s.stone_name ?? ""),
-      net_area_m2: Number(s.net_area_m2 ?? 0),
-      grade: String(s.grade ?? "A"),
-      current_stage: String(s.current_stage ?? "raw_sawn"),
-      status: String(s.status ?? "in_stock"),
-    })
+    (s): FloorSlabOption => {
+      const sbRel = s.slab_bundles;
+      const joinedStone = Array.isArray(sbRel)
+        ? String((sbRel[0] as Record<string, unknown> | undefined)?.stone_name ?? "")
+        : sbRel && typeof sbRel === "object"
+          ? String((sbRel as Record<string, unknown>).stone_name ?? "")
+          : "";
+      return {
+        id: Number(s.id),
+        slab_code: String(s.slab_code ?? ""),
+        bundle_id: Number(s.bundle_id ?? 0),
+        stone_name: joinedStone || String(s.stone_name ?? ""),
+        net_area_m2: Number(s.net_area_m2 ?? 0),
+        grade: String(s.grade ?? "A"),
+        current_stage: String(s.current_stage ?? "raw_sawn"),
+        status: String(s.status ?? "in_stock"),
+      };
+    }
   );
 
   const blocks = ((blocksRes.data ?? []) as Array<Record<string, unknown>>).map(
@@ -123,12 +170,12 @@ export default async function FloorTerminalPage() {
   ).map(
     (it): FloorInventoryOption => ({
       id: Number(it.id),
-      item_code: String(it.item_code ?? ""),
+      item_code: String(it.sku ?? ""),
       name: String(it.name ?? ""),
       category: String(it.category ?? ""),
       unit: String(it.unit ?? "unit"),
       unit_cost: Number(it.unit_cost ?? 0),
-      stock_qty: Number(it.stock_qty ?? 0),
+      stock_qty: Number(it.qty_on_hand ?? 0),
     })
   );
 

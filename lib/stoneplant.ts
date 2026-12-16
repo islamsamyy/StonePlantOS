@@ -73,6 +73,13 @@ export const stageConsumptionInputSchema = z.object({
   notes: z.string().trim().max(500).nullable().optional(),
 });
 
+export const stageAutoSplitSchema = z.object({
+  bundle_id: z.number().int().positive().optional(),
+  slabs_to_split: z.number().int().positive(),
+  new_grade: z.enum(SLAB_GRADES).nullable().optional(),
+  new_stage: z.enum(BUNDLE_STAGES).nullable().optional(),
+});
+
 export const stageRunCompleteSchema = z.object({
   machine_code: z.string().trim().min(1).max(60),
   stage_type: z.enum(STAGE_TYPES),
@@ -89,6 +96,7 @@ export const stageRunCompleteSchema = z.object({
   inputs: z.array(stageRunInputSchema).min(1),
   consumptions: z.array(stageConsumptionInputSchema).default([]),
   auto_deduct_inventory: z.boolean().optional(),
+  auto_split: stageAutoSplitSchema.nullable().optional(),
   client_id: z.string().trim().max(120).optional(),
 });
 
@@ -105,9 +113,41 @@ export const serializeBundleSchema = z.object({
   default_width_mm: z.number().finite().positive(),
 });
 
+export type StageAutoSplitInput = z.infer<typeof stageAutoSplitSchema>;
 export type StageRunCompleteInput = z.infer<typeof stageRunCompleteSchema>;
 export type SplitBundleInput = z.infer<typeof splitBundleSchema>;
 export type SerializeBundleInput = z.infer<typeof serializeBundleSchema>;
+
+const STAGE_LABEL_MAP: Record<string, { en: string; ar: string }> = {
+  // Bundle / Slab lifecycle stages
+  raw_sawn: { en: "Raw Sawn", ar: "منشور خام" },
+  resining: { en: "Resining", ar: "قيد الريزن" },
+  resined: { en: "Resined", ar: "معالج بالريزن" },
+  polishing: { en: "Polishing", ar: "التلميع" },
+  polished: { en: "Polished", ar: "ملمّع" },
+  cut_to_size: { en: "Cut-to-Size", ar: "تفصيل وقص" },
+  ready: { en: "Ready", ar: "جاهز" },
+  shipped: { en: "Shipped", ar: "تم الشحن" },
+  // Machine / Stage run types
+  quarry_prep: { en: "Quarry Prep / Squaring", ar: "تجهيز وتربيع البلوك" },
+  sawing: { en: "Multi-Wire / Gang Sawing", ar: "النشر بالسلك / الجاتير" },
+  resin: { en: "Resin & Netting", ar: "الريزن والشبك" },
+};
+
+/**
+ * Returns a human-readable bilingual EN/AR label for any StonePlant lifecycle
+ * stage or stage-run type, preserving unrecognized codes and rendering "—" for null.
+ */
+export function getStageLabel(
+  stage: string | null | undefined,
+  locale: "en" | "ar" = "en"
+): string {
+  if (!stage) return "—";
+  const key = stage.trim().toLowerCase();
+  const hit = STAGE_LABEL_MAP[key];
+  if (!hit) return stage;
+  return locale === "ar" ? hit.ar : hit.en;
+}
 
 /**
  * Computes proportional slab count and area splits for splitting a non-serialized

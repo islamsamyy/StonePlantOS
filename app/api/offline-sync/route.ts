@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
 
     // 3. Persist idempotency receipt (ignore if table not yet migrated)
     if (!receiptLookupErr) {
-      await supabase
+      const { error: receiptUpsertErr } = await supabase
         .from("offline_sync_receipts")
         .upsert(
           {
@@ -136,6 +136,20 @@ export async function POST(request: NextRequest) {
           },
           { onConflict: "client_id", ignoreDuplicates: true }
         );
+
+      if (receiptUpsertErr) {
+        console.error(
+          "[offline-sync] failed to persist idempotency receipt:",
+          receiptUpsertErr.message
+        );
+        return NextResponse.json(
+          {
+            ok: false,
+            error: `Failed to persist sync receipt: ${receiptUpsertErr.message}`,
+          },
+          { status: 500 }
+        );
+      }
     }
 
     return NextResponse.json({ ok: true, deduplicated: false, ...resultData });

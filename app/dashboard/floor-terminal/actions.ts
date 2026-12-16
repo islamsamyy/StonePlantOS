@@ -14,20 +14,7 @@ import {
 
 const ALLOWED_ROLES = ["admin", "supervisor", "operator"] as const;
 
-interface UntypedInsertChain {
-  select: (cols: string) => {
-    single: () => Promise<{
-      data: { id: number; run_code: string } | null;
-      error: { message: string } | null;
-    }>;
-  };
-  then: Promise<{ error: { message: string } | null }>["then"];
-}
-
 interface FloorTerminalDbClient {
-  from: (table: string) => {
-    insert: (rows: unknown) => UntypedInsertChain;
-  };
   rpc: (
     fn: string,
     args: Record<string, unknown>
@@ -42,13 +29,25 @@ function safeRevalidate(path: string) {
   }
 }
 
+function revalidateFloorTerminalPaths() {
+  safeRevalidate("/dashboard/floor-terminal");
+  safeRevalidate("/dashboard/block-yard");
+  safeRevalidate("/dashboard/slabs");
+  safeRevalidate("/dashboard/inventory");
+  safeRevalidate("/dashboard");
+}
+
 /**
  * Records a completed multi-stage production run, its input/output lineage rows,
- * consumable usages, and optional inventory issue movements under RLS.
+ * stage/breakage updates, optional inline split_bundle(), consumable usages,
+ * and optional inventory issue movements atomically via `complete_stage_run` RPC.
  */
 export async function completeStageRunAction(
   rawInput: StageRunCompleteInput
-): Promise<{ ok: true; runId: number; runCode: string } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; runId: number; runCode: string; childBundleId?: number }
+  | { ok: false; error: string }
+> {
   try {
     const actor = await requireRole([...ALLOWED_ROLES]);
     const parsed = stageRunCompleteSchema.safeParse(rawInput);
@@ -66,9 +65,9 @@ export async function completeStageRunAction(
     const nowIso = new Date().toISOString();
     const runCode = data.run_code || `SR-${data.machine_code}-${Date.now()}`;
 
-    const { data: insertedRun, error: runErr } = await db
-      .from("stage_runs")
-      .insert({
+    const { data: rpcData, error: rpcErr } = await db.rpc("complete_stage_run", {
+      p_payload: {
+        actor_id: actor.id,
         run_code: runCode,
         machine_code: data.machine_code,
         stage_type: data.stage_type,
@@ -79,87 +78,39 @@ export async function completeStageRunAction(
         duration_hours: data.duration_hours,
         meter_area_m2: data.meter_area_m2 ?? null,
         power_kwh: data.power_kwh ?? null,
-        status: "completed",
         source: data.source,
         notes: data.notes ?? null,
-      })
-      .select("id, run_code")
-      .single();
+        inputs: data.inputs,
+        consumptions: data.consumptions,
+        auto_deduct_inventory: Boolean(data.auto_deduct_inventory),
+        auto_split: data.auto_split ?? null,
+        client_id: data.client_id ?? null,
+      },
+    });
 
-    if (runErr || !insertedRun) {
+    if (rpcErr || !rpcData || typeof rpcData !== "object" || Array.isArray(rpcData)) {
       return {
         ok: false,
-        error: runErr?.message ?? "Failed to create stage run.",
+        error: rpcErr?.message ?? "Failed to complete stage run.",
       };
     }
 
-    const inputRows = data.inputs.map((inp) => ({
-      stage_run_id: insertedRun.id,
-      raw_block_id: inp.raw_block_id ?? null,
-      bundle_id: inp.bundle_id ?? null,
-      slab_id: inp.slab_id ?? null,
-      input_slabs_count: inp.input_slabs_count ?? null,
-      output_slabs_count: inp.output_slabs_count ?? null,
-      broken_count: inp.broken_count ?? 0,
-      input_area_m2: inp.input_area_m2 ?? null,
-      output_area_m2: inp.output_area_m2 ?? null,
-      new_grade: inp.new_grade ?? null,
-      output_order_line_id: inp.output_order_line_id ?? null,
-      delivered_area_m2: inp.delivered_area_m2 ?? null,
-    }));
+    const resObj = rpcData as Record<string, unknown>;
+    const runId = Number(resObj.run_id);
+    const savedRunCode = String(resObj.run_code ?? runCode);
+    const rawChildId = resObj.child_bundle_id;
+    const childBundleId =
+      rawChildId !== null && rawChildId !== undefined && Number.isFinite(Number(rawChildId))
+        ? Number(rawChildId)
+        : undefined;
 
-    const { error: inputsErr } = await db
-      .from("stage_run_inputs")
-      .insert(inputRows);
-
-    if (inputsErr) {
-      return { ok: false, error: inputsErr.message };
-    }
-
-    if (data.consumptions.length > 0) {
-      const consumptionRows = data.consumptions.map((c) => ({
-        stage_run_id: insertedRun.id,
-        inventory_item_id: c.inventory_item_id,
-        qty_used: c.qty_used,
-        unit_cost_snapshot: c.unit_cost_snapshot ?? 0,
-        notes: c.notes ?? null,
-      }));
-
-      const { error: consErr } = await db
-        .from("stage_consumptions")
-        .insert(consumptionRows);
-
-      if (consErr) {
-        return { ok: false, error: consErr.message };
-      }
-
-      if (data.auto_deduct_inventory) {
-        const movementRows = data.consumptions.map((c) => ({
-          item_id: c.inventory_item_id,
-          movement_type: "issue",
-          qty: c.qty_used,
-          notes: c.notes ?? `Stage run ${insertedRun.run_code}`,
-          created_by: actor.id,
-        }));
-
-        const { error: movErr } = await supabase
-          .from("inventory_movements")
-          .insert(movementRows);
-
-        if (movErr) {
-          return { ok: false, error: movErr.message };
-        }
-      }
-    }
-
-    safeRevalidate("/dashboard/floor-terminal");
-    safeRevalidate("/dashboard/inventory");
-    safeRevalidate("/dashboard");
+    revalidateFloorTerminalPaths();
 
     return {
       ok: true,
-      runId: insertedRun.id,
-      runCode: insertedRun.run_code,
+      runId,
+      runCode: savedRunCode,
+      ...(childBundleId !== undefined ? { childBundleId } : {}),
     };
   } catch (err) {
     return {
@@ -202,8 +153,7 @@ export async function splitBundleAction(
       };
     }
 
-    safeRevalidate("/dashboard/floor-terminal");
-    safeRevalidate("/dashboard");
+    revalidateFloorTerminalPaths();
 
     return { ok: true, childBundleId: Number(data) };
   } catch (err) {
@@ -246,8 +196,7 @@ export async function serializeBundleAction(
       };
     }
 
-    safeRevalidate("/dashboard/floor-terminal");
-    safeRevalidate("/dashboard");
+    revalidateFloorTerminalPaths();
 
     return { ok: true, slabCount: Number(data) };
   } catch (err) {

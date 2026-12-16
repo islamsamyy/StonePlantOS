@@ -171,6 +171,10 @@ export const DEFAULT_INVENTORY_CATEGORIES = [
   "diamond_beads",
   "coolant",
   "spares",
+  "resin_epoxy",
+  "fiber_mesh",
+  "polishing_abrasives",
+  "cutting_blades",
 ];
 
 export const DEFAULT_INVENTORY_UNITS = ["m", "pcs", "L", "kg", "set", "box"];
@@ -558,6 +562,7 @@ export const ROUTE_TO_MODULE_KEY: Record<string, ModuleKey> = {
   "/dashboard/groove-sheet": "grooves",
   "/dashboard/stones": "stones",
   "/dashboard/operators": "operators",
+  "/dashboard/floor-terminal": "stage_resin",
   "/dashboard/machine-health": "machine_health",
   "/dashboard/energy": "energy",
   "/dashboard/downtime": "downtime",
@@ -568,6 +573,7 @@ export const ROUTE_TO_MODULE_KEY: Record<string, ModuleKey> = {
   "/dashboard/upload": "upload",
   "/dashboard/import-history": "import_history",
   "/dashboard/data-quality": "data_quality",
+  "/dashboard/slabs": "slab_qr_registry",
   "/dashboard/inventory": "inventory",
   "/dashboard/maintenance": "maintenance",
   "/dashboard/costing": "costing",
@@ -579,6 +585,13 @@ export function isModuleEnabled(
   hrefOrKey: string,
   flags: FeatureFlags = DEFAULT_PLATFORM_CONFIG.feature_flags
 ): boolean {
+  if (hrefOrKey === "/dashboard/floor-terminal") {
+    return (
+      flags.modules.stage_resin !== false ||
+      flags.modules.stage_polishing !== false ||
+      flags.modules.stage_cut_to_size !== false
+    );
+  }
   const key = (ROUTE_TO_MODULE_KEY[hrefOrKey] ?? hrefOrKey) as ModuleKey;
   if (!(key in flags.modules)) return true;
   return flags.modules[key] !== false;

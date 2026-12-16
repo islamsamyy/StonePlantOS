@@ -23,7 +23,7 @@ function buildQrSvgPath(code: string): { size: number; path: string } | null {
   try {
     const qr = QRCode.create(value, { errorCorrectionLevel: "M" });
     const count = qr.modules.size;
-    const quietZone = 2;
+    const quietZone = 4;
     const segments: string[] = [];
 
     for (let row = 0; row < count; row += 1) {

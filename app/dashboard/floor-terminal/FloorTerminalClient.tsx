@@ -26,14 +26,12 @@ import {
 import {
   SLAB_GRADES,
   STAGE_TYPES,
+  getStageLabel,
   type SlabGrade,
   type StageRunCompleteInput,
   type StageType,
 } from "../../../lib/stoneplant";
-import {
-  completeStageRunAction,
-  splitBundleAction,
-} from "./actions";
+import { completeStageRunAction } from "./actions";
 
 export interface FloorMachineOption {
   code: string;
@@ -111,7 +109,7 @@ export function FloorTerminalClient({
   inventoryItems,
   currencySymbol = "$",
 }: FloorTerminalClientProps) {
-  const { l, dir } = useLocale();
+  const { locale, l, dir } = useLocale();
   const { pushToast } = useToast();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -302,7 +300,7 @@ export function FloorTerminalClient({
             bundle_id: Number(selectedBundleId),
             broken_count: parsedBroken,
             output_area_m2: parsedMeterArea,
-            new_grade: autoSplitEnabled ? autoSplitGrade : null,
+            new_grade: null,
           }
         : targetType === "slab"
           ? {
@@ -332,6 +330,35 @@ export function FloorTerminalClient({
       return;
     }
 
+    let autoSplitPayload: StageRunCompleteInput["auto_split"] = null;
+    if (
+      autoSplitEnabled &&
+      targetType === "bundle" &&
+      selectedBundle &&
+      !selectedBundle.is_serialized
+    ) {
+      const splitCount = Math.trunc(Number(autoSplitSlabs));
+      const remainingAfterBreakage = Math.max(
+        0,
+        selectedBundle.slab_count - parsedBroken
+      );
+      if (splitCount <= 0 || splitCount >= remainingAfterBreakage) {
+        pushToast(
+          l(
+            `Auto-split slab count must be between 1 and ${Math.max(1, remainingAfterBreakage - 1)}.`,
+            `يجب أن يكون عدد ألواح التقسيم بين 1 و ${Math.max(1, remainingAfterBreakage - 1)}.`
+          ),
+          "error"
+        );
+        return;
+      }
+      autoSplitPayload = {
+        bundle_id: selectedBundle.id,
+        slabs_to_split: splitCount,
+        new_grade: autoSplitGrade,
+      };
+    }
+
     const itemMap = new Map(inventoryItems.map((it) => [it.id, it]));
     const parsedConsumptions: StageRunCompleteInput["consumptions"] = consumables
       .map((row) => {
@@ -359,6 +386,7 @@ export function FloorTerminalClient({
       inputs: [inputItem],
       consumptions: parsedConsumptions,
       auto_deduct_inventory: autoDeductInventory,
+      auto_split: autoSplitPayload,
     };
 
     const summary = `${machineCode} · ${stageType} (${
@@ -382,38 +410,16 @@ export function FloorTerminalClient({
           return;
         }
 
-        if (
-          autoSplitEnabled &&
-          targetType === "bundle" &&
-          selectedBundle &&
-          !selectedBundle.is_serialized
-        ) {
-          const splitCount = Math.trunc(Number(autoSplitSlabs));
-          if (splitCount > 0 && splitCount < selectedBundle.slab_count) {
-            const splitRes = await splitBundleAction({
-              bundle_id: selectedBundle.id,
-              slabs_to_split: splitCount,
-              new_grade: autoSplitGrade,
-            });
-            if (!splitRes.ok) {
-              pushToast(
-                l(
-                  `Stage run ${res.runCode} saved, but auto-split failed: ${splitRes.error}`,
-                  `تم حفظ التشغيل ${res.runCode} لكن فشل التقسيم التلقائي: ${splitRes.error}`
-                ),
-                "error"
-              );
-              router.refresh();
-              return;
-            }
-          }
-        }
-
         pushToast(
-          l(
-            `Stage run ${res.runCode} completed.`,
-            `تم إتمام التشغيل ${res.runCode} بنجاح.`
-          ),
+          res.childBundleId
+            ? l(
+                `Stage run ${res.runCode} completed & split into bundle #${res.childBundleId}.`,
+                `تم إتمام التشغيل ${res.runCode} وتقسيم الحزمة إلى #${res.childBundleId}.`
+              )
+            : l(
+                `Stage run ${res.runCode} completed.`,
+                `تم إتمام التشغيل ${res.runCode} بنجاح.`
+              ),
           "success"
         );
         setMeterAreaM2("");
@@ -570,7 +576,7 @@ export function FloorTerminalClient({
               </select>
               {selectedBundle && (
                 <p className="text-xs text-outline font-mono">
-                  {l("Stage", "المرحلة")}: {selectedBundle.current_stage} ·{" "}
+                  {l("Stage", "المرحلة")}: {getStageLabel(selectedBundle.current_stage, locale)} ·{" "}
                   {selectedBundle.is_serialized
                     ? l("Serialized QR Slabs", "ألواح مرقمة QR")
                     : l("Bulk Bundle", "حزمة مجمعة")}
@@ -592,7 +598,7 @@ export function FloorTerminalClient({
                 slabs.map((s) => (
                   <option key={s.id} value={String(s.id)}>
                     {s.slab_code} · {s.stone_name} · {fmt(s.net_area_m2, 2, "m²")} ·{" "}
-                    {l("Grade", "درجة")} {s.grade} ({s.current_stage})
+                    {l("Grade", "درجة")} {s.grade} ({getStageLabel(s.current_stage, locale)})
                   </option>
                 ))
               )}

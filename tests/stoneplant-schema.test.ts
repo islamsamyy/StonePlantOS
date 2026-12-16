@@ -281,3 +281,91 @@ describe("StonePlant OS migration 031_stoneplant_rpcs_and_views.sql", () => {
     expect(sql).toMatch(/GRANT SELECT ON\s+public\.slab_cost_kpis/i);
   });
 });
+
+const MIGRATION_032_PATH = path.join(
+  process.cwd(),
+  "supabase/migrations/032_stoneplant_hardening.sql"
+);
+
+const NEXT_CONFIG_PATH = path.join(process.cwd(), "next.config.ts");
+
+function readMigration032(): string {
+  return fs.readFileSync(MIGRATION_032_PATH, "utf8");
+}
+
+describe("StonePlant OS migration 032_stoneplant_hardening.sql", () => {
+  it("exists at supabase/migrations/032_stoneplant_hardening.sql", () => {
+    expect(fs.existsSync(MIGRATION_032_PATH)).toBe(true);
+  });
+
+  it("extends offline_sync_receipts and inventory_items CHECK constraints", () => {
+    const sql = readMigration032();
+    expect(sql).toContain("offline_sync_receipts_mutation_type_check");
+    expect(sql).toContain("'stage_run_complete'");
+
+    expect(sql).toContain("inventory_items_category_check");
+    for (const cat of [
+      "'resin_epoxy'",
+      "'fiber_mesh'",
+      "'polishing_abrasives'",
+      "'cutting_blades'",
+    ]) {
+      expect(sql).toContain(cat);
+    }
+  });
+
+  it("adds cross-tenant FK guard trigger on slabs, stage_run_inputs, and stage_consumptions and hardens apply_inventory_movement()", () => {
+    const sql = readMigration032();
+    expect(sql).toMatch(
+      /CREATE OR REPLACE FUNCTION\s+public\.enforce_stoneplant_tenant_match/i
+    );
+    expect(sql).toMatch(
+      /CREATE TRIGGER\s+trg_enforce_slabs_tenant_match\s+BEFORE INSERT OR UPDATE ON\s+public\.slabs/i
+    );
+    expect(sql).toMatch(
+      /CREATE TRIGGER\s+trg_enforce_stage_run_inputs_tenant_match\s+BEFORE INSERT OR UPDATE ON\s+public\.stage_run_inputs/i
+    );
+    expect(sql).toMatch(
+      /CREATE TRIGGER\s+trg_enforce_stage_consumptions_tenant_match\s+BEFORE INSERT OR UPDATE ON\s+public\.stage_consumptions/i
+    );
+
+    expect(sql).toMatch(
+      /CREATE OR REPLACE FUNCTION\s+public\.apply_inventory_movement/i
+    );
+    expect(sql).toContain("AND tenant_id = NEW.tenant_id");
+  });
+
+  it("defines SECURITY INVOKER complete_stage_run(p_payload jsonb) RPC with tenant ownership, breakage, split_bundle, and inventory deduction", () => {
+    const sql = readMigration032();
+    expect(sql).toMatch(
+      /CREATE OR REPLACE FUNCTION\s+public\.complete_stage_run\s*\(\s*p_payload\s+jsonb\s*\)\s*RETURNS\s+jsonb/i
+    );
+    expect(sql).toMatch(/complete_stage_run[\s\S]*?SECURITY INVOKER/i);
+    expect(sql).toContain("public.current_tenant_id()");
+    expect(sql).toContain("public.get_my_tenant_role(");
+    expect(sql).toContain("INSERT INTO public.stage_runs");
+    expect(sql).toContain("INSERT INTO public.stage_run_inputs");
+    expect(sql).toContain("INSERT INTO public.stage_consumptions");
+    expect(sql).toContain("INSERT INTO public.inventory_movements");
+    expect(sql).toContain("public.split_bundle(");
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION\s+public\.complete_stage_run\s*\(\s*jsonb\s*\)\s+TO\s+authenticated/i);
+  });
+
+  it("hardens bundle_cost_kpis with area fallback denominator and non-MWS raw_block_id handling", () => {
+    const sql = readMigration032();
+    expect(sql).toMatch(
+      /CREATE OR REPLACE VIEW\s+public\.bundle_cost_kpis\s+WITH\s*\(\s*security_invoker\s*=\s*true\s*\)/i
+    );
+    expect(sql).toContain("sri.output_area_m2");
+    expect(sql).toContain("sri.input_area_m2");
+    expect(sql).toContain("sb.area_m2");
+    expect(sql).toContain("block_sawing_stage_costs");
+    expect(sql).toContain("'quarry_prep'");
+  });
+
+  it("allows same-origin camera access in next.config.ts Permissions-Policy", () => {
+    const cfg = fs.readFileSync(NEXT_CONFIG_PATH, "utf8");
+    expect(cfg).toContain("Permissions-Policy");
+    expect(cfg).toContain("camera=(self)");
+  });
+});

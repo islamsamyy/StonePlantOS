@@ -36,6 +36,7 @@ interface BlockYardExplorerProps {
   rawBundleMap: Record<number, SlabBundleRecord>;
   stones: Array<{ id: number; name: string }>;
   recentOps: Array<{ operation_id: number | null; stone_names: string | null }>;
+  rawBlocks?: Array<{ id: number; block_code: string; stone_name: string }>;
   canManageBlocks: boolean;
   canManageBundles: boolean;
   defaultThicknessMm: number;
@@ -51,6 +52,7 @@ export function BlockYardExplorer({
   rawBundleMap,
   stones,
   recentOps,
+  rawBlocks = [],
   canManageBlocks,
   canManageBundles,
   defaultThicknessMm,
@@ -856,7 +858,10 @@ export function BlockYardExplorer({
             >
               <option value="ALL">{l("All Statuses", "كل الحالات")}</option>
               <option value="in_stock">{translateStatus("in_stock", locale)}</option>
+              <option value="in_process">{translateStatus("in_process", locale)}</option>
               <option value="reserved">{translateStatus("reserved", locale)}</option>
+              <option value="consumed">{translateStatus("consumed", locale)}</option>
+              <option value="shipped">{translateStatus("shipped", locale)}</option>
               <option value="sold">{translateStatus("sold", locale)}</option>
             </select>
 
@@ -1003,6 +1008,7 @@ export function BlockYardExplorer({
           rawBundle={rawBundleMap[inspectedBundle.id]}
           stones={stones}
           recentOps={recentOps}
+          rawBlocks={rawBlocks}
           onClose={() => setInspectedBundleId(null)}
         />
       )}

@@ -8,6 +8,12 @@ import {
   type PlatformConfig,
   type WorkShiftRecord,
 } from "@/lib/platform-config";
+import {
+  INPUT_MODES,
+  MACHINE_TYPES,
+  STAGE_TYPES,
+  getStageLabel,
+} from "@/lib/stoneplant";
 import { fmt, fmtDate, fmtInt, type RollerGrooveKpiRow } from "@/lib/kpi";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { translateDayOfWeek, translateStatus } from "@/lib/i18n";
@@ -104,9 +110,16 @@ export function MachinesGroovesTab({
                   </td>
                   <td className="px-3 py-2.5 font-sans">
                     <div className="font-semibold text-on-surface">{m.name}</div>
-                    {(m.manufacturer || m.model) && (
+                    {(m.manufacturer || m.model || m.stage_type) && (
                       <div className="text-[11px] text-outline">
-                        {[m.manufacturer, m.model].filter(Boolean).join(" · ")}
+                        {[
+                          m.stage_type ? getStageLabel(m.stage_type, locale) : null,
+                          m.machine_type,
+                          m.manufacturer,
+                          m.model,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </div>
                     )}
                   </td>
@@ -221,6 +234,58 @@ export function MachinesGroovesTab({
                   <option value="maintenance">{translateStatus("maintenance", locale)}</option>
                   <option value="retired">{translateStatus("retired", locale)}</option>
                 </select>
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{l("Machine Type", "نوع الماكينة")}</label>
+                <select name="machine_type" defaultValue="multi_wire" className={`${INPUT_CLS} font-mono`}>
+                  {MACHINE_TYPES.map((mt) => (
+                    <option key={mt} value={mt}>
+                      {mt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{l("Production Stage", "مرحلة الإنتاج")}</label>
+                <select name="stage_type" defaultValue="sawing" className={INPUT_CLS}>
+                  {STAGE_TYPES.map((st) => (
+                    <option key={st} value={st}>
+                      {getStageLabel(st, locale)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{l("Input Mode", "نمط الإدخال")}</label>
+                <select name="input_mode" defaultValue="plc_csv" className={`${INPUT_CLS} font-mono`}>
+                  {INPUT_MODES.map((im) => (
+                    <option key={im} value={im}>
+                      {im}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{l("Depreciation / h", "الإهلاك / ساعة")}</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  name="depreciation_per_h"
+                  placeholder={l("Optional override", "اختياري")}
+                  className={`${INPUT_CLS} font-mono`}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLS}>{l("Labour Rate / h", "تكلفة العمالة / ساعة")}</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  name="labour_rate_per_h"
+                  placeholder={l("Optional override", "اختياري")}
+                  className={`${INPUT_CLS} font-mono`}
+                />
               </div>
               <div className="flex items-end pb-1">
                 <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer">

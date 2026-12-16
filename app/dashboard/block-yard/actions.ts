@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { safeAction } from "@/lib/safe-action";
 import { createUserServerClient } from "@/lib/supabase/server";
+import type { Database } from "@/lib/database.types";
 import type { ActionResult } from "@/lib/platform-config";
+
+const optionalDimMm = z.preprocess(
+  (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+  z.number().positive("Dimension must be > 0").max(10000).nullable()
+);
 
 const createBlockSchema = z.object({
   blockCode: z
@@ -23,11 +29,16 @@ const createBlockSchema = z.object({
   lengthMm: z.coerce.number().positive("Length must be > 0").max(10000),
   widthMm: z.coerce.number().positive("Width must be > 0").max(10000),
   heightMm: z.coerce.number().positive("Height must be > 0").max(10000),
+  grossLengthMm: optionalDimMm,
+  grossWidthMm: optionalDimMm,
+  grossHeightMm: optionalDimMm,
   weightTons: z.preprocess(
     (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
     z.number().nonnegative().nullable()
   ),
   purchaseCost: z.coerce.number().min(0).default(0),
+  transportCost: z.coerce.number().min(0).default(0),
+  squaringCost: z.coerce.number().min(0).default(0),
   location: z.string().trim().max(80).optional(),
   notes: z.string().trim().max(300).optional(),
 });
@@ -75,8 +86,13 @@ export async function createRawBlockAction(
       lengthMm: formData.get("lengthMm"),
       widthMm: formData.get("widthMm"),
       heightMm: formData.get("heightMm"),
+      grossLengthMm: formData.get("grossLengthMm"),
+      grossWidthMm: formData.get("grossWidthMm"),
+      grossHeightMm: formData.get("grossHeightMm"),
       weightTons: formData.get("weightTons"),
       purchaseCost: formData.get("purchaseCost") || 0,
+      transportCost: formData.get("transportCost") || 0,
+      squaringCost: formData.get("squaringCost") || 0,
       location: String(formData.get("location") ?? "").trim() || undefined,
       notes: String(formData.get("notes") ?? "").trim() || undefined,
     });
@@ -107,12 +123,17 @@ export async function createRawBlockAction(
       length_mm: parsed.data.lengthMm,
       width_mm: parsed.data.widthMm,
       height_mm: parsed.data.heightMm,
+      gross_length_mm: parsed.data.grossLengthMm,
+      gross_width_mm: parsed.data.grossWidthMm,
+      gross_height_mm: parsed.data.grossHeightMm,
       weight_tons: parsed.data.weightTons,
       purchase_cost: parsed.data.purchaseCost,
+      transport_cost: parsed.data.transportCost,
+      squaring_cost: parsed.data.squaringCost,
       location: parsed.data.location ?? null,
       notes: parsed.data.notes ?? null,
       status: "in_yard",
-    });
+    } as unknown as Database["public"]["Tables"]["raw_blocks"]["Insert"]);
 
       if (error) return { ok: false, message: error.message };
       revalidatePath("/dashboard/block-yard");
@@ -220,7 +241,10 @@ export async function updateSlabBundleStatusAction(
     async () => {
     const id = Number(formData.get("id"));
     const status = String(formData.get("status") ?? "");
-    if (!Number.isFinite(id) || !["in_stock", "reserved", "shipped"].includes(status)) {
+    if (
+      !Number.isFinite(id) ||
+      !["in_stock", "in_process", "reserved", "consumed", "shipped"].includes(status)
+    ) {
       return { ok: false, message: "Invalid bundle status." };
     }
 
@@ -261,8 +285,13 @@ export async function updateRawBlockAction(
       lengthMm: formData.get("lengthMm"),
       widthMm: formData.get("widthMm"),
       heightMm: formData.get("heightMm"),
+      grossLengthMm: formData.get("grossLengthMm"),
+      grossWidthMm: formData.get("grossWidthMm"),
+      grossHeightMm: formData.get("grossHeightMm"),
       weightTons: formData.get("weightTons"),
       purchaseCost: formData.get("purchaseCost") || 0,
+      transportCost: formData.get("transportCost") || 0,
+      squaringCost: formData.get("squaringCost") || 0,
       location: String(formData.get("location") ?? "").trim() || undefined,
       notes: String(formData.get("notes") ?? "").trim() || undefined,
       status: formData.get("status") || "in_yard",
@@ -297,13 +326,18 @@ export async function updateRawBlockAction(
         length_mm: d.lengthMm,
         width_mm: d.widthMm,
         height_mm: d.heightMm,
+        gross_length_mm: d.grossLengthMm,
+        gross_width_mm: d.grossWidthMm,
+        gross_height_mm: d.grossHeightMm,
         weight_tons: d.weightTons,
         purchase_cost: d.purchaseCost,
+        transport_cost: d.transportCost,
+        squaring_cost: d.squaringCost,
         location: d.location ?? null,
         notes: d.notes ?? null,
         status: d.status,
         updated_at: new Date().toISOString(),
-      })
+      } as unknown as Database["public"]["Tables"]["raw_blocks"]["Update"])
       .eq("id", d.id);
 
       if (error) return { ok: false, message: error.message };
@@ -335,7 +369,7 @@ export async function deleteRawBlockAction(id: number): Promise<ActionResult> {
 
 const updateBundleSchema = createBundleSchema.extend({
   id: z.coerce.number().int().positive(),
-  status: z.enum(["in_stock", "reserved", "shipped"]),
+  status: z.enum(["in_stock", "in_process", "reserved", "consumed", "shipped"]),
 });
 
 export async function updateSlabBundleAction(

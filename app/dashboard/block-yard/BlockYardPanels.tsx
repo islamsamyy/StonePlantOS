@@ -10,6 +10,7 @@ import {
   BUNDLE_STAGES,
   SLAB_GRADES,
   calculateLandedCost,
+  getStageLabel,
   type BundleStage,
   type SlabGrade,
 } from "@/lib/stoneplant";
@@ -189,10 +190,45 @@ export function RegisterRawBlockForm({
         />
         <input
           type="number"
+          name="grossLengthMm"
+          placeholder={l("Gross L mm (opt)", "الطول الإجمالي mm")}
+          className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface"
+        />
+        <input
+          type="number"
+          name="grossWidthMm"
+          placeholder={l("Gross W mm (opt)", "العرض الإجمالي mm")}
+          className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface"
+        />
+        <input
+          type="number"
+          name="grossHeightMm"
+          placeholder={l("Gross H mm (opt)", "الارتفاع الإجمالي mm")}
+          className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface"
+        />
+        <input
+          type="number"
           step="0.01"
+          min="0"
           name="purchaseCost"
           required
-          placeholder={l(`Cost (${currencySymbol})`, `التكلفة (${currencySymbol})`)}
+          placeholder={l(`Purchase (${currencySymbol})`, `الشراء (${currencySymbol})`)}
+          className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface"
+        />
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          name="transportCost"
+          placeholder={l(`Transport (${currencySymbol})`, `النقل (${currencySymbol})`)}
+          className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface"
+        />
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          name="squaringCost"
+          placeholder={l(`Squaring (${currencySymbol})`, `التربيع (${currencySymbol})`)}
           className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface"
         />
         <input
@@ -234,10 +270,12 @@ export function RegisterRawBlockForm({
 export function RegisterSlabBundleForm({
   stones,
   recentOps,
+  rawBlocks = [],
   defaultThicknessMm,
 }: {
   stones: Array<{ id: number; name: string }>;
   recentOps: Array<{ operation_id: number | null; stone_names: string | null }>;
+  rawBlocks?: Array<{ id: number; block_code: string; stone_name: string }>;
   defaultThicknessMm: number;
 }) {
   const { state, formAction, isPending } = useYardToast(createSlabBundleAction);
@@ -275,7 +313,7 @@ export function RegisterSlabBundleForm({
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
         <input
           type="text"
           name="bundleCode"
@@ -304,6 +342,18 @@ export function RegisterSlabBundleForm({
           {recentOps.map((o) => (
             <option key={o.operation_id ?? 0} value={o.operation_id ?? 0}>
               {l(`OP #${o.operation_id}`, `عملية #${o.operation_id}`)}
+            </option>
+          ))}
+        </select>
+        <select
+          name="rawBlockId"
+          defaultValue=""
+          className="bg-surface-container-lowest border border-outline-variant rounded-lg px-2.5 py-1.5 text-on-surface"
+        >
+          <option value="">{l("Raw Block (opt)", "البلوك الخام (اختياري)")}</option>
+          {rawBlocks.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.block_code} — {b.stone_name}
             </option>
           ))}
         </select>
@@ -395,7 +445,9 @@ export function BundleStatusControl({
         className="bg-surface-container border border-outline-variant rounded px-1.5 py-0.5 text-[11px] text-on-surface"
       >
         <option value="in_stock">{l("In Stock", "في المخزون")}</option>
+        <option value="in_process">{l("In Process", "قيد التشغيل")}</option>
         <option value="reserved">{l("Reserved", "محجوز")}</option>
+        <option value="consumed">{l("Consumed", "مستهلك")}</option>
         <option value="shipped">{l("Shipped", "تم الشحن")}</option>
       </select>
       <button
@@ -599,6 +651,39 @@ export function RawBlockRowActions({
                 </div>
                 <div>
                   <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                    {l("Gross L (mm)", "الطول الإجمالي (mm)")}
+                  </label>
+                  <input
+                    type="number"
+                    name="grossLengthMm"
+                    defaultValue={block.gross_length_mm ?? ""}
+                    className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                    {l("Gross W (mm)", "العرض الإجمالي (mm)")}
+                  </label>
+                  <input
+                    type="number"
+                    name="grossWidthMm"
+                    defaultValue={block.gross_width_mm ?? ""}
+                    className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                    {l("Gross H (mm)", "الارتفاع الإجمالي (mm)")}
+                  </label>
+                  <input
+                    type="number"
+                    name="grossHeightMm"
+                    defaultValue={block.gross_height_mm ?? ""}
+                    className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-sans uppercase text-outline mb-1">
                     {l(`Cost (${currencySymbol})`, `التكلفة (${currencySymbol})`)}
                   </label>
                   <input
@@ -606,6 +691,32 @@ export function RawBlockRowActions({
                     step="0.01"
                     name="purchaseCost"
                     defaultValue={block.purchase_cost}
+                    className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                    {l(`Transport (${currencySymbol})`, `النقل (${currencySymbol})`)}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    name="transportCost"
+                    defaultValue={block.transport_cost ?? 0}
+                    className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                    {l(`Squaring (${currencySymbol})`, `التربيع (${currencySymbol})`)}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    name="squaringCost"
+                    defaultValue={block.squaring_cost ?? 0}
                     className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
                   />
                 </div>
@@ -694,14 +805,16 @@ export function SlabBundleRowActions({
   bundle,
   stones,
   recentOps,
+  rawBlocks = [],
   canDelete = false,
 }: {
   bundle: SlabBundleRecord;
   stones: Array<{ id: number; name: string }>;
   recentOps: Array<{ operation_id: number | null; stone_names: string | null }>;
+  rawBlocks?: Array<{ id: number; block_code: string; stone_name: string }>;
   canDelete?: boolean;
 }) {
-  const { l } = useLocale();
+  const { locale, l } = useLocale();
   const { pushToast } = useToast();
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
@@ -881,7 +994,6 @@ export function SlabBundleRowActions({
             <form action={handleSave} className="space-y-3 font-mono text-xs">
               <input type="hidden" name="id" value={bundle.id} />
               <input type="hidden" name="stoneNameFallback" value={bundle.stone_name} />
-              <input type="hidden" name="rawBlockId" value={bundle.raw_block_id ?? ""} />
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[10px] font-sans uppercase text-outline mb-1">
@@ -931,6 +1043,23 @@ export function SlabBundleRowActions({
                 </div>
                 <div>
                   <label className="block text-[10px] font-sans uppercase text-outline mb-1">
+                    {l("Raw Block", "البلوك الخام")}
+                  </label>
+                  <select
+                    name="rawBlockId"
+                    defaultValue={bundle.raw_block_id ?? ""}
+                    className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface"
+                  >
+                    <option value="">{l("None", "بدون")}</option>
+                    {rawBlocks.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.block_code} — {b.stone_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-sans uppercase text-outline mb-1">
                     {l("Status", "الحالة")}
                   </label>
                   <select
@@ -939,7 +1068,9 @@ export function SlabBundleRowActions({
                     className="w-full h-9 px-2 rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-sans"
                   >
                     <option value="in_stock">{l("In Stock", "في المخزون")}</option>
+                    <option value="in_process">{l("In Process", "قيد التشغيل")}</option>
                     <option value="reserved">{l("Reserved", "محجوز")}</option>
+                    <option value="consumed">{l("Consumed", "مستهلك")}</option>
                     <option value="shipped">{l("Shipped", "تم الشحن")}</option>
                   </select>
                 </div>
@@ -1080,7 +1211,7 @@ export function SlabBundleRowActions({
                 >
                   {BUNDLE_STAGES.map((st) => (
                     <option key={st} value={st}>
-                      {st}
+                      {getStageLabel(st, locale)}
                     </option>
                   ))}
                 </select>
@@ -1174,6 +1305,7 @@ export function BundleCostAndActionsPanel({
   rawBundleMap,
   stones,
   recentOps,
+  rawBlocks = [],
   canManageBundles,
   loc,
 }: {
@@ -1182,10 +1314,11 @@ export function BundleCostAndActionsPanel({
   rawBundleMap: Record<number, SlabBundleRecord>;
   stones: Array<{ id: number; name: string }>;
   recentOps: Array<{ operation_id: number | null; stone_names: string | null }>;
+  rawBlocks?: Array<{ id: number; block_code: string; stone_name: string }>;
   canManageBundles: boolean;
   loc: LocalizationConfig;
 }) {
-  const { l } = useLocale();
+  const { locale, l } = useLocale();
 
   return (
     <div className="space-y-space-md">
@@ -1244,7 +1377,7 @@ export function BundleCostAndActionsPanel({
                       <td className="py-2 px-2">
                         <div className="font-medium text-on-surface">{bc.stone_name}</div>
                         <div className="font-mono text-[10px] text-outline">
-                          {bc.current_stage} · {l(`Grade ${bc.grade}`, `درجة ${bc.grade}`)}
+                          {getStageLabel(bc.current_stage, locale)} · {l(`Grade ${bc.grade}`, `درجة ${bc.grade}`)}
                         </div>
                       </td>
                       <td className="py-2 px-2 text-end font-mono" dir="ltr">
@@ -1274,6 +1407,7 @@ export function BundleCostAndActionsPanel({
                               bundle={rawBundle}
                               stones={stones}
                               recentOps={recentOps}
+                              rawBlocks={rawBlocks}
                             />
                           ) : (
                             "—"
@@ -1330,10 +1464,10 @@ export function BundleCostAndActionsPanel({
                         {formatMoney(b.purchase_cost, loc)}
                       </td>
                       <td className="py-2 px-2 text-end font-mono" dir="ltr">
-                        {formatMoney(b.transport_cost ?? 0, loc)}
+                        {formatMoney(b.transport_cost, loc)}
                       </td>
                       <td className="py-2 px-2 text-end font-mono" dir="ltr">
-                        {formatMoney(b.squaring_cost ?? 0, loc)}
+                        {formatMoney(b.squaring_cost, loc)}
                       </td>
                       <td className="py-2 px-2 text-end font-mono font-bold text-tertiary" dir="ltr">
                         {formatMoney(landed, loc)}

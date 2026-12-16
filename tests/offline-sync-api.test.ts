@@ -55,7 +55,11 @@ vi.mock("@/app/dashboard/groove-sheet/actions", () => ({
 
 import { POST } from "../app/api/offline-sync/route";
 
-function buildMockSupabase(receiptStore: Map<string, Record<string, unknown>>, missingTable = false) {
+function buildMockSupabase(
+  receiptStore: Map<string, Record<string, unknown>>,
+  missingTable = false,
+  upsertError: { message: string } | null = null
+) {
   return {
     from: (table: string) => {
       if (table !== "offline_sync_receipts") {
@@ -80,6 +84,9 @@ function buildMockSupabase(receiptStore: Map<string, Record<string, unknown>>, m
           }),
         }),
         upsert: async (row: { client_id: string; result_json: Record<string, unknown> }) => {
+          if (upsertError) {
+            return { error: upsertError };
+          }
           receiptStore.set(row.client_id, row.result_json);
           return { error: null };
         },
@@ -203,5 +210,40 @@ describe("POST /api/offline-sync — RBAC & Idempotent Deduplication", () => {
     expect(resp.status).toBe(200);
     expect(json.ok).toBe(true);
     expect(mockSaveDowntimeReasonResultAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 500 when persisting offline_sync_receipts fails", async () => {
+    const receipts = new Map<string, Record<string, unknown>>();
+    mockRequireRole.mockResolvedValue({
+      id: "00000000-0000-0000-0000-000000000001",
+      email: "op@maadi.local",
+      full_name: "Wang 2nd",
+      role: "operator",
+      is_active: true,
+    });
+    mockCreateUserServerClient.mockResolvedValue(
+      buildMockSupabase(receipts, false, {
+        message: 'new row for relation "offline_sync_receipts" violates check constraint',
+      })
+    );
+    mockSaveDowntimeReasonResultAction.mockResolvedValue({
+      ok: true,
+      message: "Saved",
+    });
+
+    const resp = await POST(
+      new NextRequest("http://localhost/api/offline-sync", {
+        method: "POST",
+        body: JSON.stringify({
+          clientId: "offline-uuid-err",
+          type: "downtime_reason",
+          payload: { operationId: 130, category: "Maintenance", reason: "Belt" },
+        }),
+      })
+    );
+    const json = await resp.json();
+    expect(resp.status).toBe(500);
+    expect(json.ok).toBe(false);
+    expect(json.error).toContain("Failed to persist sync receipt");
   });
 });

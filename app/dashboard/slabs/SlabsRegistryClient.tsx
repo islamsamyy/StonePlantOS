@@ -13,6 +13,7 @@ import {
 } from "../../components/QrLabelSheet";
 import { fmt, fmtInt } from "../../../lib/kpi";
 import type { LocalizationConfig } from "../../../lib/platform-config";
+import { getStageLabel } from "../../../lib/stoneplant";
 
 export interface SlabCostKpiRow {
   slab_id: number;
@@ -39,7 +40,7 @@ export interface SlabsRegistryClientProps {
 }
 
 export function SlabsRegistryClient({ slabs, loc }: SlabsRegistryClientProps) {
-  const { l, dir } = useLocale();
+  const { locale, l, dir } = useLocale();
   const [query, setQuery] = useState("");
   const [gradeFilter, setGradeFilter] = useState("ALL");
   const [stageFilter, setStageFilter] = useState("ALL");
@@ -78,9 +79,9 @@ export function SlabsRegistryClient({ slabs, loc }: SlabsRegistryClientProps) {
         .map((s) => ({
           code: s.slab_code,
           title: `${s.stone_name} · ${l("Grade", "درجة")} ${s.grade}`,
-          subtitle: `${s.bundle_code} · ${fmt(s.net_area_m2, 2, "m²")} · ${s.current_stage}`,
+          subtitle: `${s.bundle_code} · ${fmt(s.net_area_m2, 2, "m²")} · ${getStageLabel(s.current_stage, locale)}`,
         })),
-    [filteredSlabs, selectedSet, l]
+    [filteredSlabs, selectedSet, l, locale]
   );
 
   const toggleSlabSelection = (id: number) => {
@@ -166,7 +167,7 @@ export function SlabsRegistryClient({ slabs, loc }: SlabsRegistryClientProps) {
           <option value="ALL">{l("All Stages", "كل المراحل")}</option>
           {uniqueStages.map((st) => (
             <option key={st} value={st}>
-              {st}
+              {getStageLabel(st, locale)}
             </option>
           ))}
         </select>
@@ -260,8 +261,8 @@ export function SlabsRegistryClient({ slabs, loc }: SlabsRegistryClientProps) {
                         {slab.grade}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-on-surface-variant">
-                      {slab.current_stage}
+                    <td className="px-3 py-2.5 text-on-surface-variant font-medium">
+                      {getStageLabel(slab.current_stage, locale)}
                     </td>
                     <td className="px-3 py-2.5 text-end font-mono text-on-surface" dir="ltr">
                       {fmt(slab.total_accumulated_cost, 2)}

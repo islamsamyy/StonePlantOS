@@ -20,6 +20,11 @@ import {
   type ActionResult,
   type ModuleKey,
 } from "@/lib/platform-config";
+import {
+  INPUT_MODES,
+  MACHINE_TYPES,
+  STAGE_TYPES,
+} from "@/lib/stoneplant";
 
 function revalidateAllDashboard() {
   revalidatePath("/", "layout");
@@ -532,6 +537,11 @@ const machineSchema = z.object({
   status: z.enum(["active", "maintenance", "retired"]).default("active"),
   is_default: z.boolean().default(false),
   notes: z.string().trim().max(300).optional(),
+  machine_type: z.enum(MACHINE_TYPES).default("multi_wire"),
+  stage_type: z.enum(STAGE_TYPES).default("sawing"),
+  input_mode: z.enum(INPUT_MODES).default("plc_csv"),
+  depreciation_per_h: z.coerce.number().min(0).max(100000).nullable().optional(),
+  labour_rate_per_h: z.coerce.number().min(0).max(100000).nullable().optional(),
 });
 
 const emptyToUndef = (v: FormDataEntryValue | null) => {
@@ -558,6 +568,11 @@ export async function upsertMachineAction(
       status: formData.get("status") || "active",
       is_default: formData.get("is_default") === "on",
       notes: emptyToUndef(formData.get("notes")),
+      machine_type: emptyToUndef(formData.get("machine_type")) ?? "multi_wire",
+      stage_type: emptyToUndef(formData.get("stage_type")) ?? "sawing",
+      input_mode: emptyToUndef(formData.get("input_mode")) ?? "plc_csv",
+      depreciation_per_h: emptyToUndef(formData.get("depreciation_per_h")) ?? null,
+      labour_rate_per_h: emptyToUndef(formData.get("labour_rate_per_h")) ?? null,
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
@@ -584,8 +599,13 @@ export async function upsertMachineAction(
         status: parsed.data.status,
         is_default: parsed.data.is_default,
         notes: parsed.data.notes ?? null,
+        machine_type: parsed.data.machine_type,
+        stage_type: parsed.data.stage_type,
+        input_mode: parsed.data.input_mode,
+        depreciation_per_h: parsed.data.depreciation_per_h ?? null,
+        labour_rate_per_h: parsed.data.labour_rate_per_h ?? null,
         updated_at: new Date().toISOString(),
-      },
+      } as unknown as Database["public"]["Tables"]["machines"]["Insert"],
       { onConflict: "code" }
     );
 

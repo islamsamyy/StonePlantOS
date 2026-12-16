@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { createUserServerClient } from "@/lib/supabase/server";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import { createL } from "@/lib/i18n";
@@ -20,7 +21,10 @@ export const metadata = {
 interface UntypedSelectQuery {
   select: (cols: string) => {
     order: (col: string, opts?: { ascending?: boolean }) => {
-      limit: (n: number) => Promise<{ data: unknown[] | null }>;
+      limit: (n: number) => Promise<{
+        data: unknown[] | null;
+        error: { message: string } | null;
+      }>;
     };
   };
 }
@@ -31,17 +35,26 @@ export default async function SlabsRegistryPage() {
     getPlatformConfig(),
     getDashboardLocale(),
   ]);
+
+  if (!config.feature_flags.modules.slab_qr_registry) {
+    redirect("/dashboard");
+  }
+
   const l = createL(locale);
 
   const db = supabase as unknown as {
     from: (table: string) => UntypedSelectQuery;
   };
 
-  const { data } = await db
+  const { data, error } = await db
     .from("slab_cost_kpis")
     .select("*")
     .order("slab_id", { ascending: false })
     .limit(300);
+
+  if (error) {
+    console.error("[slabs] slab_cost_kpis query failed:", error.message);
+  }
 
   const slabs: SlabCostKpiRow[] = (
     (data ?? []) as Array<Record<string, unknown>>

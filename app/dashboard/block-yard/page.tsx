@@ -277,6 +277,11 @@ export default async function BlockYardPage() {
         <RegisterSlabBundleForm
           stones={stones}
           recentOps={recentOps}
+          rawBlocks={blocks.map((b) => ({
+            id: b.id,
+            block_code: b.block_code,
+            stone_name: b.stone_name,
+          }))}
           defaultThicknessMm={defaultThick}
         />
       )}
@@ -289,6 +294,11 @@ export default async function BlockYardPage() {
         rawBundleMap={rawBundleMap}
         stones={stones}
         recentOps={recentOps}
+        rawBlocks={blocks.map((b) => ({
+          id: b.id,
+          block_code: b.block_code,
+          stone_name: b.stone_name,
+        }))}
         canManageBlocks={canManageBlocks}
         canManageBundles={canManageBundles}
         defaultThicknessMm={defaultThick}
@@ -301,6 +311,11 @@ export default async function BlockYardPage() {
         rawBundleMap={rawBundleMap}
         stones={stones}
         recentOps={recentOps}
+        rawBlocks={blocks.map((b) => ({
+          id: b.id,
+          block_code: b.block_code,
+          stone_name: b.stone_name,
+        }))}
         canManageBundles={canManageBundles}
         loc={loc}
       />

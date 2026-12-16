@@ -214,6 +214,7 @@ interface BundleInspectorDrawerProps {
   rawBundle?: SlabBundleRecord;
   stones: Array<{ id: number; name: string }>;
   recentOps: Array<{ operation_id: number | null; stone_names: string | null }>;
+  rawBlocks?: Array<{ id: number; block_code: string; stone_name: string }>;
   onClose: () => void;
 }
 
@@ -227,6 +228,7 @@ export function BundleInspectorDrawer({
   rawBundle,
   stones,
   recentOps,
+  rawBlocks = [],
   onClose,
 }: BundleInspectorDrawerProps) {
   const l = createL(locale);
@@ -298,6 +300,7 @@ export function BundleInspectorDrawer({
                 bundle={rawBundle}
                 stones={stones}
                 recentOps={recentOps}
+                rawBlocks={rawBlocks}
                 canDelete={canDelete}
               />
             </div>

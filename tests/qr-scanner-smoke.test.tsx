@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import QRCode from "qrcode";
 
 let mockLocale: "en" | "ar" = "en";
 
@@ -136,6 +137,14 @@ describe("QrLabelSheet SSR smoke tests", () => {
     expect(html).toContain("Sunny Dark — Slab #1");
     expect(html).toContain("<svg");
     expect(html).toContain("Print Labels");
+
+    const expectedQrSize = QRCode.create("BND-26-001", {
+      errorCorrectionLevel: "M",
+    }).modules.size;
+    const expectedViewBoxSize = expectedQrSize + 4 * 2;
+    expect(html).toContain(
+      `viewBox="0 0 ${expectedViewBoxSize} ${expectedViewBoxSize}"`
+    );
   });
 
   it("renders Arabic print button label when locale is ar", () => {

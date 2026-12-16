@@ -8,6 +8,24 @@ import {
   type PlatformConfig,
   type WorkShiftRecord,
 } from "./platform-config";
+import {
+  INPUT_MODES,
+  MACHINE_TYPES,
+  STAGE_TYPES,
+  type InputMode,
+  type MachineType,
+  type StageType,
+} from "./stoneplant";
+
+function asEnumValue<T extends string>(
+  raw: unknown,
+  allowed: readonly T[],
+  fallback: T
+): T {
+  return typeof raw === "string" && (allowed as readonly string[]).includes(raw)
+    ? (raw as T)
+    : fallback;
+}
 
 /**
  * Request-cached loader for the singleton platform settings row (`public.settings`, id = 1).
@@ -45,30 +63,58 @@ export const getMachinesRegistry = cache(async (): Promise<MachineRecord[]> => {
       .order("code", { ascending: true });
 
     if (!error && data && data.length > 0) {
-      return data.map((m) => ({
-        code: m.code,
-        name: m.name,
-        model: m.model,
-        manufacturer: m.manufacturer,
-        wire_count: m.wire_count,
-        max_block_l_mm: m.max_block_l_mm,
-        max_block_w_mm: m.max_block_w_mm,
-        max_block_h_mm: m.max_block_h_mm,
-        power_rating_kw: m.power_rating_kw,
-        groove_sets_count: m.groove_sets_count ?? 6,
-        status:
-          m.status === "maintenance" || m.status === "retired"
-            ? m.status
-            : "active",
-        is_default: Boolean(m.is_default),
-        notes: m.notes,
-        wire_guard_config:
-          m.wire_guard_config &&
-          typeof m.wire_guard_config === "object" &&
-          !Array.isArray(m.wire_guard_config)
-            ? (m.wire_guard_config as MachineRecord["wire_guard_config"])
-            : null,
-      }));
+      return data.map((m) => {
+        const ext = m as typeof m & Record<string, unknown>;
+        return {
+          code: m.code,
+          name: m.name,
+          model: m.model,
+          manufacturer: m.manufacturer,
+          wire_count: m.wire_count,
+          max_block_l_mm: m.max_block_l_mm,
+          max_block_w_mm: m.max_block_w_mm,
+          max_block_h_mm: m.max_block_h_mm,
+          power_rating_kw: m.power_rating_kw,
+          groove_sets_count: m.groove_sets_count ?? 6,
+          status:
+            m.status === "maintenance" || m.status === "retired"
+              ? m.status
+              : "active",
+          is_default: Boolean(m.is_default),
+          notes: m.notes,
+          wire_guard_config:
+            m.wire_guard_config &&
+            typeof m.wire_guard_config === "object" &&
+            !Array.isArray(m.wire_guard_config)
+              ? (m.wire_guard_config as MachineRecord["wire_guard_config"])
+              : null,
+          machine_type: asEnumValue<MachineType>(
+            ext.machine_type,
+            MACHINE_TYPES,
+            "multi_wire"
+          ),
+          stage_type: asEnumValue<StageType>(
+            ext.stage_type,
+            STAGE_TYPES,
+            "sawing"
+          ),
+          input_mode: asEnumValue<InputMode>(
+            ext.input_mode,
+            INPUT_MODES,
+            "plc_csv"
+          ),
+          depreciation_per_h:
+            ext.depreciation_per_h != null &&
+            Number.isFinite(Number(ext.depreciation_per_h))
+              ? Number(ext.depreciation_per_h)
+              : null,
+          labour_rate_per_h:
+            ext.labour_rate_per_h != null &&
+            Number.isFinite(Number(ext.labour_rate_per_h))
+              ? Number(ext.labour_rate_per_h)
+              : null,
+        };
+      });
     }
 
     // Fallback: derive from operations table
@@ -97,6 +143,11 @@ export const getMachinesRegistry = cache(async (): Promise<MachineRecord[]> => {
       status: "active",
       is_default: idx === 0,
       notes: null,
+      machine_type: "multi_wire",
+      stage_type: "sawing",
+      input_mode: "plc_csv",
+      depreciation_per_h: null,
+      labour_rate_per_h: null,
     }));
   } catch {
     return [
@@ -114,6 +165,11 @@ export const getMachinesRegistry = cache(async (): Promise<MachineRecord[]> => {
         status: "active",
         is_default: true,
         notes: null,
+        machine_type: "multi_wire",
+        stage_type: "sawing",
+        input_mode: "plc_csv",
+        depreciation_per_h: null,
+        labour_rate_per_h: null,
       },
     ];
   }

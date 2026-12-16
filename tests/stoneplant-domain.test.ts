@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_INVENTORY_CATEGORIES,
   DEFAULT_PLATFORM_CONFIG,
   MODULE_KEYS,
+  ROUTE_TO_MODULE_KEY,
   featureFlagsSchema,
   isModuleEnabled,
   mergePlatformConfig,
@@ -14,6 +16,7 @@ import {
   calculateBundleSplit,
   calculateLandedCost,
   calculateWasteMetrics,
+  getStageLabel,
   serializeBundleSchema,
   splitBundleSchema,
   stageRunCompleteSchema,
@@ -64,6 +67,40 @@ describe("stoneplant domain constants & module flags", () => {
     });
     expect(isModuleEnabled("stage_polishing", merged.feature_flags)).toBe(false);
     expect(isModuleEnabled("stage_resin", merged.feature_flags)).toBe(true);
+    expect(isModuleEnabled("/dashboard/floor-terminal", merged.feature_flags)).toBe(true);
+
+    const allStagesOff = mergePlatformConfig({
+      feature_flags: {
+        modules: {
+          stage_resin: false,
+          stage_polishing: false,
+          stage_cut_to_size: false,
+          slab_qr_registry: false,
+        },
+      },
+    });
+    expect(isModuleEnabled("/dashboard/floor-terminal", allStagesOff.feature_flags)).toBe(false);
+    expect(isModuleEnabled("/dashboard/slabs", allStagesOff.feature_flags)).toBe(false);
+    expect(ROUTE_TO_MODULE_KEY["/dashboard/floor-terminal"]).toBe("stage_resin");
+    expect(ROUTE_TO_MODULE_KEY["/dashboard/slabs"]).toBe("slab_qr_registry");
+  });
+
+  it("includes StonePlant consumable categories in DEFAULT_INVENTORY_CATEGORIES", () => {
+    expect(DEFAULT_INVENTORY_CATEGORIES).toContain("resin_epoxy");
+    expect(DEFAULT_INVENTORY_CATEGORIES).toContain("fiber_mesh");
+    expect(DEFAULT_INVENTORY_CATEGORIES).toContain("polishing_abrasives");
+    expect(DEFAULT_INVENTORY_CATEGORIES).toContain("cutting_blades");
+  });
+
+  it("returns localized EN/AR stage labels and em-dash for nullish values", () => {
+    expect(getStageLabel("raw_sawn", "en")).toBe("Raw Sawn");
+    expect(getStageLabel("raw_sawn", "ar")).toBe("منشور خام");
+    expect(getStageLabel("cut_to_size", "en")).toBe("Cut-to-Size");
+    expect(getStageLabel("cut_to_size", "ar")).toBe("تفصيل وقص");
+    expect(getStageLabel("quarry_prep", "en")).toBe("Quarry Prep / Squaring");
+    expect(getStageLabel(null, "en")).toBe("—");
+    expect(getStageLabel(undefined, "ar")).toBe("—");
+    expect(getStageLabel("custom_stage", "en")).toBe("custom_stage");
   });
 });
 
@@ -129,6 +166,11 @@ describe("stoneplant Zod schemas", () => {
           unit_cost_snapshot: 15,
         },
       ],
+      auto_split: {
+        bundle_id: 42,
+        slabs_to_split: 3,
+        new_grade: "B",
+      },
     });
     expect(valid.success).toBe(true);
 
