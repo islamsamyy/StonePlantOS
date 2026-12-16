@@ -201,3 +201,83 @@ describe("StonePlant OS migration 030_stoneplant_vertical_expansion.sql", () => 
     }
   });
 });
+
+const MIGRATION_031_PATH = path.join(
+  process.cwd(),
+  "supabase/migrations/031_stoneplant_rpcs_and_views.sql"
+);
+
+function readMigration031(): string {
+  return fs.readFileSync(MIGRATION_031_PATH, "utf8");
+}
+
+describe("StonePlant OS migration 031_stoneplant_rpcs_and_views.sql", () => {
+  it("exists at supabase/migrations/031_stoneplant_rpcs_and_views.sql", () => {
+    expect(fs.existsSync(MIGRATION_031_PATH)).toBe(true);
+  });
+
+  it("defines SECURITY INVOKER split_bundle RPC with serialization and count guards", () => {
+    const sql = readMigration031();
+    expect(sql).toMatch(
+      /CREATE OR REPLACE FUNCTION\s+public\.split_bundle\s*\(\s*p_bundle_id\s+bigint\s*,\s*p_slabs_to_split\s+integer\s*,\s*p_new_grade\s+text\s+DEFAULT\s+NULL\s*,\s*p_new_stage\s+text\s+DEFAULT\s+NULL\s*\)\s*RETURNS\s+bigint/i
+    );
+    expect(sql).toMatch(/split_bundle[\s\S]*?SECURITY INVOKER/i);
+    expect(sql).toContain("is_serialized");
+    expect(sql).toContain("p_slabs_to_split <= 0");
+    expect(sql).toContain("p_slabs_to_split >= ");
+    expect(sql).toContain("parent_bundle_id");
+    expect(sql).toContain("'-S'");
+  });
+
+  it("defines SECURITY INVOKER serialize_bundle_to_slabs RPC with guards and -L01 code generation", () => {
+    const sql = readMigration031();
+    expect(sql).toMatch(
+      /CREATE OR REPLACE FUNCTION\s+public\.serialize_bundle_to_slabs\s*\(\s*p_bundle_id\s+bigint\s*,\s*p_default_length_mm\s+numeric\s*,\s*p_default_width_mm\s+numeric\s*\)\s*RETURNS\s+integer/i
+    );
+    expect(sql).toMatch(/serialize_bundle_to_slabs[\s\S]*?SECURITY INVOKER/i);
+    expect(sql).toContain("INSERT INTO public.slabs");
+    expect(sql).toContain("'-L'");
+    expect(sql).toContain("LPAD(");
+    expect(sql).toContain("is_serialized = true");
+  });
+
+  it("creates sync_serialized_bundle() trigger function and trg_sync_serialized_bundle on public.slabs", () => {
+    const sql = readMigration031();
+    expect(sql).toMatch(
+      /CREATE OR REPLACE FUNCTION\s+public\.sync_serialized_bundle\s*\(\s*\)\s*RETURNS\s+trigger/i
+    );
+    expect(sql).toMatch(
+      /CREATE TRIGGER\s+trg_sync_serialized_bundle\s+AFTER\s+INSERT\s+OR\s+UPDATE\s+OR\s+DELETE\s+ON\s+public\.slabs/i
+    );
+    expect(sql).toContain("grade <> 'broken'");
+    expect(sql).toContain("status <> 'scrapped'");
+  });
+
+  it("creates bundle_cost_kpis view with security_invoker = true, volume-weighted block allocation, quarry_prep precedence, power fallback, and NULLIF guards", () => {
+    const sql = readMigration031();
+    expect(sql).toMatch(
+      /CREATE OR REPLACE VIEW\s+public\.bundle_cost_kpis\s+WITH\s*\(\s*security_invoker\s*=\s*true\s*\)/i
+    );
+    expect(sql).toContain("block_landed_cost");
+    expect(sql).toContain("sawing_cost");
+    expect(sql).toContain("downstream_cost");
+    expect(sql).toContain("effective_cost_per_m2");
+    expect(sql).toMatch(/area_m2[^*\n]*\*\s*[^\n;]*thickness_mm/i);
+    expect(sql).toContain("'quarry_prep'");
+    expect(sql).toContain("squaring_cost");
+    expect(sql).toMatch(/power_rating_kw[^*\n]*\*\s*[^\n;]*duration_hours/i);
+    expect(sql).toMatch(/NULLIF\s*\([^)]*,\s*0\s*\)/i);
+  });
+
+  it("creates slab_cost_kpis view with security_invoker = true and NULLIF division guards", () => {
+    const sql = readMigration031();
+    expect(sql).toMatch(
+      /CREATE OR REPLACE VIEW\s+public\.slab_cost_kpis\s+WITH\s*\(\s*security_invoker\s*=\s*true\s*\)/i
+    );
+    expect(sql).toContain("net_area_m2");
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION\s+public\.split_bundle/i);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION\s+public\.serialize_bundle_to_slabs/i);
+    expect(sql).toMatch(/GRANT SELECT ON\s+public\.bundle_cost_kpis/i);
+    expect(sql).toMatch(/GRANT SELECT ON\s+public\.slab_cost_kpis/i);
+  });
+});
