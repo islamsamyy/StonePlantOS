@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { requireTenantRole } from "@/lib/auth";
 import { handleApiError } from "@/lib/api-error";
 import { createServiceRoleClient } from "@/lib/db";
 import { processSingleCsvText } from "../route";
@@ -17,7 +17,7 @@ const reimportSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const actor = await requireRole(["admin", "supervisor", "operator"]);
+    const actor = await requireTenantRole(["admin", "supervisor", "operator"]);
     const body = await request.json();
     const parsed = reimportSchema.safeParse(body);
 
@@ -33,6 +33,7 @@ export async function POST(request: NextRequest) {
       .from("upload_batches")
       .select("id, filename, kind, storage_path")
       .eq("id", parsed.data.batchId)
+      .eq("tenant_id", actor.tenant_id)
       .single();
 
     if (batchErr || !batch) {

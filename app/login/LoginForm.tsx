@@ -8,7 +8,20 @@ import LanguageSwitcher from "@/app/components/LanguageSwitcher";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { translateRole } from "@/lib/i18n";
 
-export default function LoginForm({ nextPath }: { nextPath: string }) {
+interface LoginBranding {
+  logoUrl?: string;
+  companyName?: string;
+  platformTitle?: string;
+  platformSubtitle?: string;
+}
+
+export default function LoginForm({
+  nextPath,
+  branding,
+}: {
+  nextPath: string;
+  branding?: LoginBranding;
+}) {
   const { locale, t } = useLocale();
   const [mode, setMode] = useState<"signin" | "signup" | "reset">("signin");
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +50,12 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
     });
   };
 
+  const platformName =
+    branding?.platformTitle &&
+    !branding.platformTitle.toLowerCase().includes("wirecut")
+      ? branding.platformTitle
+      : "StonePlant OS";
+
   return (
     <div className="relative min-h-screen bg-surface text-on-surface flex flex-col justify-center items-center p-6 overflow-hidden">
       <div
@@ -52,13 +71,23 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
       <div className="relative z-10 w-full max-w-md bg-surface-container border border-outline-variant rounded-2xl p-6 sm:p-7 shadow-xl space-y-6">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center gap-3 pb-5 border-b border-outline-variant">
-          <MaadiLogo size="lg" />
+          <MaadiLogo
+            size="lg"
+            logoUrl="/stoneplant-logo.png"
+            altText={branding?.companyName || "StonePlant OS"}
+            titleText={branding?.platformTitle || "StonePlant OS"}
+            subtitleText={branding?.platformSubtitle}
+          />
           <div>
             <h1 className="font-headline-md text-headline-md font-semibold text-primary leading-tight">
-              WireCut OS
+              {platformName}
             </h1>
             <p className="font-label-sm text-label-sm uppercase text-outline tracking-wider mt-0.5">
-              {t("login.subtitle")}
+              {branding?.companyName && branding.companyName !== "Maadi Marble"
+                ? branding.companyName
+                : locale === "ar"
+                ? "النظام المتكامل لتكاليف وإدارة مصانع الأحجار"
+                : "End-to-End 5-Station Stone Factory OS"}
             </p>
           </div>
         </div>
@@ -183,7 +212,9 @@ export default function LoginForm({ nextPath }: { nextPath: string }) {
             {isPending
               ? t("login.authenticating")
               : mode === "signin"
-                ? t("login.btn.signin")
+                ? locale === "ar"
+                  ? "تسجيل الدخول إلى StonePlant OS"
+                  : "Sign In to StonePlant OS"
                 : mode === "signup"
                   ? t("login.btn.signup")
                   : t("login.btn.reset")}

@@ -125,6 +125,12 @@ const NAV_SECTIONS: NavSection[] = [
         icon: "settings",
         roles: ["admin", "supervisor"],
       },
+      {
+        labelKey: "nav.item.billing",
+        href: "/dashboard/billing",
+        icon: "credit_card",
+        roles: ["admin", "supervisor"],
+      },
     ],
   },
 ];

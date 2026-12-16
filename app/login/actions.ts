@@ -23,7 +23,7 @@ export async function signInAction(formData: FormData) {
   }
 
   const supabase = await createUserServerClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data: signInData, error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
   });
@@ -33,6 +33,21 @@ export async function signInAction(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
+
+  // If the signed-in user has no factory membership yet, guide them to SaaS onboarding
+  if (signInData.user) {
+    const adminDb = createServiceRoleClient();
+    const { count } = await adminDb
+      .from("memberships")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", signInData.user.id)
+      .eq("is_active", true);
+
+    if ((count ?? 0) === 0) {
+      redirect("/onboarding");
+    }
+  }
+
   const safeNext =
     nextPath.startsWith("/") && !nextPath.startsWith("//")
       ? nextPath
@@ -50,46 +65,49 @@ export async function signUpAction(formData: FormData) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  // Only allow self-registration for First-Admin Bootstrap when profiles is empty
+  const displayName = parsed.data.fullName || parsed.data.email.split("@")[0];
   const adminDb = createServiceRoleClient();
-  const { count, error: countErr } = await adminDb
-    .from("profiles")
-    .select("id", { count: "exact", head: true });
 
-  if (countErr) {
-    return { error: "Unable to verify registration eligibility." };
-  }
-  if ((count ?? 0) > 0) {
-    return {
-      error:
-        "Public registration is disabled. Please ask an administrator to create your account.",
-    };
-  }
-
-  const supabase = await createUserServerClient();
-  const { data, error } = await supabase.auth.signUp({
+  const { data: created, error: createErr } = await adminDb.auth.admin.createUser({
     email: parsed.data.email,
     password: parsed.data.password,
-    options: {
-      data: {
-        full_name: parsed.data.fullName || parsed.data.email.split("@")[0],
-      },
+    email_confirm: true,
+    user_metadata: {
+      full_name: displayName,
+    },
+    app_metadata: {
+      role: "admin",
     },
   });
 
-  if (error) {
-    return { error: error.message };
+  if (createErr) {
+    return { error: createErr.message };
   }
 
-  if (data.session) {
-    revalidatePath("/", "layout");
-    redirect("/dashboard");
+  if (created.user) {
+    await adminDb.from("profiles").upsert({
+      id: created.user.id,
+      email: parsed.data.email,
+      full_name: displayName,
+      role: "admin",
+      is_active: true,
+    });
   }
 
-  return {
-    message:
-      "Account created. If email confirmation is enabled in Supabase Auth, check your inbox; otherwise sign in now.",
-  };
+  const supabase = await createUserServerClient();
+  const { error: signInErr } = await supabase.auth.signInWithPassword({
+    email: parsed.data.email,
+    password: parsed.data.password,
+  });
+
+  if (signInErr) {
+    return {
+      message: "Account created. Please sign in to set up your factory.",
+    };
+  }
+
+  revalidatePath("/", "layout");
+  redirect("/onboarding");
 }
 
 export async function resetPasswordAction(formData: FormData) {

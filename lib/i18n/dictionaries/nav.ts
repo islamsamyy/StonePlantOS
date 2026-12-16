@@ -40,6 +40,7 @@ export const NAV_EN = {
   "nav.item.users": "Users & Roles",
   "nav.item.auditLog": "Audit Log",
   "nav.item.settings": "Settings",
+  "nav.item.billing": "Plan & Billing",
 
   "nav.title.dashboard": "Multi-Wire Production Dashboard",
   "nav.title.operations": "Operations & Cut Tracking",
@@ -141,6 +142,7 @@ export const NAV_AR = {
   "nav.item.users": "المستخدمون والصلاحيات",
   "nav.item.auditLog": "سجل المراجعة",
   "nav.item.settings": "الإعدادات",
+  "nav.item.billing": "الباقة والاشتراك",
 
   "nav.title.dashboard": "لوحة إنتاج مناشير السلك المتعدد",
   "nav.title.operations": "العمليات وتتبع النشر",

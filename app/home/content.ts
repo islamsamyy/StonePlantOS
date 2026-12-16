@@ -1,0 +1,1228 @@
+import type { Locale } from "@/lib/i18n/types";
+
+export interface BilingualText {
+  en: string;
+  ar: string;
+}
+
+export function pickText(text: BilingualText, locale: Locale): string {
+  return locale === "ar" ? text.ar : text.en;
+}
+
+export interface StatItem {
+  value: string;
+  unit?: string;
+  label: BilingualText;
+  detail: BilingualText;
+}
+
+export interface GrowthPillar {
+  metric: string;
+  badge: BilingualText;
+  title: BilingualText;
+  description: BilingualText;
+}
+
+export interface ProductionStation {
+  id: string;
+  number: string;
+  icon: string;
+  name: BilingualText;
+  machines: BilingualText;
+  costComponent: BilingualText;
+  addedCostPerM2: number;
+  sqlView: string;
+  description: BilingualText;
+  outputs: BilingualText[];
+}
+
+export interface BreakthroughItem {
+  number: string;
+  tag: BilingualText;
+  icon: string;
+  title: BilingualText;
+  before: BilingualText;
+  after: BilingualText;
+  highlight: BilingualText;
+}
+
+export interface ComparisonFeature {
+  feature: BilingualText;
+  spreadsheets: "no" | "partial" | "yes";
+  genericErp: "no" | "partial" | "yes";
+  plcOnly: "no" | "partial" | "yes";
+  wirecutOs: "yes";
+}
+
+export interface TransformationScenario {
+  id: string;
+  label: BilingualText;
+  icon: string;
+  beforeTitle: BilingualText;
+  beforeSteps: BilingualText[];
+  beforeOutcome: BilingualText;
+  afterTitle: BilingualText;
+  afterSteps: BilingualText[];
+  afterOutcome: BilingualText;
+  impactBadge: BilingualText;
+}
+
+export interface GrowthMilestone {
+  phase: BilingualText;
+  window: BilingualText;
+  title: BilingualText;
+  description: BilingualText;
+  deliverables: BilingualText[];
+}
+
+export interface PersonaCard {
+  id: "manufacturers" | "engineers";
+  badge: BilingualText;
+  title: BilingualText;
+  subtitle: BilingualText;
+  summary: BilingualText;
+  highlights: {
+    icon: string;
+    title: BilingualText;
+    description: BilingualText;
+    metric: BilingualText;
+  }[];
+}
+
+export interface FormulaCard {
+  code: string;
+  title: BilingualText;
+  expression: string;
+  explanation: BilingualText;
+  sqlSource: string;
+}
+
+export interface ModuleGroup {
+  id: string;
+  label: BilingualText;
+  headline: BilingualText;
+  description: BilingualText;
+  audience: BilingualText;
+  modules: {
+    name: BilingualText;
+    route: string;
+    summary: BilingualText;
+  }[];
+}
+
+export interface RolePermission {
+  role: string;
+  title: BilingualText;
+  scope: BilingualText;
+  kpis: boolean;
+  ingest: boolean;
+  masterData: boolean;
+  costing: boolean;
+  admin: boolean;
+}
+
+export interface FaqItem {
+  question: BilingualText;
+  answer: BilingualText;
+}
+
+export const NAV_LINKS: { href: string; label: BilingualText }[] = [
+  { href: "#production-line", label: { en: "5-Station Line", ar: "خط الإنتاج" } },
+  { href: "#breakthroughs", label: { en: "Breakthroughs", ar: "التطورات" } },
+  { href: "#roi-calculator", label: { en: "ROI Calculator", ar: "حاسبة العائد" } },
+  { href: "#audience", label: { en: "Plants & Engineers", ar: "للمصانع والمهندسين" } },
+  { href: "#modules", label: { en: "Modules", ar: "الوحدات" } },
+];
+
+export const HERO_COPY = {
+  eyebrow: {
+    en: "STONEPLANT OS · THE WORLD'S ONLY END-TO-END STONE FACTORY OPERATING SYSTEM",
+    ar: "STONEPLANT OS · النظام الأول والوحيد عالمياً لإدارة وتكاليف مصنع الأحجار بالكامل",
+  },
+  titleLead: {
+    en: "From Raw Block to Finished Cut-to-Size.",
+    ar: "من البلوك الخام حتى التفصيل والتصدير.",
+  },
+  titleHighlight: {
+    en: "True Cumulative Costing Across All 5 Stations.",
+    ar: "تكلفة تراكمية حقيقية عبر 5 محطات إنتاج.",
+  },
+  subtitle: {
+    en: "StonePlant OS is the only platform on earth built for complete marble & stone factories—tracking every block across Squaring, Sawing (Multi-Wire, Gang, Mono, Disc), Resin/Epoxy Curing, Polishing/Finishing, and Bridge Saw/CNC Fabrication with automatic breakage cost redistribution, QR slab tracking, offline floor terminals, and AI analytics.",
+    ar: "نظام StonePlant OS هو المنصة الوحيدة في العالم المصممة لمصنع الأحجار والرخام بالكامل—يتتبع كل بلوك عبر 5 محطات متتالية: الترويس، النشر (مالتي واير، شاسيه، مونو، ديسك)، المعالجة بالإيبوكسي والفرن، الجلي والتشطيب، والتفصيل (فريزة CNC / Waterjet) مع إعادة توزيع تلقائية لتكلفة الهالك والكسر، وتتبع QR، وتشغيل أوفلاين من أرض المصنع.",
+  },
+  ctaDashboard: {
+    en: "Launch Command Center",
+    ar: "تشغيل لوحة القيادة",
+  },
+  ctaSignIn: {
+    en: "Start With StonePlant OS",
+    ar: "ابدأ الآن مع StonePlant OS",
+  },
+  ctaRoi: {
+    en: "Calculate Factory ROI",
+    ar: "احسب عائد مصنعك",
+  },
+  ctaExplore: {
+    en: "Explore 5-Station Line",
+    ar: "استكشف الـ 5 محطات",
+  },
+  trustLine: {
+    en: "5-Station Cumulative Costing · Auto Breakage Redistribution · Bundle + QR Slab Mode · Offline Camera Terminal · Modular SaaS",
+    ar: "تكلفة تراكمية عبر 5 محطات · إعادة توزيع تلقائية لتكلفة الكسر · وضع الطاولة + اللوح QR · تابلت أوفلاين بالكاميرا · SaaS مرن لأي مصنع",
+  },
+};
+
+export const PRODUCTION_STATIONS: ProductionStation[] = [
+  {
+    id: "yard",
+    number: "01",
+    icon: "view_in_ar",
+    name: { en: "Block Yard & Squaring", ar: "استلام البلوك وترويسه" },
+    machines: { en: "Yard Registry · Squaring Saw", ar: "ساحة البلوكات · منشار الترويس" },
+    costComponent: { en: "Raw Block + Freight + Squaring", ar: "خامة البلوك + النقل + الترويس" },
+    addedCostPerM2: 14.2,
+    sqlView: "raw_blocks · bundle_cost_kpis",
+    description: {
+      en: "Registers incoming quarry blocks with purchase price, transport cost, net squared dimensions, and squaring waste before the block ever reaches the saw.",
+      ar: "يسجّل البلوكات الواردة من المحجر بتكلفة الشراء والنقل والمقاسات الصافية بعد الترويس وهالك التربيع قبل دخول النشر.",
+    },
+    outputs: [
+      { en: "Quarry block lineage & landed cost", ar: "تتبع مصدر البلوك والتكلفة الواصلة" },
+      { en: "Squared volume & waste tracking", ar: "حساب الحجم الصافي وهالك الترويس" },
+    ],
+  },
+  {
+    id: "sawing",
+    number: "02",
+    icon: "precision_manufacturing",
+    name: { en: "Primary Sawing", ar: "النشر والتقطيع" },
+    machines: { en: "Multi-Wire (MWS-01) · Gang Saw · Mono-Wire · Disc", ar: "مالتي واير · شاسيه · مونو واير · ديسك" },
+    costComponent: { en: "Diamond Wire + Power + Labor + Depr.", ar: "السلك الماسي + الكهرباء + العمالة + الإهلاك" },
+    addedCostPerM2: 11.8,
+    sqlView: "operation_kpis · operation_cost_kpis",
+    description: {
+      en: "Ingests 28-channel PLC telemetry, tracks First/Second-use diamond wire wear (m/m²), 736-groove roller drums, and Wire Break Guard early-warning alerts.",
+      ar: "يستقبل 28 قناة PLC، ويتتبع تآكل السلك الماسي (م/م²) ومجاري الدرافيل (736 مجرى) وحارس انقطاع السلك اللحظي.",
+    },
+    outputs: [
+      { en: "Slab bundles (L×W×H×52) created automatically", ar: "إنشاء طاولات الألواح (slab_bundles) تلقائياً" },
+      { en: "28ch PLC historian + Wire Break Guard", ar: "أرشفة 28 قناة PLC وحماية السلك" },
+    ],
+  },
+  {
+    id: "treatment",
+    number: "03",
+    icon: "science",
+    name: { en: "Resin & Curing Treatment", ar: "المعالجة (شبك وإيبوكسي وفرن)" },
+    machines: { en: "Netting Line · Epoxy Resin · Curing Oven", ar: "خط الشبك · الإيبوكسي · فرن التجفيف" },
+    costComponent: { en: "Epoxy Chemicals + Mesh + Oven Energy", ar: "كيماويات الإيبوكسي + الشبك + طاقة الفرن" },
+    addedCostPerM2: 4.6,
+    sqlView: "bundle_cost_kpis",
+    description: {
+      en: "Logs fiberglass mesh, resin/hardener ratios, and oven curing cycles per bundle—adding exact chemical and thermal costs into the running m² ledger.",
+      ar: "يسجّل استهلاك الشبك وكيماويات الإيبوكسي ودورات فرن المعالجة لكل طاولة ويضيف تكلفتها مباشرة على المتر المربع.",
+    },
+    outputs: [
+      { en: "Exact resin & mesh cost per m²", ar: "تكلفة الإيبوكسي والشبك بدقة للمتر" },
+      { en: "Batch curing quality & cycle trace", ar: "تتبع جودة المعالجة ودورات الفرن" },
+    ],
+  },
+  {
+    id: "finishing",
+    number: "04",
+    icon: "auto_fix_high",
+    name: { en: "Surface Finishing", ar: "التشطيب (جلاية · رمالة · بشردة)" },
+    machines: { en: "Line Polisher · Sandblaster · Bush-Hammer", ar: "جلاية أوتوماتيك · رمالة · بشردة" },
+    costComponent: { en: "Polishing Abrasives + Water + Breakage", ar: "أحجار الجلي + الطاقة + إعادة توزيع الكسر" },
+    addedCostPerM2: 5.4,
+    sqlView: "bundle_cost_kpis · slab_cost_kpis",
+    description: {
+      en: "Tracks abrasive consumption and surface finish grade. If slabs crack or break on the polisher, the SQL engine automatically redistributes their cost onto surviving intact m².",
+      ar: "يتتبع استهلاك أحجار الجلي ودرجة التشطيب. وإذا انكسر أي لوح على الجلاية، يعيد النظام توزيع تكلفته تلقائياً على الأمتار السليمة المتبقية.",
+    },
+    outputs: [
+      { en: "Auto-split Grade B sub-bundles (zero friction)", ar: "تقسيم تلقائي لدرجة B بدون تعطيل العامل" },
+      { en: "Auto breakage cost redistribution", ar: "إعادة توزيع تلقائية لتكلفة الألواح المكسورة" },
+    ],
+  },
+  {
+    id: "fabrication",
+    number: "05",
+    icon: "carpenter",
+    name: { en: "Cut-to-Size & Fabrication", ar: "التفصيل والمقاسات والتصدير" },
+    machines: { en: "Bridge Saw · 5-Axis CNC · Waterjet", ar: "فريزة Bridge Saw · CNC · Waterjet" },
+    costComponent: { en: "Blade Wear + Cutting Waste + QR Export", ar: "تآكل القرص + هالك التفصيل + ملصقات QR" },
+    addedCostPerM2: 6.5,
+    sqlView: "slab_cost_kpis · orders",
+    description: {
+      en: "Converts bundles into individual QR-labeled export slabs with net dimensions & photos, absorbs bridge-saw offcut waste, and locks final net margin on customer orders.",
+      ar: "يحوّل الطاولات بضغطة زر إلى ألواح فردية بصورة ومقاس صافي وملصق QR، ويحسب هالك الفريزة ليُظهر صافي ربح الطلبية الحقيقي.",
+    },
+    outputs: [
+      { en: "Individual QR slabs with photo & net size", ar: "ألواح فردية بملصق QR وصورة ومقاس صافي" },
+      { en: "True final order Gross Margin %", ar: "هامش الربح النهائي الحقيقي للطلبية" },
+    ],
+  },
+];
+
+export const BREAKTHROUGHS: BreakthroughItem[] = [
+  {
+    number: "01",
+    tag: { en: "END-TO-END LINE", ar: "خط إنتاج متكامل" },
+    icon: "conveyor_belt",
+    title: {
+      en: "From Single Saw Tracking to Complete 5-Station Factory Control",
+      ar: "من «متابعة ماكينة واحدة» إلى «خط إنتاج متكامل من 5 محطات»",
+    },
+    before: {
+      en: "Visibility stopped the moment a slab bundle left the multi-wire saw (MWS-01).",
+      ar: "قبل: كان النظام يتوقف عند خروج الطاولة من منشار السلك (MWS-01) فقط.",
+    },
+    after: {
+      en: "Tracks every stone seamlessly across 5 sequential stations: Yard & Squaring → Sawing (Multi-Wire, Gang, Mono, Disc) → Resin & Oven → Finishing (Polisher, Sandblast, Bush-Hammer) → Fabrication (Bridge Saw, CNC, Waterjet).",
+      ar: "بعد: يتابع الحجر عبر 5 محطات متتالية: استلام البلوك وترويسه ← النشر (مالتي واير، شاسيه، مونو، ديسك) ← المعالجة (شبك وإيبوكسي وفرن) ← التشطيب (جلاية، رمالة، بشردة) ← التفصيل والمقاسات (Bridge Saw / CNC / Waterjet).",
+    },
+    highlight: { en: "100% Factory Floor Coverage", ar: "تغطية كاملة لـ 100% من المصنع" },
+  },
+  {
+    number: "02",
+    tag: { en: "CUMULATIVE COSTING", ar: "التكلفة التراكمية والهالك" },
+    icon: "account_balance",
+    title: {
+      en: "True Cumulative Cost per m² + Automatic Breakage Redistribution",
+      ar: "تكلفة المتر المربع الحقيقية «التراكمية» وإعادة توزيع الكسر تلقائياً",
+    },
+    before: {
+      en: "You only knew raw block cost plus wire and electricity during sawing.",
+      ar: "قبل: كنت تعرف تكلفة البلوك + تكلفة السلك والكهرباء في النشر فقط.",
+    },
+    after: {
+      en: "SQL Views (bundle_cost_kpis & slab_cost_kpis) accumulate Raw Block + Freight + Squaring + Sawing + Epoxy + Abrasives + Fabrication. If 2 slabs break on the polisher or waste rises on the CNC, cost automatically redistributes across surviving intact m².",
+      ar: "بعد: تحسب عروض SQL (bundle_cost_kpis وslab_cost_kpis) التكلفة المتراكمة بعد كل محطة، وإذا انكسر لوحان أثناء الجلي أو زاد الهالك في الفريزة، يعيد النظام توزيع التكلفة على الأمتار السليمة تلقائياً.",
+    },
+    highlight: { en: "Zero Hidden Breakage Losses", ar: "لا خسائر مخفية بسبب الكسر أو الهالك" },
+  },
+  {
+    number: "03",
+    tag: { en: "BUNDLE + QR SLABS", ar: "الطاولة + اللوح الفردي" },
+    icon: "qr_code_2",
+    title: {
+      en: "Dual-Mode Flexibility: Fast Bundle Auto-Split + Luxury Export QR Slabs",
+      ar: "مرونة كاملة للعمال والبيع: نظام «الطاولة + اللوح الفردي + التقسيم التلقائي»",
+    },
+    before: {
+      en: "Rigid systems either force slow barcoding on every slab or lose track of graded/export pieces.",
+      ar: "قبل: الأنظمة إما تعطل العمال بطباعة باركود لكل لوح أو تفقد تتبع الألواح الفاخرة ودرجات الفرز.",
+    },
+    after: {
+      en: "Fast Mode: Workers run on slab_bundles; sorting 5 Grade-B slabs out of 30 auto-splits a sub-bundle with zero barcode friction. Export Mode: One click converts any bundle into individual slabs with net size, photo & QR label.",
+      ar: "الوضع السريع: العمل على مستوى الطاولة مع تقسيم تلقائي لدرجة B بدون تعطيل. الوضع الفاخر/التصدير: بضغطة زر تتحول أي طاولة إلى ألواح فردية (slabs) لكل لوح مقاس صافي وصورة وملصق QR Code.",
+    },
+    highlight: { en: "Zero Shop-Floor Friction", ar: "سرعة للعمال + فخامة للتصدير" },
+  },
+  {
+    number: "04",
+    tag: { en: "OFFLINE TERMINAL", ar: "تابلت المصنع بالكاميرا" },
+    icon: "qr_code_scanner",
+    title: {
+      en: "Real Shop-Floor Execution With Offline Tablet & Camera QR Scanning",
+      ar: "تشغيل فعلي من أرض المصنع بالتابلت والكاميرا (حتى بدون إنترنت)",
+    },
+    before: {
+      en: "Workers relied on paper sheets and delayed office data entry whenever Wi-Fi dropped.",
+      ar: "قبل: اعتماد على الأوراق وإدخال متأخر للبيانات عند انقطاع الشبكة داخل المصنع.",
+    },
+    after: {
+      en: "Dedicated /dashboard/floor-terminal features oversized glove-friendly buttons, full offline PWA queueing with automatic sync, and live mobile/tablet camera QR scanning to start/finish runs or audit stock instantly.",
+      ar: "شاشة مبسطة للعمال (/dashboard/floor-terminal) بأزرار كبيرة تعمل Offline وتُزامن تلقائياً، مع قراءة الـ QR بالكاميرا مباشرة لبدء أو إنهاء التشغيلة أو جرد اللوح فوراً.",
+    },
+    highlight: { en: "Works 100% Offline", ar: "يعمل أوفلاين بالكامل + كاميرا QR" },
+  },
+];
+
+export const GROWTH_PILLARS: GrowthPillar[] = [
+  {
+    metric: "+14% – 22%",
+    badge: { en: "REVENUE ACCELERATION", ar: "تسريع الإيرادات" },
+    title: { en: "More Billable m² Across All 5 Stations", ar: "مزيد من الأمتار المربعة عبر الـ 5 محطات" },
+    description: {
+      en: "Recover hidden downtime in sawing, curing, polishing, and CNC—turning existing machines into higher monthly revenue without new capex.",
+      ar: "استعد ساعات التوقف المخفية في النشر والمعالجة والجلي والفريزة، وحوّل ماكيناتك الحالية إلى إيرادات شهرية أعلى دون شراء معدات جديدة.",
+    },
+  },
+  {
+    metric: "−10% – 18%",
+    badge: { en: "COST COMPRESSION", ar: "خفض التكاليف" },
+    title: { en: "Lower Wire, Epoxy & Abrasive Spend", ar: "خفض هدر السلك والإيبوكسي وأحجار الجلي" },
+    description: {
+      en: "Track diamond wire wear (m/m²), Wire Break Guard alerts, epoxy chemical ratios, and polishing abrasives per stone variety.",
+      ar: "تتبّع تآكل السلك الماسي، وتنبيهات حارس السلك، ونسب الإيبوكسي، وأحجار الجلي لكل نوع حجر بدقة.",
+    },
+  },
+  {
+    metric: "100% True",
+    badge: { en: "BREAKAGE-ADJUSTED MARGIN", ar: "هامش ربح بعد الكسر" },
+    title: { en: "Zero Blind Spots From Breakage or Waste", ar: "صفر مفاجآت من الكسر وهالك الفريزة" },
+    description: {
+      en: "Automatic SQL cost redistribution absorbs cracked slabs and CNC offcuts into remaining intact m² so every quote defends real net profit.",
+      ar: "إعادة توزيع تلقائية لتكلفة الألواح المكسورة وهالك الفريزة على الأمتار السليمة لتعرف هامش الربح الحقيقي لكل طلبية.",
+    },
+  },
+  {
+    metric: "5 Stations",
+    badge: { en: "MODULAR SAAS SCALE", ar: "توسع SaaS مرن" },
+    title: { en: "Toggle Any Stage via PlatformConfig", ar: "فعّل المراحل حسب حجم مصنعك" },
+    description: {
+      en: "Deploy for a single Multi-Wire saw, a Polishing/Bridge-Saw workshop, or a multi-plant enterprise—all on one offline-ready platform.",
+      ar: "شغّله لمصنع مالتي واير فقط، أو ورشة جلي وفريزة، أو مجموعة مصانع متكاملة على منصة واحدة تعمل أوفلاين.",
+    },
+  },
+];
+
+export const PLATFORM_STATS: StatItem[] = [
+  {
+    value: "5",
+    unit: "Stations",
+    label: { en: "End-to-End Stone Line", ar: "محطات إنتاج متتالية" },
+    detail: {
+      en: "Block Yard → Sawing → Resin/Oven → Finishing → Bridge Saw/CNC.",
+      ar: "ساحة البلوكات ← النشر ← الإيبوكسي والفرن ← الجلي ← الفريزة وCNC.",
+    },
+  },
+  {
+    value: "28",
+    unit: "ch @ 5s",
+    label: { en: "PLC Sensor Channels", ar: "قناة استشعار PLC" },
+    detail: {
+      en: "5-second raw telemetry downsampled to 60s buckets with Wire Break Guard.",
+      ar: "قراءات كل 5 ثوانٍ مجمّعة في فواصل 60 ثانية مع حارس انقطاع السلك.",
+    },
+  },
+  {
+    value: "100%",
+    unit: "SQL",
+    label: { en: "Cumulative Cost Views", ar: "تكلفة تراكمية بـ SQL" },
+    detail: {
+      en: "bundle_cost_kpis & slab_cost_kpis auto-redistribute breakage & waste.",
+      ar: "عروض bundle_cost_kpis وslab_cost_kpis تعيد توزيع الكسر والهالك تلقائياً.",
+    },
+  },
+  {
+    value: "Offline",
+    unit: "QR PWA",
+    label: { en: "Floor Terminal & Camera", ar: "تابلت المصنع بالكاميرا" },
+    detail: {
+      en: "Oversized worker buttons + camera QR scanning with automatic sync.",
+      ar: "أزرار كبيرة للعمال + مسح QR بالكاميرا مع مزامنة تلقائية عند عودة الشبكة.",
+    },
+  },
+];
+
+export const COMPARISON_FEATURES: ComparisonFeature[] = [
+  {
+    feature: {
+      en: "5-Station End-to-End Stone Tracking (Yard → Saw → Epoxy → Polisher → CNC)",
+      ar: "تتبع متكامل لـ 5 محطات (بلوك ← نشر ← إيبوكسي ← جلي ← فريزة CNC)",
+    },
+    spreadsheets: "no",
+    genericErp: "partial",
+    plcOnly: "no",
+    wirecutOs: "yes",
+  },
+  {
+    feature: {
+      en: "Cumulative SQL Costing + Automatic Breakage & Waste Cost Redistribution",
+      ar: "تكلفة تراكمية عبر SQL + إعادة توزيع تلقائية لتكلفة الكسر والهالك",
+    },
+    spreadsheets: "no",
+    genericErp: "no",
+    plcOnly: "no",
+    wirecutOs: "yes",
+  },
+  {
+    feature: {
+      en: "Dual-Mode Inventory: Fast Bundle Auto-Split + Luxury Export QR Slabs",
+      ar: "مرونة مزدوجة: تقسيم تلقائي للطاولات + تحويل بضغطة زر لألواح فردية بـ QR",
+    },
+    spreadsheets: "no",
+    genericErp: "no",
+    plcOnly: "no",
+    wirecutOs: "yes",
+  },
+  {
+    feature: {
+      en: "Native 3-Block PLC log.CSV Parser (28ch @ 5s) + Live Wire Break Guard",
+      ar: "قراءة تلقائية لملفات PLC log.CSV (28 قناة) + حارس انقطاع السلك اللحظي",
+    },
+    spreadsheets: "no",
+    genericErp: "no",
+    plcOnly: "partial",
+    wirecutOs: "yes",
+  },
+  {
+    feature: {
+      en: "Changsha Beto DX3623J 736-Groove Drum & First/Second-Use Wire Lifecycle",
+      ar: "تتبع درافيل الـ 736 مجرى ودورة حياة السلك الماسي للاستخدام الأول والثاني",
+    },
+    spreadsheets: "no",
+    genericErp: "no",
+    plcOnly: "no",
+    wirecutOs: "yes",
+  },
+  {
+    feature: {
+      en: "Offline Shop-Floor Tablet Terminal (/dashboard/floor-terminal) + Camera QR",
+      ar: "شاشة عمال أوفلاين (/dashboard/floor-terminal) + قراءة QR بالكاميرا مباشرة",
+    },
+    spreadsheets: "no",
+    genericErp: "no",
+    plcOnly: "no",
+    wirecutOs: "yes",
+  },
+  {
+    feature: {
+      en: "Built-In Operations Research (Scheduler, Yield, Monte Carlo) + AI Analyst",
+      ar: "بحوث عمليات مدمجة (جدولة، تحسين العائد، مونت كارلو) + محلل ذكاء اصطناعي",
+    },
+    spreadsheets: "no",
+    genericErp: "no",
+    plcOnly: "no",
+    wirecutOs: "yes",
+  },
+  {
+    feature: {
+      en: "Modular SaaS (PlatformConfig) + Native Bilingual EN/AR RTL",
+      ar: "منتج SaaS مرن (تفعيل/إخفاء المراحل) + دعم أصلي عربي/إنجليزي RTL",
+    },
+    spreadsheets: "no",
+    genericErp: "partial",
+    plcOnly: "no",
+    wirecutOs: "yes",
+  },
+];
+
+export const TRANSFORMATION_SCENARIOS: TransformationScenario[] = [
+  {
+    id: "breakage-cost",
+    label: { en: "2 Slabs Break on Polisher", ar: "كسر لوحين أثناء الجلي" },
+    icon: "auto_fix_high",
+    beforeTitle: {
+      en: "Traditional Factory: Hidden Loss Destroys Order Margin",
+      ar: "المصنع التقليدي: خسارة مخفية تلتهم ربح الطلبية",
+    },
+    beforeSteps: [
+      {
+        en: "2 slabs out of a 30-slab bundle crack on the line polisher after already consuming block, wire, and epoxy costs.",
+        ar: "ينكسر لوحان من طاولة 30 لوحاً على الجلاية بعد أن استهلكا بالفعل خامة البلوك والسلك والإيبوكسي.",
+      },
+      {
+        en: "Accounting still uses the original sawing cost per m²—completely ignoring the 6.7% yield loss.",
+        ar: "تستمر الحسابات باستخدام تكلفة النشر القديمة للمتر المربع متجاهلة تماماً خسارة 6.7% من الكمية.",
+      },
+      {
+        en: "Sales ships the order believing it made 25% margin while real net profit silently drops.",
+        ar: "تشحن المبيعات الطلبية معتقدة أن الربح 25% بينما تآكل صافي الربح الحقيقي بصمت.",
+      },
+    ],
+    beforeOutcome: {
+      en: "Fake margin reports and silent profit leakage on every fragile stone.",
+      ar: "تقارير أرباح وهمية وتسرب صامت للأرباح في كل حجر قابل للكسر.",
+    },
+    afterTitle: {
+      en: "StonePlant OS: Instant Automatic Cost Redistribution",
+      ar: "مع StonePlant OS: إعادة توزيع تلقائية وفورية للتكلفة",
+    },
+    afterSteps: [
+      {
+        en: "Operator taps 2 broken slabs on /dashboard/floor-terminal (even offline) or scans the bundle QR.",
+        ar: "يسجّل العامل كسر لوحين بضغطة زر على شاشة أرض المصنع (حتى أوفلاين) أو بمسح الـ QR.",
+      },
+      {
+        en: "bundle_cost_kpis & slab_cost_kpis automatically redistribute all accumulated costs onto the 28 intact slabs.",
+        ar: "تعيد عروض SQL تلقائياً توزيع كافة التكاليف المتراكمة على الـ 28 لوحاً السليمة المتبقية.",
+      },
+      {
+        en: "Management and Sales immediately see the exact updated $/m² and true Gross Margin % before invoicing.",
+        ar: "ترى الإدارة والمبيعات فوراً التكلفة المحدّثة للمتر المربع وهامش الربح الحقيقي قبل الفوترة.",
+      },
+    ],
+    afterOutcome: {
+      en: "100% honest unit economics and instant protection of order profitability.",
+      ar: "دقة محاسبية 100% وحماية فورية لربحية كل طلبية.",
+    },
+    impactBadge: { en: "Auto-Recalculates $/m² Live", ar: "إعادة حساب فورية لتكلفة المتر" },
+  },
+  {
+    id: "bundle-split",
+    label: { en: "Grade-B Sort & Export QR", ar: "فرز درجة B وتصدير QR" },
+    icon: "qr_code_2",
+    beforeTitle: {
+      en: "Traditional Factory: Slow Barcoding or Lost Inventory",
+      ar: "المصنع التقليدي: تعطيل العمال أو ضياع المخزون",
+    },
+    beforeSteps: [
+      {
+        en: "Workers sort 5 Grade-B slabs out of a 30-slab bundle; nobody updates the office spreadsheet.",
+        ar: "يفرز العمال 5 ألواح درجة B من طاولة 30 لوحاً دون تحديث شيت المكتب.",
+      },
+      {
+        en: "Export buyers ask for individual slab photos and net dimensions, requiring hours of manual WhatsApp photos.",
+        ar: "يطلب عميل التصدير صوراً ومقاسات صافية لكل لوح مما يستغرق ساعات من التصوير اليدوي.",
+      },
+      {
+        en: "Grade-A and Grade-B slabs get mixed in the yard, causing costly customer disputes.",
+        ar: "تختلط ألواح الدرجة A وB في الساحة مما يسبب خلافات مكلفة مع العملاء.",
+      },
+    ],
+    beforeOutcome: {
+      en: "Inventory chaos, slow export sales, and frustrated shop-floor crews.",
+      ar: "فوضى مخزنية، وبطء في مبيعات التصدير، وإرهاق لعمال المصنع.",
+    },
+    afterTitle: {
+      en: "StonePlant OS: Zero-Friction Auto-Split + 1-Click QR Slabs",
+      ar: "مع StonePlant OS: تقسيم تلقائي فوري + ألواح QR بضغطة زر",
+    },
+    afterSteps: [
+      {
+        en: "Fast Mode: Worker grades 5 slabs as Grade B; StonePlant OS auto-splits a sub-bundle with zero barcode printing.",
+        ar: "الوضع السريع: يحدد العامل 5 ألواح درجة B فيقوم النظام بتقسيمها تلقائياً لطاولة فرعية بدون باركود.",
+      },
+      {
+        en: "Luxury/Export Mode: One click converts any premium bundle into individual slabs with net size, photo & QR.",
+        ar: "الوضع الفاخر: بضغطة زر تتحول أي طاولة لألواح فردية بصورة ومقاس صافي وملصق QR Code.",
+      },
+      {
+        en: "Any worker scans a QR with their phone camera to verify stock, start CNC cutting, or load a container.",
+        ar: "يمسح العامل الـ QR بكاميرا هاتفه لجرد اللوح أو بدء التفصيل أو تحميل الحاوية فوراً.",
+      },
+    ],
+    afterOutcome: {
+      en: "Fastest shop-floor workflow paired with world-class export presentation.",
+      ar: "أسرع سير عمل للعمال مع احترافية عالمية في عرض وتصدير الألواح.",
+    },
+    impactBadge: { en: "Dual-Mode Bundle + QR Slabs", ar: "نظام مزدوج: طاولة + لوح QR" },
+  },
+  {
+    id: "tension-spike",
+    label: { en: "Mid-Cut Tension Anomaly", ar: "ارتفاع مفاجئ في شد السلك" },
+    icon: "shield",
+    beforeTitle: {
+      en: "Traditional Factory: Blind Until the Wire Snaps",
+      ar: "المصنع التقليدي: لا أحد يعلم حتى ينقطع السلك",
+    },
+    beforeSteps: [
+      {
+        en: "A1/A2 wire tension drifts upward during a hard marble vein; nobody watches the PLC screen continuously.",
+        ar: "يرتفع شد السلك A1/A2 تدريجياً داخل عرق رخام صلب دون مراقبة لحظية مستمرة.",
+      },
+      {
+        en: "Diamond wire snaps mid-block, damaging half-cut slabs and halting the saw for hours of re-threading.",
+        ar: "ينقطع السلك الماسي في منتصف البلوك فتتلف الألواح وتتوقف الماكينة لساعات لإعادة التركيب.",
+      },
+      {
+        en: "Root cause is lost; the same wire batch or aggressive feed recipe repeats on the next shift.",
+        ar: "يضيع السبب الجذري ويتكرر نفس الخطأ في الوردية التالية مع نفس البكرة أو وصفة التغذية.",
+      },
+    ],
+    beforeOutcome: {
+      en: "Lost marble block + destroyed wire spool + 4–8 hours unplanned downtime.",
+      ar: "خسارة بلوك رخام + تلف بكرة سلك + توقف غير مخطط من 4 إلى 8 ساعات.",
+    },
+    afterTitle: {
+      en: "StonePlant OS: Wire Break Guard & Instant Escalation",
+      ar: "مع StonePlant OS: حارس السلك وتصعيد فوري قبل الكسر",
+    },
+    afterSteps: [
+      {
+        en: "Live edge agent scores tension & motor load drift every 5 seconds inside Wire Break Guard.",
+        ar: "يقيّم الوكيل الطرفي انحراف الشد وحمل المحرك كل 5 ثوانٍ داخل حارس انقطاع السلك.",
+      },
+      {
+        en: "Risk threshold triggers an instant Andon alert on the TV Wallboard so operators adjust feed velocity in time.",
+        ar: "يُطلق تنبيه أندون فوري على شاشة المصنع ليقوم المشغل بتعديل سرعة التغذية قبل الانقطاع.",
+      },
+      {
+        en: "60s telemetry and wire_kpis archive the event for engineers to refine the 12-slot step recipe.",
+        ar: "تُحفظ قراءات الـ 60 ثانية ليقوم المهندسون بتحسين وصفة الخطوات ذات الـ 12 مرحلة.",
+      },
+    ],
+    afterOutcome: {
+      en: "Block saved, wire life extended, and recipe permanently improved.",
+      ar: "إنقاذ البلوك، وإطالة عمر السلك، وتحسين وصفة القطع بشكل دائم.",
+    },
+    impactBadge: { en: "Prevents $3,000–$8,000 per snap", ar: "يمنع خسائر 3,000–8,000$ لكل انقطاع" },
+  },
+  {
+    id: "executive-review",
+    label: { en: "Executive Monthly Review", ar: "مراجعة الإدارة الشهرية" },
+    icon: "auto_awesome",
+    beforeTitle: {
+      en: "Traditional Factory: 5 Days Merging Broken Spreadsheets",
+      ar: "المصنع التقليدي: 5 أيام لتجميع شيتات إكسل متضاربة",
+    },
+    beforeSteps: [
+      {
+        en: "Accountants, production managers, and engineers bring three different Excel totals to the board meeting.",
+        ar: "يحضر المحاسب ومدير الإنتاج والمهندس بثلاثة أرقام مختلفة للإنتاج والتكلفة في اجتماع الإدارة.",
+      },
+      {
+        en: "Missing values are filled with 0s, distorting wire wear and energy averages across stone types.",
+        ar: "تُملأ الخلايا الفارغة بأصفار فتشوّه متوسطات تآكل السلك وكثافة الطاقة.",
+      },
+      {
+        en: "Strategic expansion decisions stall because leadership lacks trustworthy unit-economics data.",
+        ar: "تتأخر قرارات التوسع وشراء الماكينات لغياب بيانات مالية وتشغيلية موثوقة.",
+      },
+    ],
+    beforeOutcome: {
+      en: "Slow decisions, internal friction, and zero audit trail.",
+      ar: "قرارات بطيئة، وتضارب بين الأقسام، وغياب كامل لسجل التدقيق.",
+    },
+    afterTitle: {
+      en: "StonePlant OS: Single Source of Truth + AI Data Agent",
+      ar: "مع StonePlant OS: مصدر حقيقة واحد ومحلل ذكاء اصطناعي",
+    },
+    afterSteps: [
+      {
+        en: "All PostgreSQL KPI views guarantee UI, printable A4 reports, and CSV exports match to the decimal.",
+        ar: "تضمن عروض PostgreSQL تطابق الشاشات والتقارير المطبوعة وملفات التصدير حتى آخر رقم عشري.",
+      },
+      {
+        en: "Leadership asks the AI Data Agent in Arabic or English for instant root-cause and margin breakdowns.",
+        ar: "يسأل المديرون محلل الذكاء الاصطناعي بالعربية أو الإنجليزية للحصول على تحليلات فورية من البيانات.",
+      },
+      {
+        en: "Every uploaded file is archived immutably in raw-logs with full JSON diff audit history.",
+        ar: "كل ملف أصلي محفوظ للأبد في الأرشيف مع سجل تدقيق تفصيلي غير قابل للتعديل.",
+      },
+    ],
+    afterOutcome: {
+      en: "Board-ready financial & engineering clarity in seconds, not weeks.",
+      ar: "وضوح مالي وهندسي جاهز لمجلس الإدارة في ثوانٍ بدلاً من أسابيع.",
+    },
+    impactBadge: { en: "100% Single Source of Truth", ar: "تطابق بيانات 100% بلا تضارب" },
+  },
+];
+
+export const GROWTH_ROADMAP: GrowthMilestone[] = [
+  {
+    phase: { en: "PHASE 01", ar: "المرحلة 01" },
+    window: { en: "Day 1", ar: "اليوم الأول" },
+    title: { en: "Configure Your Stations & Upload Logs", ar: "تفعيل محطات مصنعك ورفع أول بيانات" },
+    description: {
+      en: "Toggle your active stations in PlatformConfig (Multi-Wire only, Finishing/CNC only, or Full 5-Station Plant) and upload your first log.CSV or block registry.",
+      ar: "اختر محطات مصنعك من PlatformConfig (مالتي واير فقط، أو جلي وفريزة، أو 5 محطات كاملة) وارفع أول ملفات الـ PLC والبلوكات في دقائق.",
+    },
+    deliverables: [
+      { en: "Live m², wire wear & cumulative cost baseline", ar: "مؤشرات المساحة وتآكل السلك والتكلفة التراكمية" },
+      { en: "Arabic-Indic numeral & CSV auto-detection", ar: "تنظيف الأرقام العربية واستيراد تلقائي" },
+      { en: "Immutable raw-logs CSV archive", ar: "أرشيف دائم للملفات الأصلية" },
+    ],
+  },
+  {
+    phase: { en: "PHASE 02", ar: "المرحلة 02" },
+    window: { en: "Week 2", ar: "الأسبوع الثاني" },
+    title: { en: "Offline Floor Terminal, QR & Wire Guard", ar: "تابلت المصنع أوفلاين وQR وحارس السلك" },
+    description: {
+      en: "Hand tablets to operators on /dashboard/floor-terminal with camera QR scanning, activate Bundle Auto-Split, DX3623J 736-groove tracking, and Wire Break Guard.",
+      ar: "سلّم العمال التابلت على شاشة أرض المصنع بكاميرا الـ QR، وفعّل التقسيم التلقائي للطاولات، وتتبع الـ 736 مجرى، وحارس انقطاع السلك.",
+    },
+    deliverables: [
+      { en: "Offline tablet runs + camera QR scanning", ar: "تشغيل أوفلاين بالتابلت ومسح QR بالكاميرا" },
+      { en: "Automatic breakage cost redistribution", ar: "إعادة توزيع تلقائية لتكلفة الكسر والهالك" },
+      { en: "Wire Break Guard & TV Andon Wallboard", ar: "حارس انقطاع السلك وشاشة الأندون الحية" },
+    ],
+  },
+  {
+    phase: { en: "PHASE 03", ar: "المرحلة 03" },
+    window: { en: "Day 30+", ar: "اليوم 30+" },
+    title: { en: "Autonomous Scaling, OR & AI Analyst", ar: "التوسع الذكي وبحوث العمليات والذكاء الاصطناعي" },
+    description: {
+      en: "Run Operations Research job scheduling, slab yield optimization, Monte Carlo delivery forecasts, Export QR catalogs, and AI Data Agent insights across multiple plants.",
+      ar: "شغّل جدولة بحوث العمليات، ومحسّن العائد، وتوقعات مونت كارلو، وكتالوجات التصدير بالـ QR، ومحلل الذكاء الاصطناعي عبر عدة مصانع.",
+    },
+    deliverables: [
+      { en: "OR Scheduler & Commercial Quoting", ar: "جدولة بحوث العمليات والتسعير التجاري" },
+      { en: "Luxury Export individual QR slab catalog", ar: "كتالوج ألواح التصدير الفردية بـ QR وصور" },
+      { en: "Multi-machine & multi-tenant RLS scale", ar: "توسع لعدة ماكينات ومصانع بعزل RLS" },
+    ],
+  },
+];
+
+export const PERSONAS: PersonaCard[] = [
+  {
+    id: "manufacturers",
+    badge: { en: "FOR MANUFACTURERS & PLANT OWNERS", ar: "للمصانع وأصحاب الإنتاج والإدارة" },
+    title: {
+      en: "Know True Cumulative Profit Across Every Station & Order.",
+      ar: "اعرف صافي الربح التراكمي الحقيقي عبر كل محطة وطلبية.",
+    },
+    subtitle: {
+      en: "Built for Factory Owners, Plant Directors, Production Managers & Finance Teams",
+      ar: "مصمم لمالكي المصانع، ومديري التشغيل والإنتاج، والإدارات المالية والمبيعات",
+    },
+    summary: {
+      en: "Stop pricing marble from sawing costs alone. StonePlant OS accumulates Raw Block, Freight, Squaring, Sawing, Epoxy, Polishing Abrasives, and CNC Fabrication—and automatically redistributes breakage & waste onto surviving intact m².",
+      ar: "توقف عن تسعير الرخام بتكلفة النشر فقط. يجمع StonePlant OS تكلفة البلوك والنقل والترويس والنشر والإيبوكسي وأحجار الجلي والفريزة—ويعيد توزيع الكسر والهالك تلقائياً على الأمتار السليمة.",
+    },
+    highlights: [
+      {
+        icon: "account_balance",
+        title: { en: "5-Station Cumulative Costing & Breakage", ar: "التكلفة التراكمية لـ 5 محطات وإعادة توزيع الكسر" },
+        description: {
+          en: "SQL views (bundle_cost_kpis & slab_cost_kpis) track every dollar added per station and auto-redistribute cracked slab losses onto remaining intact m².",
+          ar: "تتبع كل دولار يُضاف في كل محطة وإعادة توزيع تلقائية لتكلفة الألواح المكسورة وهالك الفريزة على الأمتار السليمة المتبقية.",
+        },
+        metric: { en: "True Net Margin %", ar: "صافي الربح الحقيقي %" },
+      },
+      {
+        icon: "qr_code_2",
+        title: { en: "Fast Bundle Auto-Split + Luxury Export QR", ar: "تقسيم تلقائي للطاولات + ألواح تصدير QR" },
+        description: {
+          en: "Grade 5 Grade-B slabs out of 30 to auto-split a sub-bundle with zero friction, or convert any premium bundle into individual QR slabs with net size & photos.",
+          ar: "فرز 5 ألواح درجة B يقسّم الطاولة تلقائياً بدون تعطيل، وبضغطة زر تحوّل أي طاولة لألواح تصدير فردية بصورة ومقاس وQR.",
+        },
+        metric: { en: "slab_bundles + slabs QR", ar: "طاولات + ألواح فردية QR" },
+      },
+      {
+        icon: "trending_down",
+        title: { en: "Cut Diamond Wire & Chemical Waste", ar: "خفض هدر السلك الماسي والكيماويات" },
+        description: {
+          en: "Compare wire suppliers across First/Second use (m/m²), epoxy resin consumption, and polishing abrasive efficiency objectively per stone hardness.",
+          ar: "قارن موردي الأسلاك (م/م²) واستهلاك الإيبوكسي وأحجار الجلي بموضوعية لكل نوع رخام.",
+        },
+        metric: { en: "−10% to −18% consumables", ar: "وفر 10%–18% في المستلزمات" },
+      },
+      {
+        icon: "schedule",
+        title: { en: "Recover Hidden Machine Capacity", ar: "استعادة الطاقة الإنتاجية المهدورة" },
+        description: {
+          en: "3-tier SQL downtime separates real setup/stop delays from Fri–Sat off-shifts and holidays—unlocking +14%–22% more billable m².",
+          ar: "يفصل التوقفات الفعلية عن العطلات الأسبوعية والرسمية لتحرير +14% إلى 22% طاقة إنتاجية إضافية.",
+        },
+        metric: { en: "+14%–22% capacity lift", ar: "+14%–22% طاقة إنتاجية" },
+      },
+      {
+        icon: "tune",
+        title: { en: "Modular SaaS for Any Factory Setup", ar: "منصة مرنة تناسب أي مصنع أحجار" },
+        description: {
+          en: "Enable or hide any station in PlatformConfig—whether you run Multi-Wire only, Polisher + Bridge Saw, or a full 5-station industrial complex.",
+          ar: "فعّل أو أخفِ أي محطة من الإعدادات سواء كان مصنعك مالتي واير فقط أو جلاية وفريزة أو خطاً متكاملاً.",
+        },
+        metric: { en: "PlatformConfig Modular", ar: "إعدادات مرنة لكل مصنع" },
+      },
+      {
+        icon: "tv",
+        title: { en: "Executive Wallboard & AI Data Analyst", ar: "شاشة العرض التنفيذية ومحلل الذكاء الاصطناعي" },
+        description: {
+          en: "Live TV wallboard for Andon escalations and takt pace, plus a manager-only AI Data Agent answering Arabic/English questions directly from SQL.",
+          ar: "شاشة متابعة حية للمصنع مع مساعد ذكاء اصطناعي للمديرين يجيب بالعربية والإنجليزية من قاعدة البيانات مباشرة.",
+        },
+        metric: { en: "Real-time AI + Wallboard", ar: "رؤية لحظية وذكاء اصطناعي" },
+      },
+    ],
+  },
+  {
+    id: "engineers",
+    badge: { en: "FOR ENGINEERS & TECHNICAL TEAMS", ar: "للمهندسين والفرق الفنية والتشغيل" },
+    title: {
+      en: "PLC Telemetry, Offline Floor Terminals & Operations Research.",
+      ar: "قراءات PLC دقيقة، وتابلت أرض المصنع أوفلاين، وبحوث عمليات.",
+    },
+    subtitle: {
+      en: "Built for PLC, Mechanical, Industrial, Process & Maintenance Engineers",
+      ar: "مصمم لمهندسي التحكم PLC، والميكانيكا، والهندسة الصناعية، والعمليات، والصيانة",
+    },
+    summary: {
+      en: "From 28-channel 5s multi-wire PLC streams and 736-groove drum geometry to offline camera QR floor terminals and future-ready Polisher/CNC PLC ingestion—all backed by SQL-first security_invoker views.",
+      ar: "من قراءات 28 قناة PLC وهندسة درافيل الـ 736 مجرى، إلى تابلت أرض المصنع الأوفلاين بكاميرا الـ QR، وجاهزية استقبال PLC الجلايات والفريزات—كل ذلك فوق عروض SQL محكمة.",
+    },
+    highlights: [
+      {
+        icon: "monitoring",
+        title: { en: "28-Channel PLC Historian & Future-Ready Schema", ar: "مؤرخ 28 قناة PLC وبنية جاهزة للجلايات والفريزات" },
+        description: {
+          en: "Ingests 3-block MWS-01 log.CSV (12-slot recipes + 5s→60s telemetry) today, with schema ready to ingest Polisher & Bridge Saw/CNC PLC logs with zero DB changes.",
+          ar: "يستورد ملفات MWS-01 اليوم، مع بنية قاعدة بيانات جاهزة لاستقبال ملفات PLC الجلايات والفريزات مستقبلاً دون أي تعديل.",
+        },
+        metric: { en: "Multi-Machine PLC Ready", ar: "جاهز لكل ماكينات المصنع" },
+      },
+      {
+        icon: "qr_code_scanner",
+        title: { en: "Offline Floor Terminal + Camera QR", ar: "شاشة أرض المصنع أوفلاين + كاميرا QR" },
+        description: {
+          en: "/dashboard/floor-terminal gives operators glove-friendly buttons, offline PWA queuing with idempotent sync, and instant camera QR scanning.",
+          ar: "شاشة /dashboard/floor-terminal بأزرار كبيرة تعمل أوفلاين وتزامن تلقائياً مع قراءة QR بالكاميرا لبدء وإنهاء التشغيلات.",
+        },
+        metric: { en: "Offline PWA + Camera QR", ar: "أوفلاين + مسح QR فوري" },
+      },
+      {
+        icon: "shield",
+        title: { en: "Wire Break Guard (Live Edge Telemetry)", ar: "حارس انقطاع السلك (قراءات لحظية)" },
+        description: {
+          en: "Streams live saw readings over Bearer-authenticated API, scores tension/load break risk in real time, and escalates anomalies directly to Andon calls.",
+          ar: "يبث قراءات الماكينة لحظياً، ويقيّم خطر انقطاع السلك فورياً، ويصعّد الانحرافات تلقائياً إلى نظام الأندون.",
+        },
+        metric: { en: "Early-warning guardrails", ar: "إنذار مبكر قبل الانقطاع" },
+      },
+      {
+        icon: "precision_manufacturing",
+        title: { en: "Changsha Beto 736-Groove Drum Spec", ar: "مواصفات درافيل Changsha Beto (736 مجرى)" },
+        description: {
+          en: "Tracks DX3623J.50.5-22 blueprint: 330mm initial OD, 272mm core, 290mm min recoat, 3.10mm pitch, 7 staggered groove sets for 20mm slabs, ±0.02mm QC.",
+          ar: "تتبع دقيق لمخطط DX3623J: قطر 330مم، قلب 272مم، حد إعادة التغطية 290مم، 7 مجموعات مجاري متداخلة وفحص ±0.02مم.",
+        },
+        metric: { en: "736-groove lifecycle", ar: "تتبع عمر الدرافيل والمجاري" },
+      },
+      {
+        icon: "hub",
+        title: { en: "Operations Research & Lean SPC Suite", ar: "بحوث العمليات والتصنيع الرشيق وSPC" },
+        description: {
+          en: "Cutting scheduler, thickness yield optimizer, Monte Carlo due-date risk, SPC control charts, SMED changeovers, Kaizen, 5S audits, and VSM.",
+          ar: "مجدول عمليات، ومحسّن سماكات، ومحاكاة مونت كارلو، وخرائط SPC، وSMED، وكايزن، و5S، وخريطة تدفق القيمة.",
+        },
+        metric: { en: "OR + Lean + SPC", ar: "بحوث عمليات + Lean + SPC" },
+      },
+      {
+        icon: "database",
+        title: { en: "SQL-First Zero-Drift Architecture", ar: "معمارية SQL-First بدون أي تضارب" },
+        description: {
+          en: "All costing, yield, and downtime formulas execute in PostgreSQL security_invoker views so UI, reports, AI Agent, and exports never drift.",
+          ar: "جميع معادلات التكلفة والعائد والتوقف تعمل داخل عروض PostgreSQL لضمان تطابق الشاشات والتقارير والذكاء الاصطناعي.",
+        },
+        metric: { en: "Zero formula drift", ar: "تطابق حسابي 100%" },
+      },
+    ],
+  },
+];
+
+export const FORMULAS: FormulaCard[] = [
+  {
+    code: "F-01",
+    title: { en: "5-Station Cumulative Cost & Breakage Redistribution", ar: "التكلفة التراكمية وإعادة توزيع الكسر" },
+    expression: "True $/m² = (Block + Freight + Square + Saw + Epoxy + Polish + CNC) / Surviving_Intact_m²",
+    explanation: {
+      en: "When slabs break on the polisher or waste rises on the Bridge Saw, accumulated cost automatically redistributes over remaining intact m².",
+      ar: "عند كسر أي ألواح في الجلاية أو زيادة الهالك في الفريزة، تُعاد توزيع كافة التكاليف المتراكمة تلقائياً على الأمتار السليمة المتبقية.",
+    },
+    sqlSource: "bundle_cost_kpis · slab_cost_kpis",
+  },
+  {
+    code: "F-02",
+    title: { en: "Slab Production Area", ar: "معادلة مساحة الألواح المنتجة" },
+    expression: "Area (m²) = (L_mm × W_mm × H_mm × 52) / 1,000,000,000",
+    explanation: {
+      en: "Configurable slab_factor (default 52) auto-syncs across operation_stones via trigger; native PLC logs gracefully fall back to planned area.",
+      ar: "معامل الألواح القابل للتعديل (الافتراضي 52) يتزامن تلقائياً عبر جميع العمليات مع بديل آمن لملفات الـ PLC.",
+    },
+    sqlSource: "operation_stones · operation_kpis",
+  },
+  {
+    code: "F-03",
+    title: { en: "Specific Wire Wear & Loop Integrity", ar: "معدل تآكل السلك وسلامة الحلقات" },
+    expression: "Wear = line_m / area_m2  |  loops_diff = total_loops − total_slabs",
+    explanation: {
+      en: "Tracks diamond wire consumption (m/m²) across First & Second use spools while immediately flagging any mismatch between wire loops and slabs.",
+      ar: "يقيس استهلاك السلك الماسي (م/م²) عبر الاستخدام الأول والثاني ويكشف فوراً أي اختلاف بين عدد الحلقات والألواح.",
+    },
+    sqlSource: "wire_kpis · operation_kpis",
+  },
+  {
+    code: "F-04",
+    title: { en: "Meter-Reset-Safe Energy Intensity", ar: "كثافة الطاقة الآمنة من تصفير العداد" },
+    expression: "kWh = LEAD(power_before) − power_before  →  kWh/m² = kWh / area_m2",
+    explanation: {
+      en: "PostgreSQL window functions compute exact power consumption per cut and automatically guard against negative deltas when utility meters reset.",
+      ar: "دوال النوافذ في PostgreSQL تحسب استهلاك الكهرباء لكل عملية مع حماية تلقائية عند تصفير العداد.",
+    },
+    sqlSource: "operation_kpis",
+  },
+];
+
+export const MODULE_GROUPS: ModuleGroup[] = [
+  {
+    id: "production-line",
+    label: { en: "5-Station Line & Floor", ar: "خط الـ 5 محطات وأرض المصنع" },
+    headline: {
+      en: "Control every stone station—from quarry block to camera QR terminal.",
+      ar: "تحكّم في كل محطة حجر—من البلوك الخام حتى تابلت الكاميرا وQR.",
+    },
+    description: {
+      en: "Run the entire factory line with offline glove-friendly worker terminals, fast bundle auto-split, and one-click export QR slab conversion.",
+      ar: "شغّل خط المصنع بالكامل عبر شاشات عمال أوفلاين، وتقسيم تلقائي للطاولات، وتحويل فوري لألواح تصدير بـ QR.",
+    },
+    audience: { en: "Plant Managers · Floor Workers · Export Sales", ar: "مديرو المصنع · عمال التشغيل · مبيعات التصدير" },
+    modules: [
+      {
+        name: { en: "Offline Shop-Floor Terminal + Camera QR", ar: "شاشة أرض المصنع أوفلاين + كاميرا QR" },
+        route: "/dashboard/floor-terminal",
+        summary: {
+          en: "Large-button worker UI that works 100% offline, scans QR codes via camera, and auto-syncs.",
+          ar: "واجهة مبسطة بأزرار كبيرة تعمل أوفلاين بالكامل، وتمسح الـ QR بالكاميرا لبدء وإنهاء التشغيلات والجرد.",
+        },
+      },
+      {
+        name: { en: "Block Yard, Bundles & Individual QR Slabs", ar: "ساحة البلوكات والطاولات وألواح QR الفردية" },
+        route: "/dashboard/block-yard",
+        summary: {
+          en: "Auto-split Grade-B sub-bundles in Fast Mode or convert any bundle into photo + QR export slabs.",
+          ar: "تقسيم تلقائي لدرجة B في الوضع السريع أو تحويل بضغطة زر لألواح فردية بصورة ومقاس وملصق QR.",
+        },
+      },
+      {
+        name: { en: "Executive Command Overview", ar: "لوحة القيادة التنفيذية" },
+        route: "/dashboard",
+        summary: {
+          en: "Real-time KPIs across all 5 stations: m² output, wire wear, utilization, and net margin.",
+          ar: "مؤشرات لحظية عبر المحطات الـ 5: الإنتاجية، وتآكل السلك، والاستغلال، وصافي الربح.",
+        },
+      },
+      {
+        name: { en: "Operations Registry & 60s Telemetry", ar: "سجل العمليات وقراءات 60 ثانية" },
+        route: "/dashboard/operations",
+        summary: {
+          en: "Multi-saw registry (Multi-Wire, Gang, Mono, Disc) with 28-channel telemetry zoom charts.",
+          ar: "سجل متعدد المناشير مع مقارنة خطة الخطوات ومخططات زووم لـ 28 قناة استشعار.",
+        },
+      },
+    ],
+  },
+  {
+    id: "costing-erp",
+    label: { en: "Cumulative Costing & ERP", ar: "التكلفة التراكمية والـ ERP" },
+    headline: {
+      en: "True cumulative $/m² with automatic breakage cost redistribution.",
+      ar: "التكلفة التراكمية الحقيقية للمتر المربع مع إعادة توزيع الكسر تلقائياً.",
+    },
+    description: {
+      en: "Accumulate costs from Block Yard through CNC Fabrication inside SQL views, protect margins from breakage/waste, and link directly to customer orders.",
+      ar: "اجمع التكاليف من البلوك حتى الفريزة داخل SQL، واحمِ هوامشك من الكسر والهالك، واربطها بأوامر العملاء.",
+    },
+    audience: { en: "Factory Owners · Accountants · Sales", ar: "أصحاب المصانع · المحاسبون · المبيعات" },
+    modules: [
+      {
+        name: { en: "5-Station Cumulative Costing Engine", ar: "محرك التكلفة التراكمية لـ 5 محطات" },
+        route: "/dashboard/costing",
+        summary: {
+          en: "bundle_cost_kpis & slab_cost_kpis accumulate every station cost and auto-redistribute breakage.",
+          ar: "يحسب التكلفة المتراكمة بعد كل محطة ويعيد توزيع تكلفة الألواح المكسورة تلقائياً على السليم.",
+        },
+      },
+      {
+        name: { en: "Customer Orders & Quality Allocation", ar: "أوامر العملاء وتخصيص الجودة" },
+        route: "/dashboard/orders",
+        summary: {
+          en: "Atomic order creation, bundle/slab allocation with over-allocation guards, and QC records.",
+          ar: "إنشاء ذري للأوامر، وتخصيص الطاولات والألواح مع منع التخصيص الزائد وتوثيق الجودة.",
+        },
+      },
+      {
+        name: { en: "Consumables Inventory (Wire, Epoxy, Abrasives)", ar: "مخزون المستلزمات (سلك، إيبوكسي، جلي)" },
+        route: "/dashboard/inventory",
+        summary: {
+          en: "Track diamond wires, resin chemicals, polishing abrasives, spare parts, and reorder lead times.",
+          ar: "متابعة أرصدة الأسلاك وكيماويات الإيبوكسي وأحجار الجلي وقطع الغيار وفترات التوريد.",
+        },
+      },
+      {
+        name: { en: "Preventive Maintenance & Work Orders", ar: "الصيانة الوقائية وأوامر الشغل" },
+        route: "/dashboard/maintenance",
+        summary: {
+          en: "Scheduled maintenance across saws, ovens, polishers, and bridge saws with full audit history.",
+          ar: "جداول صيانة وقائية للمناشير والأفران والجلايات والفريزات مع سجل تدقيق كامل.",
+        },
+      },
+    ],
+  },
+  {
+    id: "wires-rollers",
+    label: { en: "Wires, Rollers & Guard", ar: "الأسلاك والدرافيل والحماية" },
+    headline: {
+      en: "Protect your highest-cost consumables and precision saw hardware.",
+      ar: "احمِ أعلى مستلزماتك تكلفة ومعداتك الميكانيكية الدقيقة.",
+    },
+    description: {
+      en: "Manage diamond wire spools across First and Second use, track Changsha Beto DX3623J 736-groove roller drums, and detect break risk before a wire snaps.",
+      ar: "أدِر بكرات السلك الماسي، وتتبّع درافيل الـ 736 مجرى، واكتشف خطر انقطاع السلك لحظياً قبل وقوعه.",
+    },
+    audience: { en: "Mechanical Engineers · Maintenance · Procurement", ar: "مهندسو الميكانيكا · الصيانة · المشتريات" },
+    modules: [
+      {
+        name: { en: "Wire Break Guard (Live Telemetry)", ar: "حارس انقطاع السلك (لحظي)" },
+        route: "/dashboard/wire-guard",
+        summary: {
+          en: "Streams live edge readings, scores tension/load break risk, and triggers Andon escalations.",
+          ar: "يستقبل القراءات الحية، ويقيّم خطر انقطاع السلك، ويرفع تنبيهات الأندون تلقائياً.",
+        },
+      },
+      {
+        name: { en: "Diamond Wire Spool Lifecycle", ar: "دورة حياة بكرات السلك الماسي" },
+        route: "/dashboard/wires",
+        summary: {
+          en: "Tracks cumulative m², linear meters consumed, wear rate (m/m²), and First vs. Second use.",
+          ar: "يتتبع المساحة التراكمية والأمتار المستهلكة ومعدل التآكل وحالة الاستخدام الأول والثاني.",
+        },
+      },
+      {
+        name: { en: "Roller Drums & 736-Groove Manager", ar: "إدارة الدرافيل والـ 736 مجرى" },
+        route: "/dashboard/grooves",
+        summary: {
+          en: "Blueprint-aligned tracking for 330mm OD, 290mm recoat limit, 7 staggered sets, ±0.02mm QC.",
+          ar: "تتبع دقيق للقطر الخارجي 330مم وحد إعادة التغطية 290مم والـ 7 مجموعات المتداخلة.",
+        },
+      },
+      {
+        name: { en: "Shop-Floor Groove Sheet", ar: "شيت المجاري لأرضية المصنع" },
+        route: "/dashboard/groove-sheet",
+        summary: {
+          en: "Touch-friendly technician sheet for logging groove swaps, diameter measurements, and wear events.",
+          ar: "واجهة سهلة للفنيين لتسجيل تبديل المجاري وقياسات الأقطار وأحداث التآكل.",
+        },
+      },
+    ],
+  },
+  {
+    id: "or-lean-ai",
+    label: { en: "OR, Lean & AI Agent", ar: "بحوث العمليات وLean والذكاء الاصطناعي" },
+    headline: {
+      en: "Mathematical optimization, Lean execution, and AI analytics in one place.",
+      ar: "التحسين الرياضي والتصنيع الرشيق ومحلل الذكاء الاصطناعي في مكان واحد.",
+    },
+    description: {
+      en: "Schedule cutting queues, run Monte Carlo due-date forecasts, manage Andon/SMED/5S, and ask the AI Data Agent anything in Arabic or English.",
+      ar: "جدوِل طوابير القطع، وشغّل توقعات مونت كارلو، وأدِر الأندون وSMED و5S، واسأل محلل الذكاء الاصطناعي بالعربية أو الإنجليزية.",
+    },
+    audience: { en: "Industrial Engineers · Executives · Operations", ar: "مهندسو الصناعة · التنفيذيون · العمليات" },
+    modules: [
+      {
+        name: { en: "AI Data Agent & Persistent Memory", ar: "وكيل البيانات الذكي والذاكرة الدائمة" },
+        route: "/dashboard/ai-agent",
+        summary: {
+          en: "Manager-only analyst supporting LLM providers or zero-key deterministic SQL mode.",
+          ar: "محلل ذكي للمديرين يدعم نماذج الذكاء الاصطناعي أو الوضع المحلي الحتمي المباشر على SQL.",
+        },
+      },
+      {
+        name: { en: "Operations Research (OR) Optimizer", ar: "مُحسّن بحوث العمليات (OR)" },
+        route: "/dashboard/optimization",
+        summary: {
+          en: "Job scheduler, what-if capacity simulator, thickness mix yield optimizer, and commercial quote engine.",
+          ar: "مجدول عمليات، ومحاكي طاقة إنتاجية، ومحسّن عائد السماكات، ومحرك تسعير تجاري.",
+        },
+      },
+      {
+        name: { en: "Lean Suite & Executive TV Wallboard", ar: "التصنيع الرشيق وشاشة العرض التلفزيونية" },
+        route: "/dashboard/lean",
+        summary: {
+          en: "Interactive Andon calls, SMED changeover analytics, Kaizen actions, 5S audits, and TV display.",
+          ar: "نداءات أندون تفاعلية، وتحليل أزمنة التبديل SMED، وكايزن، و5S، وشاشة متابعة حية.",
+        },
+      },
+      {
+        name: { en: "PlatformConfig Modular Settings & RBAC", ar: "إعدادات المراحل المرنة والصلاحيات" },
+        route: "/dashboard/settings",
+        summary: {
+          en: "Enable/hide any of the 5 stations per plant, manage 5-role RLS, white-label branding & audit logs.",
+          ar: "تفعيل/إخفاء أي محطة حسب المصنع، وإدارة 5 أدوار وظيفية، والهوية البصرية، وسجل التدقيق.",
+        },
+      },
+    ],
+  },
+];
+
+export const RBAC_ROLES: RolePermission[] = [
+  {
+    role: "admin",
+    title: { en: "Admin", ar: "مدير النظام" },
+    scope: { en: "Full plant control, PlatformConfig stages, users & calibration", ar: "تحكم كامل بالمصنع وتفعيل المراحل والمستخدمين والمعايرة" },
+    kpis: true,
+    ingest: true,
+    masterData: true,
+    costing: true,
+    admin: true,
+  },
+  {
+    role: "supervisor",
+    title: { en: "Supervisor", ar: "مشرف التشغيل" },
+    scope: { en: "All 5 stations, uploads, bundle splits, orders & AI Agent", ar: "المحطات الـ 5 والاستيراد وتقسيم الطاولات والأوامر والذكاء الاصطناعي" },
+    kpis: true,
+    ingest: true,
+    masterData: true,
+    costing: true,
+    admin: false,
+  },
+  {
+    role: "accountant",
+    title: { en: "Accountant", ar: "المحاسب المالي" },
+    scope: { en: "Cumulative costing, breakage impact, margins & financial exports", ar: "التكلفة التراكمية وأثر الكسر والهوامش والتقارير المالية" },
+    kpis: true,
+    ingest: false,
+    masterData: false,
+    costing: true,
+    admin: false,
+  },
+  {
+    role: "operator",
+    title: { en: "Operator", ar: "مشغل المحطة" },
+    scope: { en: "Offline Floor Terminal, camera QR scans, shift logs & QC entries", ar: "شاشة أرض المصنع أوفلاين، مسح QR بالكاميرا، سجلات الوردية والجودة" },
+    kpis: true,
+    ingest: true,
+    masterData: false,
+    costing: false,
+    admin: false,
+  },
+  {
+    role: "viewer",
+    title: { en: "Viewer", ar: "مشاهد (قراءة فقط)" },
+    scope: { en: "Read-only access to dashboards, KPIs, wallboard & reports", ar: "صلاحية قراءة فقط للوحات والمؤشرات وشاشة العرض والتقارير" },
+    kpis: true,
+    ingest: false,
+    masterData: false,
+    costing: false,
+    admin: false,
+  },
+];
+
+export const FAQ_ITEMS: FaqItem[] = [
+  {
+    question: {
+      en: "Can a factory that only has a Polisher & Bridge Saw (or only a Multi-Wire Saw) use StonePlant OS?",
+      ar: "هل يمكن لمصنع لديه جلاية وفريزة فقط (أو مالتي واير فقط) استخدام StonePlant OS؟",
+    },
+    answer: {
+      en: "Yes! Using PlatformConfig settings, any factory can enable only the stations it operates today and activate additional stations as it expands—with zero database changes.",
+      ar: "نعم بالتأكيد! من خلال إعدادات PlatformConfig يمكن لأي مصنع تفعيل المحطات الموجودة لديه فقط وإخفاء الباقي، وتفعيل محطات جديدة لاحقاً مع توسع المصنع دون أي تعديل في قاعدة البيانات.",
+    },
+  },
+  {
+    question: {
+      en: "How does automatic breakage cost redistribution work?",
+      ar: "كيف تعمل إعادة التوزيع التلقائية لتكلفة الكسر والهالك؟",
+    },
+    answer: {
+      en: "bundle_cost_kpis and slab_cost_kpis sum every cost accumulated across prior stations (block, freight, squaring, sawing, epoxy, polishing, CNC). Whenever broken slabs or offcut waste reduce surviving m², the SQL view automatically divides total accumulated cost by surviving intact m² so your unit cost and Gross Margin % stay 100% accurate.",
+      ar: "تجمع عروض SQL كافة التكاليف المتراكمة من المحطات السابقة (البلوك، النقل، الترويس، النشر، الإيبوكسي، الجلي، الفريزة)، وعند تسجيل كسر ألواح أو هالك تفصيل، يُعاد تقسيم إجمالي التكلفة تلقائياً على الأمتار السليمة المتبقية لتبقى تكلفة المتر وهامش الربح دقيقة 100%.",
+    },
+  },
+  {
+    question: {
+      en: "Do workers need constant Wi-Fi or barcode printers on the factory floor?",
+      ar: "هل يحتاج العمال إلى إنترنت دائم أو طابعات باركود على أرض المصنع؟",
+    },
+    answer: {
+      en: "No. In Fast Mode, workers operate on slab_bundles with automatic sub-bundle splitting (no barcode printing required). The /dashboard/floor-terminal works 100% offline and syncs automatically, while Luxury/Export Mode lets you generate individual QR slabs with one click and scan them using any phone or tablet camera.",
+      ar: "لا. في الوضع السريع يعمل العمال على مستوى الطاولة مع تقسيم تلقائي لدرجات الفرز دون طباعة باركود. وتعمل شاشة /dashboard/floor-terminal أوفلاين بالكامل وتزامن تلقائياً، بينما يتيح الوضع الفاخر تحويل أي طاولة لألواح QR فردية ومسحها بكاميرا أي موبايل أو تابلت.",
+    },
+  },
+  {
+    question: {
+      en: "Is the platform ready for future PLC connections from Polishers and CNC Bridge Saws?",
+      ar: "هل المنصة جاهزة لاستقبال ملفات PLC من الجلايات والفريزات مستقبلاً؟",
+    },
+    answer: {
+      en: "Yes. Today it ingests 28-channel multi-wire PLC log.CSV and live Wire Break Guard streams, and the underlying PostgreSQL schema is already architected to accept Polisher and Bridge Saw/CNC PLC telemetry without schema rewrites.",
+      ar: "نعم. يستقبل النظام اليوم ملفات 28 قناة PLC لمناشير السلك وبث حارس السلك اللحظي، وبنية قاعدة البيانات جاهزة بالفعل لاستقبال قراءات PLC الجلايات والفريزات مستقبلاً بدون تعديل قاعدة البيانات.",
+    },
+  },
+];

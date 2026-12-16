@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireTenantRole } from "@/lib/auth";
 import { handleApiError } from "@/lib/api-error";
 import { createServiceRoleClient } from "@/lib/db";
 
 export async function DELETE(request: NextRequest) {
   try {
-    await requireRole(["admin", "supervisor"]);
+    const actor = await requireTenantRole(["admin", "supervisor"]);
     const batchId = request.nextUrl.searchParams.get("batchId");
     if (!batchId) {
       return NextResponse.json({ error: "Missing batchId parameter" }, { status: 400 });
@@ -17,6 +17,7 @@ export async function DELETE(request: NextRequest) {
       .from("upload_batches")
       .select("id, storage_path")
       .eq("id", batchId)
+      .eq("tenant_id", actor.tenant_id)
       .single();
 
     if (batchErr || !batch) {
@@ -27,13 +28,22 @@ export async function DELETE(request: NextRequest) {
       await adminDb.storage.from("raw-logs").remove([batch.storage_path]);
     }
 
-    await adminDb.from("data_checks").delete().eq("batch_id", batchId);
-    await adminDb.from("operations").delete().eq("created_batch_id", batchId);
+    await adminDb
+      .from("data_checks")
+      .delete()
+      .eq("batch_id", batchId)
+      .eq("tenant_id", actor.tenant_id);
+    await adminDb
+      .from("operations")
+      .delete()
+      .eq("created_batch_id", batchId)
+      .eq("tenant_id", actor.tenant_id);
 
     const { error: delErr } = await adminDb
       .from("upload_batches")
       .delete()
-      .eq("id", batchId);
+      .eq("id", batchId)
+      .eq("tenant_id", actor.tenant_id);
 
     if (delErr) {
       return NextResponse.json({ error: delErr.message }, { status: 500 });

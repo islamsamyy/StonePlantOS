@@ -17,12 +17,24 @@ export async function POST(request: NextRequest) {
     const authHeader = request.headers.get("authorization");
     const hasBearer = Boolean(authHeader && /^Bearer\s+/i.test(authHeader));
 
+    const adminDb = createServiceRoleClient();
+
     if (hasBearer) {
-      const ok = verifyLiveIngestBearer(
+      const token = authHeader!.replace(/^Bearer\s+/i, "").trim();
+      let authorized = verifyLiveIngestBearer(
         authHeader,
         process.env.WIRECUT_LIVE_INGEST_KEY
       );
-      if (!ok) {
+      if (!authorized && token) {
+        const { data: tenantMatch } = await adminDb
+          .from("tenants")
+          .select("id")
+          .eq("ingest_api_key", token)
+          .eq("is_active", true)
+          .maybeSingle();
+        authorized = Boolean(tenantMatch?.id);
+      }
+      if (!authorized) {
         return NextResponse.json(
           { error: "Invalid or unconfigured live ingest bearer key." },
           { status: 401 }
@@ -47,7 +59,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const adminDb = createServiceRoleClient();
     const store = createSupabaseLiveTelemetryStore(adminDb);
     const result = await processLiveTelemetryBatch(store, parsed.data);
 

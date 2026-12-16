@@ -27,9 +27,9 @@ export default function MaadiLogo({
   subtitleText,
 }: MaadiLogoProps) {
   const { config } = usePlatformConfig();
-  const src = logoUrl || config.logo_url || "/maadi-logo.png";
-  const alt = altText || config.company_name || "Maadi Marble";
-  const title = titleText || config.platform_title || "WireCut OS";
+  const src = logoUrl || config.logo_url || "/stoneplant-logo.png";
+  const alt = altText || config.company_name || "StonePlant OS";
+  const title = titleText || config.platform_title || "StonePlant OS";
   const subtitle = subtitleText || config.platform_subtitle || "Multi-Wire Saw ERP";
   const isExternal = /^https?:\/\//i.test(src);
 
@@ -41,7 +41,7 @@ export default function MaadiLogo({
         alt={alt}
         width={width}
         height={height}
-        className={`object-contain h-auto w-auto ${maxH}`}
+        className={`object-contain h-auto w-auto logo-theme-adaptive ${maxH}`}
       />
     ) : (
       <Image
@@ -49,7 +49,7 @@ export default function MaadiLogo({
         alt={alt}
         width={width}
         height={height}
-        className={`object-contain h-auto w-auto ${maxH}`}
+        className={`object-contain h-auto w-auto logo-theme-adaptive ${maxH}`}
         priority={priority}
       />
     );
@@ -61,21 +61,15 @@ export default function MaadiLogo({
         aria-hidden="true"
         className={`pointer-events-none select-none opacity-[0.06] dark:opacity-[0.07] ${className}`}
       >
-        <div className="bg-white/90 rounded-xl px-3 py-1.5 shadow-sm">
-          {renderImg(160, 66, "max-h-14")}
-        </div>
+        {renderImg(160, 66, "max-h-14")}
       </div>
     );
   }
 
   if (variant === "section") {
     return (
-      <div
-        className={`inline-flex items-center gap-2 rounded-lg bg-surface-container-lowest/90 border border-outline-variant/70 px-2 py-1 shadow-xs shrink-0 ${className}`}
-      >
-        <div className="bg-white rounded px-1.5 py-0.5 flex items-center justify-center ring-1 ring-slate-900/10">
-          {renderImg(72, 30, "max-h-5")}
-        </div>
+      <div className={`inline-flex items-center gap-2 shrink-0 ${className}`}>
+        {renderImg(84, 35, "max-h-7")}
         {sectionLabel && (
           <span className="font-label-sm text-[10px] font-semibold uppercase tracking-wider text-outline pe-1">
             {sectionLabel}
@@ -87,18 +81,16 @@ export default function MaadiLogo({
 
   const dimensions =
     size === "xs"
-      ? { width: 76, height: 32, pad: "px-1.5 py-0.5", maxH: "max-h-6" }
+      ? { width: 96, height: 40, maxH: "max-h-8" }
       : size === "sm"
-      ? { width: 100, height: 42, pad: "px-2 py-1", maxH: "max-h-8" }
+      ? { width: 116, height: 48, maxH: "max-h-10" }
       : size === "lg"
-      ? { width: 168, height: 70, pad: "px-3.5 py-2", maxH: "max-h-14" }
-      : { width: 132, height: 55, pad: "px-2.5 py-1.5", maxH: "max-h-11" };
+      ? { width: 192, height: 80, maxH: "max-h-16" }
+      : { width: 144, height: 60, maxH: "max-h-12" };
 
   return (
     <div className={`inline-flex items-center gap-3 ${className}`}>
-      <div
-        className={`bg-white rounded-lg ${dimensions.pad} shadow-sm ring-1 ring-slate-900/10 dark:ring-white/20 flex items-center justify-center shrink-0`}
-      >
+      <div className="flex items-center justify-center shrink-0">
         {renderImg(dimensions.width, dimensions.height, dimensions.maxH, true)}
       </div>
       {showSubtitle && (

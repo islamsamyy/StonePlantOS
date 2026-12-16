@@ -11,12 +11,79 @@ function buildCspHeader(nonce: string): string {
   return `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none';`;
 }
 
+export function resolveTenantFromHost(hostHeader: string | null): {
+  slug: string | null;
+  customDomain: string | null;
+} {
+  if (!hostHeader) return { slug: null, customDomain: null };
+  const hostname = hostHeader.split(":")[0]?.trim().toLowerCase() ?? "";
+  if (
+    !hostname ||
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "::1" ||
+    hostname === "[::1]" ||
+    /^\d+\.\d+\.\d+\.\d+$/.test(hostname)
+  ) {
+    return { slug: null, customDomain: null };
+  }
+
+  if (hostname.endsWith(".localhost")) {
+    const sub = hostname.slice(0, -".localhost".length);
+    if (!sub || sub === "www" || sub === "app") {
+      return { slug: null, customDomain: null };
+    }
+    return { slug: sub, customDomain: null };
+  }
+
+  const rootDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "")
+    .trim()
+    .toLowerCase();
+  if (rootDomain) {
+    if (hostname === rootDomain || hostname === `www.${rootDomain}`) {
+      return { slug: null, customDomain: null };
+    }
+    if (hostname.endsWith(`.${rootDomain}`)) {
+      const sub = hostname.slice(0, -(`.${rootDomain}`).length);
+      if (!sub || sub === "www" || sub === "app") {
+        return { slug: null, customDomain: null };
+      }
+      return { slug: sub, customDomain: null };
+    }
+    if (!hostname.endsWith(".vercel.app")) {
+      return { slug: null, customDomain: hostname };
+    }
+    return { slug: null, customDomain: null };
+  }
+
+  if (hostname.endsWith(".vercel.app")) {
+    return { slug: null, customDomain: null };
+  }
+
+  const parts = hostname.split(".");
+  if (parts.length >= 3 && parts[0] !== "www" && parts[0] !== "app") {
+    return { slug: parts[0], customDomain: null };
+  }
+
+  return { slug: null, customDomain: null };
+}
+
 export async function middleware(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const cspHeader = buildCspHeader(nonce);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", cspHeader);
+
+  const { slug, customDomain } = resolveTenantFromHost(
+    request.headers.get("host")
+  );
+  if (slug) {
+    requestHeaders.set("x-tenant-slug", slug);
+  }
+  if (customDomain) {
+    requestHeaders.set("x-tenant-host", customDomain);
+  }
 
   let supabaseResponse = NextResponse.next({
     request: {
@@ -59,6 +126,7 @@ export async function middleware(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
   const isPublicPath =
+    pathname === "/" ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/_next") ||
@@ -70,6 +138,7 @@ export async function middleware(request: NextRequest) {
     pathname === "/sw.js" ||
     pathname === "/api/health" ||
     pathname === "/api/telemetry/live" ||
+    pathname === "/api/webhooks/stripe" ||
     pathname === "/favicon.ico";
 
   if (!user && !isPublicPath) {

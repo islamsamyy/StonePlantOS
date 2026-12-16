@@ -302,6 +302,7 @@ export type Database = {
           resolved_by: string | null
           severity: string
           status: string
+          tenant_id: string
           value: string | null
         }
         Insert: {
@@ -315,6 +316,7 @@ export type Database = {
           resolved_by?: string | null
           severity: string
           status?: string
+          tenant_id?: string
           value?: string | null
         }
         Update: {
@@ -328,6 +330,7 @@ export type Database = {
           resolved_by?: string | null
           severity?: string
           status?: string
+          tenant_id?: string
           value?: string | null
         }
         Relationships: [
@@ -1308,6 +1311,54 @@ export type Database = {
         }
         Relationships: []
       }
+      memberships: {
+        Row: {
+          created_at: string
+          id: string
+          ingest_api_key: string | null
+          is_active: boolean
+          role: string
+          tenant_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          ingest_api_key?: string | null
+          is_active?: boolean
+          role: string
+          tenant_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ingest_api_key?: string | null
+          is_active?: boolean
+          role?: string
+          tenant_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memberships_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "memberships_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       offline_sync_receipts: {
         Row: {
           client_id: string
@@ -1563,6 +1614,7 @@ export type Database = {
           machine_code: string
           started_at: string
           status: string
+          tenant_id: string
           updated_at: string
         }
         Insert: {
@@ -1575,6 +1627,7 @@ export type Database = {
           machine_code?: string
           started_at: string
           status?: string
+          tenant_id?: string
           updated_at?: string
         }
         Update: {
@@ -1587,6 +1640,7 @@ export type Database = {
           machine_code?: string
           started_at?: string
           status?: string
+          tenant_id?: string
           updated_at?: string
         }
         Relationships: [
@@ -1774,6 +1828,7 @@ export type Database = {
           email: string
           full_name: string | null
           id: string
+          ingest_api_key: string | null
           is_active: boolean
           role: string
           updated_at: string
@@ -1792,6 +1847,7 @@ export type Database = {
           email?: string
           full_name?: string | null
           id?: string
+          ingest_api_key?: string | null
           is_active?: boolean
           role?: string
           updated_at?: string
@@ -2272,6 +2328,7 @@ export type Database = {
           schedule_config: Json
           slab_factor: number
           telemetry_sampling_sec: number
+          tenant_id: string
           updated_at: string
           updated_by: string | null
         }
@@ -2295,6 +2352,7 @@ export type Database = {
           schedule_config?: Json
           slab_factor?: number
           telemetry_sampling_sec?: number
+          tenant_id?: string
           updated_at?: string
           updated_by?: string | null
         }
@@ -2318,6 +2376,7 @@ export type Database = {
           schedule_config?: Json
           slab_factor?: number
           telemetry_sampling_sec?: number
+          tenant_id?: string
           updated_at?: string
           updated_by?: string | null
         }
@@ -2338,6 +2397,7 @@ export type Database = {
           notes: string | null
           power_rating_kw: number | null
           status: string
+          tenant_id: string
           updated_at: string
           wire_count: number | null
           wire_guard_config: Json | null
@@ -2356,6 +2416,7 @@ export type Database = {
           notes?: string | null
           power_rating_kw?: number | null
           status?: string
+          tenant_id?: string
           updated_at?: string
           wire_count?: number | null
           wire_guard_config?: Json | null
@@ -2374,6 +2435,7 @@ export type Database = {
           notes?: string | null
           power_rating_kw?: number | null
           status?: string
+          tenant_id?: string
           updated_at?: string
           wire_count?: number | null
           wire_guard_config?: Json | null
@@ -2865,6 +2927,51 @@ export type Database = {
           },
         ]
       }
+      tenants: {
+        Row: {
+          created_at: string
+          custom_domain: string | null
+          id: string
+          ingest_api_key: string | null
+          is_active: boolean
+          limits: Json
+          name: string
+          plan: string
+          slug: string
+          stripe_customer_id: string | null
+          subscription_status: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          custom_domain?: string | null
+          id?: string
+          ingest_api_key?: string | null
+          is_active?: boolean
+          limits?: Json
+          name: string
+          plan?: string
+          slug: string
+          stripe_customer_id?: string | null
+          subscription_status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          custom_domain?: string | null
+          id?: string
+          ingest_api_key?: string | null
+          is_active?: boolean
+          limits?: Json
+          name?: string
+          plan?: string
+          slug?: string
+          stripe_customer_id?: string | null
+          subscription_status?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       upload_batches: {
         Row: {
           checks_raised: number
@@ -2876,6 +2983,7 @@ export type Database = {
           rows_read: number
           rows_rejected: number
           storage_path: string | null
+          tenant_id: string
           uploaded_by: string | null
         }
         Insert: {
@@ -2888,6 +2996,7 @@ export type Database = {
           rows_read?: number
           rows_rejected?: number
           storage_path?: string | null
+          tenant_id?: string
           uploaded_by?: string | null
         }
         Update: {
@@ -2900,6 +3009,7 @@ export type Database = {
           rows_read?: number
           rows_rejected?: number
           storage_path?: string | null
+          tenant_id?: string
           uploaded_by?: string | null
         }
         Relationships: []

@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { requireRole } from "@/lib/auth";
+import { requireTenantRole } from "@/lib/auth";
 import { handleApiError } from "@/lib/api-error";
 import { createServiceRoleClient } from "@/lib/db";
 import { normalizeCleanedCsvFilename } from "@/lib/machine-log";
 
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(["admin", "supervisor", "operator", "accountant", "viewer"]);
+    const actor = await requireTenantRole(["admin", "supervisor", "operator", "accountant", "viewer"]);
     const batchId = request.nextUrl.searchParams.get("batchId");
     if (!batchId) {
       return NextResponse.json({ error: "Missing batchId parameter" }, { status: 400 });
@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
       .from("upload_batches")
       .select("filename, storage_path")
       .eq("id", batchId)
+      .eq("tenant_id", actor.tenant_id)
       .single();
 
     if (batchErr || !batch || !batch.storage_path) {

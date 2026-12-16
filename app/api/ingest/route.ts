@@ -114,6 +114,7 @@ export async function processSingleCsvText(params: {
   existingStoragePath?: string | null;
   actorId?: string | null;
   actorRole?: string | null;
+  tenantId?: string | null;
 }): Promise<FileIngestReport> {
   const { filename, csvText } = params;
 
@@ -426,20 +427,32 @@ export async function processSingleCsvText(params: {
       let wbgThresholds = kpiConfigSchema.parse({});
       let opMachineCode = "MWS-01";
       try {
+        const opQuery = adminDb
+          .from("operations")
+          .select("machine_code, tenant_id")
+          .eq("id", parsed.operation_id);
+        const settingsQuery = params.tenantId
+          ? adminDb
+              .from("settings")
+              .select("kpi_config")
+              .eq("tenant_id", params.tenantId)
+              .maybeSingle()
+          : adminDb.from("settings").select("kpi_config").eq("id", 1).maybeSingle();
+
         const [{ data: opRow }, { data: kpiSettings }] = await Promise.all([
-          adminDb
-            .from("operations")
-            .select("machine_code")
-            .eq("id", parsed.operation_id)
-            .maybeSingle(),
-          adminDb.from("settings").select("kpi_config").eq("id", 1).maybeSingle(),
+          opQuery.maybeSingle(),
+          settingsQuery,
         ]);
         opMachineCode = opRow?.machine_code || "MWS-01";
-        const { data: machRow } = await adminDb
+        const effectiveTenantId = params.tenantId ?? opRow?.tenant_id ?? null;
+        let machQuery = adminDb
           .from("machines")
           .select("wire_guard_config")
-          .eq("code", opMachineCode)
-          .maybeSingle();
+          .eq("code", opMachineCode);
+        if (effectiveTenantId) {
+          machQuery = machQuery.eq("tenant_id", effectiveTenantId);
+        }
+        const { data: machRow } = await machQuery.maybeSingle();
         wbgThresholds = resolveWireGuardThresholds(
           (kpiSettings?.kpi_config ?? {}) as Partial<WireGuardThresholds>,
           (machRow?.wire_guard_config ?? null) as Partial<WireGuardThresholds> | null
@@ -618,6 +631,7 @@ export async function POST(request: NextRequest) {
         dimensionsInCm: optionsParsed.data.dimensionsInCm,
         actorId: actor.id,
         actorRole: actor.role,
+        tenantId: actor.tenant_id,
       });
       reports.push(report);
     } else if (contentType.includes("multipart/form-data")) {

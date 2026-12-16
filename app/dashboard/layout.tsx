@@ -31,7 +31,13 @@ export default async function DashboardLayout({
   children: ReactNode;
 }) {
   const profile = await getCurrentProfile();
-  if (!profile || !profile.is_active) {
+  if (!profile) {
+    redirect("/login");
+  }
+  if (!profile.tenant_id) {
+    redirect("/onboarding");
+  }
+  if (!profile.is_active) {
     redirect("/login");
   }
 

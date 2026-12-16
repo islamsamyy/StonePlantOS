@@ -19,6 +19,7 @@ vi.mock("@/lib/auth", () => ({
   AuthError: MockAuthError,
   ForbiddenError: MockForbiddenError,
   requireRole: (...args: unknown[]) => mockRequireRole(...args),
+  requireTenantRole: (...args: unknown[]) => mockRequireRole(...args),
 }));
 
 vi.mock("@/lib/api-error", () => ({

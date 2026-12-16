@@ -29,12 +29,14 @@ vi.mock("@/lib/auth", () => ({
   AuthError: MockAuthError,
   ForbiddenError: MockForbiddenError,
   requireRole: (...args: unknown[]) => mockRequireRole(...args),
+  requireTenantRole: (...args: unknown[]) => mockRequireRole(...args),
 }));
 
 vi.mock("../lib/auth", () => ({
   AuthError: MockAuthError,
   ForbiddenError: MockForbiddenError,
   requireRole: (...args: unknown[]) => mockRequireRole(...args),
+  requireTenantRole: (...args: unknown[]) => mockRequireRole(...args),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -211,7 +213,7 @@ describe("Core API routes coverage", () => {
   });
 
   it("DELETE /api/ingest/delete validates batchId and deletes batch", async () => {
-    mockRequireRole.mockResolvedValue({ id: "u1", role: "admin" });
+    mockRequireRole.mockResolvedValue({ id: "u1", role: "admin", tenant_id: "t1" });
     const badRes = await deleteIngestRoute(
       new NextRequest("http://localhost/api/ingest/delete", {
         method: "DELETE",
@@ -219,19 +221,28 @@ describe("Core API routes coverage", () => {
     );
     expect(badRes.status).toBe(400);
 
+    const makeDeleteChain = () => {
+      const chain: Record<string, unknown> = {
+        eq: () => chain,
+        then: (resolve: (v: { error: null }) => void) => resolve({ error: null }),
+      };
+      return chain;
+    };
+    const makeSelectChain = () => {
+      const chain: Record<string, unknown> = {
+        eq: () => chain,
+        single: async () => ({
+          data: { id: 12, storage_path: null },
+          error: null,
+        }),
+      };
+      return chain;
+    };
+
     mockCreateServiceRoleClient.mockReturnValue({
       from: () => ({
-        select: () => ({
-          eq: () => ({
-            single: async () => ({
-              data: { id: 12, storage_path: null },
-              error: null,
-            }),
-          }),
-        }),
-        delete: () => ({
-          eq: async () => ({ error: null }),
-        }),
+        select: () => makeSelectChain(),
+        delete: () => makeDeleteChain(),
       }),
     });
     const okRes = await deleteIngestRoute(

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { safeAction } from "@/lib/safe-action";
+import { assertTenantQuota } from "../../../lib/quotas";
 import { createUserServerClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/lib/database.types";
 import {
@@ -553,7 +554,7 @@ export async function upsertMachineAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  return safeAction(["admin", "supervisor"], async () => {
+  return safeAction(["admin", "supervisor"], async (_userId, profile) => {
     const parsed = machineSchema.safeParse({
       code: formData.get("code"),
       name: formData.get("name"),
@@ -577,6 +578,19 @@ export async function upsertMachineAction(
     if (!parsed.success) return formatZodError(parsed.error);
 
     const supabase = await createUserServerClient();
+    if (profile.tenant_id) {
+      const { data: existingMachine } = await supabase
+        .from("machines")
+        .select("code")
+        .eq("code", parsed.data.code)
+        .eq("tenant_id", profile.tenant_id)
+        .maybeSingle();
+
+      if (!existingMachine) {
+        await assertTenantQuota(supabase, profile.tenant_id, "machines");
+      }
+    }
+
     if (parsed.data.is_default) {
       await supabase
         .from("machines")
@@ -586,6 +600,7 @@ export async function upsertMachineAction(
 
     const { error } = await supabase.from("machines").upsert(
       {
+        ...(profile.tenant_id ? { tenant_id: profile.tenant_id } : {}),
         code: parsed.data.code,
         name: parsed.data.name,
         model: parsed.data.model ?? null,
@@ -606,7 +621,7 @@ export async function upsertMachineAction(
         labour_rate_per_h: parsed.data.labour_rate_per_h ?? null,
         updated_at: new Date().toISOString(),
       } as unknown as Database["public"]["Tables"]["machines"]["Insert"],
-      { onConflict: "code" }
+      { onConflict: profile.tenant_id ? "tenant_id,code" : "code" }
     );
 
     if (error) return { ok: false, message: error.message };

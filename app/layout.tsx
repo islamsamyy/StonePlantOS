@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-page-custom-font */
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
+import Script from "next/script";
 import "./globals.css";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { LocaleProvider } from "./components/LocaleProvider";
@@ -18,9 +19,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Maadi Marble | WireCut OS - Multi-Wire Saw ERP",
-  description: "Maadi Marble Real-time Operations & Multi-Wire Production ERP System",
-  applicationName: "WireCut OS",
+  title: "StonePlant OS — End-to-End 5-Station Stone Factory OS",
+  description: "StonePlant OS End-to-End Stone Factory Costing, PLC MES & Production ERP",
+  applicationName: "StonePlant OS",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -79,7 +80,9 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <script
+        <Script
+          id="theme-init"
+          strategy="beforeInteractive"
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
         />

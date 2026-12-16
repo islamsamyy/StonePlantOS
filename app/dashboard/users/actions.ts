@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { requireTenantRole } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/db";
+import { assertTenantQuota } from "../../../lib/quotas";
 
 const updateRoleSchema = z.object({
   userId: z.string().uuid(),
@@ -23,7 +24,7 @@ const inviteUserSchema = z.object({
 });
 
 export async function updateUserRoleAction(formData: FormData) {
-  await requireRole(["admin"]);
+  const actor = await requireTenantRole(["admin"]);
 
   const parsed = updateRoleSchema.safeParse({
     userId: formData.get("userId"),
@@ -36,9 +37,10 @@ export async function updateUserRoleAction(formData: FormData) {
 
   const adminDb = createServiceRoleClient();
   const { error } = await adminDb
-    .from("profiles")
+    .from("memberships")
     .update({ role: parsed.data.role, updated_at: new Date().toISOString() })
-    .eq("id", parsed.data.userId);
+    .eq("user_id", parsed.data.userId)
+    .eq("tenant_id", actor.tenant_id);
 
   if (error) {
     throw new Error(error.message);
@@ -48,7 +50,7 @@ export async function updateUserRoleAction(formData: FormData) {
 }
 
 export async function toggleUserActiveAction(formData: FormData) {
-  const actor = await requireRole(["admin"]);
+  const actor = await requireTenantRole(["admin"]);
 
   const parsed = toggleActiveSchema.safeParse({
     userId: formData.get("userId"),
@@ -65,30 +67,23 @@ export async function toggleUserActiveAction(formData: FormData) {
 
   const adminDb = createServiceRoleClient();
   const { error } = await adminDb
-    .from("profiles")
+    .from("memberships")
     .update({
       is_active: parsed.data.isActive,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", parsed.data.userId);
+    .eq("user_id", parsed.data.userId)
+    .eq("tenant_id", actor.tenant_id);
 
   if (error) {
     throw new Error(error.message);
-  }
-
-  const { error: banErr } = await adminDb.auth.admin.updateUserById(
-    parsed.data.userId,
-    { ban_duration: parsed.data.isActive ? "none" : "876000h" }
-  );
-  if (banErr) {
-    throw new Error(banErr.message);
   }
 
   revalidatePath("/dashboard/users");
 }
 
 export async function createOrInviteUserAction(formData: FormData) {
-  await requireRole(["admin"]);
+  const actor = await requireTenantRole(["admin"]);
 
   const parsed = inviteUserSchema.safeParse({
     email: String(formData.get("email") ?? "").trim(),
@@ -102,6 +97,8 @@ export async function createOrInviteUserAction(formData: FormData) {
   }
 
   const adminDb = createServiceRoleClient();
+  await assertTenantQuota(adminDb, actor.tenant_id, "users");
+
   const { data, error } = await adminDb.auth.admin.createUser({
     email: parsed.data.email,
     password: parsed.data.password,
@@ -111,6 +108,7 @@ export async function createOrInviteUserAction(formData: FormData) {
     },
     app_metadata: {
       role: parsed.data.role,
+      tenant_id: actor.tenant_id,
     },
   });
 
@@ -126,6 +124,16 @@ export async function createOrInviteUserAction(formData: FormData) {
       role: parsed.data.role,
       is_active: true,
     });
+
+    await adminDb.from("memberships").upsert(
+      {
+        user_id: data.user.id,
+        tenant_id: actor.tenant_id,
+        role: parsed.data.role,
+        is_active: true,
+      },
+      { onConflict: "user_id,tenant_id" }
+    );
   }
 
   revalidatePath("/dashboard/users");

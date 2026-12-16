@@ -1,4 +1,7 @@
 import { cache } from "react";
+import { headers } from "next/headers";
+import { getCurrentProfile } from "./auth";
+import { createServiceRoleClient } from "./db";
 import { createUserServerClient } from "./supabase/server";
 import {
   DEFAULT_PLATFORM_CONFIG,
@@ -27,17 +30,70 @@ function asEnumValue<T extends string>(
     : fallback;
 }
 
+async function resolvePublicTenantIdFromHeaders(): Promise<string | null> {
+  try {
+    const headerStore = await headers();
+    const slug = headerStore.get("x-tenant-slug");
+    const customDomain = headerStore.get("x-tenant-host");
+    if (!slug && !customDomain) return null;
+
+    const adminDb = createServiceRoleClient();
+    const query = adminDb
+      .from("tenants")
+      .select("id")
+      .eq("is_active", true);
+
+    const { data } = slug
+      ? await query.eq("slug", slug).maybeSingle()
+      : await query.eq("custom_domain", customDomain!).maybeSingle();
+
+    return data?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Request-cached loader for the singleton platform settings row (`public.settings`, id = 1).
- * Safely degrades to `DEFAULT_PLATFORM_CONFIG` if migration 014 columns are not yet present.
+ * Request-cached loader for the active tenant's platform settings row (`public.settings`).
+ * Safely degrades to `DEFAULT_PLATFORM_CONFIG` if no tenant row or columns are present.
  */
 export const getPlatformConfig = cache(async (): Promise<PlatformConfig> => {
   try {
+    const profile = await getCurrentProfile();
+    if (profile?.tenant_id) {
+      const supabase = await createUserServerClient();
+      const { data, error } = await supabase
+        .from("settings")
+        .select("*")
+        .eq("tenant_id", profile.tenant_id)
+        .maybeSingle();
+
+      if (!error && data) {
+        return mergePlatformConfig(data as unknown as Record<string, unknown>);
+      }
+    }
+
+    const hostTenantId = await resolvePublicTenantIdFromHeaders();
+    if (hostTenantId) {
+      const adminDb = createServiceRoleClient();
+      const { data, error } = await adminDb
+        .from("settings")
+        .select(
+          "company_name, plant_name, platform_title, platform_subtitle, logo_url, favicon_url, appearance_config, localization_config"
+        )
+        .eq("tenant_id", hostTenantId)
+        .maybeSingle();
+
+      if (!error && data) {
+        return mergePlatformConfig(data as unknown as Record<string, unknown>);
+      }
+    }
+
     const supabase = await createUserServerClient();
     const { data, error } = await supabase
       .from("settings")
       .select("*")
-      .eq("id", 1)
+      .limit(1)
       .maybeSingle();
 
     if (error || !data) {

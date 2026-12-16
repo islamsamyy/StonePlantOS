@@ -30,7 +30,7 @@ html.dark,
   --on-secondary-container: #ededed;
   --on-secondary-fixed: #000000;
   --on-secondary-fixed-variant: #262626;
-  --tertiary: #46a758;
+  --tertiary: #34d399;
   --tertiary-container: #22c55e;
   --tertiary-fixed: #62c073;
   --tertiary-fixed-dim: #46a758;
@@ -261,7 +261,8 @@ html[data-text-scale="large"] {
   html[dir="rtl"] input,
   html[dir="rtl"] select,
   html[dir="rtl"] textarea,
-  html[dir="rtl"] button {
+  html[dir="rtl"] button,
+  html[dir="rtl"] .font-mono {
     font-family: "Cairo", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
@@ -347,6 +348,12 @@ html.light .bg-surface-container,
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
+/* Keep transparent logos with white text legible in light mode while preserving brand hues */
+html.light .logo-theme-adaptive,
+[data-theme="light"] .logo-theme-adaptive {
+  filter: invert(1) hue-rotate(180deg);
+}
+
 /* Custom sleek scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
@@ -364,6 +371,102 @@ html.light .bg-surface-container,
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--outline);
+}
+
+/* Homepage motion & interactive slide/reveal animations */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes panelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-panel-enter {
+  animation: panelEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.reveal-block {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-block.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-block,
+  .animate-panel-enter,
+  .animate-border-beam,
+  .animate-marquee,
+  .animate-shimmer {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Magic UI inspired animations */
+@keyframes borderBeamSpin {
+  0% {
+    offset-distance: 0%;
+  }
+  100% {
+    offset-distance: 100%;
+  }
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 36s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-shimmer {
+  background-size: 200% 100%;
+  animation: shimmerSweep 4s ease-in-out infinite;
 }
 
 @font-face {

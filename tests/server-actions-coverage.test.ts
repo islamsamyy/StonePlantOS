@@ -12,6 +12,7 @@ const { mockRequireRole, MockForbiddenError } = vi.hoisted(() => {
 
 vi.mock("@/lib/auth", () => ({
   requireRole: (...args: unknown[]) => mockRequireRole(...args),
+  requireTenantRole: (...args: unknown[]) => mockRequireRole(...args),
   getCurrentProfile: vi.fn().mockResolvedValue(null),
   ForbiddenError: MockForbiddenError,
 }));
