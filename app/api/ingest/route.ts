@@ -228,6 +228,7 @@ export async function processSingleCsvText(params: {
       kind: "operations",
       filename,
       storage_path: storagePath,
+      tenant_id: params.tenantId ?? null,
       actor_id: params.actorId ?? null,
       actor_role: params.actorRole ?? null,
       rows_read: parsed.rows_read,
@@ -276,6 +277,7 @@ export async function processSingleCsvText(params: {
       kind: "steps",
       filename,
       storage_path: storagePath,
+      tenant_id: params.tenantId ?? null,
       actor_id: params.actorId ?? null,
       actor_role: params.actorRole ?? null,
       rows_read: parsed.rows_read,
@@ -358,6 +360,7 @@ export async function processSingleCsvText(params: {
     kind: "machine_log",
     filename,
     storage_path: storagePath,
+    tenant_id: params.tenantId ?? null,
     actor_id: params.actorId ?? null,
     actor_role: params.actorRole ?? null,
     rows_read: parsed.rows_read,
@@ -390,6 +393,7 @@ export async function processSingleCsvText(params: {
   // Chunk remaining telemetry rows in batches of 500
   for (let i = 0; i < remainingTelemetry.length; i += TELEMETRY_BATCH_SIZE) {
     const chunk = remainingTelemetry.slice(i, i + TELEMETRY_BATCH_SIZE).map((t) => ({
+      ...(params.tenantId ? { tenant_id: params.tenantId } : {}),
       operation_id: t.operation_id,
       ts: t.ts,
       channels: t.channels as unknown as Json,

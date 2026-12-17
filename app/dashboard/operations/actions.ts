@@ -234,6 +234,7 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
     kind: isMachineLogOrigin ? "machine_log" : "operations",
     filename,
     storage_path: storagePath,
+    tenant_id: actor.tenant_id,
     actor_id: actor.id,
     actor_role: actor.role,
     rows_read: 1 + stonesPayload.length + stepsPayload.length + telemetryRows.length,
@@ -283,6 +284,7 @@ export async function saveOperationDataAction(rawInput: OperationFormInput) {
 
   for (let i = 0; i < remainingTelemetry.length; i += 500) {
     const chunk = remainingTelemetry.slice(i, i + 500).map((t) => ({
+      ...(actor.tenant_id ? { tenant_id: actor.tenant_id } : {}),
       operation_id: t.operation_id,
       ts: t.ts,
       channels: t.channels as unknown as Json,

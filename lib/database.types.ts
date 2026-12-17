@@ -2882,18 +2882,21 @@ export type Database = {
           channels: Json
           id: number
           operation_id: number
+          tenant_id: string
           ts: string
         }
         Insert: {
           channels?: Json
           id?: number
           operation_id: number
+          tenant_id?: string
           ts: string
         }
         Update: {
           channels?: Json
           id?: number
           operation_id?: number
+          tenant_id?: string
           ts?: string
         }
         Relationships: [
