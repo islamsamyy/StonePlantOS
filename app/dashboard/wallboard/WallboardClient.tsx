@@ -223,7 +223,7 @@ export default function WallboardClient({
         <div className="flex items-center gap-3.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={logoUrl || "/maadi-logo.png"}
+            src={logoUrl || "/stoneplant-logo.png"}
             alt={companyName}
             className="h-10 w-auto object-contain rounded bg-white/95 p-1"
           />

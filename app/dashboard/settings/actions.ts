@@ -65,7 +65,7 @@ const companyBrandingSchema = z.object({
   plant_name: z.string().trim().min(1, "Plant name is required").max(120),
   platform_title: z.string().trim().min(1, "Platform title is required").max(80),
   platform_subtitle: z.string().trim().max(120).default("Multi-Wire Saw ERP"),
-  logo_url: z.string().trim().min(1).max(500).default("/maadi-logo.png"),
+  logo_url: z.string().trim().min(1).max(500).default("/stoneplant-logo.png"),
   favicon_url: z.string().trim().max(500).optional(),
   company_meta: companyMetaSchema,
 });
@@ -80,7 +80,7 @@ export async function updateCompanyBrandingAction(
       plant_name: formData.get("plant_name"),
       platform_title: formData.get("platform_title"),
       platform_subtitle: formData.get("platform_subtitle") ?? "",
-      logo_url: formData.get("logo_url") || "/maadi-logo.png",
+      logo_url: formData.get("logo_url") || "/stoneplant-logo.png",
       favicon_url: formData.get("favicon_url") || undefined,
       company_meta: {
         address: formData.get("address") ?? "",

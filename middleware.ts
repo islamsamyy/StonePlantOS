@@ -136,6 +136,7 @@ export async function middleware(request: NextRequest) {
     pathname === "/offline" ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/sw.js" ||
+    pathname === "/theme-init.js" ||
     pathname === "/api/health" ||
     pathname === "/api/telemetry/live" ||
     pathname === "/api/webhooks/stripe" ||

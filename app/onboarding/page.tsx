@@ -55,7 +55,7 @@ export default async function OnboardingPage() {
       slug: t.slug,
       name: settings?.company_name ?? t.name,
       plantName: settings?.plant_name ?? "Main Plant",
-      logoUrl: settings?.logo_url ?? "/maadi-logo.png",
+      logoUrl: settings?.logo_url ?? "/stoneplant-logo.png",
       plan: t.plan,
     };
 

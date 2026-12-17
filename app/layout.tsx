@@ -42,27 +42,6 @@ export const metadata: Metadata = {
   },
 };
 
-const THEME_INIT_SCRIPT = `
-(function() {
-  try {
-    var saved = localStorage.getItem('wirecut:theme');
-    var mode = (saved === 'light' || saved === 'dark')
-      ? saved
-      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-    var root = document.documentElement;
-    root.classList.remove('dark', 'light');
-    root.classList.add(mode);
-    root.setAttribute('data-theme', mode);
-    var scale = localStorage.getItem('wirecut:text-scale');
-    if (scale === 'compact' || scale === 'default' || scale === 'large') {
-      root.setAttribute('data-text-scale', scale);
-    } else {
-      root.setAttribute('data-text-scale', 'default');
-    }
-  } catch (e) {}
-})();
-`;
-
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -80,12 +59,6 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <Script
-          id="theme-init"
-          strategy="beforeInteractive"
-          nonce={nonce}
-          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
-        />
         <link
           rel="preload"
           href="/fonts/material-symbols-outlined.woff2"
@@ -108,6 +81,12 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-surface text-on-surface antialiased">
+        <Script
+          id="theme-init"
+          src="/theme-init.js"
+          strategy="beforeInteractive"
+          nonce={nonce}
+        />
         <LocaleProvider initialLocale={initialLocale}>
           <ThemeProvider>{children}</ThemeProvider>
         </LocaleProvider>

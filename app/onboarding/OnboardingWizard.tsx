@@ -82,7 +82,7 @@ export default function OnboardingWizard({
   const [slug, setSlug] = useState(initialTenant?.slug ?? "");
   const [slugEdited, setSlugEdited] = useState(Boolean(initialTenant?.slug));
   const [logoPreview, setLogoPreview] = useState<string | null>(
-    initialTenant?.logoUrl && initialTenant.logoUrl !== "/maadi-logo.png"
+    initialTenant?.logoUrl && initialTenant.logoUrl !== "/stoneplant-logo.png"
       ? initialTenant.logoUrl
       : null
   );

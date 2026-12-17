@@ -140,7 +140,7 @@ export function CompanyIdentityTab({
                   <button
                     type="button"
                     disabled={!isAdmin}
-                    onClick={() => setLogoUrl("/maadi-logo.png")}
+                    onClick={() => setLogoUrl("/stoneplant-logo.png")}
                     className="px-2.5 py-2 rounded-lg border border-outline-variant/60 text-xs text-outline hover:text-on-surface disabled:opacity-50 cursor-pointer"
                   >
                     {l("Use Default Logo", "استخدام الشعار الافتراضي")}

@@ -406,7 +406,7 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   plant_name: "Marble Plant",
   platform_title: "WireCut OS",
   platform_subtitle: "Multi-Wire Saw ERP",
-  logo_url: "/maadi-logo.png",
+  logo_url: "/stoneplant-logo.png",
   favicon_url: null,
   slab_factor: 52,
   reversal_overhead_min: 0.2,

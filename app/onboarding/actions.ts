@@ -124,7 +124,7 @@ export async function createFactoryAction(formData: FormData) {
     }
 
     // Optional logo upload to brand-assets bucket
-    let logoUrl = "/maadi-logo.png";
+    let logoUrl = "/stoneplant-logo.png";
     const logoFile = formData.get("logo");
     if (logoFile instanceof File && logoFile.size > 0) {
       if (logoFile.size > MAX_LOGO_BYTES) {

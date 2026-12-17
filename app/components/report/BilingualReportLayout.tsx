@@ -187,7 +187,7 @@ export default function BilingualReportLayout({
               <div className="col-span-2 flex justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={config.logo_url || "/maadi-logo.png"}
+                  src={config.logo_url || "/stoneplant-logo.png"}
                   alt={config.company_name}
                   className="h-14 w-auto object-contain"
                 />
@@ -207,7 +207,7 @@ export default function BilingualReportLayout({
               <div className="flex items-center gap-3.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={config.logo_url || "/maadi-logo.png"}
+                  src={config.logo_url || "/stoneplant-logo.png"}
                   alt={config.company_name}
                   className="h-14 w-auto object-contain"
                 />

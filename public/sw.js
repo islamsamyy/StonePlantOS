@@ -1,7 +1,7 @@
 // WireCut OS Shop-Floor Service Worker (v3)
 // Caches same-origin static assets, self-hosted icon font & visited pages for offline access.
 // Never intercepts cross-origin requests (Google Fonts, Supabase, etc.).
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const STATIC_CACHE = `wirecut-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `wirecut-pages-${CACHE_VERSION}`;
 
@@ -11,7 +11,7 @@ const PRECACHE_URLS = [
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/apple-touch-icon.png",
-  "/maadi-logo.png",
+  "/stoneplant-logo.png",
 ];
 
 self.addEventListener("install", (event) => {

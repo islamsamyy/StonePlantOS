@@ -173,7 +173,7 @@ export default async function OperationPrintPage({
           <div className="flex items-center gap-3.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={config.logo_url || "/maadi-logo.png"}
+              src={config.logo_url || "/stoneplant-logo.png"}
               alt={config.company_name}
               className="h-12 w-auto object-contain"
             />

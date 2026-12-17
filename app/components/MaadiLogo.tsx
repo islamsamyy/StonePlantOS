@@ -50,6 +50,7 @@ export default function MaadiLogo({
         width={width}
         height={height}
         className={`object-contain h-auto w-auto logo-theme-adaptive ${maxH}`}
+        style={{ width: "auto", height: "auto" }}
         priority={priority}
       />
     );
