@@ -3,9 +3,9 @@ import { createServiceRoleClient } from "@/lib/db";
 import type { Json } from "@/lib/database.types";
 import {
   getPlanDefinition,
-  verifyStripeWebhookSignature,
   type PlanId,
 } from "../../../../lib/plans";
+import { verifyStripeWebhookSignature } from "../../../../lib/stripe-webhook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

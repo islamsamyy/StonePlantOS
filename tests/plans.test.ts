@@ -3,8 +3,8 @@ import { describe, it, expect } from "vitest";
 import {
   getPlanDefinition,
   SAAS_PLANS,
-  verifyStripeWebhookSignature,
 } from "../lib/plans";
+import { verifyStripeWebhookSignature } from "../lib/stripe-webhook";
 
 describe("SaaS Plans & Stripe Webhook Signature", () => {
   it("resolves known plans and falls back to starter", () => {
