@@ -5,7 +5,7 @@
 <h1 align="center">WireCut OS</h1>
 
 <p align="center">
-  Operations, PLC telemetry, and production costing platform for <strong>Marbelila / Maadi Marble</strong> multi-wire diamond saw operations (<code>MWS-01</code>).<br />
+  Operations, PLC telemetry, and production costing platform for <strong>Marbelila multi-wire diamond saw operations (<code>MWS-01</code>).<br />
   Built with <strong>Next.js 16 (App Router, React 19, TypeScript)</strong>, <strong>Supabase (PostgreSQL 15+, RLS, Auth, Storage)</strong>, <strong>Tailwind CSS 4</strong>, and <strong>Recharts 3</strong>.
 </p>
 
