@@ -136,8 +136,8 @@ export const NAV_LINKS: { href: string; label: BilingualText }[] = [
 
 export const HERO_COPY = {
   eyebrow: {
-    en: "STONEPLANT OS · THE WORLD'S ONLY END-TO-END STONE FACTORY OPERATING SYSTEM",
-    ar: "STONEPLANT OS · النظام الأول والوحيد عالمياً لإدارة وتكاليف مصنع الأحجار بالكامل",
+    en: "STONEPLANT OS · PURPOSE-BUILT END-TO-END STONE FACTORY OPERATING SYSTEM",
+    ar: "STONEPLANT OS · نظام تشغيل متكامل مصمم خصيصاً لمصانع الأحجار والرخام",
   },
   titleLead: {
     en: "From Raw Block to Finished Cut-to-Size.",
@@ -148,8 +148,8 @@ export const HERO_COPY = {
     ar: "تكلفة تراكمية حقيقية عبر 5 محطات إنتاج.",
   },
   subtitle: {
-    en: "StonePlant OS is the only platform on earth built for complete marble & stone factories—tracking every block across Squaring, Sawing (Multi-Wire, Gang, Mono, Disc), Resin/Epoxy Curing, Polishing/Finishing, and Bridge Saw/CNC Fabrication with automatic breakage cost redistribution, QR slab tracking, offline floor terminals, and AI analytics.",
-    ar: "نظام StonePlant OS هو المنصة الوحيدة في العالم المصممة لمصنع الأحجار والرخام بالكامل—يتتبع كل بلوك عبر 5 محطات متتالية: الترويس، النشر (مالتي واير، شاسيه، مونو، ديسك)، المعالجة بالإيبوكسي والفرن، الجلي والتشطيب، والتفصيل (فريزة CNC / Waterjet) مع إعادة توزيع تلقائية لتكلفة الهالك والكسر، وتتبع QR، وتشغيل أوفلاين من أرض المصنع.",
+    en: "StonePlant OS is purpose-built for complete marble & stone factories—tracking every block across Squaring, Sawing (Multi-Wire, Gang, Mono, Disc), Resin/Epoxy Curing, Polishing/Finishing, and Bridge Saw/CNC Fabrication with automatic breakage cost redistribution, QR slab tracking, offline floor terminals, and AI analytics.",
+    ar: "نظام StonePlant OS مصمم خصيصاً لإدارة مصانع الأحجار والرخام بالكامل—يتتبع كل بلوك عبر 5 محطات متتالية: الترويس، النشر (مالتي واير، شاسيه، مونو، ديسك)، المعالجة بالإيبوكسي والفرن، الجلي والتشطيب، والتفصيل (فريزة CNC / Waterjet) مع إعادة توزيع تلقائية لتكلفة الهالك والكسر، وتتبع QR، وتشغيل أوفلاين من أرض المصنع.",
   },
   ctaDashboard: {
     en: "Launch Command Center",
@@ -283,7 +283,7 @@ export const BREAKTHROUGHS: BreakthroughItem[] = [
       en: "Tracks every stone seamlessly across 5 sequential stations: Yard & Squaring → Sawing (Multi-Wire, Gang, Mono, Disc) → Resin & Oven → Finishing (Polisher, Sandblast, Bush-Hammer) → Fabrication (Bridge Saw, CNC, Waterjet).",
       ar: "بعد: يتابع الحجر عبر 5 محطات متتالية: استلام البلوك وترويسه ← النشر (مالتي واير، شاسيه، مونو، ديسك) ← المعالجة (شبك وإيبوكسي وفرن) ← التشطيب (جلاية، رمالة، بشردة) ← التفصيل والمقاسات (Bridge Saw / CNC / Waterjet).",
     },
-    highlight: { en: "100% Factory Floor Coverage", ar: "تغطية كاملة لـ 100% من المصنع" },
+    highlight: { en: "Full 5-Station Floor Coverage", ar: "تغطية شاملة لـ 5 محطات إنتاج" },
   },
   {
     number: "02",
@@ -337,14 +337,14 @@ export const BREAKTHROUGHS: BreakthroughItem[] = [
       en: "Dedicated /dashboard/floor-terminal features oversized glove-friendly buttons, full offline PWA queueing with automatic sync, and live mobile/tablet camera QR scanning to start/finish runs or audit stock instantly.",
       ar: "شاشة مبسطة للعمال (/dashboard/floor-terminal) بأزرار كبيرة تعمل Offline وتُزامن تلقائياً، مع قراءة الـ QR بالكاميرا مباشرة لبدء أو إنهاء التشغيلة أو جرد اللوح فوراً.",
     },
-    highlight: { en: "Works 100% Offline", ar: "يعمل أوفلاين بالكامل + كاميرا QR" },
+    highlight: { en: "Offline-First + Camera QR", ar: "يعمل أوفلاين + كاميرا QR" },
   },
 ];
 
 export const GROWTH_PILLARS: GrowthPillar[] = [
   {
-    metric: "+14% – 22%",
-    badge: { en: "REVENUE ACCELERATION", ar: "تسريع الإيرادات" },
+    metric: "+14% – 22% (Modeled)",
+    badge: { en: "MODELED REVENUE LIFT", ar: "نمو إيرادات تقديري" },
     title: { en: "More Billable m² Across All 5 Stations", ar: "مزيد من الأمتار المربعة عبر الـ 5 محطات" },
     description: {
       en: "Recover hidden downtime in sawing, curing, polishing, and CNC—turning existing machines into higher monthly revenue without new capex.",
@@ -352,8 +352,8 @@ export const GROWTH_PILLARS: GrowthPillar[] = [
     },
   },
   {
-    metric: "−10% – 18%",
-    badge: { en: "COST COMPRESSION", ar: "خفض التكاليف" },
+    metric: "−10% – 18% (Modeled)",
+    badge: { en: "MODELED COST COMPRESSION", ar: "خفض تكاليف تقديري" },
     title: { en: "Lower Wire, Epoxy & Abrasive Spend", ar: "خفض هدر السلك والإيبوكسي وأحجار الجلي" },
     description: {
       en: "Track diamond wire wear (m/m²), Wire Break Guard alerts, epoxy chemical ratios, and polishing abrasives per stone variety.",
@@ -361,7 +361,7 @@ export const GROWTH_PILLARS: GrowthPillar[] = [
     },
   },
   {
-    metric: "100% True",
+    metric: "Breakage-Adjusted",
     badge: { en: "BREAKAGE-ADJUSTED MARGIN", ar: "هامش ربح بعد الكسر" },
     title: { en: "Zero Blind Spots From Breakage or Waste", ar: "صفر مفاجآت من الكسر وهالك الفريزة" },
     description: {
@@ -400,8 +400,8 @@ export const PLATFORM_STATS: StatItem[] = [
     },
   },
   {
-    value: "100%",
-    unit: "SQL",
+    value: "SQL-First",
+    unit: "Views",
     label: { en: "Cumulative Cost Views", ar: "تكلفة تراكمية بـ SQL" },
     detail: {
       en: "bundle_cost_kpis & slab_cost_kpis auto-redistribute breakage & waste.",
@@ -548,8 +548,8 @@ export const TRANSFORMATION_SCENARIOS: TransformationScenario[] = [
       },
     ],
     afterOutcome: {
-      en: "100% honest unit economics and instant protection of order profitability.",
-      ar: "دقة محاسبية 100% وحماية فورية لربحية كل طلبية.",
+      en: "Breakage-adjusted unit economics and instant protection of order profitability.",
+      ar: "تكلفة وحدة معدّلة بعد الكسر وحماية فورية لربحية كل طلبية.",
     },
     impactBadge: { en: "Auto-Recalculates $/m² Live", ar: "إعادة حساب فورية لتكلفة المتر" },
   },
@@ -598,8 +598,8 @@ export const TRANSFORMATION_SCENARIOS: TransformationScenario[] = [
       },
     ],
     afterOutcome: {
-      en: "Fastest shop-floor workflow paired with world-class export presentation.",
-      ar: "أسرع سير عمل للعمال مع احترافية عالمية في عرض وتصدير الألواح.",
+      en: "Low-friction shop-floor workflow paired with export-ready slab presentation.",
+      ar: "سير عمل سريع للعمال مع عرض وتصدير احترافي للألواح.",
     },
     impactBadge: { en: "Dual-Mode Bundle + QR Slabs", ar: "نظام مزدوج: طاولة + لوح QR" },
   },
@@ -701,7 +701,7 @@ export const TRANSFORMATION_SCENARIOS: TransformationScenario[] = [
       en: "Board-ready financial & engineering clarity in seconds, not weeks.",
       ar: "وضوح مالي وهندسي جاهز لمجلس الإدارة في ثوانٍ بدلاً من أسابيع.",
     },
-    impactBadge: { en: "100% Single Source of Truth", ar: "تطابق بيانات 100% بلا تضارب" },
+    impactBadge: { en: "Single Source of Truth", ar: "مصدر حقيقة واحد بلا تضارب" },
   },
 ];
 
@@ -792,16 +792,16 @@ export const PERSONAS: PersonaCard[] = [
           en: "Compare wire suppliers across First/Second use (m/m²), epoxy resin consumption, and polishing abrasive efficiency objectively per stone hardness.",
           ar: "قارن موردي الأسلاك (م/م²) واستهلاك الإيبوكسي وأحجار الجلي بموضوعية لكل نوع رخام.",
         },
-        metric: { en: "−10% to −18% consumables", ar: "وفر 10%–18% في المستلزمات" },
+        metric: { en: "Modeled: −10% to −18% consumables", ar: "تقدير نموذجي: وفر 10%–18% في المستلزمات" },
       },
       {
         icon: "schedule",
         title: { en: "Recover Hidden Machine Capacity", ar: "استعادة الطاقة الإنتاجية المهدورة" },
         description: {
-          en: "3-tier SQL downtime separates real setup/stop delays from Fri–Sat off-shifts and holidays—unlocking +14%–22% more billable m².",
-          ar: "يفصل التوقفات الفعلية عن العطلات الأسبوعية والرسمية لتحرير +14% إلى 22% طاقة إنتاجية إضافية.",
+          en: "3-tier SQL downtime separates real setup/stop delays from Fri–Sat off-shifts and holidays—modeled to unlock +14%–22% more billable m².",
+          ar: "يفصل التوقفات الفعلية عن العطلات الأسبوعية والرسمية—بنموذج تقديري لتحرير +14% إلى 22% طاقة إنتاجية إضافية.",
         },
-        metric: { en: "+14%–22% capacity lift", ar: "+14%–22% طاقة إنتاجية" },
+        metric: { en: "Modeled: +14%–22% capacity lift", ar: "تقدير نموذجي: +14%–22% طاقة إنتاجية" },
       },
       {
         icon: "tune",
@@ -891,7 +891,7 @@ export const PERSONAS: PersonaCard[] = [
           en: "All costing, yield, and downtime formulas execute in PostgreSQL security_invoker views so UI, reports, AI Agent, and exports never drift.",
           ar: "جميع معادلات التكلفة والعائد والتوقف تعمل داخل عروض PostgreSQL لضمان تطابق الشاشات والتقارير والذكاء الاصطناعي.",
         },
-        metric: { en: "Zero formula drift", ar: "تطابق حسابي 100%" },
+        metric: { en: "Zero formula drift", ar: "تطابق حسابي موحّد" },
       },
     ],
   },
@@ -958,8 +958,8 @@ export const MODULE_GROUPS: ModuleGroup[] = [
         name: { en: "Offline Shop-Floor Terminal + Camera QR", ar: "شاشة أرض المصنع أوفلاين + كاميرا QR" },
         route: "/dashboard/floor-terminal",
         summary: {
-          en: "Large-button worker UI that works 100% offline, scans QR codes via camera, and auto-syncs.",
-          ar: "واجهة مبسطة بأزرار كبيرة تعمل أوفلاين بالكامل، وتمسح الـ QR بالكاميرا لبدء وإنهاء التشغيلات والجرد.",
+          en: "Large-button worker UI that works offline, scans QR codes via camera, and auto-syncs.",
+          ar: "واجهة مبسطة بأزرار كبيرة تعمل أوفلاين، وتمسح الـ QR بالكاميرا لبدء وإنهاء التشغيلات والجرد.",
         },
       },
       {
@@ -1201,8 +1201,8 @@ export const FAQ_ITEMS: FaqItem[] = [
       ar: "كيف تعمل إعادة التوزيع التلقائية لتكلفة الكسر والهالك؟",
     },
     answer: {
-      en: "bundle_cost_kpis and slab_cost_kpis sum every cost accumulated across prior stations (block, freight, squaring, sawing, epoxy, polishing, CNC). Whenever broken slabs or offcut waste reduce surviving m², the SQL view automatically divides total accumulated cost by surviving intact m² so your unit cost and Gross Margin % stay 100% accurate.",
-      ar: "تجمع عروض SQL كافة التكاليف المتراكمة من المحطات السابقة (البلوك، النقل، الترويس، النشر، الإيبوكسي، الجلي، الفريزة)، وعند تسجيل كسر ألواح أو هالك تفصيل، يُعاد تقسيم إجمالي التكلفة تلقائياً على الأمتار السليمة المتبقية لتبقى تكلفة المتر وهامش الربح دقيقة 100%.",
+      en: "bundle_cost_kpis and slab_cost_kpis sum every cost accumulated across prior stations (block, freight, squaring, sawing, epoxy, polishing, CNC). Whenever broken slabs or offcut waste reduce surviving m², the SQL view automatically divides total accumulated cost by surviving intact m² so your unit cost and Gross Margin % stay breakage-adjusted.",
+      ar: "تجمع عروض SQL كافة التكاليف المتراكمة من المحطات السابقة (البلوك، النقل، الترويس، النشر، الإيبوكسي، الجلي، الفريزة)، وعند تسجيل كسر ألواح أو هالك تفصيل، يُعاد تقسيم إجمالي التكلفة تلقائياً على الأمتار السليمة المتبقية لتبقى تكلفة المتر وهامش الربح معدّلة بدقة بعد الكسر.",
     },
   },
   {
@@ -1211,8 +1211,8 @@ export const FAQ_ITEMS: FaqItem[] = [
       ar: "هل يحتاج العمال إلى إنترنت دائم أو طابعات باركود على أرض المصنع؟",
     },
     answer: {
-      en: "No. In Fast Mode, workers operate on slab_bundles with automatic sub-bundle splitting (no barcode printing required). The /dashboard/floor-terminal works 100% offline and syncs automatically, while Luxury/Export Mode lets you generate individual QR slabs with one click and scan them using any phone or tablet camera.",
-      ar: "لا. في الوضع السريع يعمل العمال على مستوى الطاولة مع تقسيم تلقائي لدرجات الفرز دون طباعة باركود. وتعمل شاشة /dashboard/floor-terminal أوفلاين بالكامل وتزامن تلقائياً، بينما يتيح الوضع الفاخر تحويل أي طاولة لألواح QR فردية ومسحها بكاميرا أي موبايل أو تابلت.",
+      en: "No. In Fast Mode, workers operate on slab_bundles with automatic sub-bundle splitting (no barcode printing required). The /dashboard/floor-terminal works offline and syncs automatically, while Luxury/Export Mode lets you generate individual QR slabs with one click and scan them using any phone or tablet camera.",
+      ar: "لا. في الوضع السريع يعمل العمال على مستوى الطاولة مع تقسيم تلقائي لدرجات الفرز دون طباعة باركود. وتعمل شاشة /dashboard/floor-terminal أوفلاين وتزامن تلقائياً، بينما يتيح الوضع الفاخر تحويل أي طاولة لألواح QR فردية ومسحها بكاميرا أي موبايل أو تابلت.",
     },
   },
   {

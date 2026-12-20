@@ -32,7 +32,7 @@ export function WireEfficiencyChart({
   return (
     <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
       <div className="flex items-center justify-between">
-        <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
+        <h3 className="font-display text-sm font-extrabold text-primary">
           {t("dash.charts.wireTitle")}
         </h3>
         <span className="font-mono text-[10px] text-outline uppercase">
@@ -48,8 +48,8 @@ export function WireEfficiencyChart({
             <YAxis yAxisId="right" orientation="right" stroke="var(--tertiary)" fontSize={11} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: "11px" }} />
-            <Bar yAxisId="left" dataKey="area_m2" name={t("dash.charts.areaCut")} fill="#0ea5e9" radius={[4, 4, 0, 0]} />
-            <Bar yAxisId="right" dataKey="line_per_m2" name={t("dash.charts.wireM2")} fill="#10b981" radius={[4, 4, 0, 0]} />
+            <Bar yAxisId="left" dataKey="area_m2" name={t("dash.charts.areaCut")} fill="#f5b800" radius={[4, 4, 0, 0]} />
+            <Bar yAxisId="right" dataKey="line_per_m2" name={t("dash.charts.wireM2")} fill="#94a3b8" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -67,7 +67,7 @@ export function StoneSpeedChart({
   return (
     <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
       <div className="flex items-center justify-between">
-        <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
+        <h3 className="font-display text-sm font-extrabold text-primary">
           {t("dash.charts.stoneTitle")}
         </h3>
         <span className="font-mono text-[10px] text-outline uppercase">
@@ -83,8 +83,8 @@ export function StoneSpeedChart({
             <YAxis yAxisId="right" orientation="right" stroke="var(--warning)" fontSize={11} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: "11px" }} />
-            <Bar yAxisId="left" dataKey="speed_m2_h" name={t("dash.charts.speedM2h")} fill="#0ea5e9" radius={[4, 4, 0, 0]} />
-            <Bar yAxisId="right" dataKey="line_per_m2" name={t("dash.charts.wireM2")} fill="#f59e0b" radius={[4, 4, 0, 0]} />
+            <Bar yAxisId="left" dataKey="speed_m2_h" name={t("dash.charts.speedM2h")} fill="#f5b800" radius={[4, 4, 0, 0]} />
+            <Bar yAxisId="right" dataKey="line_per_m2" name={t("dash.charts.wireM2")} fill="#94a3b8" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -102,7 +102,7 @@ export function EnergyTrendChart({
   return (
     <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
       <div className="flex items-center justify-between">
-        <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
+        <h3 className="font-display text-sm font-extrabold text-primary">
           {t("dash.charts.energyTitle")}
         </h3>
         <span className="font-mono text-[10px] text-outline uppercase">
@@ -117,8 +117,8 @@ export function EnergyTrendChart({
             <YAxis stroke="var(--outline)" fontSize={11} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: "11px" }} />
-            <Area type="monotone" dataKey="power_kwh" name={t("dash.charts.powerKwh")} stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.18} />
-            <Area type="monotone" dataKey="area_m2" name={t("dash.charts.areaM2")} stroke="#0ea5e9" fill="#0ea5e9" fillOpacity={0.18} />
+            <Area type="monotone" dataKey="power_kwh" name={t("dash.charts.powerKwh")} stroke="#f5b800" fill="#f5b800" fillOpacity={0.22} />
+            <Area type="monotone" dataKey="area_m2" name={t("dash.charts.areaM2")} stroke="#94a3b8" fill="#94a3b8" fillOpacity={0.16} />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -136,7 +136,7 @@ export function StepComparisonChart({
   return (
     <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
       <div className="flex items-center justify-between">
-        <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
+        <h3 className="font-display text-sm font-extrabold text-primary">
           {t("dash.charts.stepTitle")}
         </h3>
         <span className="font-mono text-[10px] text-outline uppercase">
@@ -151,8 +151,8 @@ export function StepComparisonChart({
             <YAxis stroke="var(--outline)" fontSize={11} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: "11px" }} />
-            <Bar dataKey="calc_avg" name={t("dash.charts.calculated")} fill="#0ea5e9" radius={[3, 3, 0, 0]} />
-            <Bar dataKey="recorded_avg" name={t("dash.charts.recorded")} fill="#10b981" radius={[3, 3, 0, 0]} />
+            <Bar dataKey="calc_avg" name={t("dash.charts.calculated")} fill="#94a3b8" radius={[3, 3, 0, 0]} />
+            <Bar dataKey="recorded_avg" name={t("dash.charts.recorded")} fill="#f5b800" radius={[3, 3, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -178,7 +178,7 @@ export function RecipeAdherenceChart({
     <div className="bg-surface-container rounded-xl p-space-md border border-outline-variant/60 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-headline-sm text-sm font-semibold text-on-surface">
+          <h3 className="font-display text-sm font-extrabold text-primary">
             {t("dash.charts.adherenceTitle")}
           </h3>
           <span className="text-[11px] text-outline">
@@ -229,35 +229,35 @@ export function RecipeAdherenceChart({
               yAxisId="vel"
               dataKey="planned_feed_vel"
               name={t("dash.charts.plannedFeedVel")}
-              fill="#0ea5e9"
+              fill="#64748b"
               radius={[3, 3, 0, 0]}
             />
             <Bar
               yAxisId="vel"
               dataKey="actual_feed_vel"
               name={t("dash.charts.actualFeedVel")}
-              fill="#10b981"
+              fill="#f5b800"
               radius={[3, 3, 0, 0]}
             />
             <Bar
               yAxisId="time"
               dataKey="planned_time_min"
               name={t("dash.charts.plannedTime")}
-              fill="#6366f1"
+              fill="#94a3b8"
               radius={[3, 3, 0, 0]}
             />
             <Bar
               yAxisId="time"
               dataKey="actual_active_min"
               name={t("dash.charts.actualActiveTime")}
-              fill="#14b8a6"
+              fill="#fde047"
               radius={[3, 3, 0, 0]}
             />
             <Bar
               yAxisId="time"
               dataKey="actual_stop_min"
               name={t("dash.charts.inStepStopTime")}
-              fill="#f59e0b"
+              fill="#ca8a04"
               radius={[3, 3, 0, 0]}
             />
           </BarChart>

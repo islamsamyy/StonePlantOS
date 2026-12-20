@@ -64,7 +64,7 @@ export default async function FloorTerminalPage() {
     from: (table: string) => UntypedSelectQuery;
   };
 
-  const [machinesRes, bundlesRes, slabsRes, blocksRes, inventoryRes] =
+  let [machinesRes, bundlesRes, slabsRes, blocksRes, inventoryRes] =
     await Promise.all([
       db
         .from("machines")
@@ -97,19 +97,38 @@ export default async function FloorTerminalPage() {
         .limit(200),
     ]);
 
-  if (machinesRes.error) {
+  // Graceful fallback when StonePlant migrations (030-032) are not yet applied
+  const isMissingSchema = (msg?: string) =>
+    Boolean(msg && (msg.includes("does not exist") || msg.includes("schema cache")));
+
+  if (machinesRes.error && isMissingSchema(machinesRes.error.message)) {
+    machinesRes = await db
+      .from("machines")
+      .select("code, name")
+      .order("code", { ascending: true })
+      .limit(100);
+  }
+  if (bundlesRes.error && isMissingSchema(bundlesRes.error.message)) {
+    bundlesRes = await db
+      .from("slab_bundles")
+      .select("id, bundle_code, stone_name, grade, slab_count, area_m2")
+      .order("produced_at", { ascending: false })
+      .limit(200);
+  }
+
+  if (machinesRes.error && !isMissingSchema(machinesRes.error.message)) {
     console.error("[floor-terminal] machines query failed:", machinesRes.error.message);
   }
-  if (bundlesRes.error) {
+  if (bundlesRes.error && !isMissingSchema(bundlesRes.error.message)) {
     console.error("[floor-terminal] slab_bundles query failed:", bundlesRes.error.message);
   }
-  if (slabsRes.error) {
+  if (slabsRes.error && !isMissingSchema(slabsRes.error.message)) {
     console.error("[floor-terminal] slabs query failed:", slabsRes.error.message);
   }
-  if (blocksRes.error) {
+  if (blocksRes.error && !isMissingSchema(blocksRes.error.message)) {
     console.error("[floor-terminal] raw_blocks query failed:", blocksRes.error.message);
   }
-  if (inventoryRes.error) {
+  if (inventoryRes.error && !isMissingSchema(inventoryRes.error.message)) {
     console.error("[floor-terminal] inventory_items query failed:", inventoryRes.error.message);
   }
 

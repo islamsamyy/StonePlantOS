@@ -117,7 +117,8 @@ export default function DashboardShell({
   }
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface">
+    <div className="min-h-screen bg-surface eng-grid-bg text-on-surface selection:bg-tertiary/30">
+      <div aria-hidden="true" className="fixed top-0 inset-x-0 z-50 h-[3px] eng-hazard-bar pointer-events-none" />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-secondary focus:text-on-secondary focus:font-semibold focus:shadow-lg"
@@ -163,7 +164,7 @@ export default function DashboardShell({
       <div
         id="main-content"
         tabIndex={-1}
-        className={`pt-[calc(3.5rem+env(safe-area-inset-top))] sm:pt-[calc(4rem+env(safe-area-inset-top))] min-h-screen bg-surface focus:outline-none transition-[padding] duration-200 ease-out overflow-x-clip ${
+        className={`pt-[calc(3.5rem+env(safe-area-inset-top))] sm:pt-[calc(4rem+env(safe-area-inset-top))] min-h-screen bg-transparent focus:outline-none transition-[padding] duration-200 ease-out overflow-x-clip ${
           desktopOpen ? "lg:ps-[252px]" : "lg:ps-0"
         }`}
       >

@@ -178,6 +178,23 @@ export default function FactoryGallery() {
 
   return (
     <div className="space-y-6">
+      {/* Illustrative Visuals Notice */}
+      <div className="rounded-xl border border-tertiary/40 bg-tertiary/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-primary">
+        <div className="flex items-center gap-2 font-semibold">
+          <span className="material-symbols-outlined text-[18px] text-tertiary shrink-0">
+            info
+          </span>
+          <span>
+            {isAr
+              ? "صور توضيحية: تعرض هذه الصور الـ 10 مراحل العمل وأنواع الماكينات عبر المحطات الخمس، وسيتم استبدالها بصور حقيقية من مصنع Maadi Marble."
+              : "Illustrative visuals: These 10 images illustrate the 5-station workflow and equipment types; real plant photography from Maadi Marble is being added."}
+          </span>
+        </div>
+        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-tertiary shrink-0">
+          {isAr ? "عرض توضيحي" : "ILLUSTRATIVE"}
+        </span>
+      </div>
+
       {/* Category Filter */}
       <div className="flex flex-wrap items-center gap-2">
         {(
@@ -235,6 +252,9 @@ export default function FactoryGallery() {
                 <span className="h-1.5 w-1.5 rounded-full bg-tertiary" />
                 {isAr ? photo.badge.ar : photo.badge.en}
               </span>
+              <span className="absolute top-3 end-3 rounded-full bg-black/75 backdrop-blur-sm border border-white/20 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white/85">
+                {isAr ? "توضيحية" : "Illustrative"}
+              </span>
 
               <div className="absolute bottom-0 inset-x-0 p-4 space-y-1">
                 <h3 className="font-display text-sm sm:text-base font-bold text-white leading-snug">
@@ -266,7 +286,8 @@ export default function FactoryGallery() {
             <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/15">
               <span className="font-mono text-xs font-bold text-tertiary">
                 {lightboxIdx + 1} / {visiblePhotos.length} ·{" "}
-                {isAr ? activePhoto.badge.ar : activePhoto.badge.en}
+                {isAr ? activePhoto.badge.ar : activePhoto.badge.en} ·{" "}
+                {isAr ? "صورة توضيحية" : "ILLUSTRATIVE"}
               </span>
               <button
                 type="button"

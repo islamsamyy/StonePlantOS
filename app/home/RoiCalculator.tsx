@@ -115,12 +115,14 @@ export default function RoiCalculator({ primaryHref }: { primaryHref: string }) 
       <div className="p-6 sm:p-7 border-b border-outline/30 bg-surface-container-low flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <p className="font-mono text-xs font-bold uppercase tracking-wider text-tertiary">
-            {isAr ? "محاكي نمو الإيرادات والأرباح التفاعلي" : "INTERACTIVE REVENUE & PROFIT ACCELERATOR"}
+            {isAr
+              ? "نموذج تقديري وتوضيحي · محاكي نمو الإيرادات والأرباح"
+              : "MODELED & ILLUSTRATIVE · REVENUE & PROFIT SIMULATOR"}
           </p>
           <h3 className="font-display text-xl sm:text-2xl font-extrabold text-primary">
             {isAr
-              ? "احسب العائد السنوي المتوقع لمصنعك مع StonePlant OS"
-              : "Model Your Factory's Annual Revenue & Profit Lift"}
+              ? "تقدير العائد السنوي المحتمل لمصنعك (نموذج توضيحي)"
+              : "Model Your Factory's Illustrative Annual Revenue & Profit Lift"}
           </h3>
         </div>
 
@@ -238,8 +240,8 @@ export default function RoiCalculator({ primaryHref }: { primaryHref: string }) 
 
           <p className="text-xs text-on-surface leading-relaxed pt-3 border-t border-outline/25">
             {isAr
-              ? "التقديرات مبنية على متوسط استهلاك سلك 0.85 م/م² وهامش مساهمة 45% من الطاقة المستعادة، وتُضبط تلقائياً ببيانات مصنعك الفعلية فور التشغيل."
-              : "Modeled on 0.85 m/m² baseline wire wear and 45% contribution margin on recovered capacity; automatically calibrated to your real SQL data on Day 1."}
+              ? "تنبيه: هذه الأرقام تقديرات نموذجية وتوضيحية وليست نتائج عملاء مقاسة. مبنية على متوسط استهلاك سلك 0.85 م/م² وهامش مساهمة 45% من الطاقة المستعادة، وتُعاير ببيانات مصنعك الفعلية عند التشغيل."
+              : "Note: Figures shown are modeled & illustrative projections—not measured customer outcomes. Based on 0.85 m/m² baseline wire wear and 45% contribution margin on recovered capacity; calibrated to your real SQL data upon deployment."}
           </p>
         </div>
 
@@ -249,8 +251,8 @@ export default function RoiCalculator({ primaryHref }: { primaryHref: string }) 
             <div className="space-y-1">
               <p className="font-mono text-xs font-bold uppercase tracking-wider text-on-surface/80">
                 {isAr
-                  ? "الأثر السنوي المتوقع على صافي الربح"
-                  : "PROJECTED ANNUAL NET PROFIT IMPACT"}
+                  ? "الأثر السنوي التقديري على صافي الربح (نموذج توضيحي)"
+                  : "MODELED ANNUAL NET PROFIT IMPACT (ILLUSTRATIVE)"}
               </p>
               <p className="font-mono text-3xl sm:text-4xl font-extrabold text-tertiary" dir="ltr">
                 {fmtUsd(metrics.totalAnnualImpact)}
@@ -264,7 +266,7 @@ export default function RoiCalculator({ primaryHref }: { primaryHref: string }) 
               href={primaryHref}
               className="inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded-xl bg-primary text-on-primary text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity shrink-0"
             >
-              <span>{isAr ? "ابدأ تحقيق هذا العائد" : "Unlock This Growth"}</span>
+              <span>{isAr ? "استكشف المنصة" : "Explore the Platform"}</span>
               <span className="material-symbols-outlined text-[16px]">
                 {isAr ? "arrow_back" : "arrow_forward"}
               </span>

@@ -4,20 +4,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-label-md text-label-md font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-display text-label-md font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-secondary text-on-secondary shadow-sm hover:bg-secondary-fixed",
+          "bg-tertiary text-on-tertiary shadow-sm hover:brightness-105",
         primary:
-          "bg-primary-container text-on-primary-container shadow-sm hover:bg-primary",
+          "bg-tertiary text-on-tertiary shadow-sm hover:brightness-105",
         outline:
-          "border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-high hover:border-secondary/50",
+          "border border-outline/60 bg-surface-container text-primary hover:bg-surface-container-high hover:border-tertiary/60",
         secondary:
           "bg-surface-container-high text-on-surface hover:bg-surface-variant",
         ghost:
-          "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface",
+          "text-on-surface-variant hover:bg-surface-container-high hover:text-primary",
         destructive:
           "bg-error-container text-on-error-container hover:bg-error-container/80",
       },

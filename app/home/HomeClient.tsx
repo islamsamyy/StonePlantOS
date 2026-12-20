@@ -6,7 +6,7 @@ import MaadiLogo from "@/app/components/MaadiLogo";
 import LanguageSwitcher from "@/app/components/LanguageSwitcher";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import { useLocale } from "@/app/components/LocaleProvider";
-import HeroConsole from "./HeroConsole";
+import PlantDigitalTwin from "./PlantDigitalTwin";
 import ProductionLineShowcase from "./ProductionLineShowcase";
 import FactoryGallery from "./FactoryGallery";
 import BreakthroughsCarousel from "./BreakthroughsCarousel";
@@ -134,11 +134,12 @@ export default function HomeClient({
 
   return (
     <TooltipProvider delayDuration={180}>
-    <div className="min-h-screen bg-surface text-on-surface flex flex-col selection:bg-primary/20 overflow-x-clip">
+    <div className="home-engineering-theme eng-grid-bg min-h-screen bg-surface text-on-surface flex flex-col selection:bg-tertiary/30 overflow-x-clip">
       <ScrollExperience />
       {/* Clean Single-Row Navigation Bar */}
-      <header className="sticky top-0 z-40 border-b border-outline/35 bg-surface/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 border-b border-outline/40 bg-surface/95 backdrop-blur-md">
+        <div aria-hidden="true" className="eng-hazard-bar h-1 w-full" />
+        <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
             <MaadiLogo
               size="xs"
@@ -172,7 +173,7 @@ export default function HomeClient({
             <ThemeToggle variant="pill" />
             <Link
               href={primaryHref}
-              className="hidden sm:inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg bg-tertiary text-on-tertiary text-sm font-bold hover:brightness-105 transition-all shadow-sm whitespace-nowrap shrink-0"
             >
               <span>{navCtaLabel}</span>
               <span className="material-symbols-outlined text-[16px]">
@@ -220,17 +221,23 @@ export default function HomeClient({
 
       {/* Main Architectural Grid Container */}
       <main className="flex-1">
-        <div className="max-w-7xl mx-auto border-x border-outline/35">
+        <div className="w-full">
           {/* 1. HERO SECTION */}
-          <section className="relative overflow-hidden border-b border-outline/35 px-5 sm:px-8 lg:px-14 pt-12 pb-16 sm:pt-16 sm:pb-20">
-            {/* Clean subtle architectural spotlight (no distracting dots) */}
+          <section className="relative overflow-hidden border-b border-outline/40 px-5 sm:px-8 lg:px-14 pt-12 pb-16 sm:pt-16 sm:pb-20">
+            {/* Atmospheric Stone Plant Machinery Backdrop */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-24 inset-x-0 h-[420px] bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--tertiary)_12%,transparent),transparent_70%)]"
+              className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-15 dark:opacity-20"
+              style={{ backgroundImage: "url('/images/factory/01-multiwire-saw.jpg')" }}
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-surface to-transparent"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-surface/85 via-surface/80 to-surface"
+            />
+            {/* Industrial Yellow Architectural Spotlight */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 inset-x-0 h-[420px] bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--tertiary)_18%,transparent),transparent_70%)]"
             />
 
             <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6">
@@ -255,7 +262,7 @@ export default function HomeClient({
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <Link
                   href={primaryHref}
-                  className="group inline-flex items-center justify-center gap-2 h-12 px-7 rounded-xl bg-primary text-on-primary text-sm sm:text-base font-bold hover:opacity-95 transition-all duration-200 shadow-md hover:shadow-xl hover:-translate-y-0.5 whitespace-nowrap"
+                  className="group inline-flex items-center justify-center gap-2 h-12 px-7 rounded-xl bg-tertiary text-on-tertiary text-sm sm:text-base font-extrabold hover:brightness-105 transition-all duration-200 shadow-md hover:shadow-xl hover:-translate-y-0.5 whitespace-nowrap"
                 >
                   <span>{primaryLabel}</span>
                   <span className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1">
@@ -283,11 +290,20 @@ export default function HomeClient({
               <p className="font-mono text-xs font-medium text-on-surface/85 pt-1">
                 {pickText(HERO_COPY.trustLine, locale)}
               </p>
+
+              <div className="inline-flex items-center gap-2 rounded-xl border border-tertiary/40 bg-surface-container/90 px-3.5 py-2 text-xs text-on-surface shadow-sm">
+                <span className="h-2 w-2 rounded-full bg-tertiary shrink-0" />
+                <span>
+                  {isAr
+                    ? "تشغيل فعلي في مصنع Maadi Marble: جانب العمليات يعمل ويُعتمد عليه في التشغيلات القادمة، مع استكمال تنفيذ وحدات المخازن والحسابات."
+                    : "Live at Maadi Marble: operations side is live and used for upcoming operations; warehouse & accounting modules are in active rollout."}
+                </span>
+              </div>
             </div>
 
-            {/* Interactive 3-Mode Live Console */}
-            <Reveal className="relative z-10 mt-12 max-w-4xl mx-auto" delayMs={80}>
-              <HeroConsole />
+            {/* Interactive 3D Isometric Stone Plant Digital Twin */}
+            <Reveal className="relative z-10 mt-12 w-full" delayMs={80}>
+              <PlantDigitalTwin />
             </Reveal>
           </section>
 
@@ -298,7 +314,7 @@ export default function HomeClient({
               <MagicCard className="bg-surface-container hover:bg-surface-container-high transition-colors">
                 <div className="p-6 sm:p-7 space-y-2.5">
                   <span className="inline-block font-mono text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded border border-outline/40 bg-surface text-primary">
-                    {isAr ? "تسريع الإيرادات" : "REVENUE ACCELERATION"}
+                    {isAr ? "نمو إيرادات تقديري (نموذج)" : "MODELED REVENUE LIFT"}
                   </span>
                   <p className="font-mono text-2xl sm:text-3xl font-extrabold text-tertiary" dir="ltr">
                     +<NumberTicker value={14} />% – <NumberTicker value={22} />%
@@ -317,7 +333,7 @@ export default function HomeClient({
               <MagicCard className="bg-surface-container hover:bg-surface-container-high transition-colors">
                 <div className="p-6 sm:p-7 space-y-2.5">
                   <span className="inline-block font-mono text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded border border-outline/40 bg-surface text-primary">
-                    {isAr ? "خفض التكاليف" : "COST COMPRESSION"}
+                    {isAr ? "خفض تكاليف تقديري (نموذج)" : "MODELED COST COMPRESSION"}
                   </span>
                   <p className="font-mono text-2xl sm:text-3xl font-extrabold text-tertiary" dir="ltr">
                     −<NumberTicker value={10} />% – <NumberTicker value={18} />%
@@ -339,7 +355,7 @@ export default function HomeClient({
                     {isAr ? "هامش ربح بعد الكسر" : "BREAKAGE-ADJUSTED MARGIN"}
                   </span>
                   <p className="font-mono text-2xl sm:text-3xl font-extrabold text-tertiary" dir="ltr">
-                    <NumberTicker value={100} />% {isAr ? "دقة" : "True"}
+                    {isAr ? "معدّل بعد الكسر" : "Breakage-Adj."}
                   </p>
                   <h2 className="font-display text-base font-bold text-primary leading-snug">
                     {isAr ? "صفر مفاجآت من الكسر وهالك الفريزة" : "Zero Blind Spots From Breakage or Waste"}
@@ -411,8 +427,8 @@ export default function HomeClient({
               <div className="max-w-3xl space-y-3 mb-10">
                 <p className="font-mono text-xs font-bold uppercase tracking-wider text-tertiary">
                   {isAr
-                    ? "معرض المصنع وماكينات الماس (10 صور عالية الدقة)"
-                    : "INSIDE THE STONE FACTORY & DIAMOND MACHINES (10 HIGH-RES PHOTOS)"}
+                    ? "جولة بصرية في محطات المصنع (10 صور توضيحية)"
+                    : "5-STATION VISUAL WALKTHROUGH (10 ILLUSTRATIVE PHOTOS)"}
                 </p>
                 <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-primary">
                   {isAr
@@ -466,17 +482,19 @@ export default function HomeClient({
             <Reveal>
               <div className="max-w-3xl space-y-3 mb-10">
                 <p className="font-mono text-xs font-bold uppercase tracking-wider text-tertiary">
-                  {isAr ? "03 · حاسبة نمو الإيرادات والعائد المالي" : "03 · INTERACTIVE REVENUE & ROI SIMULATOR"}
+                  {isAr
+                    ? "03 · محاكي العائد المالي (نموذج تقديري وتوضيحي)"
+                    : "03 · INTERACTIVE ROI SIMULATOR (MODELED & ILLUSTRATIVE)"}
                 </p>
                 <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-primary">
                   {isAr
-                    ? "اكتشف حجم الإيرادات والأرباح التي يفقدها مصنعك كل شهر."
-                    : "See How Much Revenue & Margin StonePlant OS Unlocks."}
+                    ? "قدّر الأثر المالي المحتمل عبر محطات مصنعك."
+                    : "Model Illustrative Revenue & Margin Impact for Your Plant."}
                 </h2>
                 <p className="text-sm sm:text-base text-on-surface leading-relaxed">
                   {isAr
-                    ? "حرّك المؤشرات وفق عدد ماكيناتك وإنتاجك الشهري لترى الأثر المالي الفوري لخفض هدر السلك واستعادة التوقفات وضبط التسعير."
-                    : "Adjust your machine count, monthly m² output, wire cost, and selling price to model the exact annual profit lift."}
+                    ? "حرّك المؤشرات وفق عدد ماكيناتك وإنتاجك الشهري لمحاكاة الأثر التقديري لخفض هدر السلك واستعادة التوقفات وضبط التسعير."
+                    : "Adjust your machine count, monthly m² output, wire cost, and selling price to simulate modeled, illustrative annual profit impact."}
                 </p>
               </div>
               <RoiCalculator primaryHref={primaryHref} />
@@ -493,13 +511,13 @@ export default function HomeClient({
               <div className="max-w-3xl space-y-3 mb-10">
                 <p className="font-mono text-xs font-bold uppercase tracking-wider text-tertiary">
                   {isAr
-                    ? "04 · الفئة الوحيدة من نوعها عالمياً"
-                    : "04 · A CATEGORY OF ONE — THE ONLY SYSTEM IN THE WORLD"}
+                    ? "04 · مصمم خصيصاً لمصانع الأحجار والرخام"
+                    : "04 · PURPOSE-BUILT FOR STONE FACTORIES"}
                 </p>
                 <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-primary">
                   {isAr
-                    ? "لماذا لا يستطيع أي نظام ERP عام أو شاشة PLC منافسة StonePlant OS."
-                    : "Why No Generic ERP, Spreadsheet, or PLC Screen Comes Close."}
+                    ? "مقارنة StonePlant OS مع أنظمة الـ ERP العامة والإكسل وشاشات الـ PLC."
+                    : "How StonePlant OS Compares to Generic ERPs, Spreadsheets & PLC Screens."}
                 </h2>
               </div>
 
@@ -907,7 +925,7 @@ export default function HomeClient({
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                 <Link
                   href={primaryHref}
-                  className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-xl bg-primary text-on-primary text-sm sm:text-base font-bold hover:opacity-90 transition-all shadow-md"
+                  className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-xl bg-tertiary text-on-tertiary text-sm sm:text-base font-extrabold hover:brightness-105 transition-all shadow-md"
                 >
                   <span>{primaryLabel}</span>
                   <span className="material-symbols-outlined text-[18px]">
@@ -928,7 +946,7 @@ export default function HomeClient({
 
       {/* Footer */}
       <footer className="border-t border-outline/35 bg-surface-container-low">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-medium text-on-surface">
+        <div className="w-full px-5 sm:px-8 lg:px-12 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-medium text-on-surface">
           <div className="flex items-center gap-3">
             <MaadiLogo
               size="xs"

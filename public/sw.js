@@ -1,7 +1,7 @@
 // WireCut OS Shop-Floor Service Worker (v3)
 // Caches same-origin static assets, self-hosted icon font & visited pages for offline access.
 // Never intercepts cross-origin requests (Google Fonts, Supabase, etc.).
-const CACHE_VERSION = "v4";
+const CACHE_VERSION = "v5";
 const STATIC_CACHE = `wirecut-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `wirecut-pages-${CACHE_VERSION}`;
 
@@ -66,7 +66,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Same-origin static assets: Cache-First with network backfill
+  // Never cache-first dev assets on localhost so live CSS/JS edits show immediately
+  const isLocalDev =
+    url.hostname === "localhost" || url.hostname === "127.0.0.1";
+
+  // Same-origin static assets: Cache-First in production, Network-First in local dev
   const isStaticAsset =
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/fonts/") ||
@@ -74,6 +78,9 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/maadi-logo.png";
 
   if (isStaticAsset) {
+    if (isLocalDev && url.pathname.startsWith("/_next/static/")) {
+      return;
+    }
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;

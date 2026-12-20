@@ -13,7 +13,7 @@ interface PageHeroBannerProps {
 
 export function PageHeroBanner({
   icon,
-  iconColorClass = "text-secondary",
+  iconColorClass = "text-tertiary",
   sectionTag,
   title,
   badge,
@@ -21,10 +21,10 @@ export function PageHeroBanner({
   actions,
 }: PageHeroBannerProps) {
   return (
-    <section className="relative overflow-hidden bg-surface-container-low rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-outline-variant/70 shadow-xs">
+    <section className="relative overflow-hidden bg-surface-container rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-outline/45 shadow-sm">
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-secondary via-primary to-tertiary opacity-70"
+        className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-tertiary via-tertiary/75 to-transparent"
       />
       <MaadiLogo
         variant="watermark"
@@ -44,7 +44,7 @@ export function PageHeroBanner({
             <MaadiLogo variant="section" sectionLabel={sectionTag} />
           </div>
           <div className="flex items-center gap-space-sm flex-wrap pt-0.5">
-            <h1 className="font-headline-md text-lg sm:text-headline-md text-on-surface tracking-tight font-semibold">
+            <h1 className="font-display text-lg sm:text-2xl text-primary tracking-tight font-extrabold">
               {title}
             </h1>
             {badge}
@@ -76,7 +76,7 @@ interface SectionHeaderProps {
 
 export function SectionHeader({
   icon,
-  iconColorClass = "text-secondary",
+  iconColorClass = "text-tertiary",
   title,
   subtitle,
   brandTag,
@@ -94,7 +94,7 @@ export function SectionHeader({
         </span>
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface tracking-tight">
+            <h2 className="font-display text-base sm:text-lg font-extrabold text-primary tracking-tight">
               {title}
             </h2>
             {badge}
