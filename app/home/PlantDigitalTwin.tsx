@@ -341,40 +341,75 @@ export default function PlantDigitalTwin() {
                 {/* Yellow CNC Laser Accent */}
                 <polygon points="605,275 638,295 605,315 572,295" fill="#f5b800" opacity="0.2" stroke="#f5b800" strokeWidth="1.5" />
               </g>
+
+              {/* Interactive Glowing Yellow Pins locked in SVG coordinate space */}
+              {(
+                [
+                  { id: "yard", cx: 235, cy: 165, label: "Block Yard" },
+                  { id: "sawing", cx: 365, cy: 250, label: "Multi-Wire Saw" },
+                  { id: "finishing", cx: 510, cy: 187, label: "Resin & Polisher" },
+                  { id: "cnc", cx: 605, cy: 295, label: "CNC & QR Export" },
+                ] as const
+              ).map((pin) => {
+                const isSelected = pin.id === active.id;
+                return (
+                  <g
+                    key={pin.id}
+                    onClick={() => setSelectedId(pin.id)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={pin.label}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedId(pin.id);
+                      }
+                    }}
+                    className="cursor-pointer outline-none"
+                  >
+                    {/* Animated pulse ring */}
+                    <circle
+                      cx={pin.cx}
+                      cy={pin.cy}
+                      r={isSelected ? 18 : 11}
+                      fill="none"
+                      stroke="#f5b800"
+                      strokeWidth={isSelected ? 2 : 1.5}
+                      opacity={isSelected ? 0.6 : 0.35}
+                    >
+                      <animate
+                        attributeName="r"
+                        from={isSelected ? "12" : "8"}
+                        to={isSelected ? "28" : "20"}
+                        dur="1.8s"
+                        repeatCount="indefinite"
+                      />
+                      <animate
+                        attributeName="opacity"
+                        from={isSelected ? "0.8" : "0.5"}
+                        to="0"
+                        dur="1.8s"
+                        repeatCount="indefinite"
+                      />
+                    </circle>
+                    {/* Pin body */}
+                    <circle
+                      cx={pin.cx}
+                      cy={pin.cy}
+                      r={isSelected ? 11 : 7}
+                      fill={isSelected ? "#f5b800" : "#11161f"}
+                      stroke={isSelected ? "#ffffff" : "#f5b800"}
+                      strokeWidth={isSelected ? 2.5 : 2}
+                      filter={isSelected ? "url(#neonYellow)" : undefined}
+                    />
+                    {isSelected && (
+                      <circle cx={pin.cx} cy={pin.cy} r={4} fill="#0b0e13" />
+                    )}
+                  </g>
+                );
+              })}
             </svg>
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070a0e]/75 via-transparent to-[#070a0e]/30" />
-
-            {/* Interactive Glowing Yellow Pins */}
-            {PLANT_NODES.map((node) => {
-              const isSelected = node.id === active.id;
-              return (
-                <button
-                  key={node.id}
-                  type="button"
-                  onClick={() => setSelectedId(node.id)}
-                  style={{ left: node.x, top: node.y }}
-                  aria-label={isAr ? node.title.ar : node.title.en}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 group cursor-pointer z-10"
-                >
-                  <span
-                    className={`absolute inset-0 rounded-full animate-ping ${
-                      isSelected ? "bg-[#f5b800]/75" : "bg-[#f5b800]/35"
-                    }`}
-                  />
-                  <span
-                    className={`relative flex items-center justify-center rounded-full border-2 transition-transform ${
-                      isSelected
-                        ? "h-6 w-6 bg-[#f5b800] border-white text-[#0b0e13] scale-110 shadow-[0_0_18px_rgba(245,184,0,0.85)]"
-                        : "h-4 w-4 bg-[#11161f]/90 border-[#f5b800] hover:scale-125"
-                    }`}
-                  >
-                    {isSelected && (
-                      <span className="h-2 w-2 rounded-full bg-[#0b0e13]" />
-                    )}
-                  </span>
-                </button>
-              );
-            })}
 
             {/* Floating Glassmorphic Telemetry Callout for Selected Station */}
             <div
