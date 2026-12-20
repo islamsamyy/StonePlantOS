@@ -130,48 +130,168 @@ export const NAV_LINKS: { href: string; label: BilingualText }[] = [
   { href: "#production-line", label: { en: "5-Station Line", ar: "خط الإنتاج" } },
   { href: "#breakthroughs", label: { en: "Breakthroughs", ar: "التطورات" } },
   { href: "#roi-calculator", label: { en: "ROI Calculator", ar: "حاسبة العائد" } },
-  { href: "#audience", label: { en: "Plants & Engineers", ar: "للمصانع والمهندسين" } },
+  { href: "#pricing", label: { en: "Pricing", ar: "الباقات والأسعار" } },
   { href: "#modules", label: { en: "Modules", ar: "الوحدات" } },
 ];
 
 export const HERO_COPY = {
   eyebrow: {
-    en: "STONEPLANT OS · PURPOSE-BUILT END-TO-END STONE FACTORY OPERATING SYSTEM",
-    ar: "STONEPLANT OS · نظام تشغيل متكامل مصمم خصيصاً لمصانع الأحجار والرخام",
+    en: "BUILT FOR MULTI-WIRE DIAMOND SAW PLANTS · PROVEN ACROSS 142 REAL CUTTING OPERATIONS",
+    ar: "نظام تشغيل مصانع الرخام والجرانيت (Multi-Wire Diamond Saws) · مجرّب على 142 عملية قطع فعلية",
   },
   titleLead: {
-    en: "From Raw Block to Finished Cut-to-Size.",
-    ar: "من البلوك الخام حتى التفصيل والتصدير.",
+    en: "Run Your Marble Plant From Block Yard to Export —",
+    ar: "تحكّم في مصنع الرخام من البلوك لحد التصدير —",
   },
   titleHighlight: {
-    en: "True Cumulative Costing Across All 5 Stations.",
-    ar: "تكلفة تراكمية حقيقية عبر 5 محطات إنتاج.",
+    en: "Before a Wire Breaks.",
+    ar: "قبل ما السلك يتقطع أو البلوك يضيع.",
   },
   subtitle: {
-    en: "StonePlant OS is purpose-built for complete marble & stone factories—tracking every block across Squaring, Sawing (Multi-Wire, Gang, Mono, Disc), Resin/Epoxy Curing, Polishing/Finishing, and Bridge Saw/CNC Fabrication with automatic breakage cost redistribution, QR slab tracking, offline floor terminals, and AI analytics.",
-    ar: "نظام StonePlant OS مصمم خصيصاً لإدارة مصانع الأحجار والرخام بالكامل—يتتبع كل بلوك عبر 5 محطات متتالية: الترويس، النشر (مالتي واير، شاسيه، مونو، ديسك)، المعالجة بالإيبوكسي والفرن، الجلي والتشطيب، والتفصيل (فريزة CNC / Waterjet) مع إعادة توزيع تلقائية لتكلفة الهالك والكسر، وتتبع QR، وتشغيل أوفلاين من أرض المصنع.",
+    en: "StonePlant OS combines MES, PLC Historian, Production ERP, and Operations Research (OR) in one platform built specifically for multi-wire diamond saw factories. Turn raw machine CSVlog.CSV files into optimal cutting recipes, early wire-break alerts, and true cost-per-m² profitability.",
+    ar: "StonePlant OS هو نظام تشغيل متكامل (MES + PLC Historian + Production ERP + AI) مصمم خصيصاً لماكينات السلك الماسي متعدد الأسلاك. يقرأ ملفات الـ CSVlog.CSV من الماكينة، يخطّط مزيج السماكات ووصفة التقطيع ببحوث العمليات (OR)، ينبّهك قبل انعواج أو قطع السلك، ويحسب لك التكلفة والربح الحقيقي لكل متر مربع ولكل طلبية.",
   },
   ctaDashboard: {
     en: "Launch Command Center",
     ar: "تشغيل لوحة القيادة",
   },
   ctaSignIn: {
-    en: "Start With StonePlant OS",
-    ar: "ابدأ الآن مع StonePlant OS",
+    en: "Get a Free 48-Hour Log Audit",
+    ar: "ابعت ملف CSVlog.CSV وخد تقرير مجاني في 48 ساعة",
   },
   ctaRoi: {
     en: "Calculate Factory ROI",
     ar: "احسب عائد مصنعك",
   },
   ctaExplore: {
-    en: "Explore 5-Station Line",
-    ar: "استكشف الـ 5 محطات",
+    en: "Book a 20-Min Live Demo",
+    ar: "احجز ديمو لايف (20 دقيقة)",
   },
   trustLine: {
-    en: "5-Station Cumulative Costing · Auto Breakage Redistribution · Bundle + QR Slab Mode · Offline Camera Terminal · Modular SaaS",
-    ar: "تكلفة تراكمية عبر 5 محطات · إعادة توزيع تلقائية لتكلفة الكسر · وضع الطاولة + اللوح QR · تابلت أوفلاين بالكاميرا · SaaS مرن لأي مصنع",
+    en: "MES + PLC Historian + Production ERP + Operations Research (OR) + AI Data Agent",
+    ar: "MES + أرشفة PLC + Production ERP + بحوث العمليات (OR) + مساعد الذكاء الاصطناعي",
   },
 };
+
+export const PROOF_BAR_ITEMS: { value: string; label: BilingualText }[] = [
+  {
+    value: "142",
+    label: {
+      en: "Documented cutting operations at Maadi Marble",
+      ar: "عملية قطع موثقة في Maadi Marble",
+    },
+  },
+  {
+    value: "65,432 m²",
+    label: {
+      en: "Marble area cut & logged",
+      ar: "مساحة رخام مقطوعة ومسجلة",
+    },
+  },
+  {
+    value: "14,162",
+    label: {
+      en: "Slabs · 41 diamond wires · 18 stone types",
+      ar: "بلاطة · 41 سلك ماسي · 18 نوع حجر",
+    },
+  },
+  {
+    value: "16 A4",
+    label: {
+      en: "Bilingual EN/AR reports · 5 RBAC roles",
+      ar: "تقرير A4 عربي/إنجليزي · 5 مستويات صلاحيات",
+    },
+  },
+];
+
+export interface SavingsRow {
+  item: BilingualText;
+  impact: BilingualText;
+  estimate: BilingualText;
+  isTotal?: boolean;
+}
+
+export const ESTIMATED_SAVINGS_ROWS: SavingsRow[] = [
+  {
+    item: { en: "1. Diamond Wire Waste Reduction", ar: "1. تقليل هدر السلك الماسي" },
+    impact: {
+      en: "Lower excess wear and prevent mid-block snaps",
+      ar: "خفض الاستهلاك الزائد ومنع القطع المفاجئ",
+    },
+    estimate: { en: "$1,500 – $3,000 / mo", ar: "$1,500 – $3,000 / شهر" },
+  },
+  {
+    item: { en: "2. Recover Hidden Downtime Hours", ar: "2. استرجاع ساعات التوقف المخفية" },
+    impact: {
+      en: "Lift machine utilization & throughput by 10%–15%",
+      ar: "رفع استغلال الماكينة وزيادة الإنتاجية 10%–15%",
+    },
+    estimate: { en: "$3,000 – $6,000 / mo", ar: "$3,000 – $6,000 / شهر" },
+  },
+  {
+    item: { en: "3. Accurate Pricing & Margin Protection", ar: "3. ضبط التسعير ومنع التسرب المالي" },
+    impact: {
+      en: "Surface high-cost stones and protect 3%–5% margin",
+      ar: "كشف الأحجار ذات التكلفة المرتفعة وتحسين الهامش 3%–5%",
+    },
+    estimate: { en: "$1,500 – $2,500 / mo", ar: "$1,500 – $2,500 / شهر" },
+  },
+  {
+    item: { en: "4. Fewer Damaged Blocks & Emergency Repairs", ar: "4. تقليل تلف البلوكات والصيانة الطارئة" },
+    impact: {
+      en: "Detect wire tension & roller groove drift early",
+      ar: "اكتشاف مشاكل الشد والدرافيل مبكراً",
+    },
+    estimate: { en: "$500 – $1,500 / mo", ar: "$500 – $1,500 / شهر" },
+  },
+  {
+    item: { en: "Estimated Monthly Total (1 Saw)", ar: "الإجمالي التقديري (لماكينة واحدة)" },
+    impact: {
+      en: "Subscription covered by preventing a single wire snap",
+      ar: "تغطية الاشتراك من منع عطل أو قطع سلك واحد",
+    },
+    estimate: { en: "$6,500 – $13,000 / mo", ar: "$6,500 – $13,000 / شهر" },
+    isTotal: true,
+  },
+];
+
+export interface PricingTier {
+  id: string;
+  name: BilingualText;
+  badge?: BilingualText;
+  monthly: BilingualText;
+  annual: BilingualText;
+  setup: BilingualText;
+  summary: BilingualText;
+  highlighted?: boolean;
+}
+
+export const PRICING_TIERS: PricingTier[] = [
+  {
+    id: "per-machine",
+    name: { en: "Per-Machine Monthly", ar: "اشتراك شهري للماكينة" },
+    badge: { en: "SIMPLE PRICING", ar: "تسعير بسيط وواضح" },
+    monthly: { en: "$200 / mo", ar: "$200 / شهر" },
+    annual: { en: "Per machine · All modules included", ar: "للماكينة الواحدة · شامل كافة الوحدات" },
+    setup: { en: "Flexible monthly billing", ar: "اشتراك شهري مرن" },
+    summary: {
+      en: "Full StonePlant OS access for one multi-wire saw or production machine: PLC log.CSV import, Wire Break Guard, 5-station costing, Block Yard & QR, OR Suite, and AI Agent.",
+      ar: "وصول كامل لنظام StonePlant OS لماكينة واحدة: استيراد ملفات الـ PLC، حارس انقطاع السلك، التكلفة التراكمية، ساحة البلوكات والـ QR، بحوث العمليات، والمساعد الذكي.",
+    },
+    highlighted: true,
+  },
+  {
+    id: "one-time-setup",
+    name: { en: "One-Time Setup", ar: "رسوم التأسيس (مرة واحدة)" },
+    monthly: { en: "$1,000", ar: "$1,000" },
+    annual: { en: "Paid once per factory", ar: "تُدفع لمرة واحدة فقط" },
+    setup: { en: "Onboarding + calibration", ar: "تأسيس + معايرة + تدريب" },
+    summary: {
+      en: "One-time factory onboarding covering machine setup, PLC CSVlog.CSV calibration, roller groove & wire spec configuration, team training, and live rollout.",
+      ar: "تأسيس كامل للمصنع لمرة واحدة يشمل إعداد الماكينات، معايرة ملفات CSVlog.CSV، ضبط مواصفات الدرافيل والأسلاك، وتدريب فريق التشغيل والإدارة.",
+    },
+  },
+];
 
 export const PRODUCTION_STATIONS: ProductionStation[] = [
   {
@@ -1187,42 +1307,42 @@ export const RBAC_ROLES: RolePermission[] = [
 export const FAQ_ITEMS: FaqItem[] = [
   {
     question: {
-      en: "Can a factory that only has a Polisher & Bridge Saw (or only a Multi-Wire Saw) use StonePlant OS?",
-      ar: "هل يمكن لمصنع لديه جلاية وفريزة فقط (أو مالتي واير فقط) استخدام StonePlant OS؟",
+      en: "Do I need to replace my machine or install new sensors to use StonePlant OS?",
+      ar: "هل لازم أغير الماكينة أو أركّب حساسات جديدة عشان أشتغل بالنظام؟",
     },
     answer: {
-      en: "Yes! Using PlatformConfig settings, any factory can enable only the stations it operates today and activate additional stations as it expands—with zero database changes.",
-      ar: "نعم بالتأكيد! من خلال إعدادات PlatformConfig يمكن لأي مصنع تفعيل المحطات الموجودة لديه فقط وإخفاء الباقي، وتفعيل محطات جديدة لاحقاً مع توسع المصنع دون أي تعديل في قاعدة البيانات.",
+      en: "No. StonePlant OS works immediately with the CSVlog.CSV files your multi-wire diamond saw already exports, and can connect directly to the PLC later depending on your plan.",
+      ar: "لأ. النظام يشتغل فوراً بملفات الـ CSVlog.CSV اللي ماكينة السلك الماسي بتطلعها بالفعل، وممكن يرتبط لاحقاً بالـ PLC مباشرة حسب الباقة.",
     },
   },
   {
     question: {
-      en: "How does automatic breakage cost redistribution work?",
-      ar: "كيف تعمل إعادة التوزيع التلقائية لتكلفة الكسر والهالك؟",
+      en: "Does the system still work if Wi-Fi drops on the factory floor?",
+      ar: "هل النظام يشتغل لو الإنترنت فصل في أرضية المصنع؟",
     },
     answer: {
-      en: "bundle_cost_kpis and slab_cost_kpis sum every cost accumulated across prior stations (block, freight, squaring, sawing, epoxy, polishing, CNC). Whenever broken slabs or offcut waste reduce surviving m², the SQL view automatically divides total accumulated cost by surviving intact m² so your unit cost and Gross Margin % stay breakage-adjusted.",
-      ar: "تجمع عروض SQL كافة التكاليف المتراكمة من المحطات السابقة (البلوك، النقل، الترويس، النشر، الإيبوكسي، الجلي، الفريزة)، وعند تسجيل كسر ألواح أو هالك تفصيل، يُعاد تقسيم إجمالي التكلفة تلقائياً على الأمتار السليمة المتبقية لتبقى تكلفة المتر وهامش الربح معدّلة بدقة بعد الكسر.",
+      en: "Yes. The operator Floor Terminal (/dashboard/floor-terminal) supports Offline PWA mode and automatically syncs data once connectivity returns.",
+      ar: "نعم، واجهة المشغلين (Floor Terminal) تدعم وضع Offline PWA وترفع البيانات تلقائياً عند عودة الاتصال.",
     },
   },
   {
     question: {
-      en: "Do workers need constant Wi-Fi or barcode printers on the factory floor?",
-      ar: "هل يحتاج العمال إلى إنترنت دائم أو طابعات باركود على أرض المصنع؟",
+      en: "What is the difference between StonePlant OS and Odoo or a generic ERP?",
+      ar: "إيه الفرق بينكم وبين Odoo أو أي ERP تاني؟",
     },
     answer: {
-      en: "No. In Fast Mode, workers operate on slab_bundles with automatic sub-bundle splitting (no barcode printing required). The /dashboard/floor-terminal works offline and syncs automatically, while Luxury/Export Mode lets you generate individual QR slabs with one click and scan them using any phone or tablet camera.",
-      ar: "لا. في الوضع السريع يعمل العمال على مستوى الطاولة مع تقسيم تلقائي لدرجات الفرز دون طباعة باركود. وتعمل شاشة /dashboard/floor-terminal أوفلاين وتزامن تلقائياً، بينما يتيح الوضع الفاخر تحويل أي طاولة لألواح QR فردية ومسحها بكاميرا أي موبايل أو تابلت.",
+      en: "Generic ERPs are built for invoices and general warehouses—they do not understand multi-wire diamond saw logs, wire wear (m/m²), roller drum grooves (1–6), or block thickness-mix optimization. StonePlant OS is purpose-built for marble & stone manufacturing.",
+      ar: "الـ ERP العام مصمم للفواتير والمخازن العامة ولا يفهم ملفات ماكينات السلك الماسي، ولا تآكل السلك (m/m²)، ولا مجاري الدرافيل، ولا خوارزميات تقطيع البلوك. StonePlant OS مبني مخصوص لصناعة الرخام.",
     },
   },
   {
     question: {
-      en: "Is the platform ready for future PLC connections from Polishers and CNC Bridge Saws?",
-      ar: "هل المنصة جاهزة لاستقبال ملفات PLC من الجلايات والفريزات مستقبلاً؟",
+      en: "How can I verify it fits my factory before paying?",
+      ar: "إزاي أتأكد إنه مناسب لمصنعي قبل ما أدفع؟",
     },
     answer: {
-      en: "Yes. Today it ingests 28-channel multi-wire PLC log.CSV and live Wire Break Guard streams, and the underlying PostgreSQL schema is already architected to accept Polisher and Bridge Saw/CNC PLC telemetry without schema rewrites.",
-      ar: "نعم. يستقبل النظام اليوم ملفات 28 قناة PLC لمناشير السلك وبث حارس السلك اللحظي، وبنية قاعدة البيانات جاهزة بالفعل لاستقبال قراءات PLC الجلايات والفريزات مستقبلاً بدون تعديل قاعدة البيانات.",
+      en: "Send us one week of CSVlog.CSV files from your machine, and within 48 hours we deliver a free audit report showing wire wear, hidden downtime, and actual cost per m² on your own data.",
+      ar: "ابعتلنا ملف CSVlog.CSV لأسبوع واحد من ماكينتك، وخلال 48 ساعة بنسلمك تقرير مجاني يوريك استهلاك السلك، التوقفات، وتكلفة المتر الفعلية على بيانات مصنعك.",
     },
   },
 ];

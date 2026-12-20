@@ -7,13 +7,104 @@ import { useLocale } from "@/app/components/LocaleProvider";
 interface FactoryPhoto {
   id: string;
   src: string;
-  category: "machines" | "line" | "operations";
+  category: "real" | "machines" | "line" | "operations";
+  isReal?: boolean;
   badge: { en: string; ar: string };
   title: { en: string; ar: string };
   caption: { en: string; ar: string };
 }
 
 export const FACTORY_PHOTOS: FactoryPhoto[] = [
+  {
+    id: "real-yard-crane",
+    src: "/images/factory/real-02-maadi-yard-crane.jpg",
+    category: "real",
+    isReal: true,
+    badge: { en: "MAADI MARBLE · REAL PLANT", ar: "Maadi Marble · صورة حقيقية" },
+    title: {
+      en: "Maadi Marble Block Yard & Overhead Gantry Crane",
+      ar: "ساحة البلوكات والألواح والونش العلوي في شركة المعادي للرخام",
+    },
+    caption: {
+      en: "Live stone factory yard at Maadi Marble where incoming marble blocks and slab bundles are tracked.",
+      ar: "صورة حقيقية من ساحة مصنع شركة المعادي للرخام لمتابعة البلوكات الخام وطاولات الألواح.",
+    },
+  },
+  {
+    id: "real-live-dashboard",
+    src: "/images/factory/real-01-live-dashboard.jpg",
+    category: "real",
+    isReal: true,
+    badge: { en: "MAADI MARBLE · LIVE SYSTEM", ar: "Maadi Marble · النظام شغال لايف" },
+    title: {
+      en: "Live Production Dashboard Running Inside the Factory",
+      ar: "لوحة القيادة تعمل فعلياً داخل مصنع المعادي للرخام",
+    },
+    caption: {
+      en: "Real-time SQL KPIs tracking total sawn area, cutting hours, diamond wire wear, and active operations.",
+      ar: "شاشة النظام الفعلية داخل المصنع لمتابعة المساحة المقطوعة وساعات النشر وتآكل السلك الماسي.",
+    },
+  },
+  {
+    id: "real-multiwire-cut",
+    src: "/images/factory/real-04-multiwire-drum-cut.jpg",
+    category: "real",
+    isReal: true,
+    badge: { en: "MAADI MARBLE · MWS-01", ar: "Maadi Marble · منشار السلك" },
+    title: {
+      en: "Multi-Wire Diamond Saw & Grooved Drum Cutting a Block",
+      ar: "ماكينة المالتي واير والدرافيل أثناء تقطيع بلوك الرخام",
+    },
+    caption: {
+      en: "Parallel diamond wires running across the precision-grooved roller drum during an active marble cut.",
+      ar: "الأسلاك الماسية المتوازية على درافيل المجاري الدقيقة أثناء عملية نشر فعلية داخل المصنع.",
+    },
+  },
+  {
+    id: "real-roller-drums-yard",
+    src: "/images/factory/real-06-roller-drums-yard.jpg",
+    category: "real",
+    isReal: true,
+    badge: { en: "MAADI MARBLE · Ø324.0 DRUMS", ar: "Maadi Marble · درافيل Ø324.0" },
+    title: {
+      en: "Precision 6-Groove Roller Drums (Ø324.0mm) in the Yard",
+      ar: "درافيل الـ 6 مجموعات مجاري (قطر 324 مم) في ساحة المصنع",
+    },
+    caption: {
+      en: "New coated roller drums (Ø324.0mm, P=18.55mm) staged next to marble blocks before installation.",
+      ar: "درافيل جديدة بقطر 324 مم قبل التركيب على الماكينة بجانب بلوكات الرخام الخام.",
+    },
+  },
+  {
+    id: "real-roller-drums-overhead",
+    src: "/images/factory/real-05-roller-drums-overhead.jpg",
+    category: "real",
+    isReal: true,
+    badge: { en: "MAADI MARBLE · DRUM INSTALL", ar: "Maadi Marble · تركيب الدرافيل" },
+    title: {
+      en: "4-Drum Roller Set Staged Inside the Saw Bay",
+      ar: "تجهيز طقم الـ 4 درافيل داخل حوض ماكينة المالتي واير",
+    },
+    caption: {
+      en: "Overhead view of the four precision roller drums positioned for installation on the multi-wire saw.",
+      ar: "لقطة علوية لتجهيز الـ 4 درافيل الدقيقة للتركيب على ماكينة السلك الماسي.",
+    },
+  },
+  {
+    id: "real-groove-sheet",
+    src: "/images/factory/real-03-groove-sheet-paper.jpg",
+    category: "real",
+    isReal: true,
+    badge: { en: "BEFORE DIGITIZATION · PAPER LOG", ar: "قبل الرقمنة · سجل ورقي" },
+    title: {
+      en: "Handwritten Roller Groove Sheet Replaced by StonePlant OS",
+      ar: "سجل مجاري الدرافيل الورقي الذي تم تحويله لنظام رقمي بالكامل",
+    },
+    caption: {
+      en: "Original factory paper sheet tracking groove sets (Ø320 / 3.1mm) across Italian Carrara, Tundra Grey, and Daino — now digitized in /dashboard/groove-sheet.",
+      ar: "الورقة الفعلية التي كانت تُستخدم لتسجيل مجاري الدرافيل (كرارا إيطالي، تندرا جراي، داينو) وتم استبدالها بشاشة /dashboard/groove-sheet.",
+    },
+  },
   {
     id: "multiwire",
     src: "/images/factory/01-multiwire-saw.jpg",
@@ -129,7 +220,7 @@ export const FACTORY_PHOTOS: FactoryPhoto[] = [
 export default function FactoryGallery() {
   const { locale } = useLocale();
   const isAr = locale === "ar";
-  const [filter, setFilter] = useState<"all" | "machines" | "line" | "operations">("all");
+  const [filter, setFilter] = useState<"all" | "real" | "machines" | "line" | "operations">("all");
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const touchStartX = useRef<number | null>(null);
 
@@ -178,20 +269,20 @@ export default function FactoryGallery() {
 
   return (
     <div className="space-y-6">
-      {/* Illustrative Visuals Notice */}
+      {/* Real + Illustrative Visuals Notice */}
       <div className="rounded-xl border border-tertiary/40 bg-tertiary/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-primary">
         <div className="flex items-center gap-2 font-semibold">
           <span className="material-symbols-outlined text-[18px] text-tertiary shrink-0">
-            info
+            verified
           </span>
           <span>
             {isAr
-              ? "صور توضيحية: تعرض هذه الصور الـ 10 مراحل العمل وأنواع الماكينات عبر المحطات الخمس، وسيتم استبدالها بصور حقيقية من مصنع Maadi Marble."
-              : "Illustrative visuals: These 10 images illustrate the 5-station workflow and equipment types; real plant photography from Maadi Marble is being added."}
+              ? "يضم المعرض 6 صور حقيقية من داخل مصنع شركة المعادي للرخام (Maadi Marble)، إلى جانب صور توضيحية لباقي محطات خط الإنتاج."
+              : "Includes 6 real photos from inside Maadi Marble's stone plant alongside illustrative visuals of the remaining production stations."}
           </span>
         </div>
         <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-tertiary shrink-0">
-          {isAr ? "عرض توضيحي" : "ILLUSTRATIVE"}
+          {isAr ? "6 صور حقيقية + توضيحية" : "6 REAL + ILLUSTRATIVE"}
         </span>
       </div>
 
@@ -199,7 +290,8 @@ export default function FactoryGallery() {
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
-            { id: "all", en: "All 10 Photos", ar: "جميع الصور (10)" },
+            { id: "all", en: "All Photos (16)", ar: "جميع الصور (16)" },
+            { id: "real", en: "Real Maadi Marble Photos (6)", ar: "صور حقيقية من المصنع (6)" },
             { id: "machines", en: "Diamond Machines & PLC", ar: "ماكينات الماس والـ PLC" },
             { id: "line", en: "5-Station Line", ar: "خط الـ 5 محطات" },
             { id: "operations", en: "Floor Tablet & Export", ar: "أرض المصنع والتصدير" },
@@ -252,8 +344,20 @@ export default function FactoryGallery() {
                 <span className="h-1.5 w-1.5 rounded-full bg-tertiary" />
                 {isAr ? photo.badge.ar : photo.badge.en}
               </span>
-              <span className="absolute top-3 end-3 rounded-full bg-black/75 backdrop-blur-sm border border-white/20 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white/85">
-                {isAr ? "توضيحية" : "Illustrative"}
+              <span
+                className={`absolute top-3 end-3 rounded-full backdrop-blur-sm border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${
+                  photo.isReal
+                    ? "bg-[#f5b800] text-[#0b0e13] border-[#f5b800]"
+                    : "bg-black/75 text-white/85 border-white/20"
+                }`}
+              >
+                {photo.isReal
+                  ? isAr
+                    ? "صورة حقيقية"
+                    : "Real Photo"
+                  : isAr
+                  ? "توضيحية"
+                  : "Illustrative"}
               </span>
 
               <div className="absolute bottom-0 inset-x-0 p-4 space-y-1">
@@ -287,7 +391,13 @@ export default function FactoryGallery() {
               <span className="font-mono text-xs font-bold text-tertiary">
                 {lightboxIdx + 1} / {visiblePhotos.length} ·{" "}
                 {isAr ? activePhoto.badge.ar : activePhoto.badge.en} ·{" "}
-                {isAr ? "صورة توضيحية" : "ILLUSTRATIVE"}
+                {activePhoto.isReal
+                  ? isAr
+                    ? "صورة حقيقية"
+                    : "REAL PHOTO"
+                  : isAr
+                  ? "صورة توضيحية"
+                  : "ILLUSTRATIVE"}
               </span>
               <button
                 type="button"

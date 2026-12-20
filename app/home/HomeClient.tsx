@@ -28,12 +28,15 @@ import {
 } from "@/components/ui/tooltip";
 import {
   COMPARISON_FEATURES,
+  ESTIMATED_SAVINGS_ROWS,
   FAQ_ITEMS,
   FORMULAS,
   HERO_COPY,
   MODULE_GROUPS,
   NAV_LINKS,
   PERSONAS,
+  PRICING_TIERS,
+  PROOF_BAR_ITEMS,
   RBAC_ROLES,
   pickText,
 } from "./content";
@@ -284,6 +287,23 @@ export default function HomeClient({
                     : "Live at Maadi Marble: operations side is live and used for upcoming operations; warehouse & accounting modules are in active rollout."}
                 </span>
               </div>
+
+              {/* Proof Bar */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 text-start">
+                {PROOF_BAR_ITEMS.map((item) => (
+                  <div
+                    key={item.value}
+                    className="rounded-xl border border-outline/40 bg-surface-container px-4 py-3 space-y-0.5"
+                  >
+                    <p className="font-mono text-lg sm:text-xl font-extrabold text-tertiary" dir="ltr">
+                      {item.value}
+                    </p>
+                    <p className="text-xs font-medium text-on-surface leading-snug">
+                      {pickText(item.label, locale)}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
 
             {/* Interactive 3D Isometric Stone Plant Digital Twin */}
@@ -412,8 +432,8 @@ export default function HomeClient({
               <div className="max-w-3xl space-y-3 mb-10">
                 <p className="font-mono text-xs font-bold uppercase tracking-wider text-tertiary">
                   {isAr
-                    ? "جولة بصرية في محطات المصنع (10 صور توضيحية)"
-                    : "5-STATION VISUAL WALKTHROUGH (10 ILLUSTRATIVE PHOTOS)"}
+                    ? "معرض المصنع الحقيقي (6 صور حقيقية من Maadi Marble + صور توضيحية)"
+                    : "INSIDE THE STONE FACTORY (6 REAL MAADI MARBLE PHOTOS + ILLUSTRATIVE)"}
                 </p>
                 <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-primary">
                   {isAr
@@ -483,6 +503,135 @@ export default function HomeClient({
                 </p>
               </div>
               <RoiCalculator primaryHref={primaryHref} />
+
+              {/* Estimated Financial Impact Table + Mandatory Disclaimer */}
+              <div className="mt-8 rounded-2xl border border-outline/40 bg-surface-container overflow-hidden shadow-lg">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-start border-collapse min-w-[640px]">
+                    <thead>
+                      <tr className="border-b border-outline/35 bg-surface-container-low text-xs font-mono font-bold uppercase text-primary">
+                        <th className="py-3.5 px-5 text-start">
+                          {isAr ? "بند التوفير / المكسب" : "Savings / Value Lever"}
+                        </th>
+                        <th className="py-3.5 px-5 text-start">
+                          {isAr ? "الأثر المستهدف بالنظام" : "Target System Impact"}
+                        </th>
+                        <th className="py-3.5 px-5 text-end">
+                          {isAr ? "التوفير التقديري (لماكينة واحدة)" : "Estimated Impact (1 Saw)"}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-outline/25 text-sm">
+                      {ESTIMATED_SAVINGS_ROWS.map((row) => (
+                        <tr
+                          key={row.item.en}
+                          className={
+                            row.isTotal
+                              ? "bg-tertiary/10 font-bold text-primary"
+                              : "hover:bg-surface-container-high/50"
+                          }
+                        >
+                          <td className="py-3.5 px-5 font-semibold text-primary">
+                            {pickText(row.item, locale)}
+                          </td>
+                          <td className="py-3.5 px-5 text-on-surface">
+                            {pickText(row.impact, locale)}
+                          </td>
+                          <td className="py-3.5 px-5 text-end font-mono font-extrabold text-tertiary" dir="ltr">
+                            {pickText(row.estimate, locale)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="px-5 py-3.5 border-t border-outline/30 bg-surface-container-low text-xs text-on-surface-variant leading-relaxed">
+                  {isAr
+                    ? "تنبيه: الأرقام التالية تمثل سيناريوهات تقديرية لمصنع رخام متوسط بماكينة سلك متعدد واحدة (إنتاج 6,000 إلى 10,000 م²/شهرياً) وليست نتائج قبل/بعد مضمونة؛ يتم حساب العائد الفعلي لمصنعك مجاناً عند تحليل ملف الـ CSVlog.CSV الخاص بك."
+                    : "Note: The figures above represent illustrative scenarios for a mid-sized marble plant with one multi-wire saw (6,000–10,000 m²/month) and are not guaranteed before/after results; your plant's actual numbers are calculated free from your CSVlog.CSV file."}
+                </div>
+              </div>
+            </Reveal>
+          </section>
+
+          {/* 5B. PRICING & PACKAGES SECTION */}
+          <section
+            id="pricing"
+            className="relative border-b border-outline/35 px-5 sm:px-8 lg:px-14 py-16 sm:py-20 scroll-mt-16"
+          >
+            <CornerCrosshairs />
+            <Reveal>
+              <div className="max-w-3xl space-y-3 mb-10">
+                <p className="font-mono text-xs font-bold uppercase tracking-wider text-tertiary">
+                  {isAr ? "الباقات والأسعار (PRICING)" : "TRANSPARENT PACKAGES & PRICING"}
+                </p>
+                <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-primary">
+                  {isAr
+                    ? "ابدأ بفحص مجاني لملفات ماكينتك — واشترك لما تشوف الأرقام بعينك."
+                    : "Start With a Free Log Audit — Subscribe Once You See Your Own Numbers."}
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl">
+                {PRICING_TIERS.map((tier) => (
+                  <div
+                    key={tier.id}
+                    className={`rounded-2xl border p-6 flex flex-col justify-between gap-5 transition-all ${
+                      tier.highlighted
+                        ? "border-tertiary bg-surface-container shadow-xl ring-1 ring-tertiary/40"
+                        : "border-outline/40 bg-surface-container shadow-sm"
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-display text-lg font-extrabold text-primary">
+                          {pickText(tier.name, locale)}
+                        </h3>
+                        {tier.badge && (
+                          <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-tertiary text-on-tertiary">
+                            {pickText(tier.badge, locale)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        <p className="font-mono text-2xl font-extrabold text-tertiary" dir="ltr">
+                          {pickText(tier.monthly, locale)}
+                        </p>
+                        <p className="font-mono text-xs text-on-surface-variant">
+                          {pickText(tier.annual, locale)} · {pickText(tier.setup, locale)}
+                        </p>
+                      </div>
+                      <p className="text-sm text-on-surface leading-relaxed pt-2 border-t border-outline/25">
+                        {pickText(tier.summary, locale)}
+                      </p>
+                    </div>
+                    <Link
+                      href={primaryHref}
+                      className={`inline-flex items-center justify-center h-10 px-4 rounded-xl text-sm font-bold transition-all ${
+                        tier.highlighted
+                          ? "bg-tertiary text-on-tertiary hover:brightness-105"
+                          : "border border-outline/50 bg-surface text-primary hover:border-tertiary"
+                      }`}
+                    >
+                      {isAr ? "ابدأ الآن" : "Get Started"}
+                    </Link>
+                  </div>
+                ))}
+              </div>
+
+              {/* Founder Offer Banner */}
+              <div className="mt-6 rounded-2xl border border-tertiary/50 bg-tertiary/10 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start sm:items-center gap-3">
+                  <span className="material-symbols-outlined text-[22px] text-tertiary shrink-0">
+                    workspace_premium
+                  </span>
+                  <p className="text-sm font-semibold text-primary leading-relaxed">
+                    {isAr
+                      ? "عرض خاص لأول 3 مصانع (Founder Offer): خصم 50% على اشتراك السنة الأولى + خصم على رسوم التأسيس مقابل الموافقة على توثيق حالة دراسية وإحالتين."
+                      : "Founder Offer (First 3 Plants): 50% off Year-1 subscription + discounted setup fee in exchange for a documented case study and two referrals."}
+                  </p>
+                </div>
+              </div>
             </Reveal>
           </section>
 
@@ -899,29 +1048,31 @@ export default function HomeClient({
               </span>
               <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-primary">
                 {isAr
-                  ? "سرّع إيرادات مصنعك وتحكّم في كل متر مربع من البلوك حتى التصدير."
-                  : "Accelerate Revenue & Control Every m² From Quarry Block to Export."}
+                  ? "بلوك واحد أو بكرة سلك واحدة لو اتنقذوا، غطّوا تمن النظام أضعاف."
+                  : "Save One Marble Block or Diamond Wire Spool — and the System Pays for Itself Many Times Over."}
               </h2>
               <p className="text-sm sm:text-base text-on-surface leading-relaxed">
                 {isAr
-                  ? "فعّل محطات مصنعك من PlatformConfig، وشغّل تابلت أرض المصنع أوفلاين بكاميرا QR، واعرف هامش الربح الحقيقي بعد الكسر والهالك."
-                  : "Enable your plant's stations in PlatformConfig, hand operators the offline camera QR floor terminal, and unlock true breakage-adjusted Gross Margin %."}
+                  ? "ابعت ملف CSVlog.CSV لأسبوع واحد، أو اطلب زيارة ميدانية بديمو لايف على بيانات حقيقية داخل مصنعك."
+                  : "Send one week of CSVlog.CSV files for a free 48-hour audit, or request a live on-site demo using real factory data."}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                 <Link
                   href={primaryHref}
                   className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-xl bg-tertiary text-on-tertiary text-sm sm:text-base font-extrabold hover:brightness-105 transition-all shadow-md"
                 >
-                  <span>{primaryLabel}</span>
+                  <span>
+                    {isAr ? "ابعت ملف الـ Log للفحص المجاني" : "Send Log File for Free Audit"}
+                  </span>
                   <span className="material-symbols-outlined text-[18px]">
                     {isAr ? "arrow_back" : "arrow_forward"}
                   </span>
                 </Link>
                 <a
-                  href="#production-line"
+                  href="#pricing"
                   className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl border-2 border-outline/50 bg-surface-container text-primary text-sm font-bold hover:border-primary transition-colors"
                 >
-                  <span>{pickText(HERO_COPY.ctaExplore, locale)}</span>
+                  <span>{isAr ? "تواصل واتساب / احجز ديمو" : "WhatsApp / Book Live Demo"}</span>
                 </a>
               </div>
             </div>
