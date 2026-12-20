@@ -223,22 +223,7 @@ export default function HomeClient({
       <main className="flex-1">
         <div className="w-full">
           {/* 1. HERO SECTION */}
-          <section className="relative overflow-hidden border-b border-outline/40 px-5 sm:px-8 lg:px-14 pt-12 pb-16 sm:pt-16 sm:pb-20">
-            {/* Atmospheric Stone Plant Machinery Backdrop */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-15 dark:opacity-20"
-              style={{ backgroundImage: "url('/images/factory/01-multiwire-saw.jpg')" }}
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-surface/85 via-surface/80 to-surface"
-            />
-            {/* Industrial Yellow Architectural Spotlight */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-24 inset-x-0 h-[420px] bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--tertiary)_18%,transparent),transparent_70%)]"
-            />
+          <section className="relative overflow-hidden border-b border-outline/40 px-5 sm:px-8 lg:px-14 pt-8 pb-10 sm:pt-10 sm:pb-12">
 
             <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-tertiary/60 bg-surface-container px-4 py-1.5 shadow-sm">
@@ -302,7 +287,7 @@ export default function HomeClient({
             </div>
 
             {/* Interactive 3D Isometric Stone Plant Digital Twin */}
-            <Reveal className="relative z-10 mt-12 w-full" delayMs={80}>
+            <Reveal className="relative z-10 mt-8 w-full" delayMs={80}>
               <PlantDigitalTwin />
             </Reveal>
           </section>

@@ -138,30 +138,30 @@ export default function PlantDigitalTwin() {
   const litSegments = Math.round((active.utilizationPct / 100) * totalSegments);
 
   return (
-    <div className="rounded-2xl border border-outline/45 bg-[#0b0e13] text-[#e2e8f0] overflow-hidden shadow-2xl">
+    <div className="rounded-2xl border border-outline/40 bg-transparent text-on-surface overflow-hidden">
       {/* Top Industrial Console Bar */}
-      <div className="px-4 sm:px-6 py-3.5 border-b border-white/10 bg-[#0e121a] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#f5b800] animate-pulse" />
-          <span className="font-mono text-xs font-bold uppercase tracking-wider text-white">
+      <div className="px-4 py-2.5 border-b border-outline/30 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-tertiary animate-pulse" />
+          <span className="font-mono text-xs font-bold uppercase tracking-wider text-primary">
             {isAr
               ? "التوأم الرقمي لمصنع الأحجار · محطات الإنتاج الخمس"
               : "STONE PLANT DIGITAL TWIN · 5-STATION TELEMETRY"}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-[#f5b800]/40 bg-[#f5b800]/10 text-[#f5b800]">
+          <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-tertiary/40 bg-tertiary/10 text-tertiary">
             {isAr ? "معاينة توضيحية" : "ILLUSTRATIVE PREVIEW"}
           </span>
         </div>
       </div>
 
       {/* Main Bento Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x rtl:lg:divide-x-reverse divide-white/10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x rtl:lg:divide-x-reverse divide-outline/30">
         {/* Left: Isometric 3D Stone Plant + Interactive Pins */}
-        <div className="lg:col-span-8 p-4 sm:p-5 flex flex-col gap-4 bg-[#0b0e13]">
+        <div className="lg:col-span-8 p-3 sm:p-4 flex flex-col gap-3">
           {/* Station Selector Pills */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {PLANT_NODES.map((node) => {
               const isSelected = node.id === active.id;
               return (
@@ -169,10 +169,10 @@ export default function PlantDigitalTwin() {
                   key={node.id}
                   type="button"
                   onClick={() => setSelectedId(node.id)}
-                  className={`px-3 py-1.5 rounded-lg font-mono text-xs font-bold transition-all cursor-pointer border ${
+                  className={`px-2.5 py-1 rounded-lg font-mono text-[11px] font-bold transition-all cursor-pointer border ${
                     isSelected
-                      ? "bg-[#f5b800] text-[#0b0e13] border-[#f5b800] shadow-sm"
-                      : "bg-[#11161f] text-[#cbd5e1] border-white/10 hover:border-[#f5b800]/50 hover:text-white"
+                      ? "bg-tertiary text-on-tertiary border-tertiary shadow-sm"
+                      : "bg-surface-container text-on-surface border-outline/35 hover:border-tertiary/50 hover:text-primary"
                   }`}
                 >
                   {node.code} · {isAr ? node.title.ar : node.title.en}
@@ -182,7 +182,7 @@ export default function PlantDigitalTwin() {
           </div>
 
           {/* 3D Isometric Plant Canvas */}
-          <div className="relative w-full aspect-[16/10] rounded-xl overflow-hidden border border-white/10 bg-[#070a0e]">
+          <div className="relative w-full h-[240px] sm:h-[300px] rounded-xl overflow-hidden border border-outline/35 bg-[#070a0e]">
             {/* Crisp 3D Isometric Stone Factory Digital Twin SVG */}
             <svg
               viewBox="0 0 800 500"
@@ -454,20 +454,20 @@ export default function PlantDigitalTwin() {
         </div>
 
         {/* Right: Engineering Telemetry Panel (like PROTEC Maintenance Analytics) */}
-        <div className="lg:col-span-4 p-4 sm:p-5 flex flex-col justify-between gap-5 bg-[#0e121a]">
+        <div className="lg:col-span-4 p-3 sm:p-4 flex flex-col justify-between gap-3">
           {/* Vertical Bar Telemetry Chart */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold text-white">
+              <h3 className="font-display text-xs sm:text-sm font-bold text-primary">
                 {isAr ? "تحليلات المحطة (توضيحي)" : "Station Telemetry (Illustrative)"}
               </h3>
-              <span className="font-mono text-[11px] font-bold text-[#f5b800]" dir="ltr">
+              <span className="font-mono text-[11px] font-bold text-tertiary" dir="ltr">
                 {active.code}
               </span>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#11161f] p-4">
-              <div className="h-36 flex items-end justify-between gap-2 pt-4" dir="ltr">
+            <div className="rounded-xl border border-outline/35 bg-surface-container p-3">
+              <div className="h-24 flex items-end justify-between gap-1.5 pt-2" dir="ltr">
                 {active.bars.map((bar, idx) => {
                   const isHighlight = idx === active.activeBarIdx;
                   return (
