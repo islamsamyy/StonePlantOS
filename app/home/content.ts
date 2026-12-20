@@ -1346,3 +1346,267 @@ export const FAQ_ITEMS: FaqItem[] = [
     },
   },
 ];
+
+export interface BlockJourneyStep {
+  number: string;
+  icon: string;
+  title: BilingualText;
+  description: BilingualText;
+}
+
+export const BLOCK_JOURNEY_STEPS: BlockJourneyStep[] = [
+  {
+    number: "01",
+    icon: "qr_code_2",
+    title: {
+      en: "Block Yard & QR Intake",
+      ar: "استلام البلوك والساحة (Block Yard & QR)",
+    },
+    description: {
+      en: "Register every incoming block with its dimensions and stone type, assign a QR Code, and track resulting slabs in inventory.",
+      ar: "تسجيل كل بلوك بأبعاده ونوع حجره مع QR Code، ومتابعة الألواح الناتجة في المخزن.",
+    },
+  },
+  {
+    number: "02",
+    icon: "hub",
+    title: {
+      en: "Pre-Cut Planning (OR Suite)",
+      ar: "تخطيط القطع قبل التشغيل (OR Suite)",
+    },
+    description: {
+      en: "Select the highest-yield thickness mix, cutting recipe, and machine schedule with lowest diamond wire cost.",
+      ar: "تحديد أفضل مزيج سماكات من البلوك ووصفة التقطيع والجدول الزمني بأعلى عائد وأقل تكلفة سلك.",
+    },
+  },
+  {
+    number: "03",
+    icon: "monitoring",
+    title: {
+      en: "Live Cut Monitoring (PLC Telemetry & Wire Guard)",
+      ar: "مراقبة القطع لحظة بلحظة (PLC Telemetry & Wire Guard)",
+    },
+    description: {
+      en: "Read CSVlog.CSV streams and monitor wire tension, line speed, amperage, spool wear, and roller grooves for early warnings.",
+      ar: "قراءة ملفات الـ CSVlog.CSV ومراقبة شد السلك، السرعة الخطية، الأمبير، وتآكل البكرة ومجاري الدرافيل للإنذار المبكر.",
+    },
+  },
+  {
+    number: "04",
+    icon: "account_balance",
+    title: {
+      en: "Costing, Margin & OEE (Costing & Intelligence)",
+      ar: "حساب التكلفة والربحية والـ OEE (Costing & Intelligence)",
+    },
+    description: {
+      en: "Surface true downtime, energy consumption, recipe adherence, and net profit margin per operation and order.",
+      ar: "كشف التوقفات الحقيقية، استهلاك الطاقة، التزام المشغل بالوصفة، وصافي هامش الربح لكل عملية وطلبية.",
+    },
+  },
+  {
+    number: "05",
+    icon: "auto_awesome",
+    title: {
+      en: "Instant Decisions & Reports (AI Agent & Reports)",
+      ar: "القرارات والتقارير الفورية (AI Agent & Reports)",
+    },
+    description: {
+      en: "Ask the AI assistant in Arabic or English about any factory metric, and print 16 management-ready A4 reports.",
+      ar: "اسأل المساعد الذكي بالعربي أو الإنجليزي عن أي رقم في مصنعك، واطبع 16 تقرير A4 جاهز للإدارة.",
+    },
+  },
+];
+
+export interface DetailedModuleCard {
+  number: string;
+  icon: string;
+  title: BilingualText;
+  bullets: BilingualText[];
+}
+
+export const DETAILED_CAPABILITY_MODULES: DetailedModuleCard[] = [
+  {
+    number: "01",
+    icon: "monitoring",
+    title: {
+      en: "PLC Telemetry & Live Jobs",
+      ar: "قراءة عقل الماكينة وتحليل الـ PLC (PLC Telemetry & Live Jobs)",
+    },
+    bullets: [
+      {
+        en: "Import CSVlog.CSV files from multi-wire diamond saws (up to 28 sensor channels every 5s: tension, feed rate, amps, volts, line speed).",
+        ar: "قراءة واستيراد ملفات الـ CSVlog.CSV القادمة من ماكينة السلك الماسي متعدد الأسلاك (حتى 28 قناة استشعار كل 5 ثوانٍ: شد السلك، سرعة التغذية، الأمبير، الفولت، والسرعة الخطية).",
+      },
+      {
+        en: "Automatic Plan vs. Actual comparison for every cutting operation.",
+        ar: "مقارنة أوتوماتيكية بين الخطة (Plan) والتنفيذ الفعلي (Actual) لكل عملية قطع.",
+      },
+      {
+        en: "Detect speed, tension, or reversal anomalies live or historically.",
+        ar: "كشف الانحرافات في السرعة أو الشد أو الارتداد (Reversals) لحظياً أو عبر التحليل التاريخي.",
+      },
+      {
+        en: "Full record per operation (start/end time, wire count, cut area, and operator).",
+        ar: "توثيق كامل لكل عملية (تاريخ البداية والنهاية، عدد الأسلاك، المساحة المقطوعة، والمشغل).",
+      },
+    ],
+  },
+  {
+    number: "02",
+    icon: "shield",
+    title: {
+      en: "Wire Break Guard & Grooves",
+      ar: "الحماية من قطع السلك والدرافيل (Wire Break Guard & Grooves)",
+    },
+    bullets: [
+      {
+        en: "Early-warning Near-Miss & Risk Score alerts before a wire bends or snaps mid-block.",
+        ar: "إنذار مبكر قبل الكارثة: تحليل مستمر لعلامات الخطر (Near-Miss & Risk Score) لتنبيه المشغل قبل ما السلك ينعوج أو يتقطع وسط البلوك.",
+      },
+      {
+        en: "Spool lifecycle tracking (1st & 2nd use), actual output (m²), and wear rate (m/m²).",
+        ar: "متابعة عمر البكرة: تتبع كل بكرة سلك (الاستخدام الأول والثاني) وإنتاجيتها الفعلية (m²) ومعدل التآكل (m/m²).",
+      },
+      {
+        en: "Roller groove monitoring (Grooves 1–6) to prevent vibration and sudden wire breaks.",
+        ar: "مراقبة مجاري الدرافيل (Grooves 1–6): تتبع حالة المجرى وعمره لمنع الاهتزاز أو قطع السلك المفاجئ.",
+      },
+    ],
+  },
+  {
+    number: "03",
+    icon: "hub",
+    title: {
+      en: "OR Optimization Suite",
+      ar: "محرك بحوث العمليات والتخطيط الذكي (OR Optimization Suite)",
+    },
+    bullets: [
+      {
+        en: "OR-1 Yield & Thickness Mix: compare 20mm vs. 30mm vs. optimal mix ($21,475 vs. $22,911 modeled example on the same block).",
+        ar: "تعظيم قيمة البلوك (OR-1 Yield & Thickness Mix): يحسب لك بالأرقام: هل تقطّع البلوك 20 مم ولا 30 مم ولا مزيج سماكات؟ (مثال من النظام: نفس البلوك يعطي $21,475 في تقطيع 20 مم، مقابل $22,911 بالمزيج الأمثل).",
+      },
+      {
+        en: "OR-2 & OR-3 Block assignment & Gantt scheduling to cut changeover time.",
+        ar: "تخصيص البلوكات والجدولة (OR-2 & OR-3): توزيع البلوكات على الماكينات وبناء جدول تشغيل (Gantt) يقلل وقت التغيير والضبط.",
+      },
+      {
+        en: "OR-4 & OR-10 Order quoting and Monte Carlo delivery-date simulation.",
+        ar: "التسعير والوعد بالتسليم (OR-4 & OR-10): تسعير دقيق للطلبيات ومحاكاة مواعيد التسليم بـ Monte Carlo.",
+      },
+      {
+        en: "OR-8, OR-9, OR-11 Forecasting, EOQ/ABC reorder points, and What-If capacity scenarios.",
+        ar: "التنبؤ وإدارة المخزون (OR-8, OR-9, OR-11): نقاط إعادة الطلب للسلك والمستلزمات (EOQ/ABC) وسيناريوهات طاقة المصنع (What-If).",
+      },
+    ],
+  },
+  {
+    number: "04",
+    icon: "bolt",
+    title: {
+      en: "Downtime & Energy Analytics",
+      ar: "كشف التوقفات واستهلاك الطاقة (Downtime & Energy Analytics)",
+    },
+    bullets: [
+      {
+        en: "Auto-classifies active sawing, in-cut stops (zero speed), setup time, breaks, and off-days.",
+        ar: "تصنيف تلقائي للتوقفات: يفصل بين وقت النشر الفعلي، التوقفات أثناء القطع (عندما تصل السرعة لصفر)، أوقات ضبط الماكينة، الراحة، والإجازات.",
+      },
+      {
+        en: "Identifies top downtime drivers by hours and percentage.",
+        ar: "تحديد أكبر سبب هدر: يكشف لك بالأرقام أكتر سبب بيوقّف الماكينة (مثل ضبط الماكينة أو أعطال معينة) بالساعة والنسبة المئوية.",
+      },
+      {
+        en: "Tracks real electricity intensity (kWh/m²) tied directly to each operation's cost.",
+        ar: "مراقبة الكهرباء: حساب استهلاك الطاقة الفعلي لكل متر مربع (kWh/m²) وربطه بتكلفة كل عملية.",
+      },
+    ],
+  },
+  {
+    number: "05",
+    icon: "warehouse",
+    title: {
+      en: "Block Yard, Slabs & Orders",
+      ar: "ساحة البلوكات ومخزون الألواح والـ QR (Block Yard, Slabs & Orders)",
+    },
+    bullets: [
+      {
+        en: "Register every incoming block (L × W × H), stone type, and generate its QR Code.",
+        ar: "تسجيل كل بلوك عند دخوله الساحة بأبعاده (L × W × H) ونوع الحجر وإصدار QR Code خاص به.",
+      },
+      {
+        en: "Convert sawn blocks into m²-tracked slab and tile inventory.",
+        ar: "تحويل البلوك بعد النشر إلى رصيد ألواح وبلاطات مسجلة بالمتر المربع في المخزن.",
+      },
+      {
+        en: "Link production directly to sales orders, net margins, and preventive maintenance.",
+        ar: "ربط الإنتاج مباشرة بأوامر البيع والعملاء وحساب صافي ربح كل طلبية، مع موديول صيانة وقائية مجدولة.",
+      },
+    ],
+  },
+  {
+    number: "06",
+    icon: "tv",
+    title: {
+      en: "Floor Terminal, Wallboard & Offline PWA",
+      ar: "أرضية المصنع، المشغلين، وشاشة الـ TV (Floor Terminal, Wallboard & Offline PWA)",
+    },
+    bullets: [
+      {
+        en: "Touch-friendly Floor Terminal for shifts and notes that runs Offline PWA if Wi-Fi drops.",
+        ar: "واجهة مشغلين مرنة (Floor Terminal): شاشة سهلة لتسجيل الوردية والملاحظات وتشتغل حتى في وضع Offline PWA لو الإنترنت فصل في المصنع.",
+      },
+      {
+        en: "Fair shift & operator comparison on recipe adherence, m²/hr, and wire wear.",
+        ar: "تقييم المشغلين والورديات: مقارنة عادلة بين الورديات والمشغلين في الالتزام بالوصفة، معدل القطع (m²/hr)، وهدر السلك.",
+      },
+      {
+        en: "Live Executive TV Wallboard displaying real-time output, alerts, and OEE.",
+        ar: "شاشة المصنع (Executive Wallboard): عرض حي للأداء والتنبيهات والـ OEE على شاشة TV داخل المصنع أو مكتب الإدارة.",
+      },
+    ],
+  },
+  {
+    number: "07",
+    icon: "request_quote",
+    title: {
+      en: "Costing Engine & Lean Hub",
+      ar: "محرك التكاليف والأرباح والـ Lean Hub (Costing Engine & Quality)",
+    },
+    bullets: [
+      {
+        en: "True cost per m² combining diamond wire depreciation + electricity + labor + machine depreciation.",
+        ar: "حساب التكلفة الحقيقية للمتر المربع: يجمع (إهلاك السلك الماسي + الكهرباء + العمالة + إهلاك الماكينة) لكل عملية ولكل نوع رخام.",
+      },
+      {
+        en: "Instantly spot profitable stone types vs. margin-leaking orders.",
+        ar: "كشف التسرب المالي: يوضح لك فوراً أي نوع حجر أو طلبية بتكسب وأي نوع تكلفته أعلى من المتوقع.",
+      },
+      {
+        en: "Full Lean Hub & KPI Scorecard: Andon, 5S, Kaizen, SMED, Kanban, OEE, and SPC.",
+        ar: "منظومة التحسين المستمر (Lean Hub & KPI Scorecard): أدوات Andon, 5S, Kaizen, SMED, Kanban مع لوحة OEE (التوافر × الأداء × الجودة) والتحكم الإحصائي (SPC).",
+      },
+    ],
+  },
+  {
+    number: "08",
+    icon: "auto_awesome",
+    title: {
+      en: "AI Agent, RBAC & Localization",
+      ar: "المساعد الذكي والحوكمة والعمل مع الواقع العربي (AI Agent, RBAC & Localization)",
+    },
+    bullets: [
+      {
+        en: "Ask the AI Data Agent in Arabic or English about any factory number or anomaly.",
+        ar: "مساعد ذكاء اصطناعي (AI Data Agent): اسأله بالعربي أو الإنجليزي عن أي رقم أو شذوذ في مصنعك ويرد عليك فوراً من بياناتك.",
+      },
+      {
+        en: "5-role RBAC (Admin, Supervisor, Accountant, Operator, Viewer) with immutable Audit Log.",
+        ar: "حوكمة وصلاحيات (RBAC & Audit Log): 5 أدوار محددة (Admin, Supervisor, Accountant, Operator, Viewer) مع سجل تدقيق غير قابل للمسح لكل تعديل.",
+      },
+      {
+        en: "Built for Arab & Egyptian factories: full EN/AR RTL, Arabic numerals (٠-٩), mixed Excel/CSV, SaaS & Stripe.",
+        ar: "مصمم لواقع المصانع العربية والمصرية: واجهة عربي/إنجليزي كاملة، دعم الأرقام العربية (٠-٩) والفاصلة العشرية، والتعامل مع ملفات Excel وCSV المتنوعة، مع تفعيل SaaS سريع وربط Stripe.",
+      },
+    ],
+  },
+];

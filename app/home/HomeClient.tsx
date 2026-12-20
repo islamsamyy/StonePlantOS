@@ -27,7 +27,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
+  BLOCK_JOURNEY_STEPS,
   COMPARISON_FEATURES,
+  DETAILED_CAPABILITY_MODULES,
   ESTIMATED_SAVINGS_ROWS,
   FAQ_ITEMS,
   FORMULAS,
@@ -698,6 +700,113 @@ export default function HomeClient({
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </Reveal>
+          </section>
+
+          {/* 6B. BLOCK JOURNEY (CLOSED-LOOP WORKFLOW) */}
+          <section
+            id="block-journey"
+            className="relative border-b border-outline/35 px-5 sm:px-8 lg:px-14 py-16 sm:py-20 scroll-mt-16"
+          >
+            <CornerCrosshairs />
+            <Reveal>
+              <div className="max-w-3xl space-y-3 mb-10">
+                <p className="font-mono text-xs font-bold uppercase tracking-wider text-tertiary">
+                  {isAr
+                    ? "رحلة البلوك جوه StonePlant OS (كيف يعمل النظام؟)"
+                    : "HOW STONEPLANT OS WORKS · CLOSED-LOOP WORKFLOW"}
+                </p>
+                <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-primary">
+                  {isAr
+                    ? "دورة تشغيل مغلقة من ساعة دخول البلوك للساحة لحد تسليم الطلبية."
+                    : "A Closed-Loop Workflow From Block Yard Intake to Order Delivery."}
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                {BLOCK_JOURNEY_STEPS.map((step) => (
+                  <div
+                    key={step.number}
+                    className="rounded-2xl border border-outline/40 bg-surface-container p-5 space-y-3 hover:border-tertiary/60 transition-colors flex flex-col justify-between"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-tertiary/15 text-tertiary border border-tertiary/40">
+                          {step.number}
+                        </span>
+                        <span className="material-symbols-outlined text-[24px] text-tertiary">
+                          {step.icon}
+                        </span>
+                      </div>
+                      <h3 className="font-display text-sm sm:text-base font-bold text-primary leading-snug">
+                        {pickText(step.title, locale)}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-on-surface leading-relaxed">
+                        {pickText(step.description, locale)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
+          </section>
+
+          {/* 6C. DETAILED CAPABILITIES (8 INTEGRATED MODULES) */}
+          <section
+            id="capabilities"
+            className="relative border-b border-outline/35 px-5 sm:px-8 lg:px-14 py-16 sm:py-20 scroll-mt-16"
+          >
+            <CornerCrosshairs />
+            <Reveal>
+              <div className="max-w-3xl space-y-3 mb-10">
+                <p className="font-mono text-xs font-bold uppercase tracking-wider text-tertiary">
+                  {isAr
+                    ? "المزايا التفصيلية (8 وحدات متكاملة تغطي المصنع كله)"
+                    : "DETAILED CAPABILITIES · 8 INTEGRATED PLANT MODULES"}
+                </p>
+                <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-primary">
+                  {isAr
+                    ? "كل ما يحتاجه مصنع الرخام في 8 وحدات مترابطة."
+                    : "Everything a Marble Plant Needs in 8 Connected Modules."}
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {DETAILED_CAPABILITY_MODULES.map((mod) => (
+                  <MagicCard
+                    key={mod.number}
+                    className="bg-surface-container hover:border-tertiary/50 transition-colors"
+                  >
+                    <div className="p-6 space-y-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-tertiary/15 border border-tertiary/40 text-tertiary shrink-0">
+                            <span className="material-symbols-outlined text-[22px]">
+                              {mod.icon}
+                            </span>
+                          </span>
+                          <h3 className="font-display text-base sm:text-lg font-extrabold text-primary leading-snug">
+                            {pickText(mod.title, locale)}
+                          </h3>
+                        </div>
+                        <span className="font-mono text-xs font-bold text-tertiary shrink-0">
+                          {mod.number}
+                        </span>
+                      </div>
+                      <ul className="space-y-2.5 text-sm text-on-surface leading-relaxed">
+                        {mod.bullets.map((b, i) => (
+                          <li key={i} className="flex items-start gap-2.5">
+                            <span className="material-symbols-outlined text-[16px] text-tertiary shrink-0 mt-0.5">
+                              check_circle
+                            </span>
+                            <span>{pickText(b, locale)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </MagicCard>
+                ))}
               </div>
             </Reveal>
           </section>
