@@ -118,7 +118,9 @@ export function computePlantForecasts(args: {
       : null;
 
   let wireStatus: WireStockForecast["status"] = "no_data";
-  if (dailyWireBurnM && dailyWireBurnM > 0) {
+  if (wireItems.length === 0) {
+    wireStatus = "no_data";
+  } else if (dailyWireBurnM && dailyWireBurnM > 0) {
     if (totalWireStockM <= minLevelM || (daysUntilStockout ?? 999) <= 7) {
       wireStatus = "critical";
     } else if ((daysUntilReorder ?? 999) <= 14 || (daysUntilStockout ?? 999) <= 21) {

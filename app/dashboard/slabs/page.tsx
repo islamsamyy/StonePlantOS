@@ -96,9 +96,16 @@ export default async function SlabsRegistryPage() {
         sectionTag={l("QR TRACEABILITY", "تتبع الألواح بالباركود QR")}
         title={l("QR Slab Registry", "سجل ألواح QR")}
         badge={
-          <span className="px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {slabs.length} {l("SLABS", "لوح")} · {fmt(totalAreaM2, 1, "m²")}
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
+              {slabs.length} {l("SLABS", "لوح")} · {fmt(totalAreaM2, 1, "m²")}
+            </span>
+            {slabs.length === 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 font-label-sm text-[10px] tracking-wider uppercase font-bold">
+                {l("IN IMPLEMENTATION", "قيد التطبيق")}
+              </span>
+            )}
+          </div>
         }
         description={l(
           "Inspect individual serialized slabs with net trimmed dimensions, quality grade, current production stage, cumulative cost/m², and printable QR labels.",

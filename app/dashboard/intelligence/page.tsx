@@ -12,6 +12,8 @@ import {
   computeWireBatchRoi,
 } from "@/lib/analytics/plant-intelligence";
 import IntelligenceHubClient from "./IntelligenceHubClient";
+import { applyAmortizedWireCost } from "@/lib/costing";
+import type { OperationCostKpiRow } from "@/lib/kpi";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +41,7 @@ export default async function IntelligencePage() {
     slabBundlesRes,
     stonesRes,
     costsRes,
+    costInputsRes,
   ] = await Promise.all([
     supabase
       .from("operation_kpis")
@@ -49,7 +52,7 @@ export default async function IntelligencePage() {
       .limit(500),
     supabase
       .from("wire_kpis")
-      .select("wire_serial, operations_count, total_area_m2, total_hours, line_per_m2, wire_status")
+      .select("wire_serial, initial_length_m, operations_count, total_area_m2, total_hours, line_per_m2, wire_status")
       .limit(200),
     supabase.from("downtime_gaps").select("gap_hours, category").limit(400),
     supabase.from("operation_stops").select("operation_id, duration_min").limit(1500),
@@ -75,8 +78,9 @@ export default async function IntelligencePage() {
     supabase.from("stones").select("name, hardness").limit(200),
     supabase
       .from("operation_cost_kpis")
-      .select("total_cost, wire_cost, area_m2, hours")
+      .select("*")
       .limit(400),
+    supabase.from("cost_inputs").select("wire_price_per_m").is("stone_id", null).maybeSingle(),
   ]);
 
   const ops = opsRes.data ?? [];
@@ -84,10 +88,13 @@ export default async function IntelligencePage() {
   const stops = stopsRes.data ?? [];
   const telems = telemRes.data ?? [];
   const qcRows = qcRes.data ?? [];
-  const costs = costsRes.data ?? [];
-
   const erp = config.erp_config;
   const kpi = config.kpi_config;
+  const costs = applyAmortizedWireCost(
+    (costsRes.data ?? []) as OperationCostKpiRow[],
+    wiresRes.data ?? [],
+    costsRes.data ? (costInputsRes.data?.wire_price_per_m ?? erp.default_wire_price_per_m) : erp.default_wire_price_per_m
+  );
   const activeSaws = Math.max(
     1,
     machines.filter((m) => m.status === "active").length

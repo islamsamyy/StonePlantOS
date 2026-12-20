@@ -178,9 +178,16 @@ export default async function OrdersPage() {
         sectionTag={tr("ERP ORDERS", "طلبات ERP")}
         title={tr("Customer Orders, Slab Allocation & Quality", "طلبات العملاء وتخصيص الألواح ومراقبة الجودة")}
         badge={
-          <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {orders.length} {tr("ORDERS", "طلب")} • {customers.length} {tr("CUSTOMERS", "عميل")}
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
+              {orders.length} {tr("ORDERS", "طلب")} • {customers.length} {tr("CUSTOMERS", "عميل")}
+            </span>
+            {orders.length === 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 font-label-sm text-[10px] tracking-wider uppercase font-bold">
+                {tr("IN IMPLEMENTATION", "قيد التطبيق")}
+              </span>
+            )}
+          </div>
         }
         description={
           <>

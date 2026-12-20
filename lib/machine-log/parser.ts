@@ -693,6 +693,20 @@ export function parseMachineLogCsv(
     }
   }
 
+  if (endedAtStr && firstTsStr) {
+    const startMs = Date.parse(`${firstTsStr}Z`);
+    const endMs = Date.parse(`${endedAtStr}Z`);
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs < startMs) {
+      checks.push({
+        operation_id: opId,
+        severity: "Error",
+        field: "ended_at",
+        value: `${endedAtStr} < ${firstTsStr}`,
+        message: `Operation end timestamp (${endedAtStr}) precedes start timestamp (${firstTsStr}).`,
+      });
+    }
+  }
+
   // Compare Planned Recipe Steps vs Actual Telemetry Execution
   const recipeComparison = comparePlannedVsActualRecipe(
     steps,

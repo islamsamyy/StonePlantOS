@@ -117,9 +117,16 @@ export default async function MaintenancePage({
         sectionTag={l("ERP MAINTENANCE", "صيانة ERP")}
         title={l("Preventive Maintenance & Work Orders", "الصيانة الوقائية وأوامر العمل")}
         badge={
-          <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {openOrders.length} {l("OPEN WORK ORDERS", "أمر عمل مفتوح")} • {tasks.length} {l("SCHEDULES", "جدول صيانة")}
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm text-[10px] tracking-wider uppercase font-bold">
+              {openOrders.length} {l("OPEN WORK ORDERS", "أمر عمل مفتوح")} • {tasks.length} {l("SCHEDULES", "جدول صيانة")}
+            </span>
+            {workOrders.length === 0 && tasks.length === 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 font-label-sm text-[10px] tracking-wider uppercase font-bold">
+                {l("IN IMPLEMENTATION", "قيد التطبيق")}
+              </span>
+            )}
+          </div>
         }
         description={
           <>

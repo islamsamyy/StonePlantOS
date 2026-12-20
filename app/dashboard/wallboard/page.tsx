@@ -14,6 +14,7 @@ import { computePlantForecasts } from "@/lib/analytics/forecasts";
 import { computePredictiveMaintenance } from "@/lib/analytics/predictive-maintenance";
 import { getSmartAlertFeed } from "@/lib/alert-center-server";
 import { formatMoney } from "@/lib/platform-config";
+import { applyAmortizedWireCost } from "@/lib/costing";
 import type { MotorPeakStat } from "@/lib/advanced-kpis";
 import { getDashboardLocale } from "@/lib/i18n/server";
 import WallboardClient, {
@@ -50,13 +51,14 @@ export default async function WallboardPage() {
     stopsRes,
     invRes,
     telemSumRes,
+    costInputsRes,
     alertFeed,
     andonRes,
   ] = await Promise.all([
     supabase
       .from("operation_kpis")
       .select("*")
-      .order("operation_id", { ascending: false })
+      .order("started_at", { ascending: false })
       .limit(500),
     supabase.from("wire_kpis").select("*"),
     supabase.from("downtime_gaps").select("*").limit(300),
@@ -76,6 +78,11 @@ export default async function WallboardPage() {
       .select("operation_id, motor_peaks")
       .order("operation_id", { ascending: false })
       .limit(60),
+    supabase
+      .from("cost_inputs")
+      .select("wire_price_per_m, selling_price_per_m2")
+      .is("stone_id", null)
+      .maybeSingle(),
     getSmartAlertFeed(supabase, locale),
     supabase
       .from("andon_calls")
@@ -119,9 +126,16 @@ export default async function WallboardPage() {
     .filter((ln) => openOrderIds.has(ln.order_id))
     .reduce((acc, ln) => acc + Math.max(0, (ln.required_area_m2 ?? 0) - (allocByLine.get(ln.id) ?? 0)), 0);
 
+  const wiresList = (wiresRes.data ?? []) as WireKpiRow[];
+  const amortizedCosts = applyAmortizedWireCost(
+    (costsRes.data ?? []) as OperationCostKpiRow[],
+    wiresList,
+    costInputsRes.data?.wire_price_per_m ?? config.erp_config.default_wire_price_per_m
+  );
+
   const scorecard = computeExecutiveScorecard({
     ops,
-    costs: (costsRes.data ?? []) as OperationCostKpiRow[],
+    costs: amortizedCosts,
     workOrders: woRes.data ?? [],
     qualityRecords: qcRes.data ?? [],
     orders,
@@ -208,11 +222,15 @@ export default async function WallboardPage() {
       labelEn: "Full Production Cost / m²",
       labelAr: "التكلفة الكلية للإنتاج / m²",
       value: formatMoney(scorecard.fullCostPerM2, loc),
-      targetTextEn: `Limit ≤ ${formatMoney(kpiCfg.max_cost_per_m2, loc)}`,
-      targetTextAr: `الحد ≤ ${formatMoney(kpiCfg.max_cost_per_m2, loc)}`,
+      targetTextEn: `Limit ≤ ${formatMoney(Math.max(kpiCfg.max_cost_per_m2, Math.round((costInputsRes.data?.selling_price_per_m2 ?? 68) * 0.65 * 100) / 100), loc)}`,
+      targetTextAr: `الحد ≤ ${formatMoney(Math.max(kpiCfg.max_cost_per_m2, Math.round((costInputsRes.data?.selling_price_per_m2 ?? 68) * 0.65 * 100) / 100), loc)}`,
       subEn: `Energy ${fmt(scorecard.kwhPerM2, 1, "kWh/m²")} · Wire ${fmt(scorecard.wirePerM2, 1, "m/m²")}`,
       subAr: `طاقة ${fmt(scorecard.kwhPerM2, 1, "kWh/m²")} · سلك ${fmt(scorecard.wirePerM2, 1, "m/m²")}`,
-      status: evaluateKpiTarget(scorecard.fullCostPerM2, kpiCfg.max_cost_per_m2, "lower").status,
+      status: evaluateKpiTarget(
+        scorecard.fullCostPerM2,
+        Math.max(kpiCfg.max_cost_per_m2, Math.round((costInputsRes.data?.selling_price_per_m2 ?? 68) * 0.65 * 100) / 100),
+        "lower"
+      ).status,
     },
     {
       id: "otd",
@@ -276,7 +294,7 @@ export default async function WallboardPage() {
       activeAndonCalls={activeAndonCalls}
       soonestServiceDays={predictive.soonestServiceDays}
       soonestMotor={predictive.soonestMotor}
-      wireRunwayDays={forecasts.wireStock.daysUntilStockout}
+      wireRunwayDays={forecasts.wireStock.status === "no_data" ? null : forecasts.wireStock.daysUntilStockout}
       generatedAtIso={new Date().toISOString()}
     />
   );

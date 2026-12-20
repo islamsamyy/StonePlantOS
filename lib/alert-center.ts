@@ -1,5 +1,6 @@
 import { evaluatePmTask, type MachineCumulativeUsage, type PmTaskInput } from "./maintenance-engine";
 import { predictWireRemainingLife } from "./wire-life";
+import { normalizeTorqueToPct } from "./analytics/predictive-maintenance";
 import { createTranslator, translateStatus, type Locale } from "./i18n";
 
 export type AlertCategory =
@@ -393,8 +394,9 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
           timestamp: op.started_at ?? null,
         });
       }
-      if (mp.maxTorquePct !== null && mp.maxTorquePct >= th.torqueWarn) {
-        const isCrit = mp.maxTorquePct >= th.torqueCrit;
+      const normalizedTorquePct = normalizeTorqueToPct(mp.maxTorquePct);
+      if (normalizedTorquePct !== null && normalizedTorquePct >= th.torqueWarn) {
+        const isCrit = normalizedTorquePct >= th.torqueCrit;
         alerts.push({
           id: `anom:torque:${op.operation_id}:${mp.motor}`,
           category: "anomaly",
@@ -404,7 +406,7 @@ export function buildSmartAlerts(inputs: SmartAlertInputs): {
             opId: op.operation_id,
           }),
           detail: t("alerts.msg.anomTorqueDetail", {
-            torque: mp.maxTorquePct.toFixed(1),
+            torque: normalizedTorquePct.toFixed(1),
             machine,
             limit: isCrit ? th.torqueCrit : th.torqueWarn,
           }),

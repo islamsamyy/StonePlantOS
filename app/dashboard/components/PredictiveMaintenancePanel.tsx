@@ -71,8 +71,8 @@ export default function PredictiveMaintenancePanel({
           </h2>
           <p className="font-mono text-[11px] text-outline mt-0.5">
             {l(
-              `Linear regression slope from operation_telemetry_summary motor peaks against critical limits (${tempCritC}°C / ${torqueCritPct}%).`,
-              `انحدار خطي من ملخصات قياسات المحركات مقارنة بالحدود الحرجة (${tempCritC}°C / ${torqueCritPct}%).`
+              `Estimated from uploaded operation telemetry summaries (not live PLC streaming) against limits (${tempCritC}°C / ${torqueCritPct}% nominal torque).`,
+              `تقدير من ملخصات قياسات العمليات المرفوعة (وليس قراءة لحظية مباشرة) مقارنة بالحدود الحرجة (${tempCritC}°م / ${torqueCritPct}% من العزم الاسمي).`
             )}
           </p>
         </div>

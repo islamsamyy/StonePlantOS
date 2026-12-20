@@ -94,9 +94,16 @@ export default async function InventoryPage() {
         sectionTag={l("ERP INVENTORY", "مخازن ERP")}
         title={l("Factory Consumables & Diamond Wire Inventory", "مخزون مستهلكات المصنع والسلك الماسي")}
         badge={
-          <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
-            {items.length} {l("ITEMS", "صنف")} • {locations.length} {l("WAREHOUSE LOCATIONS", "مواقع تخزين")}
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] tracking-wider uppercase font-bold">
+              {items.length} {l("ITEMS", "صنف")} • {locations.length} {l("WAREHOUSE LOCATIONS", "مواقع تخزين")}
+            </span>
+            {items.length === 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 font-label-sm text-[10px] tracking-wider uppercase font-bold">
+                {l("IN IMPLEMENTATION", "قيد التطبيق")}
+              </span>
+            )}
+          </div>
         }
         description={
           <>

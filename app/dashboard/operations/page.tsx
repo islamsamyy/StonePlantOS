@@ -57,6 +57,7 @@ export default async function OperationsPage({
     supabase
       .from("operation_kpis")
       .select("*")
+      .order("started_at", { ascending: false, nullsFirst: false })
       .order("operation_id", { ascending: false })
       .limit(2000),
     supabase.from("stones").select("name").order("name", { ascending: true }).limit(500),
@@ -68,7 +69,8 @@ export default async function OperationsPage({
   ]);
 
   const operations = opsRes.data ?? [];
-  const nextSuggestedOpId = (operations[0]?.operation_id ?? 0) + 1;
+  const nextSuggestedOpId =
+    operations.reduce((maxId, o) => Math.max(maxId, o.operation_id ?? 0), 0) + 1;
 
   const operatorShiftMap: Record<number, string[]> = {};
   for (const row of shiftsRes.data ?? []) {

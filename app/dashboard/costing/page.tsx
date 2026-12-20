@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getCurrentProfile } from "@/lib/auth";
 import { createUserServerClient } from "@/lib/supabase/server";
-import { fmt, fmtDate, type OperationCostKpiRow } from "@/lib/kpi";
+import { fmt, fmtDate, type OperationCostKpiRow, type WireKpiRow } from "@/lib/kpi";
+import { applyAmortizedWireCost } from "@/lib/costing";
 import { formatMoney } from "@/lib/platform-config";
 import { getPlatformConfig } from "@/lib/platform-config-server";
 import {
@@ -41,7 +42,7 @@ export default async function CostingPage({
     profile?.role === "supervisor" ||
     profile?.role === "accountant";
 
-  const [costInputsRes, opCostRes, platformConfig] = await Promise.all([
+  const [costInputsRes, opCostRes, wiresRes, platformConfig] = await Promise.all([
     supabase
       .from("cost_inputs")
       .select("*")
@@ -50,7 +51,10 @@ export default async function CostingPage({
     supabase
       .from("operation_cost_kpis")
       .select("*")
-      .order("operation_id", { ascending: false }),
+      .order("started_at", { ascending: false }),
+    supabase
+      .from("wire_kpis")
+      .select("wire_serial, initial_length_m, total_area_m2"),
     getPlatformConfig(),
   ]);
 
@@ -60,8 +64,13 @@ export default async function CostingPage({
     formatMoney(v, loc, decimals !== undefined ? { decimals } : undefined);
 
   const globalInputs = costInputsRes.data;
-  const { filtered: opCosts } = filterRowsByGlobalParams(
+  const amortizedOpCosts = applyAmortizedWireCost(
     (opCostRes.data ?? []) as OperationCostKpiRow[],
+    (wiresRes.data ?? []) as Array<Pick<WireKpiRow, "wire_serial" | "initial_length_m" | "total_area_m2">>,
+    globalInputs?.wire_price_per_m ?? erp.default_wire_price_per_m
+  );
+  const { filtered: opCosts } = filterRowsByGlobalParams(
+    amortizedOpCosts,
     filters,
     {
       getDate: (o) => o.started_at,
@@ -157,7 +166,7 @@ export default async function CostingPage({
 
         <div className="bg-surface-container rounded-lg p-space-sm border border-outline-variant/60">
           <span className="font-label-sm text-[10px] uppercase text-outline">
-            {l("Diamond Wire Unit Rate", "سعر وحدة السلك الماسي")}
+            {l("Diamond Wire Unit Rate (Spool Amortized)", "سعر السلك الماسي (إهلاك البكرة التقديري)")}
           </span>
           <div className="font-data-display text-data-display text-secondary font-bold mt-1">
             {money(globalInputs?.wire_price_per_m ?? erp.default_wire_price_per_m, 2)}{" "}
@@ -166,7 +175,7 @@ export default async function CostingPage({
             </span>
           </div>
           <span className="text-[11px] text-outline mt-1 block">
-            {l("Configured in cost_inputs", "مضبوط في cost_inputs")} ({loc.currency_code})
+            {l("Amortized over spool productivity (m²)", "موزع على إنتاجية البكرة (m²)")} ({loc.currency_code})
           </span>
         </div>
 
@@ -297,7 +306,7 @@ export default async function CostingPage({
                 <th className="px-3 py-2">{l("Date", "التاريخ")}</th>
                 <th className="px-3 py-2">{l("Stone Variety", "نوع الحجر")}</th>
                 <th className="px-3 py-2 text-end">{l("Area (m²)", "المساحة (m²)")}</th>
-                <th className="px-3 py-2 text-end">{l("Wire Cost", "تكلفة السلك")}</th>
+                <th className="px-3 py-2 text-end">{l("Wire Cost (Est.)", "تكلفة السلك (تقدير)")}</th>
                 <th className="px-3 py-2 text-end">{l("Power Cost", "تكلفة الكهرباء")}</th>
                 <th className="px-3 py-2 text-end">{l("Labour + Depr.", "عمالة + إهلاك")}</th>
                 <th className="px-3 py-2 text-end">{l("Total Cost", "إجمالي التكلفة")}</th>

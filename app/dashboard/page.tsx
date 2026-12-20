@@ -43,6 +43,7 @@ export default async function DashboardPage({
   let opsQuery = supabase
     .from("operation_kpis")
     .select("*")
+    .order("started_at", { ascending: false, nullsFirst: false })
     .order("operation_id", { ascending: false });
 
   if (params.machine && params.machine !== "all") {

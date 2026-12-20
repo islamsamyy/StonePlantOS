@@ -140,8 +140,14 @@ export default async function KpiScorecardPage({
     downtimeCats
   );
 
-  const costs = ((costsRes.data ?? []) as OperationCostKpiRow[]).filter(
+  const rawCosts = ((costsRes.data ?? []) as OperationCostKpiRow[]).filter(
     (c) => !filters.hasActiveFilter || (c.operation_id !== null && opIdSet.has(c.operation_id))
+  );
+  const { applyAmortizedWireCost } = await import("@/lib/costing");
+  const costs = applyAmortizedWireCost(
+    rawCosts,
+    (wiresRes.data ?? []) as WireKpiRow[],
+    config.erp_config.default_wire_price_per_m
   );
   const workOrders = (woRes.data ?? []).filter(
     (w) => filters.machine === "all" || w.machine_code === filters.machine

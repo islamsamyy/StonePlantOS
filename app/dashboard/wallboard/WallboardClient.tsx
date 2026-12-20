@@ -486,7 +486,7 @@ export default function WallboardClient({
               <div className="flex justify-between pt-1 border-t border-neutral-800">
                 <span className="text-neutral-400">{l("Wire Stock Runway:", "تغطية مخزون السلك:")}</span>
                 <strong className={wireRunwayDays !== null && wireRunwayDays <= 14 ? "text-amber-400" : "text-sky-400"}>
-                  {wireRunwayDays !== null ? `${wireRunwayDays}d` : "—"}
+                  {wireRunwayDays !== null ? `${wireRunwayDays}d` : l("Not Available", "غير متاح")}
                 </strong>
               </div>
             </div>

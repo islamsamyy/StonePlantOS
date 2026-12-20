@@ -473,7 +473,7 @@ export default function GrooveSheetClient({
                   </span>
                   {l("Delete Demo Data", "حذف البيانات التجريبية")}
                 </button>
-              ) : (
+              ) : process.env.NODE_ENV !== "production" ? (
                 <button
                   type="button"
                   disabled={isPending}
@@ -485,7 +485,7 @@ export default function GrooveSheetClient({
                   </span>
                   {l("Load Demo Data", "إضافة بيانات تجريبية")}
                 </button>
-              ))}
+              ) : null)}
           </div>
         </div>
 

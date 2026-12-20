@@ -355,6 +355,16 @@ export default function OperatorSheetForm({
       const spoolsTotal =
         nA1 !== null || nA2 !== null ? (nA1 ?? 0) + (nA2 ?? 0) : null;
 
+      if (startedAt && endedAt && Date.parse(endedAt) < Date.parse(startedAt)) {
+        setErrorMsg(
+          locale === "ar"
+            ? "لا يمكن أن يكون وقت الانتهاء قبل وقت البداية."
+            : "End time cannot be earlier than start time."
+        );
+        setSubmitting(false);
+        return;
+      }
+
       const res = await fetch("/api/operations/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

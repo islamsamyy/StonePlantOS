@@ -68,6 +68,25 @@ function linearSlopePerDay(pairs: Array<{ dayOffset: number; value: number }>): 
   return num / den;
 }
 
+export const DEFAULT_NOMINAL_MOTOR_TORQUE_NM = 450;
+
+/**
+ * Normalizes raw motor torque readings to % of nominal torque.
+ * Telemetry motor_peaks may store raw N·m (e.g. 311.7 N·m) in `maxTorquePct`.
+ * Values > 100 are treated as N·m and converted using `nominalTorqueNm`.
+ */
+export function normalizeTorqueToPct(
+  raw: number | null | undefined,
+  nominalTorqueNm = DEFAULT_NOMINAL_MOTOR_TORQUE_NM
+): number | null {
+  if (raw === null || raw === undefined || !Number.isFinite(raw)) return null;
+  const abs = Math.abs(raw);
+  if (abs > 100 && nominalTorqueNm > 0) {
+    return Math.round((abs / nominalTorqueNm) * 1000) / 10;
+  }
+  return raw;
+}
+
 /**
  * Computes predictive maintenance Days-to-Service per motor from chronological
  * `operation_telemetry_summary.motor_peaks` against warn/critical thresholds.
@@ -78,11 +97,15 @@ export function computePredictiveMaintenance(args: {
   tempCritC?: number;
   torqueWarnPct?: number;
   torqueCritPct?: number;
+  nominalTorqueNm?: number;
+  hasLiveTelemetry?: boolean;
 }): PredictiveMaintenanceSummary {
   const tempWarn = args.tempWarnC ?? 70;
   const tempCrit = args.tempCritC ?? 85;
   const torqueWarn = args.torqueWarnPct ?? 80;
   const torqueCrit = args.torqueCritPct ?? 95;
+  const nominalTorqueNm = args.nominalTorqueNm ?? DEFAULT_NOMINAL_MOTOR_TORQUE_NM;
+  const hasLiveTelemetry = args.hasLiveTelemetry ?? true;
 
   // Group chronologically by (machineCode, motor)
   const sorted = [...args.summaries]
@@ -117,7 +140,7 @@ export function computePredictiveMaintenance(args: {
         opId: row.operation_id,
         date: dateStr,
         tempC: peak.maxTempC,
-        torquePct: peak.maxTorquePct,
+        torquePct: normalizeTorqueToPct(peak.maxTorquePct, nominalTorqueNm),
       });
       seriesMap.set(key, bucket);
     }
@@ -201,9 +224,9 @@ export function computePredictiveMaintenance(args: {
       (latestTempC !== null && latestTempC >= tempWarn) ||
       (latestTorquePct !== null && latestTorquePct >= torqueWarn);
 
-    if (overCrit || daysToService === 0) {
+    if ((overCrit || daysToService === 0) && hasLiveTelemetry) {
       risk = "overdue";
-    } else if ((daysToService !== null && daysToService <= 14) || overWarn) {
+    } else if ((daysToService !== null && daysToService <= 14) || overWarn || overCrit) {
       risk = "urgent";
     } else if (daysToService !== null && daysToService <= 45) {
       risk = "watch";

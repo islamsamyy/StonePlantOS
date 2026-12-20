@@ -53,7 +53,7 @@ export default function TransformationShowcase() {
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase px-2.5 py-1 rounded-full border border-error/40 bg-error-container/30 text-error">
                 <span className="h-1.5 w-1.5 rounded-full bg-error" />
-                {isAr ? "قبل WireCut OS" : "BEFORE WIRECUT OS"}
+                {isAr ? "قبل StonePlant OS" : "BEFORE STONEPLANT OS"}
               </span>
               <span className="font-mono text-[11px] text-outline">
                 {isAr ? "رد فعل متأخر" : "Reactive & Manual"}
@@ -101,7 +101,7 @@ export default function TransformationShowcase() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase px-2.5 py-1 rounded-full border border-tertiary/40 bg-tertiary/10 text-tertiary">
                 <span className="h-1.5 w-1.5 rounded-full bg-tertiary" />
-                {isAr ? "مع WireCut OS" : "WITH WIRECUT OS"}
+                {isAr ? "مع StonePlant OS" : "WITH STONEPLANT OS"}
               </span>
               <span className="font-mono text-[11px] font-semibold text-tertiary">
                 {pickText(active.impactBadge, locale)}

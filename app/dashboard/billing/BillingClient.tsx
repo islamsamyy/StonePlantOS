@@ -66,8 +66,8 @@ export default function BillingClient({
           </h1>
           <p className="text-sm text-outline mt-1">
             {isAr
-              ? `المصنع: ${tenantName} (${tenantSlug}.wirecutos.com)`
-              : `Workspace: ${tenantName} (${tenantSlug}.wirecutos.com)`}
+              ? `المصنع: ${tenantName} (${tenantSlug}.stoneplantos.com)`
+              : `Workspace: ${tenantName} (${tenantSlug}.stoneplantos.com)`}
           </p>
         </div>
 

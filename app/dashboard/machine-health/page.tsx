@@ -78,6 +78,12 @@ export default async function MachineHealthPage() {
       .filter((o) => o.operation_id !== null)
       .map((o) => [o.operation_id!, o])
   );
+  const healthRows = (healthRes.data ?? []) as MachineHealthKpiRow[];
+  const latestHealth = healthRows[0] ?? null;
+  const rules = rulesRes.data ?? [];
+  const telemetryBuckets = telemetryRes.data ?? [];
+  const recentWorkOrders = workOrdersRes.data ?? [];
+
   const predictiveSummary = computePredictiveMaintenance({
     summaries: (telemSumRes.data ?? []).map((row) => {
       const meta = opMetaMap.get(row.operation_id);
@@ -94,13 +100,8 @@ export default async function MachineHealthPage() {
     tempCritC: config.kpi_config.motor_temp_crit_c,
     torqueWarnPct: config.kpi_config.motor_torque_warn_pct,
     torqueCritPct: config.kpi_config.motor_torque_crit_pct,
+    hasLiveTelemetry: healthRows.length > 0 && telemetryBuckets.length > 0,
   });
-
-  const healthRows = (healthRes.data ?? []) as MachineHealthKpiRow[];
-  const latestHealth = healthRows[0] ?? null;
-  const rules = rulesRes.data ?? [];
-  const telemetryBuckets = telemetryRes.data ?? [];
-  const recentWorkOrders = workOrdersRes.data ?? [];
 
   const getMetricValueForRule = (
     metricKey: string,
