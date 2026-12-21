@@ -310,8 +310,9 @@ export default function HomeClient({
             </div>
 
             {/* Interactive 3D Isometric Stone Plant Digital Twin */}
-            <Reveal className="relative z-10 mt-8 w-full" delayMs={80}>
+            <Reveal className="relative z-10 mt-8 w-full space-y-6" delayMs={80}>
               <PlantDigitalTwin />
+              <SystemArchitecture3D />
             </Reveal>
           </section>
 
@@ -724,8 +725,6 @@ export default function HomeClient({
                     : "A Closed-Loop Workflow From Block Yard Intake to Order Delivery."}
                 </h2>
               </div>
-
-              <SystemArchitecture3D />
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 {BLOCK_JOURNEY_STEPS.map((step) => (
