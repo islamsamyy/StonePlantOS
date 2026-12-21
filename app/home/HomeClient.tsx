@@ -7,6 +7,7 @@ import LanguageSwitcher from "@/app/components/LanguageSwitcher";
 import ThemeToggle from "@/app/components/ThemeToggle";
 import { useLocale } from "@/app/components/LocaleProvider";
 import PlantDigitalTwin from "./PlantDigitalTwin";
+import SystemArchitecture3D from "./SystemArchitecture3D";
 import ProductionLineShowcase from "./ProductionLineShowcase";
 import FactoryGallery from "./FactoryGallery";
 import BreakthroughsCarousel from "./BreakthroughsCarousel";
@@ -723,6 +724,8 @@ export default function HomeClient({
                     : "A Closed-Loop Workflow From Block Yard Intake to Order Delivery."}
                 </h2>
               </div>
+
+              <SystemArchitecture3D />
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 {BLOCK_JOURNEY_STEPS.map((step) => (
